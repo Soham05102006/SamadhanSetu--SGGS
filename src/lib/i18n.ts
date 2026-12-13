@@ -107,6 +107,20 @@ export const UI_COPY: Record<
     disputeBtn: string;
     reopenBtn: string;
     demoBanner: string;
+    step1Title: string;
+    step2Title: string;
+    step3Title: string;
+    privacyTitle: string;
+    privacyBrief: string;
+    privacyMoreBtn: string;
+    privacyLessBtn: string;
+    demoSamplesToggle: string;
+    myCasesTitle: string;
+    noCasesMsg: string;
+    stepSubmitted: string;
+    stepReview: string;
+    stepAction: string;
+    stepResolved: string;
   }
 > = {
   en: {
@@ -165,6 +179,20 @@ export const UI_COPY: Record<
     reopenBtn: "Request Reopen",
     demoBanner:
       "Hackathon Demo Mode: Synthetic Nanded district data & mocked department dispatch channels. No real government systems are contacted.",
+    step1Title: "1. Describe your issue",
+    step2Title: "2. Set location",
+    step3Title: "3. Contact & evidence (optional)",
+    privacyTitle: "Safety & Privacy",
+    privacyBrief: "You always review your complaint before submission. Sensitive cases automatically protect your identity.",
+    privacyMoreBtn: "View policy details",
+    privacyLessBtn: "Hide details",
+    demoSamplesToggle: "Demo sample inputs (Synthetic)",
+    myCasesTitle: "My Submitted Cases",
+    noCasesMsg: "No cases submitted in this session yet.",
+    stepSubmitted: "Submitted",
+    stepReview: "In Review",
+    stepAction: "In Progress",
+    stepResolved: "Resolved",
   },
   hi: {
     brand: "समाधानसेतु",
@@ -222,6 +250,20 @@ export const UI_COPY: Record<
     reopenBtn: "पुनः खोलने का अनुरोध",
     demoBanner:
       "हैकथॉन डेमो मोड: यह सिंथेटिक डेटा और मॉक डिस्पैच का उपयोग करता है। किसी वास्तविक सरकारी सिस्टम से संपर्क नहीं किया जाता।",
+    step1Title: "1. अपनी समस्या बताएं",
+    step2Title: "2. स्थान चुनें",
+    step3Title: "3. संपर्क और प्रमाण (वैकल्पिक)",
+    privacyTitle: "सुरक्षा और गोपनीयता",
+    privacyBrief: "सबमिट करने से पहले आप हमेशा अपनी शिकायत की समीक्षा करते हैं। संवेदनशील मामलों में आपकी पहचान स्वतः सुरक्षित रखी जाती है।",
+    privacyMoreBtn: "नीति विवरण देखें",
+    privacyLessBtn: "विवरण छिपाएं",
+    demoSamplesToggle: "डेमो नमूना शिकायतें (सिंथेटिक)",
+    myCasesTitle: "मेरी दर्ज शिकायतें",
+    noCasesMsg: "इस सत्र में अभी तक कोई शिकायत दर्ज नहीं की गई है।",
+    stepSubmitted: "दर्ज",
+    stepReview: "समीक्षा में",
+    stepAction: "प्रगति पर",
+    stepResolved: "समाधान",
   },
   mr: {
     brand: "समाधानसेतू",
@@ -279,5 +321,19 @@ export const UI_COPY: Record<
     reopenBtn: "पुन्हा उघडण्याची विनंती",
     demoBanner:
       "हॅकाथॉन डेमो मोड: सिंथेटिक डेटा आणि मॉक डिस्पॅच वापरले आहे. कोणत्याही प्रत्यक्ष सरकारी प्रणालीशी संपर्क साधला जात नाही.",
+    step1Title: "1. तुमची समस्या लिहा",
+    step2Title: "2. ठिकाण निवडा",
+    step3Title: "3. संपर्क आणि पुरावा (पर्यायी)",
+    privacyTitle: "सुरक्षा आणि गोपनीयता",
+    privacyBrief: "सबमिट करण्यापूर्वी तुम्ही नेहमी तुमच्या तक्रारीचे पुनरावलोकन करता. संवेदनशील प्रकरणांत तुमची ओळख आपोआप गोपनीय ठेवली जाते.",
+    privacyMoreBtn: "धोरण तपशील पहा",
+    privacyLessBtn: "तपशील लपवा",
+    demoSamplesToggle: "डेमो नमुना तक्रारी (सिंथेटिक)",
+    myCasesTitle: "माझ्या नोंदवलेल्या तक्रारी",
+    noCasesMsg: "या सत्रात अद्याप कोणतीही तक्रार नोंदवलेली नाही.",
+    stepSubmitted: "नोंदवली",
+    stepReview: "तपासणीत",
+    stepAction: "प्रगतीपथावर",
+    stepResolved: "निराकरण",
   },
 };

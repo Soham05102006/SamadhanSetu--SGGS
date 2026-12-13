@@ -19,6 +19,14 @@ export async function GET(req: Request) {
     priority: searchParams.get("priority") ?? undefined,
     slaRisk: searchParams.get("slaRisk") ?? undefined,
     taluka: searchParams.get("taluka") ?? undefined,
+    language: searchParams.get("language") ?? undefined,
+    groupingFilter:
+      (searchParams.get("groupingFilter") as
+        | "ALL"
+        | "INDIVIDUAL"
+        | "CONFIRMED_GROUPS"
+        | "POSSIBLE_MATCHES"
+        | null) ?? undefined,
     quarantined:
       searchParams.get("quarantined") === "true"
         ? true

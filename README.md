@@ -61,11 +61,19 @@ npm.cmd run build
 npm.cmd run dev
 ```
 Open:
-- Citizen Portal: `http://localhost:3000`
-- Staff Portal: `http://localhost:3000/staff`
+- Public Landing Page: `http://localhost:3000`
+- Citizen Portal (Submit, Track, Help): `http://localhost:3000/citizen`
+- Demo Sign-In (Role Selector): `http://localhost:3000/login`
+- Staff & Admin Workbench: `http://localhost:3000/staff`
+
+### Route Map & Demo Login
+- **`/`**: Public homepage with navigation (`Home`, `How It Works`, `Track Complaint`, `Staff Login`), Submit/Track entry points, and trust/privacy overview.
+- **`/citizen`**: Citizen workspace with **Submit Complaint**, **Track Complaint**, and **Help / How It Works**, supporting English, Hindi, and Marathi.
+- **`/login`**: Hackathon demo sign-in page grouping synthetic accounts by role (`Citizen`, `Department Operator`, `Department Officer`, `Category Grievance Officer`, `Admin`). Calls `POST /api/session` using `userId`; all role permissions and department/category scopes remain enforced server-side from SQLite (`src/lib/auth.ts`). Production authentication is not configured.
+- **`/staff`**: Protected Staff & Admin shell with role-specific dashboards (`RoleDashboard`), `Complaint Queue`, `Flagged / Spam`, `Dept & Category Guide`, and (for `Admin` only) `Admin Console` (`Overview`, `Staff & Assignments`, `AI Quality`, `System Activity`).
 
 ### Multilingual Demo Scenarios (English, Hindi, Marathi)
-On `http://localhost:3000`, switch between **English**, **हिन्दी**, and **मराठी** in the top bar or click the synthetic sample buttons:
+On `http://localhost:3000/citizen`, switch between **EN**, **हिन्दी**, and **मराठी** in the top bar or expand **Demo sample inputs (Synthetic)**:
 1. **Pipeline Leak (EN)**: English routine intake -> normalized summary + English citizen notification.
 2. **रस्ता खड्डा (MR)**: Marathi intake -> preserves original Marathi `complaint_text`, displays `Input Language: मराठी / Marathi (mr)` to staff, and creates a Marathi citizen notification.
 3. **Sensitive Hazard (HI)**: Hindi electrical hazard (`C010`) -> held for mandatory human review with identity protection.

@@ -1,0 +1,1173 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ClipboardList,
+  ExternalLink,
+  FileText,
+  Filter,
+  Layers,
+  Lock,
+  Send,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
+import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { IncidentClusterPanel } from "@/components/IncidentClusterPanel";
+import { StatusTimeline } from "@/components/StatusTimeline";
+import type { IncidentClusterSummary } from "@/lib/grievance-service";
+import { LANGUAGE_LABELS } from "@/lib/i18n";
+import type {
+  AgentRunRecord,
+  AttachmentRecord,
+  AuditEventRecord,
+  CategoryRecord,
+  DepartmentRecord,
+  GrievanceRecord,
+  IncidentRecord,
+  MockNotificationRecord,
+  MockWorkOrderRecord,
+  SessionContext,
+  SimilarCaseMatch,
+} from "@/lib/types";
+
+export interface QueueResponse {
+  items: GrievanceRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+  kpi: {
+    total: number;
+    open: number;
+    criticalSensitive: number;
+    urgentSla: number;
+    quarantined: number;
+    resolved: number;
+  };
+}
+
+export interface DetailResponse {
+  grievance: GrievanceRecord;
+  departmentDemo: {
+    contact_email_demo: string;
+    mock_webhook_id: string;
+    contact_channel: string;
+  };
+  attachments: AttachmentRecord[];
+  auditEvents: AuditEventRecord[];
+  incident: IncidentRecord | null;
+  incidentMembers: GrievanceRecord[];
+  similarCases: SimilarCaseMatch[];
+  agentRuns: AgentRunRecord[];
+  workOrders: MockWorkOrderRecord[];
+  notifications: MockNotificationRecord[];
+  traceInfo: {
+    traceId: string;
+    platformName: string;
+    localUrl: string;
+    externalUrl: string | null;
+  } | null;
+}
+
+interface StaffWorkbenchProps {
+  mode: "queue" | "quarantine";
+  session: SessionContext;
+  departments: DepartmentRecord[];
+  categories: CategoryRecord[];
+  talukas: string[];
+  queueData: QueueResponse | null;
+  loadingQueue: boolean;
+  page: number;
+  pageSize: number;
+  searchQuery: string;
+  statusFilter: string;
+  priorityFilter: string;
+  slaRiskFilter: string;
+  deptFilter: string;
+  catFilter: string;
+  talukaFilter: string;
+  languageFilter: string;
+  groupingFilter: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
+  clusterData?: {
+    clusters: IncidentClusterSummary[];
+    total: number;
+    page: number;
+    pageSize: number;
+  } | null;
+  selectedClusterKey?: string | null;
+  onSelectClusterKey?: (key: string) => void;
+  onReviewPossibleMatch?: (candidateId: string, decision: "CONFIRM" | "SEPARATE") => Promise<void>;
+  onChangeFilters: (next: {
+    page?: number;
+    pageSize?: number;
+    searchQuery?: string;
+    statusFilter?: string;
+    priorityFilter?: string;
+    slaRiskFilter?: string;
+    deptFilter?: string;
+    catFilter?: string;
+    talukaFilter?: string;
+    languageFilter?: string;
+    groupingFilter?: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
+  }) => void;
+  selectedId: string | null;
+  onSelectId: (id: string) => void;
+  detail: DetailResponse | null;
+  loadingDetail: boolean;
+  busyAction: boolean;
+  actionMsg: { type: "ok" | "err"; text: string } | null;
+  onRunAction: (action: string, extra?: Record<string, unknown>) => Promise<void>;
+  onRerunAgents: () => Promise<void>;
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  DEPT_OPERATOR: "Department Operator",
+  DEPT_OFFICER: "Department Officer",
+  CATEGORY_OFFICER: "Category Grievance Officer",
+  ADMIN: "Admin",
+};
+
+export function StaffWorkbench({
+  mode,
+  session,
+  departments,
+  categories,
+  talukas,
+  queueData,
+  loadingQueue,
+  page,
+  pageSize,
+  searchQuery,
+  statusFilter,
+  priorityFilter,
+  slaRiskFilter,
+  deptFilter,
+  catFilter,
+  talukaFilter,
+  languageFilter,
+  groupingFilter,
+  clusterData,
+  selectedClusterKey,
+  onSelectClusterKey,
+  onReviewPossibleMatch,
+  onChangeFilters,
+  selectedId,
+  onSelectId,
+  detail,
+  loadingDetail,
+  busyAction,
+  actionMsg,
+  onRunAction,
+  onRerunAgents,
+}: StaffWorkbenchProps) {
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [showAiTechDetails, setShowAiTechDetails] = useState(false);
+  const [actionNote, setActionNote] = useState("");
+  const [infoQuestion, setInfoQuestion] = useState("");
+  const [targetDept, setTargetDept] = useState("D001");
+  const [confirmDialog, setConfirmDialog] = useState<{
+    action: string;
+    payload?: Record<string, unknown>;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone: "danger" | "warning" | "primary";
+  } | null>(null);
+
+  return (
+    <div className="space-y-4">
+      <ConfirmDialog
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title ?? ""}
+        description={confirmDialog?.description ?? ""}
+        confirmLabel={confirmDialog?.confirmLabel ?? "Confirm"}
+        tone={confirmDialog?.tone ?? "primary"}
+        busy={busyAction}
+        onCancel={() => setConfirmDialog(null)}
+        onConfirm={async () => {
+          if (!confirmDialog) return;
+          const { action, payload } = confirmDialog;
+          setConfirmDialog(null);
+          await onRunAction(action, payload);
+        }}
+      />
+
+      {/* Compact Filter Bar + More Filters Disclosure */}
+      <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#143d2b]">
+            <Filter className="w-4 h-4" />
+            Search &amp; Filters
+          </div>
+          <input
+            type="text"
+            aria-label="Search complaints"
+            value={searchQuery}
+            onChange={(e) => onChangeFilters({ searchQuery: e.target.value, page: 1 })}
+            placeholder="Search ID, text, locality..."
+            className="flex-1 min-w-[180px] rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
+          />
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => onChangeFilters({ statusFilter: e.target.value, page: 1 })}
+            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="Submitted">Submitted</option>
+            <option value="Under Operator Review">Under Operator Review</option>
+            <option value="Forwarded to Officer">Forwarded to Officer</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Grievance Officer Review">Grievance Officer Review</option>
+            <option value="Needs Info">Needs Info</option>
+            <option value="Disputed">Disputed</option>
+            <option value="Reopened">Reopened</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
+          </select>
+          <select
+            aria-label="Filter by priority"
+            value={priorityFilter}
+            onChange={(e) => onChangeFilters({ priorityFilter: e.target.value, page: 1 })}
+            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+          >
+            <option value="ALL">All Priorities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+          <select
+            aria-label="Filter by SLA risk"
+            value={slaRiskFilter}
+            onChange={(e) => onChangeFilters({ slaRiskFilter: e.target.value, page: 1 })}
+            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+          >
+            <option value="ALL">All SLA Risks</option>
+            <option value="HIGH">HIGH SLA Risk</option>
+            <option value="MEDIUM">MEDIUM SLA Risk</option>
+            <option value="LOW">LOW SLA Risk</option>
+          </select>
+          <select
+            aria-label="Filter by grouping view"
+            value={groupingFilter}
+            onChange={(e) =>
+              onChangeFilters({
+                groupingFilter: e.target.value as
+                  | "ALL"
+                  | "INDIVIDUAL"
+                  | "CONFIRMED_GROUPS"
+                  | "POSSIBLE_MATCHES",
+                page: 1,
+              })
+            }
+            className="rounded-xl border border-[#cde4d8] bg-[#e8f5ee] px-2.5 py-1.5 text-xs font-semibold text-[#143d2b]"
+          >
+            <option value="ALL">All Complaints</option>
+            <option value="INDIVIDUAL">Individual Complaints</option>
+            <option value="CONFIRMED_GROUPS">Confirmed Incident Groups</option>
+            <option value="POSSIBLE_MATCHES">Possible Matches (Review)</option>
+          </select>
+          <select
+            aria-label="Page size"
+            value={pageSize}
+            onChange={(e) => onChangeFilters({ pageSize: Number(e.target.value), page: 1 })}
+            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+          >
+            <option value={15}>15 / page</option>
+            <option value={25}>25 / page</option>
+            <option value={50}>50 / page</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setShowMoreFilters((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs font-semibold text-[#143d2b] hover:bg-[#e8f5ee]"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            More filters
+            {showMoreFilters ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {showMoreFilters && (
+          <div className="pt-2.5 border-t border-[#e8f5ee] flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Filter by department"
+              value={deptFilter}
+              onChange={(e) => onChangeFilters({ deptFilter: e.target.value, page: 1 })}
+              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs max-w-[200px]"
+            >
+              <option value="ALL">All Departments</option>
+              {departments.map((d) => (
+                <option key={d.department_id} value={d.department_id}>
+                  {d.department_id}: {d.department_name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by category"
+              value={catFilter}
+              onChange={(e) => onChangeFilters({ catFilter: e.target.value, page: 1 })}
+              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs max-w-[200px]"
+            >
+              <option value="ALL">All Categories</option>
+              {categories.map((c) => (
+                <option key={c.category_id} value={c.category_id}>
+                  {c.category_id}: {c.subcategory}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by taluka"
+              value={talukaFilter}
+              onChange={(e) => onChangeFilters({ talukaFilter: e.target.value, page: 1 })}
+              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+            >
+              <option value="ALL">All Talukas</option>
+              {talukas.map((tk) => (
+                <option key={tk} value={tk}>
+                  {tk}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by language"
+              value={languageFilter}
+              onChange={(e) => onChangeFilters({ languageFilter: e.target.value, page: 1 })}
+              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+            >
+              <option value="ALL">All Languages</option>
+              <option value="en">English (en)</option>
+              <option value="hi">हिन्दी / Hindi (hi)</option>
+              <option value="mr">मराठी / Marathi (mr)</option>
+            </select>
+          </div>
+        )}
+      </div>
+
+      {mode === "queue" && (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES") ? (
+        <div className="space-y-4">
+          <div className="bg-[#e8f5ee] rounded-2xl border border-[#cde4d8] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-[#143d2b]">
+              <strong>
+                {groupingFilter === "POSSIBLE_MATCHES"
+                  ? "Possible Matches Awaiting Human Review"
+                  : "Confirmed Incident Groups"}
+              </strong>{" "}
+              — Incidents link related citizen reports without merging records. Each citizen keeps a separate Grievance ID and status.
+            </div>
+            <button
+              type="button"
+              onClick={() => onChangeFilters({ groupingFilter: "INDIVIDUAL", page: 1 })}
+              className="px-3 py-1.5 rounded-xl bg-white border border-[#cde4d8] text-[#143d2b] font-semibold hover:bg-[#f4f9f6]"
+            >
+              Switch to Individual Complaints
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-5 bg-white rounded-2xl border border-[#cde4d8] shadow-sm overflow-hidden">
+              <div className="px-4 py-3 bg-[#e8f5ee] border-b border-[#cde4d8] flex items-center justify-between">
+                <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
+                  <Layers className="w-4 h-4" />
+                  Incident Clusters ({clusterData?.total ?? 0})
+                </span>
+                {loadingQueue && <span className="text-[11px] text-[#527061]">Loading...</span>}
+              </div>
+
+              <div className="divide-y divide-[#e8f5ee] max-h-[680px] overflow-y-auto">
+                {clusterData?.clusters.map((cl) => {
+                  const active = cl.clusterKey === selectedClusterKey;
+                  const isPossible = cl.groupingState === "POSSIBLE_MATCH";
+                  return (
+                    <button
+                      key={cl.clusterKey}
+                      type="button"
+                      onClick={() => onSelectClusterKey?.(cl.clusterKey)}
+                      className={`w-full text-left p-3.5 transition hover:bg-[#f4f9f6] ${
+                        active ? "bg-[#e8f5ee] border-l-4 border-[#143d2b]" : ""
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold text-[#143d2b]">
+                          {cl.incidentId ?? "Possible Match"}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#cde4d8] text-[10px] font-semibold text-[#143d2b]">
+                            {cl.reportCount} reports
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                              isPossible
+                                ? "bg-amber-100 text-amber-900 border-amber-300"
+                                : "bg-emerald-100 text-emerald-900 border-emerald-300"
+                            }`}
+                          >
+                            {isPossible ? "Review needed" : "Confirmed"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-xs font-semibold text-[#102a1e] mt-1 line-clamp-1">{cl.title}</div>
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#527061]">
+                        <span>
+                          {cl.locality}, {cl.taluka}
+                        </span>
+                        <span className="uppercase">{cl.languages.join(" / ")}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+                {clusterData && clusterData.clusters.length === 0 && (
+                  <div className="p-8 text-center text-xs text-[#527061]">
+                    No incident clusters match your current role scope and filters.
+                  </div>
+                )}
+              </div>
+
+              {clusterData && clusterData.total > clusterData.pageSize && (
+                <div className="px-4 py-2.5 bg-[#f4f9f6] border-t border-[#cde4d8] flex items-center justify-between text-xs">
+                  <span className="text-[#527061]">
+                    Page {clusterData.page} of {Math.ceil(clusterData.total / clusterData.pageSize)}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Previous cluster page"
+                      disabled={page <= 1}
+                      onClick={() => onChangeFilters({ page: Math.max(1, page - 1) })}
+                      className="p-1.5 rounded border border-[#cde4d8] bg-white disabled:opacity-40"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next cluster page"
+                      disabled={page >= Math.ceil(clusterData.total / clusterData.pageSize)}
+                      onClick={() => onChangeFilters({ page: page + 1 })}
+                      className="p-1.5 rounded border border-[#cde4d8] bg-white disabled:opacity-40"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="xl:col-span-7">
+              {(() => {
+                const activeCluster =
+                  clusterData?.clusters.find((c) => c.clusterKey === selectedClusterKey) ??
+                  clusterData?.clusters[0] ??
+                  null;
+                if (!activeCluster) {
+                  return (
+                    <div className="bg-[#e8f5ee] rounded-2xl border border-[#a3d1ba] p-10 text-center text-sm text-[#2f4f3f]">
+                      Select an incident cluster to inspect its individual citizen reports.
+                    </div>
+                  );
+                }
+                return (
+                  <IncidentClusterPanel
+                    cluster={activeCluster}
+                    busy={busyAction}
+                    onReviewPossibleMatch={onReviewPossibleMatch}
+                    onOpenMember={(gid) => {
+                      onSelectId(gid);
+                      onChangeFilters({ groupingFilter: "ALL", page: 1 });
+                    }}
+                  />
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      ) : (
+      /* Split Queue + Case Detail */
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-5 bg-white rounded-2xl border border-[#cde4d8] shadow-sm overflow-hidden">
+          <div className="px-4 py-3 bg-[#e8f5ee] border-b border-[#cde4d8] flex items-center justify-between">
+            <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
+              <ClipboardList className="w-4 h-4" />
+              {mode === "quarantine" ? "Quarantined Queue" : "Active Grievance Queue"} ({queueData?.total ?? 0})
+            </span>
+            {loadingQueue && <span className="text-[11px] text-[#527061]">Loading...</span>}
+          </div>
+
+          <div className="divide-y divide-[#e8f5ee] max-h-[680px] overflow-y-auto">
+            {queueData?.items.map((item) => {
+              const active = item.grievance_id === selectedId;
+              return (
+                <button
+                  key={item.grievance_id}
+                  type="button"
+                  onClick={() => onSelectId(item.grievance_id)}
+                  className={`w-full text-left p-3.5 transition hover:bg-[#f4f9f6] ${
+                    active ? "bg-[#e8f5ee] border-l-4 border-[#143d2b]" : ""
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold text-[#143d2b]">
+                      {item.grievance_id}
+                      {item.sensitive && (
+                        <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-900">
+                          SENSITIVE
+                        </span>
+                      )}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <PriorityBadge priority={item.priority} />
+                      <StatusBadge status={item.status} />
+                    </div>
+                  </div>
+                  <div className="text-xs font-semibold text-[#102a1e] mt-1 line-clamp-1">{item.subcategory}</div>
+                  <div className="text-xs text-[#2f4f3f] mt-0.5 line-clamp-2">{item.complaint_text}</div>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#527061]">
+                    <span>
+                      {item.broad_location_locality}, {item.broad_location_taluka}
+                    </span>
+                    <span>
+                      {item.department_id} • {item.submission_date}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+            {queueData && queueData.items.length === 0 && (
+              <div className="p-8 text-center text-xs text-[#527061]">
+                No grievances match your current role scope and filters.
+              </div>
+            )}
+          </div>
+
+          {queueData && queueData.total > queueData.pageSize && (
+            <div className="px-4 py-2.5 bg-[#f4f9f6] border-t border-[#cde4d8] flex items-center justify-between text-xs">
+              <span className="text-[#527061]">
+                Page {queueData.page} of {Math.ceil(queueData.total / queueData.pageSize)}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Previous page"
+                  disabled={page <= 1}
+                  onClick={() => onChangeFilters({ page: Math.max(1, page - 1) })}
+                  className="p-1.5 rounded border border-[#cde4d8] bg-white disabled:opacity-40"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next page"
+                  disabled={page >= Math.ceil(queueData.total / queueData.pageSize)}
+                  onClick={() => onChangeFilters({ page: page + 1 })}
+                  className="p-1.5 rounded border border-[#cde4d8] bg-white disabled:opacity-40"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Case Detail Panel */}
+        <div className="xl:col-span-7 bg-[#e8f5ee] rounded-2xl border border-[#a3d1ba] p-4 sm:p-5 shadow-sm space-y-4">
+          {loadingDetail ? (
+            <div className="p-10 text-center text-sm text-[#2f4f3f]">Loading case details...</div>
+          ) : !detail ? (
+            <div className="p-10 text-center text-sm text-[#2f4f3f]">
+              Select a grievance from the queue to inspect details and permitted workflow actions.
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-bold text-[#143d2b]">
+                    {detail.grievance.grievance_id} • {detail.grievance.data_origin}
+                  </div>
+                  <h2 className="text-lg font-bold text-[#102a1e]">
+                    {detail.grievance.category} — {detail.grievance.subcategory}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <PriorityBadge priority={detail.grievance.priority} />
+                  <StatusBadge status={detail.grievance.status} />
+                </div>
+              </div>
+
+              <StatusTimeline status={detail.grievance.status} />
+
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
+                <div className="border-l-4 border-[#143d2b] bg-[#f4f9f6] rounded-r-lg px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#143d2b] uppercase">
+                      Original Citizen Complaint ({LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language})
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#527061]">
+                      AI Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#102a1e] mt-1 leading-relaxed">{detail.grievance.complaint_text}</p>
+                </div>
+
+                <div className="text-xs text-[#2f4f3f] bg-white p-2.5 rounded-lg border border-[#e8f5ee]">
+                  <span className="font-semibold text-[#143d2b]">AI Summary (Staff): </span>
+                  {detail.grievance.ai_summary}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#e8f5ee] text-xs">
+                  <div>
+                    <div className="text-[#527061]">Department</div>
+                    <div className="font-semibold text-[#102a1e]">
+                      {detail.grievance.department_id} • {detail.grievance.department_name}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#527061]">Location</div>
+                    <div className="font-semibold text-[#102a1e]">
+                      {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#527061]">SLA / Incident</div>
+                    <div className="font-semibold text-[#102a1e]">
+                      {detail.grievance.sla_days}d • {detail.incident?.incident_id ?? "Standalone"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#527061]">Citizen Identity</div>
+                    <div className="font-semibold text-[#102a1e] flex items-center gap-1">
+                      {detail.grievance.identity_hiding && <Lock className="w-3 h-3 text-rose-700" />}
+                      {detail.grievance.citizen_name || "Citizen"}
+                    </div>
+                  </div>
+                </div>
+
+                {detail.grievance.policy_flags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {detail.grievance.policy_flags.map((f) => (
+                      <PolicyFlagBadge key={f} flag={f} />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {detail.attachments.length > 0 && (
+                <div className="bg-white rounded-xl border border-[#cde4d8] p-4">
+                  <div className="text-xs font-bold text-[#143d2b] mb-2">
+                    Attachments ({detail.attachments.length})
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {detail.attachments.map((att) => (
+                      <a
+                        key={att.attachment_id}
+                        href={`/api/attachments/${att.attachment_id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f4f9f6] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] hover:bg-[#e8f5ee]"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        {att.original_name} ({Math.round(att.size_bytes / 1024)} KB)
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Grouped Role-Based Actions */}
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
+                    <ShieldAlert className="w-4 h-4" />
+                    Staff Actions ({ROLE_LABELS[session.role] ?? session.role})
+                  </span>
+                  <span className="text-[11px] text-[#527061]">Enforced on Server</span>
+                </div>
+
+                <input
+                  type="text"
+                  aria-label="Officer note or resolution summary"
+                  value={actionNote}
+                  onChange={(e) => setActionNote(e.target.value)}
+                  placeholder="Optional officer note / resolution summary..."
+                  className="w-full rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
+                />
+
+                {/* Review */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">Review</div>
+                  <div className="flex flex-wrap gap-2">
+                    {(session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => onRunAction("OPERATOR_REVIEW")}
+                        className="px-3 py-1.5 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold hover:bg-[#cde4d8]"
+                      >
+                        Mark Operator Reviewed
+                      </button>
+                    )}
+                    {(session.role === "DEPT_OPERATOR" || session.role === "ADMIN") && (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
+                        className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
+                      >
+                        Return for Correction
+                      </button>
+                    )}
+                    {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => onRunAction("ACCEPT_CASE")}
+                        className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36]"
+                      >
+                        Accept Case
+                      </button>
+                    )}
+                    {!detail.grievance.is_quarantined ? (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() =>
+                          setConfirmDialog({
+                            action: "QUARANTINE_SPAM",
+                            title: "Quarantine Suspected Spam?",
+                            description: `Move ${detail.grievance.grievance_id} to Quarantined for Review. The record is preserved and never deleted.`,
+                            confirmLabel: "Quarantine Case",
+                            tone: "danger",
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 text-xs font-semibold hover:bg-rose-100"
+                      >
+                        Quarantine (Suspected Spam)
+                      </button>
+                    ) : (
+                      (session.role === "DEPT_OFFICER" ||
+                        session.role === "CATEGORY_OFFICER" ||
+                        session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() =>
+                            setConfirmDialog({
+                              action: "RESTORE_FROM_QUARANTINE",
+                              title: "Restore from Quarantine?",
+                              description: `Restore ${detail.grievance.grievance_id} back to the active review queue.`,
+                              confirmLabel: "Restore Case",
+                              tone: "primary",
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 text-xs font-semibold"
+                        >
+                          Restore from Quarantine
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+
+                {/* Assign or Escalate */}
+                {(session.role === "DEPT_OPERATOR" ||
+                  session.role === "DEPT_OFFICER" ||
+                  session.role === "CATEGORY_OFFICER" ||
+                  session.role === "ADMIN") && (
+                  <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
+                      Assign or escalate
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(session.role === "DEPT_OPERATOR" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("FORWARD_TO_OFFICER")}
+                          className="px-3 py-1.5 rounded-lg bg-[#1b4d36] text-white text-xs font-semibold hover:bg-[#143d2b]"
+                        >
+                          Forward to Dept Officer
+                        </button>
+                      )}
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <select
+                            aria-label="Target department for escalation"
+                            value={targetDept}
+                            onChange={(e) => setTargetDept(e.target.value)}
+                            className="rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-2 py-1.5 text-xs"
+                          >
+                            {departments.map((d) => (
+                              <option key={d.department_id} value={d.department_id}>
+                                {d.department_id}: {d.department_name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              onRunAction("FORWARD_TO_CATEGORY_OFFICER", {
+                                targetDepartmentId: targetDept,
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36]"
+                          >
+                            Escalate to Grievance Officer
+                          </button>
+                        </div>
+                      )}
+                      {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("DIRECT_DEPT_OFFICER")}
+                          className="px-3 py-1.5 rounded-lg bg-[#1b4d36] text-white text-xs font-semibold hover:bg-[#143d2b]"
+                        >
+                          Direct Dept Officer to Act
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Update status (Resolve / Close / Demo Mock Actions) */}
+                {(session.role === "DEPT_OFFICER" ||
+                  session.role === "CATEGORY_OFFICER" ||
+                  session.role === "ADMIN") && (
+                  <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
+                      Update status (Demo actions clearly labelled)
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
+                          className="px-3 py-1.5 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold hover:bg-[#cde4d8]"
+                        >
+                          Create Mock Work Order (Demo)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() =>
+                          setConfirmDialog({
+                            action: "DEMO_DISPATCH",
+                            title: "Run Mock Department Dispatch?",
+                            description: `Simulate a synthetic demo webhook dispatch to ${detail.departmentDemo.mock_webhook_id} (${detail.departmentDemo.contact_email_demo}). No real government system will be contacted.`,
+                            confirmLabel: "Run Demo Dispatch",
+                            tone: "warning",
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold hover:bg-amber-100 flex items-center gap-1"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        Demo Dispatch ({detail.departmentDemo.mock_webhook_id})
+                      </button>
+
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
+                        !detail.grievance.sensitive &&
+                        detail.grievance.status !== "Disputed" && (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              setConfirmDialog({
+                                action: "RESOLVE",
+                                payload: { resolutionText: actionNote },
+                                title: "Resolve Routine Case?",
+                                description: `Mark ${detail.grievance.grievance_id} as Resolved. Citizens can still dispute or request reopening.`,
+                                confirmLabel: "Resolve Case",
+                                tone: "primary",
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Resolve Routine Case
+                          </button>
+                        )}
+
+                      {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              setConfirmDialog({
+                                action: "RESOLVE",
+                                payload: { resolutionText: actionNote },
+                                title: "Resolve Case?",
+                                description: `Record Grievance Officer resolution for ${detail.grievance.grievance_id}.`,
+                                confirmLabel: "Resolve Case",
+                                tone: "primary",
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Resolve Case
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              setConfirmDialog({
+                                action: "CLOSE",
+                                payload: { resolutionText: actionNote },
+                                title: "Close Case?",
+                                description: `Mark ${detail.grievance.grievance_id} as Closed. Audit history remains preserved.`,
+                                confirmLabel: "Close Case",
+                                tone: "warning",
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-semibold hover:bg-slate-800"
+                          >
+                            Close Case
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Request information */}
+                <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
+                    Request information
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={infoQuestion}
+                      onChange={(e) => setInfoQuestion(e.target.value)}
+                      placeholder="Ask citizen for missing critical information..."
+                      className="flex-1 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={busyAction || !infoQuestion.trim()}
+                      onClick={() => {
+                        onRunAction("REQUEST_INFO", { question: infoQuestion });
+                        setInfoQuestion("");
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+                    >
+                      Request Info
+                    </button>
+                  </div>
+                </div>
+
+                {actionMsg && (
+                  <div
+                    className={`text-xs px-3 py-2 rounded-lg border ${
+                      actionMsg.type === "ok"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : "bg-rose-50 border-rose-200 text-rose-900"
+                    }`}
+                  >
+                    {actionMsg.text}
+                  </div>
+                )}
+              </div>
+
+              {/* Incident Grouping */}
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
+                    <Layers className="w-4 h-4" />
+                    Incident Grouping &amp; Cross-Language Linking
+                  </span>
+                  {detail.incident ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-semibold">
+                      Confirmed Group: {detail.incident.incident_id} ({detail.incident.complaint_count} related reports)
+                    </span>
+                  ) : detail.grievance.incident_match_status === "POSSIBLE_MATCH" ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-semibold">
+                      Possible Match Awaiting Review
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-semibold">
+                      Standalone Report
+                    </span>
+                  )}
+                </div>
+
+                {detail.grievance.incident_match_evidence.length > 0 && (
+                  <ul className="list-disc pl-5 text-[11px] text-[#2f4f3f] space-y-0.5">
+                    {detail.grievance.incident_match_evidence.map((ev, i) => (
+                      <li key={i}>{ev}</li>
+                    ))}
+                  </ul>
+                )}
+
+                {detail.incidentMembers.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    {detail.incidentMembers.map((mem) => (
+                      <button
+                        key={mem.grievance_id}
+                        type="button"
+                        onClick={() => onSelectId(mem.grievance_id)}
+                        className="w-full text-left text-xs p-2 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">
+                          <strong className="text-[#143d2b]">{mem.grievance_id}</strong> [{mem.language}]:{" "}
+                          {mem.complaint_text}
+                        </span>
+                        <StatusBadge status={mem.status} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Collapsed Technical Details */}
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAiTechDetails((v) => !v)}
+                  className="w-full flex items-center justify-between text-xs font-bold text-[#143d2b]"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4" />
+                    Technical details ({detail.agentRuns.length} agent steps • SLA {detail.grievance.sla_risk_level})
+                  </span>
+                  {showAiTechDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </button>
+
+                {showAiTechDetails && (
+                  <div className="pt-3 border-t border-[#e8f5ee] space-y-4">
+                    <div className="rounded-xl border border-[#cde4d8] p-3.5 space-y-2 bg-[#f4f9f6]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
+                          <AlertTriangle className="w-4 h-4 text-amber-700" />
+                          SLA Delay Risk Estimate (Not a Verified Fact)
+                        </span>
+                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#cde4d8]">
+                          {detail.grievance.sla_risk_level} ({Math.round(detail.grievance.sla_risk_score * 100)}%)
+                        </span>
+                      </div>
+                      <ul className="list-disc pl-5 text-xs text-[#2f4f3f] space-y-0.5">
+                        {(detail.grievance.sla_risk_factors.length > 0
+                          ? detail.grievance.sla_risk_factors
+                          : [`Estimate: Configured SLA is ${detail.grievance.sla_days} day(s).`]
+                        ).map((rf, idx) => (
+                          <li key={idx}>{rf}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#143d2b]">
+                          Agent Activity Timeline ({detail.agentRuns.length} steps)
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {detail.traceInfo && (
+                            <a
+                              href={detail.traceInfo.externalUrl || detail.traceInfo.localUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-[11px] font-semibold"
+                            >
+                              Trace: {detail.traceInfo.traceId}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={onRerunAgents}
+                            className="px-2.5 py-1 rounded-lg bg-[#143d2b] text-white text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            {detail.agentRuns.length > 0 ? "Re-run 6 Agents" : "Run 6-Agent Pipeline"}
+                          </button>
+                        </div>
+                      </div>
+                      {detail.agentRuns.map((run) => (
+                        <div key={run.run_id} className="p-2.5 rounded-lg bg-[#f4f9f6] border border-[#cde4d8] text-xs space-y-1">
+                          <div className="font-bold text-[#143d2b]">
+                            {run.step_order}. {run.agent_name} — {run.outcome} ({run.routing_decision})
+                          </div>
+                          <div className="text-[11px] text-[#2f4f3f]">{run.policy_rule}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {(detail.workOrders.length > 0 || detail.notifications.length > 0) && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-bold text-[#143d2b]">Mock Backend Actions (Synthetic Demo)</div>
+                        {detail.workOrders.map((wo) => (
+                          <div key={wo.work_order_id} className="text-xs p-2 rounded-lg bg-[#e8f5ee] border border-[#cde4d8]">
+                            <strong>{wo.work_order_id}</strong> • {wo.title} ({wo.status})
+                          </div>
+                        ))}
+                        {detail.notifications.map((n) => (
+                          <div key={n.notification_id} className="text-xs p-2 rounded-lg bg-[#f4f9f6] border border-[#cde4d8]">
+                            <strong>{n.notification_id}</strong> ({n.channel}): {n.message}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {detail.similarCases.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
+                          <Building2 className="w-4 h-4" />
+                          Case Memory (RAG Supporting Evidence)
+                        </div>
+                        {detail.similarCases.map((sc) => (
+                          <button
+                            key={sc.grievance_id}
+                            type="button"
+                            onClick={() => onSelectId(sc.grievance_id)}
+                            className="w-full text-left text-xs p-2.5 rounded-lg bg-[#f4f9f6] border border-[#cde4d8] flex items-center justify-between gap-2"
+                          >
+                            <span className="truncate">
+                              <strong>{sc.grievance_id}</strong>: {sc.complaint_text}
+                            </span>
+                            <StatusBadge status={sc.status} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Readable Audit Timeline */}
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-4">
+                <div className="text-xs font-bold text-[#143d2b] mb-3">Audit Timeline</div>
+                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                  {detail.auditEvents.map((ev) => (
+                    <div key={ev.event_id} className="text-xs border-l-2 border-[#143d2b] pl-3 py-0.5">
+                      <div className="font-semibold text-[#102a1e]">
+                        {ev.action} • {ev.actor_name} ({ev.actor_role})
+                      </div>
+                      <div className="text-[#2f4f3f] mt-0.5">{ev.explanation}</div>
+                      <div className="text-[11px] text-[#527061] mt-0.5">
+                        {new Date(ev.created_at).toLocaleString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      )}
+    </div>
+  );
+}
+

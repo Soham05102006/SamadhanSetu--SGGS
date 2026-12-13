@@ -451,6 +451,104 @@ async function run() {
     "Running AI Quality Evaluation must not mutate grievances or agent_runs"
   );
   console.log("PASS: AI Quality Center Admin-only RBAC (403 for non-admin) and non-mutating evaluation verified");
+
+  // 14. Incident Cluster API, Operator Filters & Cross-Language Cluster Inspection
+  const enBaradDrain = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "Blocked drain overflowing near Barad Bazaar lane for two days.",
+      language: "en",
+      taluka: "Mudkhed",
+      locality: "Barad Bazaar",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+
+  const hiBaradDrain = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "बराद बाजार लेन में नाली में जलजमाव है और पानी भर रहा है।",
+      language: "hi",
+      taluka: "Mudkhed",
+      locality: "Barad Bazaar",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+
+  const mrBaradDrain = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "बराद बाजार लेन मध्ये गटार तुंबलेली आहे आणि पाणी साचले आहे.",
+      language: "mr",
+      taluka: "Mudkhed",
+      locality: "Barad Bazaar",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+
+  assert(
+    enBaradDrain.incidentId &&
+      enBaradDrain.incidentId === hiBaradDrain.incidentId &&
+      hiBaradDrain.incidentId === mrBaradDrain.incidentId,
+    "3+ cross-language drainage reports at Barad Bazaar must share one confirmed incidentId"
+  );
+  assert(
+    enBaradDrain.grievanceId !== hiBaradDrain.grievanceId &&
+      hiBaradDrain.grievanceId !== mrBaradDrain.grievanceId,
+    "Each citizen report must preserve its own grievanceId"
+  );
+
+  // Operator D001 sees only D001 clusters; Operator D002 does not see D001/D003 clusters
+  const op1Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OP-D001" }) };
+  const op2Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OP-D002" }) };
+
+  const op1Clusters = await fetch(`${BASE}/api/incidents?groupingFilter=CONFIRMED_GROUPS`, {
+    headers: op1Hdr,
+  }).then((r) => r.json());
+  assert(
+    op1Clusters.clusters.every((c) => c.departmentId === "D001"),
+    "Operator D001 incident clusters must be strictly scoped to D001"
+  );
+
+  const op2Barad = await fetch(
+    `${BASE}/api/incidents?groupingFilter=CONFIRMED_GROUPS&search=${encodeURIComponent(enBaradDrain.incidentId)}`,
+    { headers: op2Hdr }
+  ).then((r) => r.json());
+  assert(
+    op2Barad.clusters.length === 0 || op2Barad.clusters.every((c) => c.departmentId === "D002"),
+    "Operator D002 must not see drainage clusters belonging to another department"
+  );
+
+  // Admin checks the 3-language cluster appears once with all 3 languages
+  const adminBarad = await fetch(
+    `${BASE}/api/incidents?groupingFilter=CONFIRMED_GROUPS&search=${encodeURIComponent(enBaradDrain.incidentId)}`,
+    { headers: adminHdr }
+  ).then((r) => r.json());
+  assert(adminBarad.clusters.length === 1, "Confirmed incident must appear as 1 cluster summary");
+  const cl = adminBarad.clusters[0];
+  assert(cl.reportCount >= 3, `Expected >= 3 reports in cluster, got ${cl.reportCount}`);
+  assert(
+    ["en", "hi", "mr"].every((l) => cl.languages.includes(l)),
+    `Expected en/hi/mr in cluster languages, got ${cl.languages.join(",")}`
+  );
+
+  // Language + groupingFilter on /api/grievances
+  const hiGroupRows = await fetch(
+    `${BASE}/api/grievances?groupingFilter=CONFIRMED_GROUPS&language=hi&search=${encodeURIComponent("बराद बाजार")}`,
+    { headers: adminHdr }
+  ).then((r) => r.json());
+  assert(
+    hiGroupRows.items.some((i) => i.grievance_id === hiBaradDrain.grievanceId) &&
+      hiGroupRows.items.every((i) => i.language === "hi" && i.incident_id !== null),
+    "Language + groupingFilter=CONFIRMED_GROUPS must filter accurately"
+  );
+  console.log("PASS: Incident Cluster API, 3-language cluster summary, and Operator department filter isolation verified");
 }
 
 run().catch((err) => {

@@ -12,6 +12,8 @@
   --ink-900: #102a1e;
   --ink-700: #2f4f3f;
   --ink-500: #527061;
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
 }
 
 body {
@@ -21,3 +23,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--forest-900);
+  outline-offset: 2px;
+}

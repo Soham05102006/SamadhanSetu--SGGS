@@ -140,6 +140,8 @@ export function listGrievances(
     priority?: string;
     slaRisk?: string;
     taluka?: string;
+    language?: string;
+    groupingFilter?: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
     quarantined?: boolean;
     incidentId?: string;
     search?: string;
@@ -192,6 +194,17 @@ export function listGrievances(
   if (filters.taluka && filters.taluka !== "ALL") {
     conditions.push("g.broad_location_taluka = ?");
     params.push(filters.taluka);
+  }
+  if (filters.language && filters.language !== "ALL") {
+    conditions.push("g.language = ?");
+    params.push(filters.language);
+  }
+  if (filters.groupingFilter === "INDIVIDUAL") {
+    conditions.push("g.incident_id IS NULL AND (g.incident_match_status IS NULL OR g.incident_match_status != 'POSSIBLE_MATCH')");
+  } else if (filters.groupingFilter === "CONFIRMED_GROUPS") {
+    conditions.push("g.incident_id IS NOT NULL");
+  } else if (filters.groupingFilter === "POSSIBLE_MATCHES") {
+    conditions.push("g.incident_match_status = 'POSSIBLE_MATCH'");
   }
   if (filters.incidentId) {
     conditions.push("g.incident_id = ?");
@@ -1213,6 +1226,8 @@ export function submitCitizenInfoResponse(grievanceId: string, requestId: string
   return { ok: true as const };
 }
 
+
+
 export function rerunAgentsForGrievance(session: SessionContext, grievanceId: string) {
   if (!isStaffRole(session.role)) {
     return { ok: false as const, error: "Staff role required.", httpStatus: 403 as const };
@@ -1405,6 +1420,408 @@ export function updateUserAssignments(
 
   return { ok: true as const };
 }
+
+export interface IncidentClusterSummary {
+  clusterKey: string;
+  incidentId: string | null;
+  groupingState: "CONFIRMED_GROUP" | "POSSIBLE_MATCH";
+  title: string;
+  categoryId: string;
+  departmentId: string;
+  taluka: string;
+  locality: string;
+  minDate: string;
+  maxDate: string;
+  reportCount: number;
+  languages: string[];
+  matchEvidence: string[];
+  possibleCandidateId: string | null;
+  possibleTargetId: string | null;
+  members: GrievanceRecord[];
+}
+
+export function listIncidentClusters(
+  session: SessionContext,
+  filters: {
+    groupingFilter?: "ALL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
+    language?: string;
+    status?: string;
+    priority?: string;
+    taluka?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }
+): {
+  clusters: IncidentClusterSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+} {
+  const db = getDb();
+  const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? 10));
+  const offset = (page - 1) * pageSize;
+
+  const baseConds: string[] = ["g.is_quarantined = 0"];
+  const baseParams: (string | number)[] = [];
+
+  const catScope = getEffectiveCatScope(session);
+  const deptScope = getEffectiveDeptScope(session);
+  if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
+    baseConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
+    baseParams.push(...catScope);
+  } else if (
+    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    deptScope.length > 0
+  ) {
+    baseConds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
+    baseParams.push(...deptScope);
+  }
+
+  if (filters.language && filters.language !== "ALL") {
+    baseConds.push("g.language = ?");
+    baseParams.push(filters.language);
+  }
+  if (filters.status && filters.status !== "ALL") {
+    baseConds.push("g.status = ?");
+    baseParams.push(filters.status);
+  }
+  if (filters.priority && filters.priority !== "ALL") {
+    baseConds.push("g.priority = ?");
+    baseParams.push(filters.priority);
+  }
+  if (filters.taluka && filters.taluka !== "ALL") {
+    baseConds.push("g.broad_location_taluka = ?");
+    baseParams.push(filters.taluka);
+  }
+  if (filters.search) {
+    baseConds.push(
+      "(g.grievance_id LIKE ? OR g.incident_id LIKE ? OR g.complaint_text LIKE ? OR g.broad_location_locality LIKE ? OR g.subcategory LIKE ?)"
+    );
+    const term = `%${filters.search}%`;
+    baseParams.push(term, term, term, term, term);
+  }
+
+  const mode = filters.groupingFilter ?? "ALL";
+  const maskIdentity = session.role === "CITIZEN" || session.role === "DEPT_OPERATOR";
+  const clusters: IncidentClusterSummary[] = [];
+  let total = 0;
+
+  if (mode === "ALL" || mode === "CONFIRMED_GROUPS") {
+    const confirmedWhere = `WHERE ${[...baseConds, "g.incident_id IS NOT NULL"].join(" AND ")}`;
+    const countRow = db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM (
+           SELECT g.incident_id
+           FROM grievances g
+           ${confirmedWhere}
+           GROUP BY g.incident_id
+           HAVING COUNT(*) >= 1
+         )`
+      )
+      .get(...baseParams) as { cnt: number };
+    total += Number(countRow?.cnt ?? 0);
+
+    const groupRows = db
+      .prepare(
+        `SELECT g.incident_id,
+                COUNT(*) AS member_count,
+                MIN(g.submission_date) AS min_date,
+                MAX(g.submission_date) AS max_date,
+                GROUP_CONCAT(DISTINCT g.language) AS langs
+         FROM grievances g
+         ${confirmedWhere}
+         GROUP BY g.incident_id
+         ORDER BY MAX(g.submission_date) DESC, COUNT(*) DESC
+         LIMIT ? OFFSET ?`
+      )
+      .all(...baseParams, pageSize, mode === "CONFIRMED_GROUPS" ? offset : 0) as Array<{
+      incident_id: string;
+      member_count: number;
+      min_date: string;
+      max_date: string;
+      langs: string | null;
+    }>;
+
+    for (const grp of groupRows) {
+      const incRow = db
+        .prepare("SELECT * FROM incidents WHERE incident_id = ?")
+        .get(grp.incident_id) as Record<string, unknown> | undefined;
+      const memberRows = db
+        .prepare(
+          `SELECT g.*, d.department_name
+           FROM grievances g
+           LEFT JOIN departments d ON g.department_id = d.department_id
+           ${confirmedWhere} AND g.incident_id = ?
+           ORDER BY g.submission_date DESC, g.grievance_id DESC`
+        )
+        .all(...baseParams, grp.incident_id) as Record<string, unknown>[];
+
+      const members = memberRows.map((r) => mapGrievance(r, maskIdentity));
+      if (members.length === 0) continue;
+      const first = members[0];
+      const langs = Array.from(new Set(members.map((m) => m.language || "en")));
+      const evidenceSet = new Set<string>();
+      for (const m of members) {
+        for (const ev of m.incident_match_evidence) evidenceSet.add(ev);
+      }
+      if (evidenceSet.size === 0) {
+        evidenceSet.add(`Category ${first.category_id} • ${first.broad_location_locality}, ${first.broad_location_taluka} • 14-day window`);
+      }
+
+      clusters.push({
+        clusterKey: `INC:${grp.incident_id}`,
+        incidentId: grp.incident_id,
+        groupingState: "CONFIRMED_GROUP",
+        title: incRow ? String(incRow.title) : `${first.subcategory} in ${first.broad_location_locality}`,
+        categoryId: first.category_id,
+        departmentId: first.department_id,
+        taluka: first.broad_location_taluka,
+        locality: first.broad_location_locality,
+        minDate: grp.min_date,
+        maxDate: grp.max_date,
+        reportCount: incRow ? Math.max(Number(incRow.complaint_count ?? members.length), members.length) : members.length,
+        languages: langs,
+        matchEvidence: Array.from(evidenceSet),
+        possibleCandidateId: null,
+        possibleTargetId: null,
+        members,
+      });
+    }
+  }
+
+  if (mode === "ALL" || mode === "POSSIBLE_MATCHES") {
+    const pmWhere = `WHERE ${[...baseConds, "g.incident_match_status = 'POSSIBLE_MATCH'"].join(" AND ")}`;
+    const pmCountRow = db
+      .prepare(`SELECT COUNT(*) AS cnt FROM grievances g ${pmWhere}`)
+      .get(...baseParams) as { cnt: number };
+    total += Number(pmCountRow?.cnt ?? 0);
+
+    const pmRows = db
+      .prepare(
+        `SELECT g.*, d.department_name
+         FROM grievances g
+         LEFT JOIN departments d ON g.department_id = d.department_id
+         ${pmWhere}
+         ORDER BY g.submission_date DESC, g.grievance_id DESC
+         LIMIT ? OFFSET ?`
+      )
+      .all(...baseParams, pageSize, mode === "POSSIBLE_MATCHES" ? offset : 0) as Record<string, unknown>[];
+
+    for (const r of pmRows) {
+      const candidate = mapGrievance(r, maskIdentity);
+      const members: GrievanceRecord[] = [candidate];
+
+      if (candidate.possible_incident_id) {
+        const targetRow = db
+          .prepare(
+            `SELECT g.*, d.department_name
+             FROM grievances g
+             LEFT JOIN departments d ON g.department_id = d.department_id
+             WHERE g.grievance_id = ?`
+          )
+          .get(candidate.possible_incident_id) as Record<string, unknown> | undefined;
+        if (targetRow) {
+          const target = mapGrievance(targetRow, maskIdentity);
+          if (
+            canAccessGrievance(session, {
+              department_id: target.department_id,
+              category_id: target.category_id,
+              sensitive: target.sensitive,
+            })
+          ) {
+            members.push(target);
+          }
+        }
+      }
+
+      const dates = members.map((m) => m.submission_date).sort();
+      clusters.push({
+        clusterKey: `PM:${candidate.grievance_id}`,
+        incidentId: null,
+        groupingState: "POSSIBLE_MATCH",
+        title: `Possible match: ${candidate.subcategory} in ${candidate.broad_location_locality}`,
+        categoryId: candidate.category_id,
+        departmentId: candidate.department_id,
+        taluka: candidate.broad_location_taluka,
+        locality: candidate.broad_location_locality,
+        minDate: dates[0] ?? candidate.submission_date,
+        maxDate: dates[dates.length - 1] ?? candidate.submission_date,
+        reportCount: members.length,
+        languages: Array.from(new Set(members.map((m) => m.language || "en"))),
+        matchEvidence:
+          candidate.incident_match_evidence.length > 0
+            ? candidate.incident_match_evidence
+            : ["Same category, locality, and 14-day window; text overlap uncertain — human review required."],
+        possibleCandidateId: candidate.grievance_id,
+        possibleTargetId: candidate.possible_incident_id,
+        members,
+      });
+    }
+  }
+
+  return {
+    clusters,
+    total,
+    page,
+    pageSize,
+  };
+}
+
+export function reviewPossibleIncidentMatch(
+  session: SessionContext,
+  candidateGrievanceId: string,
+  decision: "CONFIRM" | "SEPARATE",
+  note?: string
+) {
+  if (!isStaffRole(session.role)) {
+    return { ok: false as const, error: "Forbidden: staff role required.", httpStatus: 403 as const };
+  }
+
+  const db = getDb();
+  const candRow = db
+    .prepare("SELECT * FROM grievances WHERE grievance_id = ?")
+    .get(candidateGrievanceId) as Record<string, unknown> | undefined;
+
+  if (!candRow) {
+    return { ok: false as const, error: "Candidate grievance not found.", httpStatus: 404 as const };
+  }
+
+  if (
+    !canAccessGrievance(session, {
+      department_id: String(candRow.department_id),
+      category_id: String(candRow.category_id),
+      sensitive: Boolean(candRow.sensitive),
+    })
+  ) {
+    return { ok: false as const, error: "Forbidden: outside your department/category scope.", httpStatus: 403 as const };
+  }
+
+  const now = new Date().toISOString();
+  const targetId = candRow.possible_incident_id ? String(candRow.possible_incident_id) : null;
+
+  if (decision === "SEPARATE") {
+    db.prepare(
+      `UPDATE grievances
+       SET incident_match_status = 'NONE',
+           possible_incident_id = NULL,
+           updated_at = ?
+       WHERE grievance_id = ?`
+    ).run(now, candidateGrievanceId);
+
+    db.prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
+      ) VALUES (?, ?, 'HUMAN', ?, ?, NULL, NULL, 'INCIDENT_MATCH_KEPT_SEPARATE', ?, ?, ?, ?)`
+    ).run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      candidateGrievanceId,
+      session.role,
+      session.actorName,
+      note?.trim() || `Staff reviewed possible match with ${targetId ?? "candidate"} and kept reports separate.`,
+      JSON.stringify([`Decision: Keep separate from ${targetId ?? "unknown"}`]),
+      "INCIDENT-REVIEW-01: Human reviewer confirmed reports should remain separate without altering priority or status.",
+      now
+    );
+
+    return { ok: true as const, decision: "SEPARATE", incidentId: null };
+  }
+
+  // CONFIRM match
+  if (!targetId) {
+    return { ok: false as const, error: "No target grievance linked for this possible match.", httpStatus: 400 as const };
+  }
+
+  const targetRow = db
+    .prepare("SELECT * FROM grievances WHERE grievance_id = ?")
+    .get(targetId) as Record<string, unknown> | undefined;
+
+  if (!targetRow) {
+    return { ok: false as const, error: "Target grievance not found.", httpStatus: 404 as const };
+  }
+
+  if (
+    !canAccessGrievance(session, {
+      department_id: String(targetRow.department_id),
+      category_id: String(targetRow.category_id),
+      sensitive: Boolean(targetRow.sensitive),
+    })
+  ) {
+    return { ok: false as const, error: "Forbidden: target grievance outside your scope.", httpStatus: 403 as const };
+  }
+
+  let incidentId = targetRow.incident_id ? String(targetRow.incident_id) : null;
+  db.exec("BEGIN TRANSACTION");
+  try {
+    if (!incidentId) {
+      const maxRow = db
+        .prepare("SELECT COALESCE(MAX(CAST(SUBSTR(incident_id, 5) AS INTEGER)), 0) AS max_num FROM incidents")
+        .get() as { max_num: number };
+      incidentId = `INC-${String(Number(maxRow.max_num ?? 0) + 1).padStart(4, "0")}`;
+
+      db.prepare(
+        `INSERT INTO incidents (
+          incident_id, title, category_id, department_id, taluka, locality,
+          status, priority, complaint_count, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'Open', ?, 2, ?, ?)`
+      ).run(
+        incidentId,
+        `${String(targetRow.subcategory)} in ${String(targetRow.broad_location_locality)}`,
+        String(targetRow.category_id),
+        String(targetRow.department_id),
+        String(targetRow.broad_location_taluka),
+        String(targetRow.broad_location_locality),
+        String(targetRow.priority),
+        now,
+        now
+      );
+
+      db.prepare(
+        `UPDATE grievances
+         SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP', updated_at = ?
+         WHERE grievance_id = ?`
+      ).run(incidentId, now, targetId);
+    } else {
+      db.prepare(
+        `UPDATE incidents
+         SET complaint_count = complaint_count + 1, updated_at = ?
+         WHERE incident_id = ?`
+      ).run(now, incidentId);
+    }
+
+    db.prepare(
+      `UPDATE grievances
+       SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP', possible_incident_id = NULL, updated_at = ?
+       WHERE grievance_id = ?`
+    ).run(incidentId, now, candidateGrievanceId);
+
+    db.prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
+      ) VALUES (?, ?, 'HUMAN', ?, ?, NULL, NULL, 'INCIDENT_MATCH_CONFIRMED', ?, ?, ?, ?)`
+    ).run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      candidateGrievanceId,
+      session.role,
+      session.actorName,
+      note?.trim() || `Staff confirmed possible match and linked to ${incidentId} (separate grievance IDs and statuses preserved).`,
+      JSON.stringify([`Linked Incident: ${incidentId}`, `Target Report: ${targetId}`]),
+      "INCIDENT-REVIEW-02: Confirmed link only; priority, status, and Category Master policy unchanged.",
+      now
+    );
+
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+
+  return { ok: true as const, decision: "CONFIRM", incidentId };
+}
+
 
 
 
