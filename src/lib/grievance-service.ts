@@ -1,0 +1,1346 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {
+  canAccessGrievance,
+  canPerformAction,
+  getEffectiveCatScope,
+  getEffectiveDeptScope,
+  isStaffRole,
+  type WorkflowAction,
+} from "./auth";
+import { getDb, UPLOADS_DIR } from "./db";
+import { runSixAgentPipeline } from "./agents";
+import { buildTraceLinks } from "./observability";
+import { previewTriage } from "./triage";
+import type {
+  AgentRunRecord,
+  AttachmentRecord,
+  AuditEventRecord,
+  CategoryRecord,
+  DepartmentRecord,
+  GrievanceRecord,
+  IncidentRecord,
+  InfoRequestRecord,
+  MockNotificationRecord,
+  MockWorkOrderRecord,
+  PriorityLevel,
+  SessionContext,
+} from "./types";
+
+function parseJsonArray(val: unknown): string[] {
+  if (typeof val !== "string") return [];
+  try {
+    const parsed = JSON.parse(val);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapGrievance(row: Record<string, unknown>, _maskIdentity = false): GrievanceRecord {
+  const identityHiding = Boolean(row.identity_hiding);
+  // Enforce identity masking across all views/responses whenever Category Master requires identity_hiding
+  const shouldMask = identityHiding;
+  return {
+    grievance_id: String(row.grievance_id),
+    complaint_text: String(row.complaint_text),
+    language: String(row.language ?? "en"),
+    category_id: String(row.category_id),
+    category: String(row.category),
+    subcategory: String(row.subcategory),
+    department_id: String(row.department_id),
+    department_name: row.department_name ? String(row.department_name) : undefined,
+    broad_location_taluka: String(row.broad_location_taluka),
+    broad_location_locality: String(row.broad_location_locality),
+    submission_date: String(row.submission_date),
+    resolution_date: row.resolution_date ? String(row.resolution_date) : null,
+    status: String(row.status),
+    resolution_text: row.resolution_text ? String(row.resolution_text) : null,
+    citizen_feedback: String(row.citizen_feedback ?? "Not yet provided"),
+    priority: String(row.priority) as PriorityLevel,
+    sla_days: Number(row.sla_days),
+    sensitive: Boolean(row.sensitive),
+    identity_hiding: identityHiding,
+    resolution_actor: String(row.resolution_actor ?? "NOT_RESOLVED"),
+    ai_auto_closed: Boolean(row.ai_auto_closed),
+    data_origin: String(row.data_origin ?? "CITIZEN_SUBMISSION"),
+    incident_id: row.incident_id ? String(row.incident_id) : null,
+    ai_summary: String(row.ai_summary ?? ""),
+    ai_confidence: Number(row.ai_confidence ?? 0.85),
+    policy_flags: parseJsonArray(row.policy_flags_json),
+    completeness_status: (row.completeness_status === "NEEDS_INFO" ? "NEEDS_INFO" : "COMPLETE"),
+    missing_fields: parseJsonArray(row.missing_fields_json),
+    citizen_name: shouldMask ? "Protected Identity" : row.citizen_name ? String(row.citizen_name) : null,
+    citizen_contact: shouldMask ? "Protected Channel Only" : row.citizen_contact ? String(row.citizen_contact) : null,
+    citizen_user_id: row.citizen_user_id ? String(row.citizen_user_id) : null,
+    is_quarantined: Boolean(row.is_quarantined),
+    trace_id: row.trace_id ? String(row.trace_id) : null,
+    sla_risk_level: (row.sla_risk_level === "HIGH" || row.sla_risk_level === "MEDIUM" ? row.sla_risk_level : "LOW"),
+    sla_risk_score: Number(row.sla_risk_score ?? 0.1),
+    sla_risk_factors: parseJsonArray(row.sla_risk_factors_json),
+    routing_mode: String(row.routing_mode ?? "HUMAN_REVIEW"),
+    assigned_to_user_id: row.assigned_to_user_id ? String(row.assigned_to_user_id) : null,
+    assigned_team: row.assigned_team ? String(row.assigned_team) : null,
+    dispute_reason: row.dispute_reason ? String(row.dispute_reason) : null,
+    reopen_count: Number(row.reopen_count ?? 0),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+export function listDepartments(): DepartmentRecord[] {
+  const db = getDb();
+  const rows = db.prepare("SELECT * FROM departments ORDER BY department_id").all() as Record<string, unknown>[];
+  return rows.map((r) => ({
+    department_id: String(r.department_id),
+    department_name: String(r.department_name),
+    service_scope: String(r.service_scope),
+    jurisdiction_type: String(r.jurisdiction_type),
+    jurisdiction_mapping: String(r.jurisdiction_mapping),
+    contact_email_demo: String(r.contact_email_demo),
+    contact_channel: String(r.contact_channel),
+    mock_webhook_id: String(r.mock_webhook_id),
+    is_real_contact: Boolean(r.is_real_contact),
+    notes: String(r.notes),
+  }));
+}
+
+export function listCategories(): CategoryRecord[] {
+  const db = getDb();
+  const rows = db.prepare("SELECT * FROM categories ORDER BY category_id").all() as Record<string, unknown>[];
+  return rows.map((r) => ({
+    category_id: String(r.category_id),
+    category: String(r.category),
+    subcategory: String(r.subcategory),
+    responsible_department_id: String(r.responsible_department_id),
+    responsible_department: String(r.responsible_department),
+    default_assignee: String(r.default_assignee),
+    sla_days: Number(r.sla_days),
+    sensitive: Boolean(r.sensitive),
+    identity_hiding: Boolean(r.identity_hiding),
+    default_priority: String(r.default_priority) as PriorityLevel,
+    auto_resolution_allowed: Boolean(r.auto_resolution_allowed),
+    policy_note: String(r.policy_note),
+  }));
+}
+
+export function listGrievances(
+  session: SessionContext,
+  filters: {
+    status?: string;
+    departmentId?: string;
+    categoryId?: string;
+    priority?: string;
+    taluka?: string;
+    quarantined?: boolean;
+    incidentId?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }
+) {
+  const db = getDb();
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
+
+  // Role scoping (assignment-based)
+  const catScope = getEffectiveCatScope(session);
+  const deptScope = getEffectiveDeptScope(session);
+  if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
+    conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
+    params.push(...catScope);
+  } else if (
+    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    deptScope.length > 0
+  ) {
+    conditions.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
+    params.push(...deptScope);
+  }
+
+  if (filters.quarantined !== undefined) {
+    conditions.push("g.is_quarantined = ?");
+    params.push(filters.quarantined ? 1 : 0);
+  }
+  if (filters.status && filters.status !== "ALL") {
+    conditions.push("g.status = ?");
+    params.push(filters.status);
+  }
+  if (filters.departmentId && filters.departmentId !== "ALL") {
+    conditions.push("g.department_id = ?");
+    params.push(filters.departmentId);
+  }
+  if (filters.categoryId && filters.categoryId !== "ALL") {
+    conditions.push("g.category_id = ?");
+    params.push(filters.categoryId);
+  }
+  if (filters.priority && filters.priority !== "ALL") {
+    conditions.push("g.priority = ?");
+    params.push(filters.priority);
+  }
+  if (filters.taluka && filters.taluka !== "ALL") {
+    conditions.push("g.broad_location_taluka = ?");
+    params.push(filters.taluka);
+  }
+  if (filters.incidentId) {
+    conditions.push("g.incident_id = ?");
+    params.push(filters.incidentId);
+  }
+  if (filters.search) {
+    conditions.push(
+      "(g.grievance_id LIKE ? OR g.complaint_text LIKE ? OR g.broad_location_locality LIKE ? OR g.subcategory LIKE ?)"
+    );
+    const term = `%${filters.search}%`;
+    params.push(term, term, term, term);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+  const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
+  const offset = (page - 1) * pageSize;
+
+  const totalRow = db
+    .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
+    .get(...params) as { total: number };
+
+  const rows = db
+    .prepare(
+      `SELECT g.*, d.department_name
+       FROM grievances g
+       LEFT JOIN departments d ON g.department_id = d.department_id
+       ${whereClause}
+       ORDER BY
+         CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END,
+         g.submission_date DESC,
+         g.grievance_id DESC
+       LIMIT ? OFFSET ?`
+    )
+    .all(...params, pageSize, offset) as Record<string, unknown>[];
+
+  const maskIdentity = session.role === "CITIZEN" || session.role === "DEPT_OPERATOR";
+  const items = rows.map((r) => mapGrievance(r, maskIdentity));
+
+  // KPI stats scoped to role (without status/search filter so KPIs reflect queue health)
+  const scopeConds: string[] = [];
+  const scopeParams: (string | number)[] = [];
+  if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
+    scopeConds.push(`category_id IN (${catScope.map(() => "?").join(",")})`);
+    scopeParams.push(...catScope);
+  } else if (
+    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    deptScope.length > 0
+  ) {
+    scopeConds.push(`department_id IN (${deptScope.map(() => "?").join(",")})`);
+    scopeParams.push(...deptScope);
+  }
+  const scopeWhere = scopeConds.length > 0 ? `WHERE ${scopeConds.join(" AND ")}` : "";
+  const kpi = db
+    .prepare(
+      `SELECT
+         COUNT(*) as total,
+         SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+         SUM(CASE WHEN (priority = 'CRITICAL' OR sensitive = 1) AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as critical_sensitive_count,
+         SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress') AND is_quarantined = 0 AND sla_days <= 2 THEN 1 ELSE 0 END) as urgent_sla_count,
+         SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
+         SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count
+       FROM grievances ${scopeWhere}`
+    )
+    .get(...scopeParams) as Record<string, number>;
+
+  return {
+    items,
+    total: totalRow.total,
+    page,
+    pageSize,
+    kpi: {
+      total: kpi.total ?? 0,
+      open: kpi.open_count ?? 0,
+      criticalSensitive: kpi.critical_sensitive_count ?? 0,
+      urgentSla: kpi.urgent_sla_count ?? 0,
+      quarantined: kpi.quarantined_count ?? 0,
+      resolved: kpi.resolved_count ?? 0,
+    },
+  };
+}
+
+export function getGrievanceDetail(session: SessionContext, grievanceId: string) {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT g.*, d.department_name, d.contact_email_demo, d.mock_webhook_id, d.contact_channel
+       FROM grievances g
+       LEFT JOIN departments d ON g.department_id = d.department_id
+       WHERE g.grievance_id = ?`
+    )
+    .get(grievanceId) as Record<string, unknown> | undefined;
+
+  if (!row) return null;
+
+  const grievance = mapGrievance(row, session.role === "CITIZEN" || session.role === "DEPT_OPERATOR");
+  if (!canAccessGrievance(session, grievance)) {
+    return { forbidden: true as const };
+  }
+
+  const attachments = (
+    db
+      .prepare("SELECT * FROM attachments WHERE grievance_id = ? ORDER BY uploaded_at DESC")
+      .all(grievanceId) as Record<string, unknown>[]
+  ).map(
+    (a): AttachmentRecord => ({
+      attachment_id: String(a.attachment_id),
+      grievance_id: String(a.grievance_id),
+      original_name: String(a.original_name),
+      stored_name: String(a.stored_name),
+      mime_type: String(a.mime_type),
+      size_bytes: Number(a.size_bytes),
+      storage_path: String(a.storage_path),
+      uploaded_at: String(a.uploaded_at),
+    })
+  );
+
+  const auditEvents = (
+    db
+      .prepare("SELECT * FROM audit_events WHERE grievance_id = ? ORDER BY created_at ASC")
+      .all(grievanceId) as Record<string, unknown>[]
+  ).map(
+    (e): AuditEventRecord => ({
+      event_id: String(e.event_id),
+      grievance_id: String(e.grievance_id),
+      actor_type: String(e.actor_type) as AuditEventRecord["actor_type"],
+      actor_role: String(e.actor_role),
+      actor_name: String(e.actor_name),
+      model_name: e.model_name ? String(e.model_name) : null,
+      confidence: e.confidence !== null && e.confidence !== undefined ? Number(e.confidence) : null,
+      action: String(e.action),
+      explanation: String(e.explanation),
+      evidence: parseJsonArray(e.evidence_json),
+      policy_rationale: String(e.policy_rationale ?? ""),
+      created_at: String(e.created_at),
+    })
+  );
+
+  const infoRequests = (
+    db
+      .prepare("SELECT * FROM info_requests WHERE grievance_id = ? ORDER BY created_at DESC")
+      .all(grievanceId) as Record<string, unknown>[]
+  ).map(
+    (ir): InfoRequestRecord => ({
+      request_id: String(ir.request_id),
+      grievance_id: String(ir.grievance_id),
+      requested_by_role: String(ir.requested_by_role),
+      requested_by_name: String(ir.requested_by_name),
+      question: String(ir.question),
+      citizen_response: ir.citizen_response ? String(ir.citizen_response) : null,
+      status: ir.status === "ANSWERED" ? "ANSWERED" : "OPEN",
+      created_at: String(ir.created_at),
+      responded_at: ir.responded_at ? String(ir.responded_at) : null,
+    })
+  );
+
+  let incident: IncidentRecord | null = null;
+  let incidentMembers: GrievanceRecord[] = [];
+  if (grievance.incident_id) {
+    const incRow = db
+      .prepare("SELECT * FROM incidents WHERE incident_id = ?")
+      .get(grievance.incident_id) as Record<string, unknown> | undefined;
+    if (incRow) {
+      incident = {
+        incident_id: String(incRow.incident_id),
+        title: String(incRow.title),
+        category_id: String(incRow.category_id),
+        department_id: String(incRow.department_id),
+        taluka: String(incRow.taluka),
+        locality: String(incRow.locality),
+        status: String(incRow.status),
+        priority: String(incRow.priority) as PriorityLevel,
+        complaint_count: Number(incRow.complaint_count),
+        created_at: String(incRow.created_at),
+        updated_at: String(incRow.updated_at),
+      };
+      const memRows = db
+        .prepare(
+          `SELECT * FROM grievances WHERE incident_id = ? AND grievance_id != ? ORDER BY submission_date DESC LIMIT 10`
+        )
+        .all(grievance.incident_id, grievanceId) as Record<string, unknown>[];
+      incidentMembers = memRows.map((m) => mapGrievance(m, true));
+    }
+  }
+
+  const similarCases = (
+    db
+      .prepare(
+        `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
+         FROM grievances
+         WHERE category_id = ? AND grievance_id != ? AND is_quarantined = 0
+         ORDER BY CASE WHEN broad_location_taluka = ? THEN 0 ELSE 1 END, submission_date DESC
+         LIMIT 5`
+      )
+      .all(grievance.category_id, grievanceId, grievance.broad_location_taluka) as Record<string, unknown>[]
+  ).map((r) => {
+    const sameLoc =
+      String(r.broad_location_locality).toLowerCase() ===
+      grievance.broad_location_locality.toLowerCase();
+    const sameTal = String(r.broad_location_taluka) === grievance.broad_location_taluka;
+    return {
+      grievance_id: String(r.grievance_id),
+      complaint_text: String(r.complaint_text),
+      status: String(r.status),
+      broad_location_taluka: String(r.broad_location_taluka),
+      broad_location_locality: String(r.broad_location_locality),
+      submission_date: String(r.submission_date),
+      similarityScore: sameLoc ? 0.91 : sameTal ? 0.78 : 0.64,
+      similarityReason: sameLoc
+        ? `Same category (${grievance.category_id}) & locality (${grievance.broad_location_locality})`
+        : sameTal
+          ? `Same category (${grievance.category_id}) & taluka (${grievance.broad_location_taluka})`
+          : `Same category (${grievance.category_id}) across district history`,
+    };
+  });
+
+  const agentRuns = (
+    db
+      .prepare("SELECT * FROM agent_runs WHERE grievance_id = ? ORDER BY created_at DESC, step_order ASC")
+      .all(grievanceId) as Record<string, unknown>[]
+  ).map(
+    (ar): AgentRunRecord => ({
+      run_id: String(ar.run_id),
+      grievance_id: String(ar.grievance_id),
+      trace_id: String(ar.trace_id),
+      agent_name: String(ar.agent_name),
+      step_order: Number(ar.step_order),
+      confidence: ar.confidence !== null && ar.confidence !== undefined ? Number(ar.confidence) : null,
+      outcome: String(ar.outcome),
+      routing_decision: String(ar.routing_decision),
+      evidence: parseJsonArray(ar.evidence_json),
+      policy_rule: String(ar.policy_rule ?? ""),
+      action_taken: ar.action_taken ? String(ar.action_taken) : null,
+      duration_ms: Number(ar.duration_ms ?? 0),
+      created_at: String(ar.created_at),
+    })
+  );
+
+  const workOrders = (
+    db
+      .prepare("SELECT * FROM mock_work_orders WHERE grievance_id = ? ORDER BY created_at DESC")
+      .all(grievanceId) as Record<string, unknown>[]
+  ).map(
+    (wo): MockWorkOrderRecord => ({
+      work_order_id: String(wo.work_order_id),
+      grievance_id: String(wo.grievance_id),
+      department_id: String(wo.department_id),
+      title: String(wo.title),
+      status: String(wo.status),
+      actor: String(wo.actor),
+      idempotency_key: String(wo.idempotency_key),
+      created_at: String(wo.created_at),
+    })
+  );
+
+  const notifications = (
+    db
+      .prepare("SELECT * FROM mock_notifications WHERE grievance_id = ? ORDER BY created_at DESC")
+      .all(grievanceId) as Record<string, unknown>[]
+  ).map(
+    (n): MockNotificationRecord => ({
+      notification_id: String(n.notification_id),
+      grievance_id: String(n.grievance_id),
+      channel: String(n.channel),
+      recipient_demo: String(n.recipient_demo),
+      message: String(n.message),
+      idempotency_key: String(n.idempotency_key),
+      created_at: String(n.created_at),
+    })
+  );
+
+  return {
+    forbidden: false as const,
+    grievance,
+    departmentDemo: {
+      contact_email_demo: String(row.contact_email_demo ?? ""),
+      mock_webhook_id: String(row.mock_webhook_id ?? ""),
+      contact_channel: String(row.contact_channel ?? "Mock email + mock webhook"),
+    },
+    attachments,
+    auditEvents,
+    infoRequests,
+    incident,
+    incidentMembers,
+    similarCases,
+    agentRuns,
+    workOrders,
+    notifications,
+    traceInfo: buildTraceLinks(grievance.trace_id),
+  };
+}
+
+export async function createConfirmedGrievance(input: {
+  complaintText: string;
+  language: string;
+  taluka: string;
+  locality: string;
+  categoryId?: string;
+  citizenName?: string;
+  citizenContact?: string;
+  citizenUserId?: string | null;
+  files?: File[];
+}) {
+  const db = getDb();
+  const triage = previewTriage({
+    complaintText: input.complaintText,
+    language: input.language,
+    taluka: input.taluka,
+    locality: input.locality,
+    overrideCategoryId: input.categoryId,
+  });
+
+  const nowIso = new Date().toISOString();
+  const today = nowIso.slice(0, 10);
+
+  // Generate sequential GRV-XXXXX ID
+  const maxRow = db
+    .prepare("SELECT grievance_id FROM grievances ORDER BY grievance_id DESC LIMIT 1")
+    .get() as { grievance_id: string } | undefined;
+  const lastNum = maxRow ? Number(maxRow.grievance_id.replace("GRV-", "")) || 800 : 800;
+  const grievanceId = `GRV-${String(lastNum + 1).padStart(5, "0")}`;
+
+  const isQuarantined = triage.suspectedSpam ? 1 : 0;
+  const status = triage.suspectedSpam
+    ? "Quarantined for Review"
+    : triage.completenessStatus === "NEEDS_INFO"
+      ? "Needs Info"
+      : "Submitted";
+
+  let incidentId = triage.matchedIncident?.incident_id ?? null;
+
+  db.exec("BEGIN TRANSACTION");
+  try {
+    if (!isQuarantined && !incidentId && triage.taluka && triage.locality) {
+      // Check if an existing grievance in same category + locality exists to form a new incident
+      const existing = db
+        .prepare(
+          `SELECT grievance_id FROM grievances
+           WHERE category_id = ? AND broad_location_taluka = ? AND LOWER(broad_location_locality) = LOWER(?)
+             AND is_quarantined = 0
+           LIMIT 1`
+        )
+        .get(triage.category.category_id, triage.taluka, triage.locality) as { grievance_id: string } | undefined;
+
+      if (existing) {
+        const incCountRow = db.prepare("SELECT COUNT(*) as cnt FROM incidents").get() as { cnt: number };
+        incidentId = `INC-${String((incCountRow.cnt || 0) + 1).padStart(4, "0")}`;
+        db.prepare(
+          `INSERT INTO incidents (
+            incident_id, title, category_id, department_id, taluka, locality,
+            status, priority, complaint_count, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          incidentId,
+          `${triage.category.subcategory} in ${triage.locality} (${triage.taluka})`,
+          triage.category.category_id,
+          triage.department.department_id,
+          triage.taluka,
+          triage.locality,
+          "Active Cluster",
+          triage.priority,
+          2,
+          nowIso,
+          nowIso
+        );
+        db.prepare("UPDATE grievances SET incident_id = ? WHERE grievance_id = ?").run(
+          incidentId,
+          existing.grievance_id
+        );
+      }
+    } else if (incidentId) {
+      db.prepare(
+        "UPDATE incidents SET complaint_count = complaint_count + 1, updated_at = ? WHERE incident_id = ?"
+      ).run(nowIso, incidentId);
+    }
+
+    db.prepare(
+      `INSERT INTO grievances (
+        grievance_id, complaint_text, language, category_id, category, subcategory,
+        department_id, broad_location_taluka, broad_location_locality,
+        submission_date, resolution_date, status, resolution_text, citizen_feedback,
+        priority, sla_days, sensitive, identity_hiding, resolution_actor, ai_auto_closed,
+        data_origin, incident_id, ai_summary, ai_confidence, policy_flags_json,
+        completeness_status, missing_fields_json, citizen_name, citizen_contact, citizen_user_id,
+        is_quarantined, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      grievanceId,
+      input.complaintText.trim(),
+      input.language || "en",
+      triage.category.category_id,
+      triage.category.category,
+      triage.category.subcategory,
+      triage.department.department_id,
+      triage.taluka || "Unspecified",
+      triage.locality || "Unspecified",
+      today,
+      status,
+      triage.priority,
+      triage.category.sla_days,
+      triage.category.sensitive ? 1 : 0,
+      triage.category.identity_hiding ? 1 : 0,
+      incidentId,
+      triage.aiSummary,
+      triage.confidence,
+      JSON.stringify(triage.policyFlags),
+      triage.completenessStatus,
+      JSON.stringify(triage.missingFields),
+      triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
+      triage.category.identity_hiding ? null : input.citizenContact?.trim() || null,
+      input.citizenUserId ?? "USR-CITIZEN-01",
+      isQuarantined,
+      nowIso,
+      nowIso
+    );
+
+    // Log Citizen Confirmation + AI Triage Audit Events
+    db.prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json,
+        policy_rationale, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      grievanceId,
+      "AI",
+      "TRIAGE_AGENT",
+      "SamadhanSetu Triage Engine",
+      "multilingual-policy-router-v1",
+      triage.confidence,
+      isQuarantined ? "QUARANTINED_SUSPECTED_SPAM" : "AI_TRIAGED_AND_ROUTED",
+      triage.suspectedSpam
+        ? triage.spamReason!
+        : `Classified as ${triage.category.category_id} (${triage.category.subcategory}) and routed to ${triage.department.department_name}. ${triage.priorityRationale}`,
+      JSON.stringify(triage.evidence),
+      triage.policyRationale,
+      nowIso
+    );
+
+    db.prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json,
+        policy_rationale, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      grievanceId,
+      "CITIZEN",
+      "CITIZEN",
+      triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
+      null,
+      null,
+      "CITIZEN_CONFIRMED_SUBMISSION",
+      "Citizen reviewed AI-structured classification and confirmed final submission.",
+      JSON.stringify([`Language: ${input.language || "en"}`, `Status: ${status}`]),
+      "Citizen confirmation required before intake.",
+      nowIso
+    );
+
+    // Save attachments separately on disk + metadata in DB
+    const savedAttachments: AttachmentRecord[] = [];
+    if (input.files && input.files.length > 0) {
+      const grvUploadDir = path.join(UPLOADS_DIR, grievanceId);
+      if (!fs.existsSync(grvUploadDir)) fs.mkdirSync(grvUploadDir, { recursive: true });
+
+      for (const file of input.files) {
+        if (!file || file.size === 0) continue;
+        const ext = path.extname(file.name) || ".bin";
+        const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+        const storedName = `${attId}${ext}`;
+        const fullPath = path.join(grvUploadDir, storedName);
+        const buffer = Buffer.from(await file.arrayBuffer());
+        fs.writeFileSync(fullPath, buffer);
+
+        const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, "/");
+        db.prepare(
+          `INSERT INTO attachments (
+            attachment_id, grievance_id, original_name, stored_name,
+            mime_type, size_bytes, storage_path, uploaded_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(attId, grievanceId, file.name, storedName, file.type || "application/octet-stream", file.size, relPath, nowIso);
+
+        savedAttachments.push({
+          attachment_id: attId,
+          grievance_id: grievanceId,
+          original_name: file.name,
+          stored_name: storedName,
+          mime_type: file.type || "application/octet-stream",
+          size_bytes: file.size,
+          storage_path: relPath,
+          uploaded_at: nowIso,
+        });
+      }
+    }
+
+    // Run 6-Agent Pipeline (Intake -> Policy Gate -> Case Memory RAG -> Incident Grouping -> SLA Risk -> Action Tools)
+    const pipeline = runSixAgentPipeline({
+      grievanceId,
+      complaintText: input.complaintText,
+      language: input.language || "en",
+      taluka: triage.taluka,
+      locality: triage.locality,
+      overrideCategoryId: input.categoryId,
+      isQuarantined: Boolean(isQuarantined),
+      existingIncidentId: incidentId,
+      triageResult: triage,
+    });
+
+    const finalStatusRow = db
+      .prepare("SELECT status FROM grievances WHERE grievance_id = ?")
+      .get(grievanceId) as { status: string };
+
+    db.exec("COMMIT");
+    return {
+      grievanceId,
+      status: finalStatusRow.status,
+      incidentId,
+      traceId: pipeline.traceId,
+      routingMode: pipeline.routingMode,
+      slaRiskLevel: pipeline.slaRiskLevel,
+      triage,
+      attachments: savedAttachments,
+    };
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  Submitted: [
+    "Submitted",
+    "Needs Info",
+    "Under Operator Review",
+    "Forwarded to Officer",
+    "In Progress",
+    "Grievance Officer Review",
+    "Returned for Correction",
+    "Quarantined for Review",
+  ],
+  "Needs Info": [
+    "Needs Info",
+    "Under Operator Review",
+    "In Progress",
+    "Grievance Officer Review",
+    "Quarantined for Review",
+  ],
+  "Returned for Correction": [
+    "Returned for Correction",
+    "Under Operator Review",
+    "Needs Info",
+    "In Progress",
+    "Grievance Officer Review",
+    "Quarantined for Review",
+  ],
+  "Under Operator Review": [
+    "Under Operator Review",
+    "Forwarded to Officer",
+    "Needs Info",
+    "Returned for Correction",
+    "Grievance Officer Review",
+    "Quarantined for Review",
+  ],
+  "Forwarded to Officer": [
+    "Forwarded to Officer",
+    "In Progress",
+    "Grievance Officer Review",
+    "Needs Info",
+    "Resolved",
+    "Quarantined for Review",
+  ],
+  "In Progress": [
+    "In Progress",
+    "Under Operator Review",
+    "Grievance Officer Review",
+    "Needs Info",
+    "Returned for Correction",
+    "Resolved",
+    "Closed",
+    "Quarantined for Review",
+  ],
+  "Grievance Officer Review": [
+    "Grievance Officer Review",
+    "In Progress",
+    "Needs Info",
+    "Returned for Correction",
+    "Resolved",
+    "Closed",
+    "Quarantined for Review",
+  ],
+  Disputed: ["Disputed", "Grievance Officer Review", "In Progress", "Resolved", "Closed"],
+  Reopened: ["Reopened", "Grievance Officer Review", "In Progress", "Resolved", "Closed"],
+  Resolved: ["Resolved", "Closed", "Disputed", "Reopened"],
+  Closed: ["Closed", "Disputed", "Reopened"],
+  "Quarantined for Review": ["Quarantined for Review", "Submitted"],
+};
+
+function logDeniedAudit(
+  grievanceId: string,
+  session: SessionContext,
+  action: string,
+  reason: string
+) {
+  const db = getDb();
+  db.prepare(
+    `INSERT INTO audit_events (
+      event_id, grievance_id, actor_type, actor_role, actor_name,
+      model_name, confidence, action, explanation, evidence_json,
+      policy_rationale, created_at
+    ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 'ACCESS_DENIED', ?, '[]', 'Server-side RBAC/Policy enforcement', ?)`
+  ).run(
+    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    grievanceId,
+    session.role === "CITIZEN" ? "CITIZEN" : "HUMAN",
+    session.role,
+    session.actorName,
+    `Denied ${action}: ${reason}`,
+    new Date().toISOString()
+  );
+}
+
+export function performWorkflowAction(
+  session: SessionContext,
+  grievanceId: string,
+  payload: {
+    action: WorkflowAction;
+    note?: string;
+    question?: string;
+    newStatus?: string;
+    resolutionText?: string;
+    targetDepartmentId?: string;
+    targetCategoryId?: string;
+    assignedUserId?: string;
+    assignedTeam?: string;
+  }
+) {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM grievances WHERE grievance_id = ?")
+    .get(grievanceId) as Record<string, unknown> | undefined;
+  if (!row) return { ok: false as const, error: "Grievance not found.", httpStatus: 404 as const };
+
+  if (!canPerformAction(session.role, payload.action)) {
+    const msg = "Forbidden: your role cannot perform this action.";
+    logDeniedAudit(grievanceId, session, payload.action, msg);
+    return { ok: false as const, error: msg, httpStatus: 403 as const };
+  }
+
+  const grievance = mapGrievance(row, true);
+  if (!canAccessGrievance(session, grievance)) {
+    const msg = "Forbidden: grievance outside your department/category scope.";
+    logDeniedAudit(grievanceId, session, payload.action, msg);
+    return { ok: false as const, error: msg, httpStatus: 403 as const };
+  }
+
+  const nowIso = new Date().toISOString();
+  const today = nowIso.slice(0, 10);
+  let nextStatus = grievance.status;
+  let nextDept = grievance.department_id;
+  let nextCatId = grievance.category_id;
+  let nextCat = grievance.category;
+  let nextSubcat = grievance.subcategory;
+  let nextSlaDays = grievance.sla_days;
+  let nextSensitive = grievance.sensitive ? 1 : 0;
+  let nextIdentityHiding = grievance.identity_hiding ? 1 : 0;
+  let nextResolution = grievance.resolution_text;
+  let nextResolutionDate = grievance.resolution_date;
+  let nextResolutionActor = grievance.resolution_actor;
+  let nextQuarantined = grievance.is_quarantined ? 1 : 0;
+  let nextAssignedUser = grievance.assigned_to_user_id;
+  let nextAssignedTeam = grievance.assigned_team;
+  let nextDisputeReason = grievance.dispute_reason;
+  let nextReopenCount = grievance.reopen_count;
+  let explanation = payload.note?.trim() || "";
+  let policyRationale = "Human workflow transition.";
+
+  switch (payload.action) {
+    case "OPERATOR_REVIEW":
+      if (!["Submitted", "Needs Info", "Returned for Correction", "In Progress"].includes(grievance.status)) {
+        return { ok: false as const, error: `Cannot mark Operator Review from status ${grievance.status}.`, httpStatus: 400 as const };
+      }
+      nextStatus = "Under Operator Review";
+      explanation = explanation || "Department Operator reviewed completeness, attachments, and suggested routing.";
+      break;
+    case "FORWARD_TO_OFFICER":
+      nextStatus = "Forwarded to Officer";
+      explanation = explanation || "Department Operator marked case ready and forwarded to Department Officer.";
+      break;
+    case "RETURN_FOR_CORRECTION":
+      nextStatus = "Returned for Correction";
+      explanation = explanation || "Returned for routing/detail correction.";
+      break;
+    case "ACCEPT_CASE":
+      nextStatus = "In Progress";
+      nextAssignedUser = session.userId ?? nextAssignedUser;
+      explanation = explanation || `Department Officer (${session.actorName}) accepted case for department action.`;
+      break;
+    case "ASSIGN_OPERATOR_TEAM":
+      nextAssignedUser = payload.assignedUserId ?? nextAssignedUser;
+      nextAssignedTeam = payload.assignedTeam?.trim() || nextAssignedTeam || "Field Inspection Team (Demo)";
+      explanation = explanation || `Assigned to ${nextAssignedUser ?? "team"} (${nextAssignedTeam}).`;
+      break;
+    case "CREATE_MOCK_WORK_ORDER": {
+      const woId = `WO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const idemKey = `manual-wo:${grievanceId}:${nowIso}`;
+      db.prepare(
+        `INSERT INTO mock_work_orders (
+          work_order_id, grievance_id, department_id, title, status, actor, idempotency_key, created_at
+        ) VALUES (?, ?, ?, ?, 'CREATED_DEMO', ?, ?, ?)`
+      ).run(
+        woId,
+        grievanceId,
+        grievance.department_id,
+        `[DEMO] ${grievance.subcategory} — ${grievance.broad_location_locality}`,
+        session.actorName,
+        idemKey,
+        nowIso
+      );
+      if (grievance.status === "Forwarded to Officer" || grievance.status === "Submitted") {
+        nextStatus = "In Progress";
+      }
+      explanation = explanation || `Created Mock Work Order ${woId} for ${grievance.department_id}.`;
+      policyRationale = "Mocked department work order; no external government system contacted.";
+      break;
+    }
+    case "FORWARD_TO_CATEGORY_OFFICER":
+      if (payload.targetDepartmentId && payload.targetDepartmentId !== grievance.department_id) {
+        nextDept = payload.targetDepartmentId;
+      }
+      nextStatus = "Grievance Officer Review";
+      explanation = explanation || "Escalated to Category Grievance Officer for review.";
+      break;
+    case "APPROVE_ROUTING":
+    case "DIRECT_DEPT_OFFICER":
+      if (payload.targetCategoryId && payload.targetCategoryId !== grievance.category_id) {
+        const catRow = db
+          .prepare("SELECT * FROM categories WHERE category_id = ?")
+          .get(payload.targetCategoryId) as Record<string, unknown> | undefined;
+        if (!catRow) {
+          return { ok: false as const, error: "Invalid targetCategoryId.", httpStatus: 400 as const };
+        }
+        nextCatId = String(catRow.category_id);
+        nextCat = String(catRow.category);
+        nextSubcat = String(catRow.subcategory);
+        nextDept = String(catRow.responsible_department_id);
+        nextSlaDays = Number(catRow.sla_days);
+        nextSensitive = Number(catRow.sensitive);
+        nextIdentityHiding = Number(catRow.identity_hiding);
+      } else if (payload.targetDepartmentId) {
+        nextDept = payload.targetDepartmentId;
+      }
+      nextStatus = "In Progress";
+      explanation =
+        explanation ||
+        (payload.action === "DIRECT_DEPT_OFFICER"
+          ? `Category Grievance Officer directed ${nextDept} Department Officer to act.`
+          : "Category Grievance Officer approved routing and initiated department action.");
+      break;
+    case "REQUEST_INFO": {
+      if (!payload.question?.trim()) {
+        return { ok: false as const, error: "A question is required when requesting information from the citizen.", httpStatus: 400 as const };
+      }
+      nextStatus = "Needs Info";
+      const reqId = `REQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      db.prepare(
+        `INSERT INTO info_requests (
+          request_id, grievance_id, requested_by_role, requested_by_name, question, status, created_at
+        ) VALUES (?, ?, ?, ?, ?, 'OPEN', ?)`
+      ).run(reqId, grievanceId, session.role, session.actorName, payload.question.trim(), nowIso);
+      explanation = `Requested citizen clarification: "${payload.question.trim()}"`;
+      policyRationale = "Missing critical information requested; case remains traceable.";
+      break;
+    }
+    case "UPDATE_STATUS":
+      if (!payload.newStatus) {
+        return { ok: false as const, error: "newStatus is required.", httpStatus: 400 as const };
+      }
+      nextStatus = payload.newStatus;
+      explanation = explanation || `Status updated to ${nextStatus}.`;
+      break;
+    case "RESOLVE":
+    case "CLOSE": {
+      const catPolicy = db
+        .prepare("SELECT sensitive, identity_hiding, auto_resolution_allowed FROM categories WHERE category_id = ?")
+        .get(grievance.category_id) as
+        | { sensitive: number; identity_hiding: number; auto_resolution_allowed: number }
+        | undefined;
+      const isPolicyRestricted =
+        grievance.sensitive ||
+        grievance.identity_hiding ||
+        Boolean(catPolicy?.sensitive) ||
+        Boolean(catPolicy?.identity_hiding) ||
+        (catPolicy !== undefined && !catPolicy.auto_resolution_allowed);
+      const requiresGrievanceOfficer =
+        isPolicyRestricted ||
+        grievance.status === "Disputed" ||
+        grievance.status === "Reopened" ||
+        grievance.status === "Grievance Officer Review" ||
+        grievance.ai_confidence < 0.72;
+      if (requiresGrievanceOfficer && session.role !== "CATEGORY_OFFICER" && session.role !== "ADMIN") {
+        const msg =
+          "Sensitive, identity-hidden, disputed, reopened, or low-confidence cases require Category Grievance Officer or Admin resolution.";
+        logDeniedAudit(grievanceId, session, payload.action, msg);
+        return {
+          ok: false as const,
+          error: msg,
+          httpStatus: 403 as const,
+        };
+      }
+      nextStatus = payload.action === "CLOSE" ? "Closed" : "Resolved";
+      nextResolution =
+        payload.resolutionText?.trim() ||
+        payload.note?.trim() ||
+        `Resolved by ${session.actorName} (${session.role}) in demo workflow.`;
+      nextResolutionDate = today;
+      nextResolutionActor = "HUMAN_OFFICER";
+      explanation = `${nextStatus} by human officer: ${nextResolution}`;
+      policyRationale = isPolicyRestricted
+        ? "Sensitive/identity-hidden complaint resolved only after mandatory human review."
+        : "Resolved by authorised human officer.";
+      break;
+    }
+    case "QUARANTINE_SPAM":
+      nextQuarantined = 1;
+      nextStatus = "Quarantined for Review";
+      explanation = explanation || "Flagged as suspected spam and quarantined for officer review (never auto-deleted).";
+      policyRationale = "Safety rule: never auto-reject or silently delete suspected spam.";
+      break;
+    case "RESTORE_FROM_QUARANTINE":
+      nextQuarantined = 0;
+      nextStatus = "Submitted";
+      explanation = explanation || "Restored from quarantine to active intake queue after human verification.";
+      break;
+    case "DEMO_DISPATCH": {
+      const dept = db
+        .prepare("SELECT * FROM departments WHERE department_id = ?")
+        .get(grievance.department_id) as Record<string, unknown>;
+      explanation = `DEMO ACTION ONLY: Simulated dispatch to ${String(dept.department_name)} via ${String(
+        dept.contact_email_demo
+      )} and ${String(dept.mock_webhook_id)} (synthetic demo channel; no real external email/webhook sent).`;
+      policyRationale = "Mocked official submission action; no external contact made.";
+      break;
+    }
+    case "CITIZEN_DISPUTE":
+    case "CITIZEN_REOPEN": {
+      if (session.role === "CITIZEN" && grievance.citizen_user_id !== session.userId) {
+        const msg = "Forbidden: only the citizen who owns this complaint can dispute or reopen it.";
+        logDeniedAudit(grievanceId, session, payload.action, msg);
+        return { ok: false as const, error: msg, httpStatus: 403 as const };
+      }
+      if (!["Resolved", "Closed"].includes(grievance.status)) {
+        return { ok: false as const, error: "Only Resolved or Closed cases can be disputed or reopened.", httpStatus: 400 as const };
+      }
+      if (!payload.note?.trim()) {
+        return { ok: false as const, error: "Please provide a reason to dispute or reopen.", httpStatus: 400 as const };
+      }
+      nextStatus = payload.action === "CITIZEN_DISPUTE" ? "Disputed" : "Reopened";
+      nextDisputeReason = payload.note.trim();
+      nextReopenCount = grievance.reopen_count + 1;
+      nextResolutionDate = null;
+      nextResolutionActor = "NOT_RESOLVED";
+      explanation = `Citizen ${payload.action === "CITIZEN_DISPUTE" ? "disputed decision" : "reopened case"}: "${nextDisputeReason}". Routed for Category Grievance Officer review.`;
+      policyRationale = "Disputed/reopened cases require Category Grievance Officer review.";
+      break;
+    }
+  }
+
+  // Enforce server-side state machine transition validation
+  const allowedNext = ALLOWED_TRANSITIONS[grievance.status] ?? [];
+  if (!allowedNext.includes(nextStatus)) {
+    return {
+      ok: false as const,
+      error: `Invalid workflow transition from "${grievance.status}" to "${nextStatus}".`,
+      httpStatus: 400 as const,
+    };
+  }
+
+  db.prepare(
+    `UPDATE grievances
+     SET status = ?, department_id = ?, category_id = ?, category = ?, subcategory = ?,
+         sla_days = ?, sensitive = ?, identity_hiding = ?, resolution_text = ?, resolution_date = ?,
+         resolution_actor = ?, is_quarantined = ?, assigned_to_user_id = ?, assigned_team = ?,
+         dispute_reason = ?, reopen_count = ?, updated_at = ?
+     WHERE grievance_id = ?`
+  ).run(
+    nextStatus,
+    nextDept,
+    nextCatId,
+    nextCat,
+    nextSubcat,
+    nextSlaDays,
+    nextSensitive,
+    nextIdentityHiding,
+    nextResolution,
+    nextResolutionDate,
+    nextResolutionActor,
+    nextQuarantined,
+    nextAssignedUser,
+    nextAssignedTeam,
+    nextDisputeReason,
+    nextReopenCount,
+    nowIso,
+    grievanceId
+  );
+
+  db.prepare(
+    `INSERT INTO audit_events (
+      event_id, grievance_id, actor_type, actor_role, actor_name,
+      model_name, confidence, action, explanation, evidence_json,
+      policy_rationale, created_at
+    ) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`
+  ).run(
+    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    grievanceId,
+    session.role === "CITIZEN" ? "CITIZEN" : "HUMAN",
+    session.role,
+    session.actorName,
+    payload.action,
+    explanation,
+    JSON.stringify([`Previous status: ${grievance.status}`, `New status: ${nextStatus}`]),
+    policyRationale,
+    nowIso
+  );
+
+  return { ok: true as const, status: nextStatus };
+}
+
+export function submitCitizenInfoResponse(grievanceId: string, requestId: string, responseText: string) {
+  const db = getDb();
+  const reqRow = db
+    .prepare("SELECT * FROM info_requests WHERE request_id = ? AND grievance_id = ?")
+    .get(requestId, grievanceId) as Record<string, unknown> | undefined;
+  if (!reqRow) return { error: "Info request not found.", status: 404 as const };
+
+  const nowIso = new Date().toISOString();
+  db.prepare(
+    `UPDATE info_requests
+     SET citizen_response = ?, status = 'ANSWERED', responded_at = ?
+     WHERE request_id = ?`
+  ).run(responseText.trim(), nowIso, requestId);
+
+  db.prepare(
+    `UPDATE grievances
+     SET status = CASE WHEN status = 'Needs Info' THEN 'Under Operator Review' ELSE status END,
+         completeness_status = 'COMPLETE',
+         updated_at = ?
+     WHERE grievance_id = ?`
+  ).run(nowIso, grievanceId);
+
+  db.prepare(
+    `INSERT INTO audit_events (
+      event_id, grievance_id, actor_type, actor_role, actor_name,
+      model_name, confidence, action, explanation, evidence_json,
+      policy_rationale, created_at
+    ) VALUES (?, ?, 'CITIZEN', 'CITIZEN', 'Citizen', NULL, NULL, 'CITIZEN_PROVIDED_INFO', ?, ?, 'Citizen responded to officer information request.', ?)`
+  ).run(
+    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    grievanceId,
+    `Citizen provided requested details: "${responseText.trim()}"`,
+    JSON.stringify([`Request ID: ${requestId}`]),
+    nowIso
+  );
+
+  return { ok: true as const };
+}
+
+export function rerunAgentsForGrievance(session: SessionContext, grievanceId: string) {
+  if (!isStaffRole(session.role)) {
+    return { ok: false as const, error: "Staff role required.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const row = db.prepare("SELECT * FROM grievances WHERE grievance_id = ?").get(grievanceId) as
+    | Record<string, unknown>
+    | undefined;
+  if (!row) {
+    return { ok: false as const, error: "Grievance not found.", httpStatus: 404 as const };
+  }
+  const g = mapGrievance(row, false);
+  if (!canAccessGrievance(session, g)) {
+    return { ok: false as const, error: "Forbidden for your role scope.", httpStatus: 403 as const };
+  }
+
+  const pipeline = runSixAgentPipeline({
+    grievanceId: g.grievance_id,
+    complaintText: g.complaint_text,
+    language: g.language,
+    taluka: g.broad_location_taluka,
+    locality: g.broad_location_locality,
+    overrideCategoryId: g.category_id,
+    isQuarantined: g.is_quarantined,
+    existingIncidentId: g.incident_id,
+    idempotencySuffix: "rerun",
+  });
+
+  return { ok: true as const, pipeline };
+}
+
+export async function runDemoScenario(
+  session: SessionContext,
+  scenarioId: "ROUTINE_AUTO" | "SENSITIVE_HOLD" | "INCIDENT_SLA_ESCALATION"
+) {
+  if (!isStaffRole(session.role)) {
+    return { ok: false as const, error: "Staff role required.", httpStatus: 403 as const };
+  }
+
+  if (scenarioId === "ROUTINE_AUTO") {
+    const created = await createConfirmedGrievance({
+      complaintText:
+        "[SYNTHETIC DEMO SCENARIO 1] Streetlight not working on main market lane near Ardhapur Town since 3 nights.",
+      language: "en",
+      taluka: "Ardhapur",
+      locality: "Ardhapur Town",
+      categoryId: "C009",
+      citizenName: "Demo Citizen (Routine)",
+    });
+    return { ok: true as const, scenarioId, grievanceIds: [created.grievanceId], primaryId: created.grievanceId };
+  }
+
+  if (scenarioId === "SENSITIVE_HOLD") {
+    const created = await createConfirmedGrievance({
+      complaintText:
+        "[SYNTHETIC DEMO SCENARIO 2] Exposed electrical wire hanging dangerously near Kinwat Town school gate.",
+      language: "en",
+      taluka: "Kinwat",
+      locality: "Kinwat Town",
+      categoryId: "C010",
+      citizenName: "Confidential Reporter",
+    });
+    return { ok: true as const, scenarioId, grievanceIds: [created.grievanceId], primaryId: created.grievanceId };
+  }
+
+  // INCIDENT_SLA_ESCALATION: two related blocked-drainage complaints in same locality with 2-day SLA
+  const first = await createConfirmedGrievance({
+    complaintText:
+      "[SYNTHETIC DEMO SCENARIO 3A] Blocked drainage near Vazirabad causing stagnant water outside residential lane.",
+    language: "en",
+    taluka: "Nanded",
+    locality: "Vazirabad",
+    categoryId: "C008",
+    citizenName: "Demo Resident A",
+  });
+  const second = await createConfirmedGrievance({
+    complaintText:
+      "[SYNTHETIC DEMO SCENARIO 3B] Drain water overflowing near Vazirabad after rain, affecting entire street.",
+    language: "en",
+    taluka: "Nanded",
+    locality: "Vazirabad",
+    categoryId: "C008",
+    citizenName: "Demo Resident B",
+  });
+  return {
+    ok: true as const,
+    scenarioId,
+    grievanceIds: [first.grievanceId, second.grievanceId],
+    primaryId: second.grievanceId,
+  };
+}
+
+export function getAdminAnalytics(session: SessionContext) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const byDept = db
+    .prepare(
+      `SELECT d.department_id, d.department_name,
+              COUNT(g.grievance_id) as total,
+              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+              SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as high_sla_risk
+       FROM departments d
+       LEFT JOIN grievances g ON d.department_id = g.department_id
+       GROUP BY d.department_id, d.department_name
+       ORDER BY open_count DESC, d.department_id ASC`
+    )
+    .all() as Record<string, unknown>[];
+
+  const byStatus = db
+    .prepare("SELECT status, COUNT(*) as count FROM grievances GROUP BY status ORDER BY count DESC")
+    .all() as Record<string, unknown>[];
+
+  const aiStats = db
+    .prepare(
+      `SELECT
+         COUNT(*) as total_runs,
+         SUM(CASE WHEN outcome = 'AUTO_ACTION' THEN 1 ELSE 0 END) as auto_actions,
+         SUM(CASE WHEN outcome = 'HUMAN_REVIEW' THEN 1 ELSE 0 END) as human_holds,
+         SUM(CASE WHEN outcome = 'QUARANTINED' THEN 1 ELSE 0 END) as spam_quarantines
+       FROM agent_runs`
+    )
+    .get() as Record<string, number>;
+
+  const recentAudit = db
+    .prepare(
+      `SELECT event_id, grievance_id, actor_type, actor_role, actor_name, action, explanation, created_at
+       FROM audit_events
+       ORDER BY created_at DESC
+       LIMIT 20`
+    )
+    .all() as Record<string, unknown>[];
+
+  return {
+    ok: true as const,
+    byDept,
+    byStatus,
+    aiStats: {
+      totalRuns: aiStats?.total_runs ?? 0,
+      autoActions: aiStats?.auto_actions ?? 0,
+      humanHolds: aiStats?.human_holds ?? 0,
+      spamQuarantines: aiStats?.spam_quarantines ?? 0,
+    },
+    recentAudit,
+  };
+}
+
+export function updateUserAssignments(
+  session: SessionContext,
+  payload: {
+    userId: string;
+    role?: string;
+    departmentIds: string[];
+    categoryIds: string[];
+  }
+) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const userRow = db.prepare("SELECT * FROM users WHERE user_id = ?").get(payload.userId) as
+    | Record<string, unknown>
+    | undefined;
+  if (!userRow) {
+    return { ok: false as const, error: "User account not found.", httpStatus: 404 as const };
+  }
+
+  const now = new Date().toISOString();
+  db.exec("BEGIN TRANSACTION");
+  try {
+    if (payload.role) {
+      db.prepare("UPDATE users SET role = ? WHERE user_id = ?").run(payload.role, payload.userId);
+    }
+    db.prepare("DELETE FROM staff_assignments WHERE user_id = ?").run(payload.userId);
+    const ins = db.prepare(
+      "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+    );
+    for (const d of payload.departmentIds) {
+      ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payload.userId, d, null, now);
+    }
+    for (const c of payload.categoryIds) {
+      ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payload.userId, null, c, now);
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+
+  return { ok: true as const };
+}
+
+
+

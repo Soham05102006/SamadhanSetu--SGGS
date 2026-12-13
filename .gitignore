@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+data/samadhansetu.db
+data/samadhansetu.db-wal
+data/samadhansetu.db-shm
+data/uploads/
+.env*.local
+tsconfig.tsbuildinfo
+

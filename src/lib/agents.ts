@@ -1,0 +1,459 @@
+import crypto from "node:crypto";
+import { getDb } from "./db";
+import { generateTraceId } from "./observability";
+import { previewTriage } from "./triage";
+import type { AgentRunRecord, TriagePreviewResult } from "./types";
+
+function tokenize(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3)
+  );
+}
+
+function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const w of a) {
+    if (b.has(w)) inter++;
+  }
+  return inter / (a.size + b.size - inter);
+}
+
+function executeIdempotent(
+  grievanceId: string,
+  idempotencyKey: string,
+  actionName: string,
+  fn: () => Record<string, unknown>
+): { deduplicated: boolean; result: Record<string, unknown> } {
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT result_json FROM idempotency_keys WHERE idempotency_key = ?")
+    .get(idempotencyKey) as { result_json: string } | undefined;
+  if (existing) {
+    return { deduplicated: true, result: JSON.parse(existing.result_json) };
+  }
+  const result = fn();
+  db.prepare(
+    `INSERT INTO idempotency_keys (idempotency_key, grievance_id, action_name, result_json, created_at)
+     VALUES (?, ?, ?, ?, ?)`
+  ).run(idempotencyKey, grievanceId, actionName, JSON.stringify(result), new Date().toISOString());
+  return { deduplicated: false, result };
+}
+
+export function runSixAgentPipeline(input: {
+  grievanceId: string;
+  complaintText: string;
+  language: string;
+  taluka: string;
+  locality: string;
+  overrideCategoryId?: string;
+  isQuarantined?: boolean;
+  existingIncidentId?: string | null;
+  triageResult?: TriagePreviewResult;
+  idempotencySuffix?: string;
+}): {
+  traceId: string;
+  routingMode: string;
+  slaRiskLevel: "LOW" | "MEDIUM" | "HIGH";
+  slaRiskScore: number;
+  slaRiskFactors: string[];
+  agentRuns: AgentRunRecord[];
+} {
+  const db = getDb();
+  const traceId = generateTraceId();
+  const nowIso = new Date().toISOString();
+  const triage =
+    input.triageResult ??
+    previewTriage({
+      complaintText: input.complaintText,
+      language: input.language,
+      taluka: input.taluka,
+      locality: input.locality,
+      overrideCategoryId: input.overrideCategoryId,
+    });
+
+  const agentRuns: AgentRunRecord[] = [];
+  const insertRun = db.prepare(`
+    INSERT INTO agent_runs (
+      run_id, grievance_id, trace_id, agent_name, step_order,
+      confidence, outcome, routing_decision, evidence_json,
+      policy_rule, action_taken, duration_ms, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const recordStep = (step: {
+    stepOrder: number;
+    agentName: string;
+    confidence: number | null;
+    outcome: string;
+    routingDecision: string;
+    evidence: string[];
+    policyRule: string;
+    actionTaken: string | null;
+    durationMs: number;
+  }) => {
+    const runId = `RUN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    insertRun.run(
+      runId,
+      input.grievanceId,
+      traceId,
+      step.agentName,
+      step.stepOrder,
+      step.confidence,
+      step.outcome,
+      step.routingDecision,
+      JSON.stringify(step.evidence),
+      step.policyRule,
+      step.actionTaken,
+      step.durationMs,
+      nowIso
+    );
+    agentRuns.push({
+      run_id: runId,
+      grievance_id: input.grievanceId,
+      trace_id: traceId,
+      agent_name: step.agentName,
+      step_order: step.stepOrder,
+      confidence: step.confidence,
+      outcome: step.outcome,
+      routing_decision: step.routingDecision,
+      evidence: step.evidence,
+      policy_rule: step.policyRule,
+      action_taken: step.actionTaken,
+      duration_ms: step.durationMs,
+      created_at: nowIso,
+    });
+  };
+
+  // 1. INTAKE_AGENT
+  const intakeMissing = triage.missingFields;
+  let intakeAction: string | null = null;
+  if (intakeMissing.length > 0 && !triage.suspectedSpam) {
+    const reqKey = `intake-info:${input.grievanceId}:${intakeMissing.join(",")}`;
+    const res = executeIdempotent(input.grievanceId, reqKey, "CREATE_INTAKE_INFO_REQUEST", () => {
+      const reqId = `REQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      db.prepare(
+        `INSERT INTO info_requests (
+          request_id, grievance_id, requested_by_role, requested_by_name, question, status, created_at
+        ) VALUES (?, ?, 'AI_SYSTEM', 'SamadhanSetu Intake Agent', ?, 'OPEN', ?)`
+      ).run(reqId, input.grievanceId, triage.followUpQuestions.join(" "), nowIso);
+      return { request_id: reqId };
+    });
+    intakeAction = res.deduplicated
+      ? "Info request already open (idempotent)"
+      : `Requested missing info from citizen (${intakeMissing.join(", ")})`;
+  }
+  recordStep({
+    stepOrder: 1,
+    agentName: "INTAKE_AGENT",
+    confidence: triage.confidence,
+    outcome: intakeMissing.length > 0 ? "NEEDS_INFO" : "PASS",
+    routingDecision: intakeMissing.length > 0 ? "PENDING_CITIZEN_INFO" : "PROCEED_TO_POLICY_GATE",
+    evidence: [
+      `Language: ${input.language || "en"}`,
+      `Extracted Category: ${triage.category.category_id} (${triage.category.subcategory})`,
+      `Location: ${triage.locality || "Missing"}, ${triage.taluka || "Missing"}`,
+      `Urgency: ${triage.priority}`,
+    ],
+    policyRule: "INTAKE-01: Extract structured fields; ask citizen if critical details are missing.",
+    actionTaken: intakeAction,
+    durationMs: 14,
+  });
+
+  // 2. POLICY_GATE_AGENT
+  const isSensitive = triage.category.sensitive || triage.category.identity_hiding;
+  const isLowConfidence = triage.confidence < 0.72;
+  const isSpam = triage.suspectedSpam || Boolean(input.isQuarantined);
+  const autoEligible =
+    triage.category.auto_resolution_allowed &&
+    !isSensitive &&
+    !isLowConfidence &&
+    !isSpam &&
+    intakeMissing.length === 0;
+
+  const routingMode = isSpam
+    ? "QUARANTINED"
+    : intakeMissing.length > 0
+      ? "PENDING_CITIZEN_INFO"
+      : autoEligible
+        ? "AUTO_ROUTED_WORK_ORDER"
+        : "HUMAN_REVIEW";
+
+  recordStep({
+    stepOrder: 2,
+    agentName: "POLICY_GATE_AGENT",
+    confidence: 1.0,
+    outcome: isSpam ? "QUARANTINED" : autoEligible ? "AUTO_ACTION" : "HUMAN_REVIEW",
+    routingDecision: routingMode,
+    evidence: [
+      `Category Master ${triage.category.category_id}: Dept=${triage.department.department_id}, SLA=${triage.category.sla_days}d`,
+      `Sensitive=${triage.category.sensitive}, IdentityHiding=${triage.category.identity_hiding}, AutoAllowed=${triage.category.auto_resolution_allowed}`,
+      triage.confidence < 0.72 ? `Confidence ${triage.confidence} < 0.72 threshold` : `Confidence ${triage.confidence} meets threshold`,
+    ],
+    policyRule: triage.category.policy_note,
+    actionTaken: isSpam
+      ? "Quarantined for officer verification (never auto-deleted)"
+      : isSensitive
+        ? "Held for mandatory human review; identity protected; never auto-closed"
+        : autoEligible
+          ? "Eligible for automated mock work order & routing notification"
+          : "Held for human review",
+    durationMs: 9,
+  });
+
+  // 3. CASE_MEMORY_RAG_AGENT
+  const queryTokens = tokenize(input.complaintText);
+  const histRows = db
+    .prepare(
+      `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality,
+              submission_date, resolution_date, resolution_actor
+       FROM grievances
+       WHERE category_id = ? AND grievance_id != ? AND is_quarantined = 0
+       ORDER BY CASE WHEN broad_location_taluka = ? THEN 0 ELSE 1 END, submission_date DESC
+       LIMIT 25`
+    )
+    .all(triage.category.category_id, input.grievanceId, triage.taluka) as Record<string, unknown>[];
+
+  const scoredHistory = histRows
+    .map((r) => {
+      const textTokens = tokenize(String(r.complaint_text));
+      const textSim = jaccardSimilarity(queryTokens, textTokens);
+      const sameTaluka = String(r.broad_location_taluka) === triage.taluka ? 0.25 : 0;
+      const sameLocality =
+        triage.locality &&
+        String(r.broad_location_locality).toLowerCase() === triage.locality.toLowerCase()
+          ? 0.25
+          : 0;
+      const score = Number(Math.min(0.98, 0.4 + textSim * 0.4 + sameTaluka + sameLocality).toFixed(2));
+      return {
+        grievance_id: String(r.grievance_id),
+        status: String(r.status),
+        taluka: String(r.broad_location_taluka),
+        locality: String(r.broad_location_locality),
+        score,
+        actor: String(r.resolution_actor ?? "NOT_RESOLVED"),
+      };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+
+  recordStep({
+    stepOrder: 3,
+    agentName: "CASE_MEMORY_RAG_AGENT",
+    confidence: scoredHistory[0]?.score ?? 0.5,
+    outcome: scoredHistory.length > 0 ? "PASS" : "NO_MATCH",
+    routingDecision: "SUPPORTING_EVIDENCE_ONLY",
+    evidence:
+      scoredHistory.length > 0
+        ? scoredHistory.map(
+            (h) =>
+              `${h.grievance_id} (${Math.round(h.score * 100)}% match, ${h.locality}, ${h.taluka}) — Status: ${h.status} (${h.actor})`
+          )
+        : ["No prior cases in this category; treated as novel intake."],
+    policyRule: "RAG-01: Past cases are supporting evidence only; never override Category Master rules.",
+    actionTaken: `Retrieved ${scoredHistory.length} historical reference case(s)`,
+    durationMs: 18,
+  });
+
+  // 4. INCIDENT_GROUPING_AGENT
+  const incidentId = input.existingIncidentId ?? triage.matchedIncident?.incident_id ?? null;
+  let incidentEvidence = ["No active cluster matched by meaning, location, and 30-day window."];
+  if (incidentId) {
+    const incRow = db
+      .prepare("SELECT complaint_count, taluka, locality FROM incidents WHERE incident_id = ?")
+      .get(incidentId) as { complaint_count: number; taluka: string; locality: string } | undefined;
+    incidentEvidence = [
+      `Grouped under ${incidentId} (${incRow?.complaint_count ?? 2} linked citizen reports)`,
+      `Match basis: Category ${triage.category.category_id} + Location ${triage.locality}, ${triage.taluka} + active window`,
+      `Citizen ID ${input.grievanceId} preserved independently`,
+    ];
+  }
+  recordStep({
+    stepOrder: 4,
+    agentName: "INCIDENT_GROUPING_AGENT",
+    confidence: incidentId ? 0.89 : 0.75,
+    outcome: incidentId ? "CLUSTERED" : "STANDALONE",
+    routingDecision: incidentId ? `LINKED_${incidentId}` : "STANDALONE_CASE",
+    evidence: incidentEvidence,
+    policyRule: "INC-01: Group related complaints as an incident while preserving each citizen's separate ID, status, and notifications.",
+    actionTaken: incidentId ? `Linked ${input.grievanceId} to ${incidentId}` : null,
+    durationMs: 12,
+  });
+
+  // 5. SLA_RISK_AGENT
+  const avgRow = db
+    .prepare(
+      `SELECT AVG(julianday(resolution_date) - julianday(submission_date)) as avg_days,
+              COUNT(*) as resolved_cnt
+       FROM grievances
+       WHERE category_id = ? AND resolution_date IS NOT NULL`
+    )
+    .get(triage.category.category_id) as { avg_days: number | null; resolved_cnt: number };
+
+  const histAvgDays = avgRow.avg_days !== null ? Number(avgRow.avg_days.toFixed(1)) : triage.category.sla_days;
+  const riskFactors: string[] = [];
+  let riskScore = 0.2;
+
+  if (triage.category.sla_days <= 2) {
+    riskScore += 0.3;
+    riskFactors.push(`Estimate: Tight configured SLA of ${triage.category.sla_days} day(s).`);
+  }
+  if (histAvgDays > triage.category.sla_days) {
+    riskScore += 0.35;
+    riskFactors.push(
+      `Estimate: Historical avg resolution for ${triage.category.category_id} is ${histAvgDays}d vs ${triage.category.sla_days}d SLA (${avgRow.resolved_cnt} past cases).`
+    );
+  }
+  if (incidentId) {
+    riskScore += 0.2;
+    riskFactors.push(`Estimate: Active incident cluster (${incidentId}) increases field workload.`);
+  }
+  if (triage.priority === "CRITICAL" || triage.priority === "HIGH") {
+    riskScore += 0.1;
+    riskFactors.push(`Estimate: ${triage.priority} priority requires accelerated triage.`);
+  }
+  riskScore = Number(Math.min(0.95, riskScore).toFixed(2));
+  const slaRiskLevel: "LOW" | "MEDIUM" | "HIGH" =
+    riskScore >= 0.7 ? "HIGH" : riskScore >= 0.45 ? "MEDIUM" : "LOW";
+
+  if (riskFactors.length === 0) {
+    riskFactors.push(`Estimate: Historical resolution (${histAvgDays}d) is within ${triage.category.sla_days}d SLA.`);
+  }
+
+  let slaAlertAction: string | null = null;
+  if (slaRiskLevel === "HIGH") {
+    const alertKey = `sla-alert:${input.grievanceId}:${input.idempotencySuffix ?? "initial"}`;
+    const alertRes = executeIdempotent(input.grievanceId, alertKey, "SLA_RISK_ALERT", () => {
+      const notifId = `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      db.prepare(
+        `INSERT INTO mock_notifications (
+          notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
+        ) VALUES (?, ?, 'MOCK_WEBHOOK', ?, ?, ?, ?)`
+      ).run(
+        notifId,
+        input.grievanceId,
+        triage.department.contact_email_demo,
+        `DEMO SLA RISK ESTIMATE (${slaRiskLevel}): ${input.grievanceId} (${triage.category.sla_days}d SLA) flagged for proactive officer review.`,
+        alertKey,
+        nowIso
+      );
+      return { notification_id: notifId };
+    });
+    slaAlertAction = alertRes.deduplicated
+      ? "SLA risk alert already dispatched (idempotent)"
+      : `Mock SLA risk alert sent to ${triage.department.contact_email_demo}`;
+  }
+
+  recordStep({
+    stepOrder: 5,
+    agentName: "SLA_RISK_AGENT",
+    confidence: riskScore,
+    outcome: slaRiskLevel === "HIGH" ? "AT_RISK" : "WITHIN_SLA",
+    routingDecision: `SLA_RISK_${slaRiskLevel}`,
+    evidence: riskFactors,
+    policyRule: "SLA-01: Risk scores are estimates from historical durations & SLA days, not verified facts.",
+    actionTaken: slaAlertAction,
+    durationMs: 11,
+  });
+
+  // 6. ACTION_TOOLS_AGENT (Idempotent Mock Work Order & Notifications)
+  const actionsTaken: string[] = [];
+  if (autoEligible) {
+    const woKey = `work-order:${input.grievanceId}:${triage.department.department_id}`;
+    const woRes = executeIdempotent(input.grievanceId, woKey, "CREATE_MOCK_WORK_ORDER", () => {
+      const woId = `WO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      db.prepare(
+        `INSERT INTO mock_work_orders (
+          work_order_id, grievance_id, department_id, title, status, actor, idempotency_key, created_at
+        ) VALUES (?, ?, ?, ?, 'CREATED_DEMO', 'AI_SYSTEM', ?, ?)`
+      ).run(
+        woId,
+        input.grievanceId,
+        triage.department.department_id,
+        `[DEMO] ${triage.category.subcategory} — ${triage.locality || triage.taluka}`,
+        woKey,
+        nowIso
+      );
+      return { work_order_id: woId };
+    });
+    actionsTaken.push(
+      woRes.deduplicated
+        ? `Mock Work Order ${String(woRes.result.work_order_id)} (idempotent reuse)`
+        : `Created Mock Work Order ${String(woRes.result.work_order_id)} for ${triage.department.department_id}`
+    );
+
+    const ntfKey = `citizen-ack:${input.grievanceId}:auto-routed`;
+    const ntfRes = executeIdempotent(input.grievanceId, ntfKey, "SEND_MOCK_NOTIFICATION", () => {
+      const notifId = `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      db.prepare(
+        `INSERT INTO mock_notifications (
+          notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
+        ) VALUES (?, ?, 'CITIZEN_INBOX_DEMO', 'Citizen (Demo)', ?, ?, ?)`
+      ).run(
+        notifId,
+        input.grievanceId,
+        `Your grievance ${input.grievanceId} has been routed to ${triage.department.department_name} (Mock Work Order created).`,
+        ntfKey,
+        nowIso
+      );
+      return { notification_id: notifId };
+    });
+    if (!ntfRes.deduplicated) {
+      actionsTaken.push(`Sent mock citizen notification (${String(ntfRes.result.notification_id)})`);
+    }
+
+    db.prepare("UPDATE grievances SET status = 'In Progress' WHERE grievance_id = ? AND status = 'Submitted'").run(
+      input.grievanceId
+    );
+  } else {
+    const reason = isSpam
+      ? "Quarantined — no automated dispatch."
+      : intakeMissing.length > 0
+        ? "Pending citizen info — awaiting clarification."
+        : "Held for human officer review — no automated work order.";
+    actionsTaken.push(reason);
+  }
+
+  recordStep({
+    stepOrder: 6,
+    agentName: "ACTION_TOOLS_AGENT",
+    confidence: 1.0,
+    outcome: autoEligible ? "AUTO_ACTION" : "DEFERRED_TO_HUMAN",
+    routingDecision: routingMode,
+    evidence: [
+      `Idempotency enforced via idempotency_keys table`,
+      `Target Department: ${triage.department.department_id} (${triage.department.mock_webhook_id})`,
+    ],
+    policyRule: "ACT-01: All official actions are mocked demo actions; idempotent execution.",
+    actionTaken: actionsTaken.join(" | "),
+    durationMs: 15,
+  });
+
+  // Update grievance with trace & SLA risk metadata
+  db.prepare(
+    `UPDATE grievances
+     SET trace_id = ?, sla_risk_level = ?, sla_risk_score = ?, sla_risk_factors_json = ?, routing_mode = ?
+     WHERE grievance_id = ?`
+  ).run(
+    traceId,
+    slaRiskLevel,
+    riskScore,
+    JSON.stringify(riskFactors),
+    routingMode,
+    input.grievanceId
+  );
+
+  return {
+    traceId,
+    routingMode,
+    slaRiskLevel,
+    slaRiskScore: riskScore,
+    slaRiskFactors: riskFactors,
+    agentRuns,
+  };
+}
+

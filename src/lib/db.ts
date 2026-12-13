@@ -1,0 +1,586 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { parseCsv } from "./csv";
+
+const DATA_DIR = path.join(process.cwd(), "data");
+const DB_PATH = path.join(DATA_DIR, "samadhansetu.db");
+const SEED_DIR = path.join(DATA_DIR, "seed");
+export const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
+
+let dbInstance: DatabaseSync | null = null;
+let initialized = false;
+
+function ensureDirs() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+function createSchema(db: DatabaseSync) {
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE IF NOT EXISTS departments (
+      department_id TEXT PRIMARY KEY,
+      department_name TEXT NOT NULL,
+      service_scope TEXT NOT NULL,
+      jurisdiction_type TEXT NOT NULL,
+      jurisdiction_mapping TEXT NOT NULL,
+      contact_email_demo TEXT NOT NULL,
+      contact_channel TEXT NOT NULL,
+      mock_webhook_id TEXT NOT NULL,
+      is_real_contact INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS categories (
+      category_id TEXT PRIMARY KEY,
+      category TEXT NOT NULL,
+      subcategory TEXT NOT NULL,
+      responsible_department_id TEXT NOT NULL REFERENCES departments(department_id),
+      responsible_department TEXT NOT NULL,
+      default_assignee TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      sensitive INTEGER NOT NULL DEFAULT 0,
+      identity_hiding INTEGER NOT NULL DEFAULT 0,
+      default_priority TEXT NOT NULL,
+      auto_resolution_allowed INTEGER NOT NULL DEFAULT 1,
+      policy_note TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS incidents (
+      incident_id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      category_id TEXT NOT NULL REFERENCES categories(category_id),
+      department_id TEXT NOT NULL REFERENCES departments(department_id),
+      taluka TEXT NOT NULL,
+      locality TEXT NOT NULL,
+      status TEXT NOT NULL,
+      priority TEXT NOT NULL,
+      complaint_count INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS grievances (
+      grievance_id TEXT PRIMARY KEY,
+      complaint_text TEXT NOT NULL,
+      language TEXT NOT NULL DEFAULT 'en',
+      category_id TEXT NOT NULL REFERENCES categories(category_id),
+      category TEXT NOT NULL,
+      subcategory TEXT NOT NULL,
+      department_id TEXT NOT NULL REFERENCES departments(department_id),
+      broad_location_taluka TEXT NOT NULL,
+      broad_location_locality TEXT NOT NULL,
+      submission_date TEXT NOT NULL,
+      resolution_date TEXT,
+      status TEXT NOT NULL,
+      resolution_text TEXT,
+      citizen_feedback TEXT NOT NULL DEFAULT 'Not yet provided',
+      priority TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      sensitive INTEGER NOT NULL DEFAULT 0,
+      identity_hiding INTEGER NOT NULL DEFAULT 0,
+      resolution_actor TEXT NOT NULL DEFAULT 'NOT_RESOLVED',
+      ai_auto_closed INTEGER NOT NULL DEFAULT 0,
+      data_origin TEXT NOT NULL DEFAULT 'CITIZEN_SUBMISSION',
+      incident_id TEXT REFERENCES incidents(incident_id),
+      ai_summary TEXT NOT NULL DEFAULT '',
+      ai_confidence REAL NOT NULL DEFAULT 0.85,
+      policy_flags_json TEXT NOT NULL DEFAULT '[]',
+      completeness_status TEXT NOT NULL DEFAULT 'COMPLETE',
+      missing_fields_json TEXT NOT NULL DEFAULT '[]',
+      citizen_name TEXT,
+      citizen_contact TEXT,
+      is_quarantined INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS attachments (
+      attachment_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      original_name TEXT NOT NULL,
+      stored_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      storage_path TEXT NOT NULL,
+      uploaded_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_events (
+      event_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      actor_type TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      model_name TEXT,
+      confidence REAL,
+      action TEXT NOT NULL,
+      explanation TEXT NOT NULL,
+      evidence_json TEXT NOT NULL DEFAULT '[]',
+      policy_rationale TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS info_requests (
+      request_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      requested_by_role TEXT NOT NULL,
+      requested_by_name TEXT NOT NULL,
+      question TEXT NOT NULL,
+      citizen_response TEXT,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      created_at TEXT NOT NULL,
+      responded_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS agent_runs (
+      run_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      trace_id TEXT NOT NULL,
+      agent_name TEXT NOT NULL,
+      step_order INTEGER NOT NULL,
+      confidence REAL,
+      outcome TEXT NOT NULL,
+      routing_decision TEXT NOT NULL,
+      evidence_json TEXT NOT NULL DEFAULT '[]',
+      policy_rule TEXT NOT NULL DEFAULT '',
+      action_taken TEXT,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS mock_work_orders (
+      work_order_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      department_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      status TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      idempotency_key TEXT UNIQUE NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS mock_notifications (
+      notification_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      channel TEXT NOT NULL,
+      recipient_demo TEXT NOT NULL,
+      message TEXT NOT NULL,
+      idempotency_key TEXT UNIQUE NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS idempotency_keys (
+      idempotency_key TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL,
+      action_name TEXT NOT NULL,
+      result_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      user_id TEXT PRIMARY KEY,
+      email_demo TEXT NOT NULL UNIQUE,
+      full_name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS staff_assignments (
+      assignment_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      department_id TEXT REFERENCES departments(department_id) ON DELETE CASCADE,
+      category_id TEXT REFERENCES categories(category_id) ON DELETE CASCADE,
+      is_primary INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_grievances_status ON grievances(status);
+    CREATE INDEX IF NOT EXISTS idx_grievances_department ON grievances(department_id);
+    CREATE INDEX IF NOT EXISTS idx_grievances_category ON grievances(category_id);
+    CREATE INDEX IF NOT EXISTS idx_grievances_created ON grievances(submission_date, created_at);
+    CREATE INDEX IF NOT EXISTS idx_grievances_location ON grievances(broad_location_taluka, broad_location_locality);
+    CREATE INDEX IF NOT EXISTS idx_grievances_incident ON grievances(incident_id);
+    CREATE INDEX IF NOT EXISTS idx_grievances_quarantined ON grievances(is_quarantined);
+    CREATE INDEX IF NOT EXISTS idx_audit_grievance ON audit_events(grievance_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_agent_runs_grievance ON agent_runs(grievance_id, step_order);
+    CREATE INDEX IF NOT EXISTS idx_agent_runs_trace ON agent_runs(trace_id);
+    CREATE INDEX IF NOT EXISTS idx_staff_assign_user ON staff_assignments(user_id);
+    CREATE INDEX IF NOT EXISTS idx_staff_assign_dept ON staff_assignments(department_id);
+    CREATE INDEX IF NOT EXISTS idx_staff_assign_cat ON staff_assignments(category_id);
+  `);
+
+  // Safe migrations for existing SQLite databases
+  const cols = db.prepare("PRAGMA table_info(grievances)").all() as Array<{ name: string }>;
+  const existingCols = new Set(cols.map((c) => c.name));
+  const migrations: Array<[string, string]> = [
+    ["trace_id", "ALTER TABLE grievances ADD COLUMN trace_id TEXT"],
+    ["sla_risk_level", "ALTER TABLE grievances ADD COLUMN sla_risk_level TEXT NOT NULL DEFAULT 'LOW'"],
+    ["sla_risk_score", "ALTER TABLE grievances ADD COLUMN sla_risk_score REAL NOT NULL DEFAULT 0.1"],
+    ["sla_risk_factors_json", "ALTER TABLE grievances ADD COLUMN sla_risk_factors_json TEXT NOT NULL DEFAULT '[]'"],
+    ["routing_mode", "ALTER TABLE grievances ADD COLUMN routing_mode TEXT NOT NULL DEFAULT 'HUMAN_REVIEW'"],
+    ["assigned_to_user_id", "ALTER TABLE grievances ADD COLUMN assigned_to_user_id TEXT"],
+    ["assigned_team", "ALTER TABLE grievances ADD COLUMN assigned_team TEXT"],
+    ["dispute_reason", "ALTER TABLE grievances ADD COLUMN dispute_reason TEXT"],
+    ["reopen_count", "ALTER TABLE grievances ADD COLUMN reopen_count INTEGER NOT NULL DEFAULT 0"],
+    ["citizen_user_id", "ALTER TABLE grievances ADD COLUMN citizen_user_id TEXT"],
+  ];
+  for (const [colName, ddl] of migrations) {
+    if (!existingCols.has(colName)) {
+      db.exec(ddl);
+    }
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_assigned ON grievances(assigned_to_user_id);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_citizen_user ON grievances(citizen_user_id);");
+}
+
+function seedIfEmpty(db: DatabaseSync) {
+  const countRow = db.prepare("SELECT COUNT(*) as cnt FROM departments").get() as { cnt: number };
+  if (countRow.cnt > 0) return;
+
+  const deptCsv = fs.readFileSync(path.join(SEED_DIR, "departments.csv"), "utf8");
+  const catCsv = fs.readFileSync(path.join(SEED_DIR, "categories.csv"), "utf8");
+  const grvCsv = fs.readFileSync(path.join(SEED_DIR, "grievances.csv"), "utf8");
+
+  const depts = parseCsv(deptCsv);
+  const cats = parseCsv(catCsv);
+  const grvs = parseCsv(grvCsv);
+
+  db.exec("BEGIN TRANSACTION");
+  try {
+    const insertDept = db.prepare(`
+      INSERT INTO departments (
+        department_id, department_name, service_scope, jurisdiction_type,
+        jurisdiction_mapping, contact_email_demo, contact_channel,
+        mock_webhook_id, is_real_contact, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const d of depts) {
+      insertDept.run(
+        d.department_id,
+        d.department_name,
+        d.service_scope,
+        d.jurisdiction_type,
+        d.jurisdiction_mapping,
+        d.contact_email_demo,
+        d.contact_channel,
+        d.mock_webhook_id,
+        d.is_real_contact.toLowerCase() === "true" ? 1 : 0,
+        d.notes
+      );
+    }
+
+    const insertCat = db.prepare(`
+      INSERT INTO categories (
+        category_id, category, subcategory, responsible_department_id,
+        responsible_department, default_assignee, sla_days, sensitive,
+        identity_hiding, default_priority, auto_resolution_allowed, policy_note
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const c of cats) {
+      insertCat.run(
+        c.category_id,
+        c.category,
+        c.subcategory,
+        c.responsible_department_id,
+        c.responsible_department,
+        c.default_assignee,
+        Number(c.sla_days) || 5,
+        c.sensitive.toLowerCase() === "true" ? 1 : 0,
+        c.identity_hiding.toLowerCase() === "true" ? 1 : 0,
+        c.default_priority,
+        c.auto_resolution_allowed.toLowerCase() === "true" ? 1 : 0,
+        c.policy_note
+      );
+    }
+
+    // Group related open/recent synthetic grievances by category + taluka + locality into incidents
+    const incidentMap = new Map<string, { incident_id: string; count: number; priority: string; status: string; created_at: string }>();
+    let incSeq = 1;
+
+    const insertIncident = db.prepare(`
+      INSERT INTO incidents (
+        incident_id, title, category_id, department_id, taluka, locality,
+        status, priority, complaint_count, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    const insertGrv = db.prepare(`
+      INSERT INTO grievances (
+        grievance_id, complaint_text, language, category_id, category, subcategory,
+        department_id, broad_location_taluka, broad_location_locality,
+        submission_date, resolution_date, status, resolution_text, citizen_feedback,
+        priority, sla_days, sensitive, identity_hiding, resolution_actor, ai_auto_closed,
+        data_origin, incident_id, ai_summary, ai_confidence, policy_flags_json,
+        completeness_status, missing_fields_json, citizen_name, citizen_contact,
+        is_quarantined, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    const insertAudit = db.prepare(`
+      INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json,
+        policy_rationale, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    // Pre-pass to create incidents for groups with >= 2 grievances in same category + locality
+    const groupCounts = new Map<string, typeof grvs>();
+    for (const g of grvs) {
+      const key = `${g.category_id}::${g.broad_location_taluka}::${g.broad_location_locality}`;
+      const list = groupCounts.get(key) ?? [];
+      list.push(g);
+      groupCounts.set(key, list);
+    }
+
+    for (const [key, list] of groupCounts.entries()) {
+      if (list.length >= 2) {
+        const first = list[0];
+        const incId = `INC-${String(incSeq++).padStart(4, "0")}`;
+        const hasOpen = list.some((x) => x.status === "Submitted" || x.status === "In Progress");
+        const status = hasOpen ? "Active Cluster" : "Resolved";
+        const createdAt = `${first.submission_date}T09:00:00Z`;
+        insertIncident.run(
+          incId,
+          `${first.subcategory} in ${first.broad_location_locality} (${first.broad_location_taluka})`,
+          first.category_id,
+          first.department_id,
+          first.broad_location_taluka,
+          first.broad_location_locality,
+          status,
+          first.priority,
+          list.length,
+          createdAt,
+          createdAt
+        );
+        incidentMap.set(key, { incident_id: incId, count: list.length, priority: first.priority, status, created_at: createdAt });
+      }
+    }
+
+    let evtSeq = 1;
+    for (const g of grvs) {
+      const isSensitive = g.sensitive.toLowerCase() === "true";
+      const isIdentityHiding = g.identity_hiding.toLowerCase() === "true";
+      const flags: string[] = [];
+      if (isSensitive) flags.push("SENSITIVE_MANDATORY_HUMAN_REVIEW");
+      if (isIdentityHiding) flags.push("IDENTITY_PROTECTED");
+      if (g.data_origin === "SYNTHETIC_DEMO") flags.push("SYNTHETIC_DEMO_DATA");
+
+      const key = `${g.category_id}::${g.broad_location_taluka}::${g.broad_location_locality}`;
+      const inc = incidentMap.get(key);
+      const createdAt = `${g.submission_date}T10:00:00Z`;
+      const updatedAt = g.resolution_date ? `${g.resolution_date}T16:00:00Z` : createdAt;
+
+      insertGrv.run(
+        g.grievance_id,
+        g.complaint_text,
+        "en",
+        g.category_id,
+        g.category,
+        g.subcategory,
+        g.department_id,
+        g.broad_location_taluka,
+        g.broad_location_locality,
+        g.submission_date,
+        g.resolution_date || null,
+        g.status,
+        g.resolution_text || null,
+        g.citizen_feedback || "Not yet provided",
+        g.priority,
+        Number(g.sla_days) || 5,
+        isSensitive ? 1 : 0,
+        isIdentityHiding ? 1 : 0,
+        g.resolution_actor || "NOT_RESOLVED",
+        g.ai_auto_closed.toLowerCase() === "true" ? 1 : 0,
+        g.data_origin || "SYNTHETIC_DEMO",
+        inc ? inc.incident_id : null,
+        `Seeded ${g.subcategory} report in ${g.broad_location_locality}, ${g.broad_location_taluka} (${g.priority} priority, ${g.sla_days}d SLA).`,
+        0.92,
+        JSON.stringify(flags),
+        "COMPLETE",
+        "[]",
+        isIdentityHiding ? "Protected Citizen" : "Synthetic Citizen",
+        null,
+        0,
+        createdAt,
+        updatedAt
+      );
+
+      insertAudit.run(
+        `EVT-${String(evtSeq++).padStart(6, "0")}`,
+        g.grievance_id,
+        "SYSTEM",
+        "SEEDER",
+        "SamadhanSetu Seed Engine",
+        "policy-router-v1",
+        0.92,
+        "SEEDED_FROM_HISTORY",
+        `Imported synthetic grievance ${g.grievance_id} under ${g.category_id} (${g.subcategory}) routed to ${g.department_id}.`,
+        JSON.stringify([`Category ${g.category_id}`, `Location ${g.broad_location_taluka} / ${g.broad_location_locality}`]),
+        isSensitive
+          ? "Sensitive category: mandatory human review; auto-closure disabled."
+          : "Standard category policy applied from Category Master.",
+        createdAt
+      );
+    }
+
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+export function getDb(): DatabaseSync {
+  if (!dbInstance) {
+    ensureDirs();
+    dbInstance = new DatabaseSync(DB_PATH);
+  }
+  if (!initialized) {
+    createSchema(dbInstance);
+    seedIfEmpty(dbInstance);
+    seedDemoUsersIfEmpty(dbInstance);
+    initialized = true;
+  }
+  return dbInstance;
+}
+
+function seedDemoUsersIfEmpty(db: DatabaseSync) {
+  const cnt = (db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }).cnt;
+  if (cnt > 0) return;
+
+  const now = new Date().toISOString();
+  const demoUsers: Array<{
+    user_id: string;
+    email_demo: string;
+    full_name: string;
+    role: string;
+    depts: string[];
+    cats: string[];
+  }> = [
+    {
+      user_id: "USR-CITIZEN-01",
+      email_demo: "citizen.demo@example.invalid",
+      full_name: "Aarav Citizen (Demo)",
+      role: "CITIZEN",
+      depts: [],
+      cats: [],
+    },
+    {
+      user_id: "USR-OP-D001",
+      email_demo: "operator.pwd@example.invalid",
+      full_name: "Rohan Deshmukh — PWD Operator (Demo)",
+      role: "DEPT_OPERATOR",
+      depts: ["D001"],
+      cats: [],
+    },
+    {
+      user_id: "USR-OP-D002",
+      email_demo: "operator.water@example.invalid",
+      full_name: "Sneha Kulkarni — Water Operator (Demo)",
+      role: "DEPT_OPERATOR",
+      depts: ["D002"],
+      cats: [],
+    },
+    {
+      user_id: "USR-OP-D003",
+      email_demo: "operator.sanitation@example.invalid",
+      full_name: "Vikram Jadhav — Sanitation Operator (Demo)",
+      role: "DEPT_OPERATOR",
+      depts: ["D003"],
+      cats: [],
+    },
+    {
+      user_id: "USR-OFF-D001",
+      email_demo: "officer.pwd@example.invalid",
+      full_name: "Meera Joshi — PWD Dept Officer (Demo)",
+      role: "DEPT_OFFICER",
+      depts: ["D001"],
+      cats: [],
+    },
+    {
+      user_id: "USR-OFF-D002",
+      email_demo: "officer.water@example.invalid",
+      full_name: "Anil Patil — Water Dept Officer (Demo)",
+      role: "DEPT_OFFICER",
+      depts: ["D002"],
+      cats: [],
+    },
+    {
+      user_id: "USR-OFF-D003",
+      email_demo: "officer.sanitation@example.invalid",
+      full_name: "Kavita Shinde — Sanitation Dept Officer (Demo)",
+      role: "DEPT_OFFICER",
+      depts: ["D003"],
+      cats: [],
+    },
+    {
+      user_id: "USR-CAT-INFRA",
+      email_demo: "grievance.infra@example.invalid",
+      full_name: "Dr. Rajesh Sawant — Infra & Water Grievance Officer (Demo)",
+      role: "CATEGORY_OFFICER",
+      depts: [],
+      cats: ["C001", "C002", "C003", "C004", "C005", "C008"],
+    },
+    {
+      user_id: "USR-CAT-SAFETY",
+      email_demo: "grievance.safety@example.invalid",
+      full_name: "Priya Nair — Safety & Sensitive Grievance Officer (Demo)",
+      role: "CATEGORY_OFFICER",
+      depts: [],
+      cats: ["C010", "C017", "C018", "C026", "C030"],
+    },
+    {
+      user_id: "USR-CAT-CIVIC",
+      email_demo: "grievance.civic@example.invalid",
+      full_name: "Suresh Chavan — Civic & Welfare Grievance Officer (Demo)",
+      role: "CATEGORY_OFFICER",
+      depts: [],
+      cats: [
+        "C006", "C007", "C009", "C011", "C012", "C013", "C014", "C015", "C016",
+        "C019", "C020", "C021", "C022", "C023", "C024", "C025", "C027", "C028", "C029",
+      ],
+    },
+    {
+      user_id: "USR-ADMIN-01",
+      email_demo: "admin.demo@example.invalid",
+      full_name: "System Administrator (Demo)",
+      role: "ADMIN",
+      depts: [],
+      cats: [],
+    },
+  ];
+
+  const insertUser = db.prepare(
+    "INSERT INTO users (user_id, email_demo, full_name, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+  );
+  const insertAssign = db.prepare(
+    "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+  );
+
+  let aSeq = 1;
+  db.exec("BEGIN TRANSACTION");
+  try {
+    for (const u of demoUsers) {
+      insertUser.run(u.user_id, u.email_demo, u.full_name, u.role, now);
+      for (const d of u.depts) {
+        insertAssign.run(`ASN-${String(aSeq++).padStart(4, "0")}`, u.user_id, d, null, now);
+      }
+      for (const c of u.cats) {
+        insertAssign.run(`ASN-${String(aSeq++).padStart(4, "0")}`, u.user_id, null, c, now);
+      }
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+

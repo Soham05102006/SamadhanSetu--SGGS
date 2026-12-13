@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+:root {
+  --forest-950: #0d2b1d;
+  --forest-900: #143d2b;
+  --forest-800: #1b4d36;
+  --forest-700: #236145;
+  --mint-50: #f4f9f6;
+  --mint-100: #e8f5ee;
+  --mint-200: #cde4d8;
+  --mint-300: #a3d1ba;
+  --ink-900: #102a1e;
+  --ink-700: #2f4f3f;
+  --ink-500: #527061;
+}
+
+body {
+  background-color: var(--mint-50);
+  color: var(--ink-900);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+

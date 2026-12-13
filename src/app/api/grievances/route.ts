@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { getSessionContext, isStaffRole } from "@/lib/auth";
+import { createConfirmedGrievance, listGrievances } from "@/lib/grievance-service";
+
+export async function GET(req: Request) {
+  const session = await getSessionContext();
+  if (!isStaffRole(session.role)) {
+    return NextResponse.json(
+      { error: "Staff role required to view the staff queue." },
+      { status: 403 }
+    );
+  }
+
+  const { searchParams } = new URL(req.url);
+  const result = listGrievances(session, {
+    status: searchParams.get("status") ?? undefined,
+    departmentId: searchParams.get("departmentId") ?? undefined,
+    categoryId: searchParams.get("categoryId") ?? undefined,
+    priority: searchParams.get("priority") ?? undefined,
+    taluka: searchParams.get("taluka") ?? undefined,
+    quarantined:
+      searchParams.get("quarantined") === "true"
+        ? true
+        : searchParams.get("quarantined") === "false"
+          ? false
+          : undefined,
+    incidentId: searchParams.get("incidentId") ?? undefined,
+    search: searchParams.get("search") ?? undefined,
+    page: Number(searchParams.get("page") ?? 1),
+    pageSize: Number(searchParams.get("pageSize") ?? 20),
+  });
+
+  return NextResponse.json(result);
+}
+
+export async function POST(req: Request) {
+  const contentType = req.headers.get("content-type") ?? "";
+  let complaintText = "";
+  let language = "en";
+  let taluka = "";
+  let locality = "";
+  let categoryId: string | undefined;
+  let citizenName: string | undefined;
+  let citizenContact: string | undefined;
+  let confirmed = false;
+  let files: File[] = [];
+
+  if (contentType.includes("multipart/form-data")) {
+    const form = await req.formData();
+    complaintText = String(form.get("complaintText") ?? "");
+    language = String(form.get("language") ?? "en");
+    taluka = String(form.get("taluka") ?? "");
+    locality = String(form.get("locality") ?? "");
+    const cat = form.get("categoryId");
+    categoryId = cat ? String(cat) : undefined;
+    citizenName = form.get("citizenName") ? String(form.get("citizenName")) : undefined;
+    citizenContact = form.get("citizenContact") ? String(form.get("citizenContact")) : undefined;
+    confirmed = String(form.get("confirmed") ?? "") === "true";
+    files = form.getAll("attachments").filter((v): v is File => v instanceof File);
+  } else {
+    const body = (await req.json()) as Record<string, unknown>;
+    complaintText = String(body.complaintText ?? "");
+    language = String(body.language ?? "en");
+    taluka = String(body.taluka ?? "");
+    locality = String(body.locality ?? "");
+    categoryId = body.categoryId ? String(body.categoryId) : undefined;
+    citizenName = body.citizenName ? String(body.citizenName) : undefined;
+    citizenContact = body.citizenContact ? String(body.citizenContact) : undefined;
+    confirmed = Boolean(body.confirmed);
+  }
+
+  if (!confirmed) {
+    return NextResponse.json(
+      { error: "Citizen confirmation of the structured complaint is required before submission." },
+      { status: 400 }
+    );
+  }
+
+  if (complaintText.trim().length < 5) {
+    return NextResponse.json({ error: "Complaint text is required." }, { status: 400 });
+  }
+
+  const session = await getSessionContext();
+  const created = await createConfirmedGrievance({
+    complaintText,
+    language,
+    taluka,
+    locality,
+    categoryId,
+    citizenName,
+    citizenContact,
+    citizenUserId: session.userId ?? "USR-CITIZEN-01",
+    files,
+  });
+
+  return NextResponse.json(created, { status: 201 });
+}
+

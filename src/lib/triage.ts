@@ -1,0 +1,402 @@
+import { getDb } from "./db";
+import type {
+  CategoryRecord,
+  DepartmentRecord,
+  IncidentRecord,
+  PriorityLevel,
+  TriagePreviewResult,
+} from "./types";
+
+export const SAMPLE_TALUKAS = [
+  "Nanded",
+  "Ardhapur",
+  "Mudkhed",
+  "Bhokar",
+  "Biloli",
+  "Degloor",
+  "Kandhar",
+  "Loha",
+  "Naigaon",
+  "Hadgaon",
+  "Kinwat",
+  "Mahur",
+  "Dharmabad",
+  "Umri",
+  "Himayatnagar",
+  "Mukhed",
+];
+
+const TALUKA_ALIASES: Record<string, string[]> = {
+  Nanded: ["nanded", "नांदेड", "नांदेड़", "vazirabad", "wazirabad", "cidco", "taroda", "shivaji nagar", "itwara"],
+  Ardhapur: ["ardhapur", "अर्धापूर", "अर्धापुर", "lahan", "malegaon"],
+  Mudkhed: ["mudkhed", "मुदखेड", "मुदखेड़", "mughat", "barad"],
+  Bhokar: ["bhokar", "भोकर", "thara", "kinhi"],
+  Biloli: ["biloli", "बिलोली", "kuntur", "gunj"],
+  Degloor: ["degloor", "देगलूर", "hanegaon", "shirur"],
+  Kandhar: ["kandhar", "कंधार", "bahadarpura", "pangri"],
+  Loha: ["loha", "लोहा", "sonkhed", "malgund"],
+  Naigaon: ["naigaon", "नायगाव", "नायगांव", "narsi", "rui"],
+  Hadgaon: ["hadgaon", "हदगाव", "हदगांव", "tamsa", "pimparkhed"],
+  Kinwat: ["kinwat", "किनवट", "islapur", "dhanora"],
+  Mahur: ["mahur", "माहूर", "wai", "anjankhed"],
+  Dharmabad: ["dharmabad", "धर्माबाद", "karkheli", "babulgaon"],
+  Umri: ["umri", "उमरी", "takli", "sindhi"],
+  Himayatnagar: ["himayatnagar", "हिमायतनगर", "pathrad", "pota"],
+  Mukhed: ["mukhed", "मुखेड", "jamb", "ravi"],
+};
+
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  C001: ["pothole", "potholes", "damaged road", "road repair", "road surface", "खड्डा", "रस्ता", "सड़क", "गड्ढा"],
+  C002: ["footpath", "sidewalk", "tiles", "pedestrian", "फुटपाथ", "पायवाट"],
+  C003: ["pipeline", "pipe", "leaking", "leakage", "burst pipe", "पाईप", "पाइप", "गळती", "रिसाव"],
+  C004: ["irregular water", "low water pressure", "water supply", "tap water", "पाणीपुरवठा", "पानी", "कम दबाव"],
+  C005: ["water quality", "smell in water", "dirty water", "unusual colour", "contaminated water", "दुर्गंध", "गंदा पानी", "दूषित पाणी"],
+  C006: ["waste collection", "garbage collection", "missed waste", "कचरा गाडी", "कचरा गाड़ी", "कचरा"],
+  C007: ["open dumping", "litter", "garbage dumped", "कचरा ढीग", "कूड़ा"],
+  C008: ["drain", "drainage", "blocked drain", "stagnating", "overflowing", "नाली", "गटार", "जलजमाव"],
+  C009: ["streetlight", "street light", "lamp post", "पथदिवे", "स्ट्रीट लाइट", "बत्ती"],
+  C010: ["exposed wire", "electrical hazard", "hanging cable", "live wire", "electric shock", "वीज तार", "बिजली का तार", "करंट"],
+  C011: ["health centre", "clinic", "hospital", "phc", "आरोग्य केंद्र", "अस्पताल", "दवाखाना"],
+  C012: ["public toilet", "unsafe sanitation", "washroom", "शौचालय", "स्वच्छता"],
+  C013: ["certificate", "residence certificate", "delayed certificate", "प्रमाणपत्र", "दाखला"],
+  C014: ["land record", "7/12", "plot record", "सातबारा", "जमीन", "भूमि अभिलेख"],
+  C015: ["gram panchayat", "village civic", "ग्रामपंचायत", "ग्राम पंचायत"],
+  C016: ["park", "garden", "public space", "उद्यान", "बगीचा", "पार्क"],
+  C017: ["women safety", "harassment", "women-safety", "महिला सुरक्षा", "छेडछाड", "उत्पीड़न"],
+  C018: ["child safety", "child protection", "child-safety", "बाल सुरक्षा", "बाल संरक्षण", "बच्चों की सुरक्षा"],
+  C019: ["welfare scheme", "pension", "benefit application", "योजना", "लाभ", "अनुदान"],
+  C020: ["school", "classroom", "school washroom", "शाळा", "स्कूल", "विद्यालय"],
+  C021: ["bus stop", "bus shelter", "public transport", "बस स्थानक", "बस स्टॉप"],
+  C022: ["agriculture extension", "farmers", "advisory", "कृषी", "शेती", "किसान", "कृषि"],
+  C023: ["canal", "irrigation", "कालवा", "सिंचन", "सिंचाई", "नहर"],
+  C024: ["veterinary", "livestock", "animal", "पशुवैद्यकीय", "पशु चिकित्सक", "जानवर"],
+  C025: ["ration", "ration shop", "pds", "रेशन", "राशन"],
+  C026: ["public safety", "threat", "assault", "violence", "immediate safety", "धमकी", "सुरक्षा धोका", "खतरा"],
+  C027: ["flood", "flooding", "storm", "waterlogging", "cyclone", "पूर", "बाढ़", "वादळ", "तूफान"],
+  C028: ["wrong department", "misrouted", "चुकीचा विभाग", "गलत विभाग"],
+  C029: ["repeated", "unresolved", "recurred", "पुन्हा", "वारंवार", "बार-बार"],
+  C030: ["confidential medical", "medical-service access", "privacy medical", "गोपनीय वैद्यकीय", "गोपनीय चिकित्सा"],
+};
+
+function rowToCategory(r: Record<string, unknown>): CategoryRecord {
+  return {
+    category_id: String(r.category_id),
+    category: String(r.category),
+    subcategory: String(r.subcategory),
+    responsible_department_id: String(r.responsible_department_id),
+    responsible_department: String(r.responsible_department),
+    default_assignee: String(r.default_assignee),
+    sla_days: Number(r.sla_days),
+    sensitive: Boolean(r.sensitive),
+    identity_hiding: Boolean(r.identity_hiding),
+    default_priority: String(r.default_priority) as PriorityLevel,
+    auto_resolution_allowed: Boolean(r.auto_resolution_allowed),
+    policy_note: String(r.policy_note),
+  };
+}
+
+function rowToDepartment(r: Record<string, unknown>): DepartmentRecord {
+  return {
+    department_id: String(r.department_id),
+    department_name: String(r.department_name),
+    service_scope: String(r.service_scope),
+    jurisdiction_type: String(r.jurisdiction_type),
+    jurisdiction_mapping: String(r.jurisdiction_mapping),
+    contact_email_demo: String(r.contact_email_demo),
+    contact_channel: String(r.contact_channel),
+    mock_webhook_id: String(r.mock_webhook_id),
+    is_real_contact: Boolean(r.is_real_contact),
+    notes: String(r.notes),
+  };
+}
+
+export function detectSpam(text: string): { suspected: boolean; reason: string | null } {
+  const trimmed = text.trim();
+  if (trimmed.length < 8) {
+    return { suspected: false, reason: null }; // handled as incomplete, not spam
+  }
+  const lower = trimmed.toLowerCase();
+  const spamPatterns = [
+    /(.)\1{6,}/, // repeated single character 7+ times
+    /\b(buy now|click here|free money|lottery|crypto giveaway|viagra|casino)\b/i,
+    /^[\d\s\W_]+$/, // only numbers/symbols
+  ];
+  for (const pat of spamPatterns) {
+    if (pat.test(lower)) {
+      return {
+        suspected: true,
+        reason: "Text matches spam/gibberish heuristic; quarantined for human officer verification (never auto-deleted).",
+      };
+    }
+  }
+  return { suspected: false, reason: null };
+}
+
+export function extractLocation(
+  text: string,
+  explicitTaluka?: string,
+  explicitLocality?: string
+): { taluka: string; locality: string; inferred: boolean } {
+  const lower = text.toLowerCase();
+  let taluka = (explicitTaluka ?? "").trim();
+  let locality = (explicitLocality ?? "").trim();
+  let inferred = false;
+
+  if (!taluka) {
+    for (const [tName, aliases] of Object.entries(TALUKA_ALIASES)) {
+      if (aliases.some((a) => lower.includes(a))) {
+        taluka = tName;
+        inferred = true;
+        break;
+      }
+    }
+  }
+
+  if (!locality && taluka) {
+    const aliases = TALUKA_ALIASES[taluka] ?? [];
+    for (const a of aliases) {
+      if (a !== taluka.toLowerCase() && lower.includes(a) && /^[a-z\s]+$/i.test(a)) {
+        locality = a.replace(/\b\w/g, (c) => c.toUpperCase());
+        inferred = true;
+        break;
+      }
+    }
+  }
+
+  return { taluka, locality, inferred };
+}
+
+function computePriority(
+  text: string,
+  category: CategoryRecord
+): { priority: PriorityLevel; rationale: string } {
+  const lower = text.toLowerCase();
+  const reasons: string[] = [];
+  let score =
+    category.default_priority === "CRITICAL"
+      ? 4
+      : category.default_priority === "HIGH"
+        ? 3
+        : category.default_priority === "MEDIUM"
+          ? 2
+          : 1;
+
+  // Severity signals
+  if (
+    category.sensitive ||
+    /\b(hazard|danger|threat|injury|accident|shock|collapse|toxic|harassment|child|emergency|गंभीर|धोका|खतरा|आपात)\b/i.test(
+      lower
+    )
+  ) {
+    score = Math.max(score, 4);
+    reasons.push("high severity / safety risk");
+  }
+
+  // Urgency signals
+  if (
+    /\b(urgent|immediately|today|now|continuously|flooding|overflowing|live wire|तात्काळ|त्वरित|तुरंत)\b/i.test(
+      lower
+    )
+  ) {
+    score = Math.min(4, Math.max(score, 3) + (score >= 3 ? 0 : 1));
+    reasons.push("time-critical urgency");
+  }
+
+  // Affected population signals
+  if (
+    /\b(residents|village|ward|school|hospital|entire|hundreds|community|multiple|all houses|गाव|परिसर|शाळा|गांव|मोहल्ला)\b/i.test(
+      lower
+    )
+  ) {
+    score = Math.min(4, score + 1);
+    reasons.push("broad affected population");
+  }
+
+  const priority: PriorityLevel =
+    score >= 4 ? "CRITICAL" : score === 3 ? "HIGH" : score === 2 ? "MEDIUM" : "LOW";
+
+  const rationale =
+    reasons.length > 0
+      ? `Priority ${priority} based on ${reasons.join(", ")} (Category default: ${category.default_priority}).`
+      : `Priority ${priority} from Category Master default (${category.category_id}).`;
+
+  return { priority, rationale };
+}
+
+export function previewTriage(input: {
+  complaintText: string;
+  language?: string;
+  taluka?: string;
+  locality?: string;
+  overrideCategoryId?: string;
+}): TriagePreviewResult {
+  const db = getDb();
+  const catRows = db.prepare("SELECT * FROM categories ORDER BY category_id").all() as Record<string, unknown>[];
+  const categories = catRows.map(rowToCategory);
+
+  const lower = input.complaintText.toLowerCase();
+  let matchedCategory: CategoryRecord | undefined;
+  let matchScore = 0;
+  const matchedKeywords: string[] = [];
+
+  if (input.overrideCategoryId) {
+    matchedCategory = categories.find((c) => c.category_id === input.overrideCategoryId);
+    matchScore = 1;
+  }
+
+  if (!matchedCategory) {
+    let bestCat: CategoryRecord | undefined;
+    let bestHits = 0;
+    let bestWords: string[] = [];
+
+    for (const cat of categories) {
+      const kws = CATEGORY_KEYWORDS[cat.category_id] ?? [];
+      const hits = kws.filter((kw) => lower.includes(kw.toLowerCase()));
+      if (hits.length > bestHits) {
+        bestHits = hits.length;
+        bestCat = cat;
+        bestWords = hits;
+      }
+    }
+
+    if (bestCat && bestHits > 0) {
+      matchedCategory = bestCat;
+      matchScore = Math.min(0.96, 0.72 + bestHits * 0.08);
+      matchedKeywords.push(...bestWords);
+    } else {
+      // Fallback to C028/C029 or C001? Use C028 (District Coordination) with low confidence so human reviews
+      matchedCategory = categories.find((c) => c.category_id === "C028") ?? categories[0];
+      matchScore = 0.48;
+    }
+  }
+
+  const deptRow = db
+    .prepare("SELECT * FROM departments WHERE department_id = ?")
+    .get(matchedCategory.responsible_department_id) as Record<string, unknown>;
+  const department = rowToDepartment(deptRow);
+
+  const loc = extractLocation(input.complaintText, input.taluka, input.locality);
+  const spam = detectSpam(input.complaintText);
+  const { priority, rationale: priorityRationale } = computePriority(input.complaintText, matchedCategory);
+
+  const missingFields: string[] = [];
+  const followUpQuestions: string[] = [];
+
+  if (input.complaintText.trim().length < 15) {
+    missingFields.push("complaint_detail");
+    followUpQuestions.push("Please describe the issue in a bit more detail (what happened and since when).");
+  }
+  if (!loc.taluka) {
+    missingFields.push("taluka");
+    followUpQuestions.push("Which taluka in Nanded district is this issue located in?");
+  }
+  if (!loc.locality) {
+    missingFields.push("locality");
+    followUpQuestions.push("Please provide the village, ward, or nearest landmark.");
+  }
+
+  const policyFlags: string[] = [];
+  if (matchedCategory.sensitive) policyFlags.push("SENSITIVE_MANDATORY_HUMAN_REVIEW");
+  if (matchedCategory.identity_hiding) policyFlags.push("IDENTITY_PROTECTED");
+  if (!matchedCategory.auto_resolution_allowed) policyFlags.push("NO_AUTO_CLOSE");
+  if (matchScore < 0.65) policyFlags.push("LOW_CONFIDENCE_HUMAN_REVIEW");
+  if (spam.suspected) policyFlags.push("SUSPECTED_SPAM_QUARANTINE");
+  if (missingFields.length > 0) policyFlags.push("NEEDS_CITIZEN_INFO");
+
+  // Find similar cases in same category and/or taluka/locality
+  const similarRows = db
+    .prepare(
+      `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
+       FROM grievances
+       WHERE category_id = ? AND is_quarantined = 0
+         AND (? = '' OR broad_location_taluka = ?)
+       ORDER BY submission_date DESC
+       LIMIT 4`
+    )
+    .all(matchedCategory.category_id, loc.taluka, loc.taluka) as Record<string, unknown>[];
+
+  const similarCases = similarRows.map((r) => {
+    const sameLocality =
+      Boolean(loc.locality) &&
+      String(r.broad_location_locality).toLowerCase() === loc.locality.toLowerCase();
+    const sameTaluka =
+      Boolean(loc.taluka) &&
+      String(r.broad_location_taluka).toLowerCase() === loc.taluka.toLowerCase();
+    const score = sameLocality ? 0.91 : sameTaluka ? 0.78 : 0.64;
+    return {
+      grievance_id: String(r.grievance_id),
+      complaint_text: String(r.complaint_text),
+      status: String(r.status),
+      broad_location_taluka: String(r.broad_location_taluka),
+      broad_location_locality: String(r.broad_location_locality),
+      submission_date: String(r.submission_date),
+      similarityScore: score,
+      similarityReason: sameLocality
+        ? `Same category (${matchedCategory!.category_id}) & locality (${loc.locality})`
+        : sameTaluka
+          ? `Same category (${matchedCategory!.category_id}) & taluka (${loc.taluka})`
+          : `Same category (${matchedCategory!.category_id}) across district history`,
+    };
+  });
+
+  let matchedIncident: IncidentRecord | null = null;
+  if (loc.taluka && loc.locality) {
+    const incRow = db
+      .prepare(
+        `SELECT * FROM incidents
+         WHERE category_id = ? AND taluka = ? AND LOWER(locality) = LOWER(?) AND status != 'Closed'
+         ORDER BY updated_at DESC LIMIT 1`
+      )
+      .get(matchedCategory.category_id, loc.taluka, loc.locality) as Record<string, unknown> | undefined;
+    if (incRow) {
+      matchedIncident = {
+        incident_id: String(incRow.incident_id),
+        title: String(incRow.title),
+        category_id: String(incRow.category_id),
+        department_id: String(incRow.department_id),
+        taluka: String(incRow.taluka),
+        locality: String(incRow.locality),
+        status: String(incRow.status),
+        priority: String(incRow.priority) as PriorityLevel,
+        complaint_count: Number(incRow.complaint_count),
+        created_at: String(incRow.created_at),
+        updated_at: String(incRow.updated_at),
+      };
+    }
+  }
+
+  const evidence: string[] = [];
+  if (matchedKeywords.length > 0) {
+    evidence.push(`Matched domain terms: ${matchedKeywords.slice(0, 4).join(", ")}`);
+  } else {
+    evidence.push("No strong keyword match; routed to District Coordination for human triage.");
+  }
+  evidence.push(`Category Master rule ${matchedCategory.category_id} -> ${department.department_id} (${department.department_name})`);
+  if (loc.taluka) evidence.push(`Location: ${loc.locality || "Unspecified locality"}, ${loc.taluka}`);
+
+  const aiSummary = `${matchedCategory.subcategory} (${matchedCategory.category}) reported${
+    loc.taluka ? ` in ${loc.locality || loc.taluka}, ${loc.taluka}` : ""
+  }. Routed to ${department.department_name} with ${priority} priority (${matchedCategory.sla_days}-day SLA).`;
+
+  return {
+    category: matchedCategory,
+    department,
+    taluka: loc.taluka,
+    locality: loc.locality,
+    priority,
+    priorityRationale,
+    confidence: Number(matchScore.toFixed(2)),
+    aiSummary,
+    policyFlags,
+    completenessStatus: missingFields.length > 0 ? "NEEDS_INFO" : "COMPLETE",
+    missingFields,
+    followUpQuestions,
+    suspectedSpam: spam.suspected,
+    spamReason: spam.reason,
+    matchedIncident,
+    similarCases,
+    evidence,
+    policyRationale: matchedCategory.policy_note,
+  };
+}
+
