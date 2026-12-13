@@ -228,6 +228,9 @@ function createSchema(db: DatabaseSync) {
     ["dispute_reason", "ALTER TABLE grievances ADD COLUMN dispute_reason TEXT"],
     ["reopen_count", "ALTER TABLE grievances ADD COLUMN reopen_count INTEGER NOT NULL DEFAULT 0"],
     ["citizen_user_id", "ALTER TABLE grievances ADD COLUMN citizen_user_id TEXT"],
+    ["incident_match_status", "ALTER TABLE grievances ADD COLUMN incident_match_status TEXT NOT NULL DEFAULT 'NONE'"],
+    ["incident_match_evidence_json", "ALTER TABLE grievances ADD COLUMN incident_match_evidence_json TEXT NOT NULL DEFAULT '[]'"],
+    ["possible_incident_id", "ALTER TABLE grievances ADD COLUMN possible_incident_id TEXT"],
   ];
   for (const [colName, ddl] of migrations) {
     if (!existingCols.has(colName)) {
@@ -236,6 +239,9 @@ function createSchema(db: DatabaseSync) {
   }
   db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_assigned ON grievances(assigned_to_user_id);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_citizen_user ON grievances(citizen_user_id);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_queue_scope ON grievances(is_quarantined, department_id, status, submission_date);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_sla_risk ON grievances(sla_risk_level);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_priority ON grievances(priority);");
 }
 
 function seedIfEmpty(db: DatabaseSync) {

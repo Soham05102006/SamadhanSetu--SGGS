@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+import { computeCrossLanguageSimilarity } from "./concepts";
 import { getDb } from "./db";
+import { getLocalizedCitizenNotification } from "./i18n";
 import { generateTraceId } from "./observability";
 import { previewTriage } from "./triage";
 import type { AgentRunRecord, TriagePreviewResult } from "./types";
@@ -222,13 +224,15 @@ export function runSixAgentPipeline(input: {
     .map((r) => {
       const textTokens = tokenize(String(r.complaint_text));
       const textSim = jaccardSimilarity(queryTokens, textTokens);
+      const crossSim = computeCrossLanguageSimilarity(input.complaintText, String(r.complaint_text));
+      const semanticBoost = Math.max(textSim, crossSim.score);
       const sameTaluka = String(r.broad_location_taluka) === triage.taluka ? 0.25 : 0;
       const sameLocality =
         triage.locality &&
-        String(r.broad_location_locality).toLowerCase() === triage.locality.toLowerCase()
+          String(r.broad_location_locality).toLowerCase() === triage.locality.toLowerCase()
           ? 0.25
           : 0;
-      const score = Number(Math.min(0.98, 0.4 + textSim * 0.4 + sameTaluka + sameLocality).toFixed(2));
+      const score = Number(Math.min(0.98, 0.35 + semanticBoost * 0.4 + sameTaluka + sameLocality).toFixed(2));
       return {
         grievance_id: String(r.grievance_id),
         status: String(r.status),
@@ -250,9 +254,9 @@ export function runSixAgentPipeline(input: {
     evidence:
       scoredHistory.length > 0
         ? scoredHistory.map(
-            (h) =>
-              `${h.grievance_id} (${Math.round(h.score * 100)}% match, ${h.locality}, ${h.taluka}) — Status: ${h.status} (${h.actor})`
-          )
+          (h) =>
+            `${h.grievance_id} (${Math.round(h.score * 100)}% match, ${h.locality}, ${h.taluka}) — Status: ${h.status} (${h.actor})`
+        )
         : ["No prior cases in this category; treated as novel intake."],
     policyRule: "RAG-01: Past cases are supporting evidence only; never override Category Master rules.",
     actionTaken: `Retrieved ${scoredHistory.length} historical reference case(s)`,
@@ -261,26 +265,44 @@ export function runSixAgentPipeline(input: {
 
   // 4. INCIDENT_GROUPING_AGENT
   const incidentId = input.existingIncidentId ?? triage.matchedIncident?.incident_id ?? null;
-  let incidentEvidence = ["No active cluster matched by meaning, location, and 30-day window."];
+  const matchStatus = incidentId ? "CONFIRMED_GROUP" : triage.incidentMatchStatus;
+  let incidentEvidence =
+    triage.incidentMatchEvidence.length > 0
+      ? [...triage.incidentMatchEvidence]
+      : ["No active cluster matched by issue description, category, location, and 14-day window."];
   if (incidentId) {
     const incRow = db
       .prepare("SELECT complaint_count, taluka, locality FROM incidents WHERE incident_id = ?")
       .get(incidentId) as { complaint_count: number; taluka: string; locality: string } | undefined;
     incidentEvidence = [
-      `Grouped under ${incidentId} (${incRow?.complaint_count ?? 2} linked citizen reports)`,
-      `Match basis: Category ${triage.category.category_id} + Location ${triage.locality}, ${triage.taluka} + active window`,
+      `Confirmed Incident Group ${incidentId} (${incRow?.complaint_count ?? 2} linked citizen reports)`,
+      ...incidentEvidence,
       `Citizen ID ${input.grievanceId} preserved independently`,
     ];
   }
   recordStep({
     stepOrder: 4,
     agentName: "INCIDENT_GROUPING_AGENT",
-    confidence: incidentId ? 0.89 : 0.75,
-    outcome: incidentId ? "CLUSTERED" : "STANDALONE",
-    routingDecision: incidentId ? `LINKED_${incidentId}` : "STANDALONE_CASE",
+    confidence: matchStatus === "CONFIRMED_GROUP" ? 0.91 : matchStatus === "POSSIBLE_MATCH" ? 0.55 : 0.78,
+    outcome:
+      matchStatus === "CONFIRMED_GROUP"
+        ? "CLUSTERED"
+        : matchStatus === "POSSIBLE_MATCH"
+          ? "POSSIBLE_MATCH_REVIEW"
+          : "STANDALONE",
+    routingDecision: incidentId
+      ? `LINKED_${incidentId}`
+      : matchStatus === "POSSIBLE_MATCH"
+        ? "POSSIBLE_MATCH_AWAITING_REVIEW"
+        : "STANDALONE_CASE",
     evidence: incidentEvidence,
-    policyRule: "INC-01: Group related complaints as an incident while preserving each citizen's separate ID, status, and notifications.",
-    actionTaken: incidentId ? `Linked ${input.grievanceId} to ${incidentId}` : null,
+    policyRule:
+      "INC-01: Group by issue meaning (cross-language concepts), category, location, and 14-day window; never merge records or auto-escalate priority from count alone.",
+    actionTaken: incidentId
+      ? `Linked ${input.grievanceId} to ${incidentId}`
+      : matchStatus === "POSSIBLE_MATCH"
+        ? `Flagged possible match (${triage.possibleMatchGrievanceId}) for human review`
+        : null,
     durationMs: 12,
   });
 
@@ -396,7 +418,11 @@ export function runSixAgentPipeline(input: {
       ).run(
         notifId,
         input.grievanceId,
-        `Your grievance ${input.grievanceId} has been routed to ${triage.department.department_name} (Mock Work Order created).`,
+        getLocalizedCitizenNotification(
+          input.language,
+          input.grievanceId,
+          triage.department.department_name
+        ),
         ntfKey,
         nowIso
       );

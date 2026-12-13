@@ -94,6 +94,9 @@ export interface GrievanceRecord {
   ai_auto_closed: boolean;
   data_origin: string;
   incident_id: string | null;
+  incident_match_status: "NONE" | "CONFIRMED_GROUP" | "POSSIBLE_MATCH";
+  incident_match_evidence: string[];
+  possible_incident_id: string | null;
   ai_summary: string;
   ai_confidence: number;
   policy_flags: string[];
@@ -218,6 +221,9 @@ export interface TriagePreviewResult {
   suspectedSpam: boolean;
   spamReason: string | null;
   matchedIncident: IncidentRecord | null;
+  incidentMatchStatus: "NONE" | "CONFIRMED_GROUP" | "POSSIBLE_MATCH";
+  incidentMatchEvidence: string[];
+  possibleMatchGrievanceId: string | null;
   similarCases: SimilarCaseMatch[];
   evidence: string[];
   policyRationale: string;

@@ -26,6 +26,7 @@ import type {
   GrievanceRecord,
   IncidentRecord,
   InfoRequestRecord,
+  MockNotificationRecord,
   TriagePreviewResult,
 } from "@/lib/types";
 
@@ -62,6 +63,7 @@ export default function CitizenPortalPage() {
   // Voice input state
   const [listening, setListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(true);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
   // Review & Confirm state
@@ -84,11 +86,19 @@ export default function CitizenPortalPage() {
     attachments: AttachmentRecord[];
     auditEvents: AuditEventRecord[];
     infoRequests: InfoRequestRecord[];
+    notifications?: MockNotificationRecord[];
     incident: IncidentRecord | null;
   } | null>(null);
   const [infoResponseText, setInfoResponseText] = useState<Record<string, string>>({});
   const [disputeReason, setDisputeReason] = useState("");
   const [disputeMsg, setDisputeMsg] = useState<string | null>(null);
+  const [myHistory, setMyHistory] = useState<{
+    items: GrievanceRecord[];
+    total: number;
+    page: number;
+    totalPages: number;
+  } | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const t = UI_COPY[lang];
 
@@ -109,6 +119,24 @@ export default function CitizenPortalPage() {
       setVoiceSupported(false);
     }
   }, []);
+
+  async function loadMyHistory(targetPage = 1) {
+    setLoadingHistory(true);
+    try {
+      const res = await fetch(`/api/grievances/my?page=${targetPage}&pageSize=5`);
+      if (res.ok) {
+        setMyHistory(await res.json());
+      }
+    } finally {
+      setLoadingHistory(false);
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === "track") {
+      loadMyHistory(1);
+    }
+  }, [activeTab]);
 
   function toggleVoice() {
     if (listening && recognitionRef.current) {
@@ -132,17 +160,27 @@ export default function CitizenPortalPage() {
     rec.interimResults = false;
     rec.continuous = false;
     rec.onresult = (ev) => {
+      setVoiceNotice(null);
       const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
       if (transcript) {
         setComplaintText((prev) => (prev ? `${prev} ${transcript}` : transcript));
       }
     };
-    rec.onerror = () => setListening(false);
+    rec.onerror = () => {
+      setListening(false);
+      setVoiceNotice(t.voiceError);
+    };
     rec.onend = () => setListening(false);
 
     recognitionRef.current = rec;
+    setVoiceNotice(null);
     setListening(true);
-    rec.start();
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceNotice(t.voiceError);
+    }
   }
 
   async function handleAnalyze(e: React.FormEvent) {
@@ -391,28 +429,28 @@ export default function CitizenPortalPage() {
                     <CheckCircle2 className="w-7 h-7 text-[#143d2b] shrink-0 mt-0.5" />
                     <div>
                       <h2 className="text-xl font-bold text-[#102a1e]">
-                        Grievance Confirmed & Registered
+                        {t.receiptTitle}
                       </h2>
                       <p className="text-sm text-[#2f4f3f] mt-1">
-                        Your complaint has been logged with a traceable ID and routed per district policy.
+                        {t.receiptSubtitle}
                       </p>
                       <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="bg-white rounded-xl p-3 border border-[#cde4d8]">
-                          <div className="text-xs text-[#527061]">Grievance ID</div>
+                          <div className="text-xs text-[#527061]">{t.grievanceIdLabel}</div>
                           <div className="text-base font-bold text-[#143d2b]">
                             {submittedReceipt.grievanceId}
                           </div>
                         </div>
                         <div className="bg-white rounded-xl p-3 border border-[#cde4d8]">
-                          <div className="text-xs text-[#527061]">Status</div>
+                          <div className="text-xs text-[#527061]">{t.statusLabel}</div>
                           <div className="mt-0.5">
                             <StatusBadge status={submittedReceipt.status} />
                           </div>
                         </div>
                         <div className="bg-white rounded-xl p-3 border border-[#cde4d8]">
-                          <div className="text-xs text-[#527061]">Incident Group</div>
+                          <div className="text-xs text-[#527061]">{t.incidentGroupLabel}</div>
                           <div className="text-sm font-semibold text-[#102a1e]">
-                            {submittedReceipt.incidentId ?? "Standalone Case"}
+                            {submittedReceipt.incidentId ?? "Standalone"}
                           </div>
                         </div>
                       </div>
@@ -427,14 +465,14 @@ export default function CitizenPortalPage() {
                           }}
                           className="px-4 py-2 rounded-xl bg-[#143d2b] text-white text-sm font-semibold hover:bg-[#1b4d36]"
                         >
-                          Track {submittedReceipt.grievanceId}
+                          {t.trackBtn}: {submittedReceipt.grievanceId}
                         </button>
                         <button
                           type="button"
                           onClick={() => setSubmittedReceipt(null)}
                           className="px-4 py-2 rounded-xl bg-white border border-[#cde4d8] text-[#143d2b] text-sm font-semibold"
                         >
-                          Submit Another
+                          {t.submitAnotherBtn}
                         </button>
                       </div>
                     </div>
@@ -466,56 +504,76 @@ export default function CitizenPortalPage() {
                         <span className="text-xs text-[#527061]">{t.voiceUnsupported}</span>
                       )}
                     </div>
-                    <textarea
-                      required
-                      rows={4}
-                      value={complaintText}
-                      onChange={(e) => setComplaintText(e.target.value)}
-                      placeholder={t.complaintPlaceholder}
-                      className="w-full rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-3.5 py-2.5 text-sm text-[#102a1e] focus:outline-none focus:ring-2 focus:ring-[#1b4d36]"
-                    />
-                    <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                      <span className="text-[#527061]">Quick samples:</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setComplaintText(
-                            "Water pipeline is leaking continuously near Mukhed Town main road and wasting water."
-                          );
-                          setTaluka("Mukhed");
-                          setLocality("Mukhed Town");
-                        }}
-                        className="px-2 py-0.5 rounded bg-[#e8f5ee] text-[#143d2b] hover:underline"
-                      >
-                        Pipeline Leak (EN)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setComplaintText(
-                            "रस्त्यावर मोठा खड्डा पडला आहे, नांदेड वजिराबाद परिसरात अपघात होण्याचा धोका आहे."
-                          );
-                          setTaluka("Nanded");
-                          setLocality("Vazirabad");
-                        }}
-                        className="px-2 py-0.5 rounded bg-[#e8f5ee] text-[#143d2b] hover:underline"
-                      >
-                        रस्ता खड्डा (MR)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setComplaintText(
-                            "किनवट में बिजली का तार खुला लटक रहा है, तुरंत जांच की आवश्यकता है।"
-                          );
-                          setTaluka("Kinwat");
-                          setLocality("Kinwat Town");
-                        }}
-                        className="px-2 py-0.5 rounded bg-rose-50 text-rose-900 border border-rose-200 hover:underline"
-                      >
-                        Sensitive Hazard (HI)
-                      </button>
-                    </div>
+                      {voiceNotice && (
+                        <div className="mb-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-900">
+                          {voiceNotice}
+                        </div>
+                      )}
+                      <textarea
+                        required
+                        rows={4}
+                        value={complaintText}
+                        onChange={(e) => setComplaintText(e.target.value)}
+                        placeholder={t.complaintPlaceholder}
+                        className="w-full rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-3.5 py-2.5 text-sm text-[#102a1e] focus:outline-none focus:ring-2 focus:ring-[#1b4d36]"
+                      />
+                      <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                        <span className="text-[#527061]">Synthetic samples:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLang("en");
+                            setComplaintText(
+                              "Water pipeline is leaking continuously near Mukhed Town main road and wasting water."
+                            );
+                            setTaluka("Mukhed");
+                            setLocality("Mukhed Town");
+                          }}
+                          className="px-2 py-0.5 rounded bg-[#e8f5ee] text-[#143d2b] hover:underline"
+                        >
+                          Pipeline Leak (EN)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLang("mr");
+                            setComplaintText(
+                              "रस्त्यावर मोठा खड्डा पडला आहे, नांदेड वजिराबाद परिसरात अपघात होण्याचा धोका आहे."
+                            );
+                            setTaluka("Nanded");
+                            setLocality("Vazirabad");
+                          }}
+                          className="px-2 py-0.5 rounded bg-[#e8f5ee] text-[#143d2b] hover:underline"
+                        >
+                          रस्ता खड्डा (MR)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLang("hi");
+                            setComplaintText(
+                              "किनवट में बिजली का तार खुला लटक रहा है, तुरंत जांच की आवश्यकता है।"
+                            );
+                            setTaluka("Kinwat");
+                            setLocality("Kinwat Town");
+                          }}
+                          className="px-2 py-0.5 rounded bg-rose-50 text-rose-900 border border-rose-200 hover:underline"
+                        >
+                          Sensitive Hazard (HI)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLang("hi");
+                            setComplaintText("यहाँ नाली जाम है और पानी भर रहा है।");
+                            setTaluka("");
+                            setLocality("");
+                          }}
+                          className="px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 hover:underline"
+                        >
+                          Missing Location (HI)
+                        </button>
+                      </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -634,28 +692,26 @@ export default function CitizenPortalPage() {
                     <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 text-sm text-amber-950 space-y-2">
                       <div className="font-semibold flex items-center gap-1.5">
                         <AlertTriangle className="w-4 h-4" />
-                        Missing Critical Information
+                        {t.missingInfoTitle}
                       </div>
                       <ul className="list-disc pl-5 text-xs space-y-1">
                         {preview.followUpQuestions.map((q, i) => (
                           <li key={i}>{q}</li>
                         ))}
                       </ul>
-                      <p className="text-xs">
-                        You can click <strong>{t.backEditBtn}</strong> to add these details now, or submit and respond later.
-                      </p>
+                      <p className="text-xs">{t.missingInfoHint}</p>
                     </div>
                   )}
 
                   <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
                     <div className="text-xs font-semibold uppercase tracking-wide text-[#527061]">
-                      AI Structured Summary
+                      {t.aiSummaryHeading}
                     </div>
                     <p className="text-sm text-[#102a1e] font-medium">{preview.aiSummary}</p>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                       <div>
-                        <div className="text-xs text-[#527061]">Category (Source of Truth)</div>
+                        <div className="text-xs text-[#527061]">{t.categoryLabel}</div>
                         <select
                           value={overrideCategoryId || preview.category.category_id}
                           onChange={async (e) => {
@@ -829,6 +885,71 @@ export default function CitizenPortalPage() {
         </div>
       </div>
 
+      {/* Paginated Citizen History */}
+      <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#143d2b]">
+            My Submitted Cases ({myHistory?.total ?? 0})
+          </h3>
+          {loadingHistory && <span className="text-xs text-[#527061]">Loading...</span>}
+        </div>
+        {!myHistory || myHistory.items.length === 0 ? (
+          <p className="text-xs text-[#527061]">
+            {loadingHistory
+              ? "Loading your submitted grievances..."
+              : "No cases submitted under this citizen session yet."}
+          </p>
+        ) : (
+          <>
+            <div className="divide-y divide-[#e8f5ee] border border-[#cde4d8] rounded-xl overflow-hidden">
+              {myHistory.items.map((item) => (
+                <button
+                  key={item.grievance_id}
+                  type="button"
+                  onClick={() => lookupCase(item.grievance_id)}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-[#f4f9f6] flex items-center justify-between gap-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#143d2b]">
+                      {item.grievance_id} • {item.subcategory}
+                    </div>
+                    <div className="text-[#2f4f3f] truncate">{item.complaint_text}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <StatusBadge status={item.status} />
+                  </div>
+                </button>
+              ))}
+            </div>
+            {myHistory.totalPages > 1 && (
+              <div className="flex items-center justify-between text-xs pt-1">
+                <span className="text-[#527061]">
+                  Page {myHistory.page} of {myHistory.totalPages}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={myHistory.page <= 1 || loadingHistory}
+                    onClick={() => loadMyHistory(myHistory.page - 1)}
+                    className="px-2.5 py-1 rounded border border-[#cde4d8] bg-[#f4f9f6] disabled:opacity-40"
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    disabled={myHistory.page >= myHistory.totalPages || loadingHistory}
+                    onClick={() => loadMyHistory(myHistory.page + 1)}
+                    className="px-2.5 py-1 rounded border border-[#cde4d8] bg-[#f4f9f6] disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
       {trackError && (
         <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl p-4 text-sm">
           {trackError}
@@ -877,13 +998,32 @@ export default function CitizenPortalPage() {
             )}
           </div>
 
+          {trackedCase.notifications &&
+            trackedCase.notifications.filter((n) => n.channel === "CITIZEN_INBOX_DEMO").length > 0 && (
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#143d2b]">
+                  {t.notificationsTitle}
+                </div>
+                {trackedCase.notifications
+                  .filter((n) => n.channel === "CITIZEN_INBOX_DEMO")
+                  .map((n) => (
+                    <div
+                      key={n.notification_id}
+                      className="text-xs rounded-lg bg-[#f4f9f6] border border-[#cde4d8] px-3 py-2 text-[#102a1e]"
+                    >
+                      {n.message}
+                    </div>
+                  ))}
+              </div>
+            )}
+
           {trackedCase.infoRequests.length > 0 && (
             <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-3">
-              <div className="text-sm font-bold text-amber-950">Officer Information Requests</div>
+              <div className="text-sm font-bold text-amber-950">{t.infoRequestsTitle}</div>
               {trackedCase.infoRequests.map((ir) => (
                 <div key={ir.request_id} className="bg-white rounded-lg p-3 border border-amber-200 space-y-2">
                   <div className="text-xs font-semibold text-[#102a1e]">
-                    {ir.requested_by_name} asked: &ldquo;{ir.question}&rdquo;
+                    {ir.requested_by_name}: &ldquo;{ir.question}&rdquo;
                   </div>
                   {ir.status === "OPEN" ? (
                     <div className="flex gap-2">
@@ -896,7 +1036,7 @@ export default function CitizenPortalPage() {
                             [ir.request_id]: e.target.value,
                           }))
                         }
-                        placeholder="Type your response..."
+                        placeholder={t.replyPlaceholder}
                         className="flex-1 rounded-lg border border-[#cde4d8] px-3 py-1.5 text-xs"
                       />
                       <button
@@ -904,12 +1044,12 @@ export default function CitizenPortalPage() {
                         onClick={() => handleRespondInfo(ir.request_id)}
                         className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold"
                       >
-                        Send Reply
+                        {t.sendReplyBtn}
                       </button>
                     </div>
                   ) : (
                     <div className="text-xs text-emerald-900">
-                      Your reply: &ldquo;{ir.citizen_response}&rdquo;
+                      &ldquo;{ir.citizen_response}&rdquo;
                     </div>
                   )}
                 </div>
@@ -919,15 +1059,13 @@ export default function CitizenPortalPage() {
 
           {["Resolved", "Closed"].includes(trackedCase.grievance.status) && (
             <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-2.5">
-              <div className="text-xs font-bold text-[#143d2b]">
-                Not satisfied with resolution? Dispute or Request Reopening
-              </div>
+              <div className="text-xs font-bold text-[#143d2b]">{t.disputeTitle}</div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={disputeReason}
                   onChange={(e) => setDisputeReason(e.target.value)}
-                  placeholder="Explain why you are disputing or reopening this case..."
+                  placeholder={t.disputePlaceholder}
                   className="flex-1 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
                 />
                 <button
@@ -936,7 +1074,7 @@ export default function CitizenPortalPage() {
                   onClick={() => handleCitizenDisputeOrReopen("CITIZEN_DISPUTE")}
                   className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-semibold disabled:opacity-50"
                 >
-                  Dispute Decision
+                  {t.disputeBtn}
                 </button>
                 <button
                   type="button"
@@ -944,7 +1082,7 @@ export default function CitizenPortalPage() {
                   onClick={() => handleCitizenDisputeOrReopen("CITIZEN_REOPEN")}
                   className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
                 >
-                  Request Reopen
+                  {t.reopenBtn}
                 </button>
               </div>
               {disputeMsg && (
@@ -955,7 +1093,7 @@ export default function CitizenPortalPage() {
 
           <div className="bg-white rounded-xl border border-[#cde4d8] p-4">
             <div className="text-xs font-bold uppercase tracking-wide text-[#527061] mb-3">
-              Case Audit Timeline
+              {t.auditTimelineTitle}
             </div>
             <div className="space-y-2.5">
               {trackedCase.auditEvents.map((ev) => (

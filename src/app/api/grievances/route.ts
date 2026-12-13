@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     departmentId: searchParams.get("departmentId") ?? undefined,
     categoryId: searchParams.get("categoryId") ?? undefined,
     priority: searchParams.get("priority") ?? undefined,
+    slaRisk: searchParams.get("slaRisk") ?? undefined,
     taluka: searchParams.get("taluka") ?? undefined,
     quarantined:
       searchParams.get("quarantined") === "true"
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
   let categoryId: string | undefined;
   let citizenName: string | undefined;
   let citizenContact: string | undefined;
+  let submissionDate: string | undefined;
   let confirmed = false;
   let files: File[] = [];
 
@@ -55,6 +57,7 @@ export async function POST(req: Request) {
     categoryId = cat ? String(cat) : undefined;
     citizenName = form.get("citizenName") ? String(form.get("citizenName")) : undefined;
     citizenContact = form.get("citizenContact") ? String(form.get("citizenContact")) : undefined;
+    submissionDate = form.get("submissionDate") ? String(form.get("submissionDate")) : undefined;
     confirmed = String(form.get("confirmed") ?? "") === "true";
     files = form.getAll("attachments").filter((v): v is File => v instanceof File);
   } else {
@@ -66,6 +69,7 @@ export async function POST(req: Request) {
     categoryId = body.categoryId ? String(body.categoryId) : undefined;
     citizenName = body.citizenName ? String(body.citizenName) : undefined;
     citizenContact = body.citizenContact ? String(body.citizenContact) : undefined;
+    submissionDate = body.submissionDate ? String(body.submissionDate) : undefined;
     confirmed = Boolean(body.confirmed);
   }
 
@@ -90,6 +94,7 @@ export async function POST(req: Request) {
     citizenName,
     citizenContact,
     citizenUserId: session.userId ?? "USR-CITIZEN-01",
+    submissionDate,
     files,
   });
 

@@ -66,6 +66,12 @@ function mapGrievance(row: Record<string, unknown>, _maskIdentity = false): Grie
     ai_auto_closed: Boolean(row.ai_auto_closed),
     data_origin: String(row.data_origin ?? "CITIZEN_SUBMISSION"),
     incident_id: row.incident_id ? String(row.incident_id) : null,
+    incident_match_status:
+      row.incident_match_status === "CONFIRMED_GROUP" || row.incident_match_status === "POSSIBLE_MATCH"
+        ? row.incident_match_status
+        : "NONE",
+    incident_match_evidence: parseJsonArray(row.incident_match_evidence_json),
+    possible_incident_id: row.possible_incident_id ? String(row.possible_incident_id) : null,
     ai_summary: String(row.ai_summary ?? ""),
     ai_confidence: Number(row.ai_confidence ?? 0.85),
     policy_flags: parseJsonArray(row.policy_flags_json),
@@ -132,6 +138,7 @@ export function listGrievances(
     departmentId?: string;
     categoryId?: string;
     priority?: string;
+    slaRisk?: string;
     taluka?: string;
     quarantined?: boolean;
     incidentId?: string;
@@ -177,6 +184,10 @@ export function listGrievances(
   if (filters.priority && filters.priority !== "ALL") {
     conditions.push("g.priority = ?");
     params.push(filters.priority);
+  }
+  if (filters.slaRisk && filters.slaRisk !== "ALL") {
+    conditions.push("g.sla_risk_level = ?");
+    params.push(filters.slaRisk);
   }
   if (filters.taluka && filters.taluka !== "ALL") {
     conditions.push("g.broad_location_taluka = ?");
@@ -238,7 +249,7 @@ export function listGrievances(
     .prepare(
       `SELECT
          COUNT(*) as total,
-         SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+         SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
          SUM(CASE WHEN (priority = 'CRITICAL' OR sensitive = 1) AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as critical_sensitive_count,
          SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress') AND is_quarantined = 0 AND sla_days <= 2 THEN 1 ELSE 0 END) as urgent_sla_count,
          SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
@@ -252,6 +263,7 @@ export function listGrievances(
     total: totalRow.total,
     page,
     pageSize,
+    totalPages: Math.max(1, Math.ceil(totalRow.total / pageSize)),
     kpi: {
       total: kpi.total ?? 0,
       open: kpi.open_count ?? 0,
@@ -260,6 +272,49 @@ export function listGrievances(
       quarantined: kpi.quarantined_count ?? 0,
       resolved: kpi.resolved_count ?? 0,
     },
+  };
+}
+
+export function listCitizenGrievances(
+  session: SessionContext,
+  filters: { page?: number; pageSize?: number; status?: string }
+) {
+  const db = getDb();
+  const ownerId = session.userId || "USR-CITIZEN-01";
+  const conditions = ["g.citizen_user_id = ?"];
+  const params: (string | number)[] = [ownerId];
+
+  if (filters.status && filters.status !== "ALL") {
+    conditions.push("g.status = ?");
+    params.push(filters.status);
+  }
+
+  const whereClause = `WHERE ${conditions.join(" AND ")}`;
+  const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? 10));
+  const offset = (page - 1) * pageSize;
+
+  const totalRow = db
+    .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
+    .get(...params) as { total: number };
+
+  const rows = db
+    .prepare(
+      `SELECT g.*, d.department_name
+       FROM grievances g
+       LEFT JOIN departments d ON g.department_id = d.department_id
+       ${whereClause}
+       ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC
+       LIMIT ? OFFSET ?`
+    )
+    .all(...params, pageSize, offset) as Record<string, unknown>[];
+
+  return {
+    items: rows.map((r) => mapGrievance(r, true)),
+    total: totalRow.total,
+    page,
+    pageSize,
+    totalPages: Math.max(1, Math.ceil(totalRow.total / pageSize)),
   };
 }
 
@@ -482,19 +537,21 @@ export async function createConfirmedGrievance(input: {
   citizenName?: string;
   citizenContact?: string;
   citizenUserId?: string | null;
+  submissionDate?: string;
   files?: File[];
 }) {
   const db = getDb();
+  const nowIso = new Date().toISOString();
+  const today = input.submissionDate?.trim() || nowIso.slice(0, 10);
+
   const triage = previewTriage({
     complaintText: input.complaintText,
     language: input.language,
     taluka: input.taluka,
     locality: input.locality,
     overrideCategoryId: input.categoryId,
+    submissionDate: today,
   });
-
-  const nowIso = new Date().toISOString();
-  const today = nowIso.slice(0, 10);
 
   // Generate sequential GRV-XXXXX ID
   const maxRow = db
@@ -510,52 +567,55 @@ export async function createConfirmedGrievance(input: {
       ? "Needs Info"
       : "Submitted";
 
-  let incidentId = triage.matchedIncident?.incident_id ?? null;
+  let incidentId =
+    triage.incidentMatchStatus === "CONFIRMED_GROUP"
+      ? triage.matchedIncident?.incident_id ?? null
+      : null;
 
   db.exec("BEGIN TRANSACTION");
   try {
-    if (!isQuarantined && !incidentId && triage.taluka && triage.locality) {
-      // Check if an existing grievance in same category + locality exists to form a new incident
-      const existing = db
-        .prepare(
-          `SELECT grievance_id FROM grievances
-           WHERE category_id = ? AND broad_location_taluka = ? AND LOWER(broad_location_locality) = LOWER(?)
-             AND is_quarantined = 0
-           LIMIT 1`
-        )
-        .get(triage.category.category_id, triage.taluka, triage.locality) as { grievance_id: string } | undefined;
-
-      if (existing) {
-        const incCountRow = db.prepare("SELECT COUNT(*) as cnt FROM incidents").get() as { cnt: number };
-        incidentId = `INC-${String((incCountRow.cnt || 0) + 1).padStart(4, "0")}`;
-        db.prepare(
-          `INSERT INTO incidents (
-            incident_id, title, category_id, department_id, taluka, locality,
-            status, priority, complaint_count, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          incidentId,
-          `${triage.category.subcategory} in ${triage.locality} (${triage.taluka})`,
-          triage.category.category_id,
-          triage.department.department_id,
-          triage.taluka,
-          triage.locality,
-          "Active Cluster",
-          triage.priority,
-          2,
-          nowIso,
-          nowIso
-        );
-        db.prepare("UPDATE grievances SET incident_id = ? WHERE grievance_id = ?").run(
-          incidentId,
-          existing.grievance_id
-        );
-      }
+    if (
+      !isQuarantined &&
+      triage.incidentMatchStatus === "CONFIRMED_GROUP" &&
+      !incidentId &&
+      triage.possibleMatchGrievanceId
+    ) {
+      const incCountRow = db.prepare("SELECT COUNT(*) as cnt FROM incidents").get() as { cnt: number };
+      incidentId = `INC-${String((incCountRow.cnt || 0) + 1).padStart(4, "0")}`;
+      db.prepare(
+        `INSERT INTO incidents (
+          incident_id, title, category_id, department_id, taluka, locality,
+          status, priority, complaint_count, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        incidentId,
+        `${triage.category.subcategory} in ${triage.locality} (${triage.taluka})`,
+        triage.category.category_id,
+        triage.department.department_id,
+        triage.taluka,
+        triage.locality,
+        "Active Cluster",
+        triage.priority,
+        2,
+        nowIso,
+        nowIso
+      );
+      db.prepare(
+        "UPDATE grievances SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP' WHERE grievance_id = ?"
+      ).run(incidentId, triage.possibleMatchGrievanceId);
     } else if (incidentId) {
       db.prepare(
         "UPDATE incidents SET complaint_count = complaint_count + 1, updated_at = ? WHERE incident_id = ?"
       ).run(nowIso, incidentId);
     }
+
+    const finalMatchStatus = incidentId
+      ? "CONFIRMED_GROUP"
+      : triage.incidentMatchStatus === "POSSIBLE_MATCH"
+        ? "POSSIBLE_MATCH"
+        : "NONE";
+    const possibleMatchRef =
+      finalMatchStatus === "POSSIBLE_MATCH" ? triage.possibleMatchGrievanceId : null;
 
     db.prepare(
       `INSERT INTO grievances (
@@ -563,10 +623,11 @@ export async function createConfirmedGrievance(input: {
         department_id, broad_location_taluka, broad_location_locality,
         submission_date, resolution_date, status, resolution_text, citizen_feedback,
         priority, sla_days, sensitive, identity_hiding, resolution_actor, ai_auto_closed,
-        data_origin, incident_id, ai_summary, ai_confidence, policy_flags_json,
+        data_origin, incident_id, incident_match_status, incident_match_evidence_json, possible_incident_id,
+        ai_summary, ai_confidence, policy_flags_json,
         completeness_status, missing_fields_json, citizen_name, citizen_contact, citizen_user_id,
         is_quarantined, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       grievanceId,
       input.complaintText.trim(),
@@ -584,6 +645,9 @@ export async function createConfirmedGrievance(input: {
       triage.category.sensitive ? 1 : 0,
       triage.category.identity_hiding ? 1 : 0,
       incidentId,
+      finalMatchStatus,
+      JSON.stringify(triage.incidentMatchEvidence),
+      possibleMatchRef,
       triage.aiSummary,
       triage.confidence,
       JSON.stringify(triage.policyFlags),

@@ -1,4 +1,6 @@
+import { computeCrossLanguageSimilarity } from "./concepts";
 import { getDb } from "./db";
+import { getLocalizedFollowUp } from "./i18n";
 import type {
   CategoryRecord,
   DepartmentRecord,
@@ -116,10 +118,15 @@ export function detectSpam(text: string): { suspected: boolean; reason: string |
     return { suspected: false, reason: null }; // handled as incomplete, not spam
   }
   const lower = trimmed.toLowerCase();
+  if (!/\p{L}/u.test(trimmed)) {
+    return {
+      suspected: true,
+      reason: "Text contains no readable letters; quarantined for human officer verification (never auto-deleted).",
+    };
+  }
   const spamPatterns = [
     /(.)\1{6,}/, // repeated single character 7+ times
     /\b(buy now|click here|free money|lottery|crypto giveaway|viagra|casino)\b/i,
-    /^[\d\s\W_]+$/, // only numbers/symbols
   ];
   for (const pat of spamPatterns) {
     if (pat.test(lower)) {
@@ -223,12 +230,15 @@ function computePriority(
   return { priority, rationale };
 }
 
+export const INCIDENT_WINDOW_DAYS = 14;
+
 export function previewTriage(input: {
   complaintText: string;
   language?: string;
   taluka?: string;
   locality?: string;
   overrideCategoryId?: string;
+  submissionDate?: string;
 }): TriagePreviewResult {
   const db = getDb();
   const catRows = db.prepare("SELECT * FROM categories ORDER BY category_id").all() as Record<string, unknown>[];
@@ -284,15 +294,15 @@ export function previewTriage(input: {
 
   if (input.complaintText.trim().length < 15) {
     missingFields.push("complaint_detail");
-    followUpQuestions.push("Please describe the issue in a bit more detail (what happened and since when).");
+    followUpQuestions.push(getLocalizedFollowUp(input.language, "complaint_detail"));
   }
   if (!loc.taluka) {
     missingFields.push("taluka");
-    followUpQuestions.push("Which taluka in Nanded district is this issue located in?");
+    followUpQuestions.push(getLocalizedFollowUp(input.language, "taluka"));
   }
   if (!loc.locality) {
     missingFields.push("locality");
-    followUpQuestions.push("Please provide the village, ward, or nearest landmark.");
+    followUpQuestions.push(getLocalizedFollowUp(input.language, "locality"));
   }
 
   const policyFlags: string[] = [];
@@ -339,29 +349,88 @@ export function previewTriage(input: {
     };
   });
 
+  const refDate = input.submissionDate || new Date().toISOString().slice(0, 10);
   let matchedIncident: IncidentRecord | null = null;
-  if (loc.taluka && loc.locality) {
-    const incRow = db
+  let incidentMatchStatus: "NONE" | "CONFIRMED_GROUP" | "POSSIBLE_MATCH" = "NONE";
+  const incidentMatchEvidence: string[] = [];
+  let possibleMatchGrievanceId: string | null = null;
+
+  if (loc.taluka && loc.locality && !spam.suspected) {
+    const candidates = db
       .prepare(
-        `SELECT * FROM incidents
-         WHERE category_id = ? AND taluka = ? AND LOWER(locality) = LOWER(?) AND status != 'Closed'
-         ORDER BY updated_at DESC LIMIT 1`
+        `SELECT g.grievance_id, g.complaint_text, g.language, g.submission_date, g.incident_id
+         FROM grievances g
+         WHERE g.category_id = ?
+           AND g.broad_location_taluka = ?
+           AND LOWER(g.broad_location_locality) = LOWER(?)
+           AND g.is_quarantined = 0
+           AND ABS(julianday(g.submission_date) - julianday(?)) <= ?
+         ORDER BY g.submission_date DESC, g.grievance_id DESC
+         LIMIT 10`
       )
-      .get(matchedCategory.category_id, loc.taluka, loc.locality) as Record<string, unknown> | undefined;
-    if (incRow) {
-      matchedIncident = {
-        incident_id: String(incRow.incident_id),
-        title: String(incRow.title),
-        category_id: String(incRow.category_id),
-        department_id: String(incRow.department_id),
-        taluka: String(incRow.taluka),
-        locality: String(incRow.locality),
-        status: String(incRow.status),
-        priority: String(incRow.priority) as PriorityLevel,
-        complaint_count: Number(incRow.complaint_count),
-        created_at: String(incRow.created_at),
-        updated_at: String(incRow.updated_at),
-      };
+      .all(
+        matchedCategory.category_id,
+        loc.taluka,
+        loc.locality,
+        refDate,
+        INCIDENT_WINDOW_DAYS
+      ) as Array<{
+      grievance_id: string;
+      complaint_text: string;
+      language: string;
+      submission_date: string;
+      incident_id: string | null;
+    }>;
+
+    let bestConfirmed: (typeof candidates)[0] | null = null;
+    let bestConfirmedConcepts: string[] = [];
+    let bestPossible: (typeof candidates)[0] | null = null;
+
+    for (const cand of candidates) {
+      const sim = computeCrossLanguageSimilarity(input.complaintText, cand.complaint_text);
+      if (sim.sharedConcepts.length > 0 && sim.score >= 0.5) {
+        bestConfirmed = cand;
+        bestConfirmedConcepts = sim.sharedConcepts;
+        break;
+      } else if (!bestPossible) {
+        bestPossible = cand;
+      }
+    }
+
+    if (bestConfirmed) {
+      incidentMatchStatus = "CONFIRMED_GROUP";
+      possibleMatchGrievanceId = bestConfirmed.grievance_id;
+      incidentMatchEvidence.push(
+        `Cross-language issue concepts matched: ${bestConfirmedConcepts.join(", ")}`,
+        `Same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and within ${INCIDENT_WINDOW_DAYS}-day window`,
+        `Matched report ${bestConfirmed.grievance_id} (${bestConfirmed.language}, ${bestConfirmed.submission_date})`
+      );
+      if (bestConfirmed.incident_id) {
+        const incRow = db
+          .prepare("SELECT * FROM incidents WHERE incident_id = ? AND status != 'Closed'")
+          .get(bestConfirmed.incident_id) as Record<string, unknown> | undefined;
+        if (incRow) {
+          matchedIncident = {
+            incident_id: String(incRow.incident_id),
+            title: String(incRow.title),
+            category_id: String(incRow.category_id),
+            department_id: String(incRow.department_id),
+            taluka: String(incRow.taluka),
+            locality: String(incRow.locality),
+            status: String(incRow.status),
+            priority: String(incRow.priority) as PriorityLevel,
+            complaint_count: Number(incRow.complaint_count),
+            created_at: String(incRow.created_at),
+            updated_at: String(incRow.updated_at),
+          };
+        }
+      }
+    } else if (bestPossible) {
+      incidentMatchStatus = "POSSIBLE_MATCH";
+      possibleMatchGrievanceId = bestPossible.grievance_id;
+      incidentMatchEvidence.push(
+        `Possible match awaiting human review: same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and ${INCIDENT_WINDOW_DAYS}-day window with ${bestPossible.grievance_id} (${bestPossible.language}), but issue description overlap is uncertain.`
+      );
     }
   }
 
@@ -394,6 +463,9 @@ export function previewTriage(input: {
     suspectedSpam: spam.suspected,
     spamReason: spam.reason,
     matchedIncident,
+    incidentMatchStatus,
+    incidentMatchEvidence,
+    possibleMatchGrievanceId,
     similarCases,
     evidence,
     policyRationale: matchedCategory.policy_note,

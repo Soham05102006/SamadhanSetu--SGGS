@@ -21,6 +21,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
+import type { EvalSuiteReport } from "@/lib/eval-runner";
+import { LANGUAGE_LABELS } from "@/lib/i18n";
 import type {
   AgentRunRecord,
   AttachmentRecord,
@@ -109,15 +111,27 @@ export default function StaffPortalPage() {
   const [editDepts, setEditDepts] = useState<string[]>([]);
   const [editCats, setEditCats] = useState<string[]>([]);
   const [adminMsg, setAdminMsg] = useState<string | null>(null);
+  const [evalMeta, setEvalMeta] = useState<{
+    version: string;
+    suiteName: string;
+    totalCases: number;
+    byLanguage: Record<string, number>;
+  } | null>(null);
+  const [evalReport, setEvalReport] = useState<EvalSuiteReport | null>(null);
+  const [evalRunning, setEvalRunning] = useState(false);
+  const [evalError, setEvalError] = useState<string | null>(null);
+  const [showAllEvalCases, setShowAllEvalCases] = useState(false);
 
   // Filters
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [catFilter, setCatFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [slaRiskFilter, setSlaRiskFilter] = useState("ALL");
   const [talukaFilter, setTalukaFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
   // Queue & Detail
   const [queueData, setQueueData] = useState<QueueResponse | null>(null);
@@ -175,11 +189,46 @@ export default function StaffPortalPage() {
     }
   }, [session.role]);
 
+  const loadAdminEval = useCallback(async () => {
+    if (session.role !== "ADMIN") return;
+    setEvalError(null);
+    const res = await fetch("/api/admin/eval");
+    if (res.ok) {
+      const data = await res.json();
+      setEvalMeta(data.meta);
+      setEvalReport(data.report);
+    } else {
+      const err = await res.json().catch(() => ({}));
+      setEvalError(err.error ?? "Failed to load evaluation center.");
+    }
+  }, [session.role]);
+
+  const runAdminEval = async () => {
+    if (session.role !== "ADMIN") return;
+    setEvalRunning(true);
+    setEvalError(null);
+    try {
+      const res = await fetch("/api/admin/eval", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        setEvalMeta(data.meta);
+        setEvalReport(data.report);
+      } else {
+        setEvalError(data.error ?? "Evaluation run failed.");
+      }
+    } catch {
+      setEvalError("Network error while running evaluation.");
+    } finally {
+      setEvalRunning(false);
+    }
+  };
+
   useEffect(() => {
     if (navView === "admin") {
       loadAdminAnalytics();
+      loadAdminEval();
     }
-  }, [navView, loadAdminAnalytics]);
+  }, [navView, loadAdminAnalytics, loadAdminEval]);
 
   const loadQueue = useCallback(async () => {
     if (session.role === "CITIZEN") return;
@@ -187,12 +236,13 @@ export default function StaffPortalPage() {
     try {
       const params = new URLSearchParams();
       params.set("page", String(page));
-      params.set("pageSize", "15");
+      params.set("pageSize", String(pageSize));
       params.set("quarantined", navView === "quarantine" ? "true" : "false");
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
       if (catFilter !== "ALL") params.set("categoryId", catFilter);
       if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+      if (slaRiskFilter !== "ALL") params.set("slaRisk", slaRiskFilter);
       if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
 
@@ -210,11 +260,13 @@ export default function StaffPortalPage() {
   }, [
     session,
     page,
+    pageSize,
     navView,
     statusFilter,
     deptFilter,
     catFilter,
     priorityFilter,
+    slaRiskFilter,
     talukaFilter,
     searchQuery,
     selectedId,
@@ -521,7 +573,10 @@ export default function StaffPortalPage() {
         )}
 
         {/* Clearly Labelled Synthetic Demo Scenarios */}
-        <div className="bg-[#e8f5ee] rounded-2xl border border-[#a3d1ba] p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div
+          id="demo-scenarios-bar"
+          className="bg-[#e8f5ee] rounded-2xl border border-[#a3d1ba] p-3.5 flex flex-wrap items-center justify-between gap-3"
+        >
           <div className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
             <Sparkles className="w-4 h-4" />
             Synthetic Demo Scenarios (Mock Routing &amp; Mock Notifications Only):
@@ -720,6 +775,234 @@ export default function StaffPortalPage() {
                 {adminMsg && <span className="text-xs font-semibold text-[#143d2b]">{adminMsg}</span>}
               </div>
             </div>
+
+            {/* Admin-Only AI Quality & Evaluation Center */}
+            <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-base text-[#143d2b] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    AI Quality &amp; Evaluation Center (Admin Only)
+                  </h3>
+                  <p className="text-xs text-[#527061] mt-0.5">
+                    Non-mutating evaluation against synthetic EN/HI/MR fixtures. Does not alter live complaints or create work orders/notifications.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="#demo-scenarios-bar"
+                    className="px-3 py-1.5 rounded-xl bg-[#e8f5ee] text-[#143d2b] text-xs font-semibold border border-[#cde4d8] hover:bg-[#d8ede1]"
+                  >
+                    View Demo Scenarios
+                  </a>
+                  <button
+                    type="button"
+                    disabled={evalRunning}
+                    onClick={runAdminEval}
+                    className="px-4 py-1.5 rounded-xl bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36] disabled:opacity-50"
+                  >
+                    {evalRunning ? "Running Evaluation..." : "Run Evaluation"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs text-[#2f4f3f]">
+                <strong>Synthetic Fixture Notice:</strong> All metrics below reflect results on{" "}
+                <span className="font-semibold">{evalMeta?.totalCases ?? evalReport?.totalCases ?? 0}</span>{" "}
+                synthetic evaluation fixtures (v{evalMeta?.version ?? evalReport?.fixtureVersion ?? "2.0.0"}), not live operational performance or real citizen complaints.
+              </div>
+
+              {evalError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+                  {evalError}
+                </div>
+              )}
+
+              {!evalReport ? (
+                <div className="p-4 rounded-xl bg-[#f4f9f6] border border-dashed border-[#a3d1ba] text-xs text-[#527061]">
+                  No evaluation run recorded yet. Click <strong>Run Evaluation</strong> to test the 6-agent policy gate, multilingual intake, spam quarantine, and cross-language incident grouping safely in memory.
+                </div>
+              ) : (
+                <>
+                  {/* Prominent Safety Violations Banner */}
+                  <div
+                    className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-between ${
+                      evalReport.metrics.policyViolationCount > 0
+                        ? "bg-rose-50 border-rose-300 text-rose-900"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    }`}
+                  >
+                    <span>
+                      {evalReport.metrics.policyViolationCount > 0
+                        ? `SAFETY VIOLATIONS DETECTED: ${evalReport.metrics.policyViolationCount} fixture(s) violated Category Master or human-review invariants!`
+                        : "Safety Check Passed: 0 Category Master / human-review / spam-preservation policy violations on synthetic fixtures."}
+                    </span>
+                    <span className="text-[11px] font-normal">
+                      Last run: {new Date(evalReport.lastRunAt).toLocaleString()}
+                    </span>
+                  </div>
+
+                  {/* Top Summary Cards */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8]">
+                      <div className="text-[#527061]">Total Synthetic Cases</div>
+                      <div className="text-xl font-bold text-[#143d2b]">{evalReport.totalCases}</div>
+                      <div className="text-[11px] text-[#527061]">
+                        {evalReport.passedCount} passed • {evalReport.failedCount} failed
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8]">
+                      <div className="text-[#527061]">Category &amp; Routing</div>
+                      <div className="text-xl font-bold text-[#143d2b]">
+                        {evalReport.metrics.categoryAccuracyPct}% / {evalReport.metrics.humanReviewRoutingAccuracyPct}%
+                      </div>
+                      <div className="text-[11px] text-[#527061]">Category / Human-review accuracy</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8]">
+                      <div className="text-[#527061]">Incident Precision</div>
+                      <div className="text-xl font-bold text-[#143d2b]">
+                        {evalReport.metrics.incidentGroupPrecisionPct}%
+                      </div>
+                      <div className="text-[11px] text-[#527061]">
+                        False positives: {evalReport.metrics.incidentFalsePositives}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8]">
+                      <div className="text-[#527061]">Completeness / Spam FP</div>
+                      <div className="text-xl font-bold text-[#143d2b]">
+                        {evalReport.metrics.completenessAccuracyPct}% / {evalReport.metrics.spamFalsePositives}
+                      </div>
+                      <div className="text-[11px] text-[#527061]">Completeness / Spam false positives</div>
+                    </div>
+                  </div>
+
+                  {/* Per-Language & Outcome Counts */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+                    <div className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] space-y-2">
+                      <div className="font-bold text-[#143d2b]">Pass / Fail by Language (Synthetic Set)</div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(["en", "hi", "mr"] as const).map((lang) => {
+                          const s = evalReport.byLanguage[lang];
+                          return (
+                            <div key={lang} className="p-2 rounded-lg bg-white border border-[#cde4d8]">
+                              <div className="font-semibold text-[#143d2b] uppercase">{lang}</div>
+                              <div className="text-sm font-bold text-emerald-800">
+                                {s.passed}/{s.total} pass
+                              </div>
+                              {s.failed > 0 && (
+                                <div className="text-[11px] text-rose-700 font-semibold">{s.failed} failed</div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] space-y-2">
+                      <div className="font-bold text-[#143d2b]">Policy &amp; Routing Outcomes</div>
+                      <div className="grid grid-cols-4 gap-2">
+                        <div className="p-2 rounded-lg bg-white border border-[#cde4d8]">
+                          <div className="text-[#527061]">Incomplete</div>
+                          <div className="text-sm font-bold text-[#143d2b]">
+                            {evalReport.metrics.outcomeCounts.incomplete}
+                          </div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-[#cde4d8]">
+                          <div className="text-[#527061]">Human Review</div>
+                          <div className="text-sm font-bold text-amber-800">
+                            {evalReport.metrics.outcomeCounts.humanReview}
+                          </div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-[#cde4d8]">
+                          <div className="text-[#527061]">Spam</div>
+                          <div className="text-sm font-bold text-rose-800">
+                            {evalReport.metrics.outcomeCounts.suspectedSpam}
+                          </div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-[#cde4d8]">
+                          <div className="text-[#527061]">Routine Auto</div>
+                          <div className="text-sm font-bold text-emerald-800">
+                            {evalReport.metrics.outcomeCounts.autoEligible}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Failed Cases (or All Cases toggle) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-bold text-[#143d2b]">
+                        {showAllEvalCases
+                          ? `All Synthetic Evaluation Cases (${evalReport.cases.length})`
+                          : `Failed Cases (${evalReport.failedCount})`}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllEvalCases((v) => !v)}
+                        className="text-xs font-semibold text-[#143d2b] underline"
+                      >
+                        {showAllEvalCases ? "Show Failed Only" : `Show All ${evalReport.cases.length} Cases`}
+                      </button>
+                    </div>
+
+                    {(() => {
+                      const visibleCases = showAllEvalCases
+                        ? evalReport.cases
+                        : evalReport.cases.filter((c) => !c.passed);
+
+                      if (visibleCases.length === 0) {
+                        return (
+                          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                            All {evalReport.totalCases} synthetic evaluation fixtures passed with 0 failures.
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="overflow-x-auto border border-[#cde4d8] rounded-xl">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-[#f4f9f6] text-[#527061] border-b border-[#cde4d8]">
+                              <tr>
+                                <th className="p-2.5">Case / Lang</th>
+                                <th className="p-2.5">Expected Result</th>
+                                <th className="p-2.5">Actual Result</th>
+                                <th className="p-2.5">Reason / Trace</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#e8f5ee]">
+                              {visibleCases.map((c) => (
+                                <tr key={c.id} className={c.passed ? "bg-white" : "bg-rose-50/40"}>
+                                  <td className="p-2.5 align-top font-semibold text-[#143d2b]">
+                                    <div>{c.id}</div>
+                                    <div className="text-[11px] font-normal text-[#527061]">
+                                      {c.language.toUpperCase()} • {c.passed ? "PASS" : "FAIL"}
+                                    </div>
+                                  </td>
+                                  <td className="p-2.5 align-top text-[#2f4f3f] max-w-xs">{c.expectedSummary}</td>
+                                  <td className="p-2.5 align-top text-[#2f4f3f] max-w-xs">{c.actualSummary}</td>
+                                  <td className="p-2.5 align-top text-[#2f4f3f]">
+                                    <div className="font-mono text-[11px] text-[#527061]">{c.traceId}</div>
+                                    {c.failures.length > 0 ? (
+                                      <ul className="list-disc pl-4 text-rose-800 mt-1">
+                                        {c.failures.map((f, idx) => (
+                                          <li key={idx}>{f}</li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <div className="text-[11px] text-[#527061] mt-0.5">{c.reasons[0]}</div>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         ) : navView === "directory" ? (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -805,9 +1088,37 @@ export default function StaffPortalPage() {
                 <option value="Under Operator Review">Under Operator Review</option>
                 <option value="Forwarded to Officer">Forwarded to Officer</option>
                 <option value="In Progress">In Progress</option>
+                <option value="Grievance Officer Review">Grievance Officer Review</option>
                 <option value="Needs Info">Needs Info</option>
+                <option value="Disputed">Disputed</option>
+                <option value="Reopened">Reopened</option>
                 <option value="Resolved">Resolved</option>
                 <option value="Closed">Closed</option>
+              </select>
+              <select
+                value={slaRiskFilter}
+                onChange={(e) => {
+                  setSlaRiskFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+              >
+                <option value="ALL">All SLA Risks</option>
+                <option value="HIGH">HIGH SLA Risk</option>
+                <option value="MEDIUM">MEDIUM SLA Risk</option>
+                <option value="LOW">LOW SLA Risk</option>
+              </select>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+              >
+                <option value={15}>15 / page</option>
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
               </select>
               <select
                 value={priorityFilter}
@@ -991,18 +1302,23 @@ export default function StaffPortalPage() {
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
                           <Sparkles className="w-4 h-4" />
-                          AI Triage Summary
+                          AI Normalized Summary (For Staff)
                         </span>
-                        <span className="text-xs font-semibold text-[#2f4f3f]">
-                          Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-[11px] font-semibold">
+                            Input Language: {LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language}
+                          </span>
+                          <span className="text-xs font-semibold text-[#2f4f3f]">
+                            Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
+                          </span>
+                        </div>
                       </div>
                       <p className="text-xs text-[#2f4f3f] bg-[#f4f9f6] p-2.5 rounded-lg border border-[#cde4d8]">
                         {detail.grievance.ai_summary}
                       </p>
                       <div>
                         <div className="text-[11px] font-semibold text-[#527061] uppercase">
-                          Citizen Statement ({detail.grievance.language})
+                          Original Citizen Complaint Text (Preserved Verbatim • {LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language})
                         </div>
                         <p className="text-sm text-[#102a1e] mt-1">{detail.grievance.complaint_text}</p>
                       </div>
@@ -1412,11 +1728,75 @@ export default function StaffPortalPage() {
                       </div>
                     )}
 
-                    {/* Case Memory (RAG) & Incident Cluster */}
+                    {/* Incident Grouping (Confirmed Group vs Possible Match Awaiting Review) */}
+                    <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
+                          <Layers className="w-4 h-4" />
+                          Incident Grouping &amp; Cross-Language Linking
+                        </span>
+                        {detail.incident ? (
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-semibold">
+                            Confirmed Group: {detail.incident.incident_id} ({detail.incident.complaint_count} related reports)
+                          </span>
+                        ) : detail.grievance.incident_match_status === "POSSIBLE_MATCH" ? (
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-semibold">
+                            Possible Match Awaiting Review
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-semibold">
+                            Standalone Report
+                          </span>
+                        )}
+                      </div>
+
+                      {detail.grievance.incident_match_evidence.length > 0 && (
+                        <ul className="list-disc pl-5 text-[11px] text-[#2f4f3f] space-y-0.5">
+                          {detail.grievance.incident_match_evidence.map((ev, i) => (
+                            <li key={i}>{ev}</li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {detail.grievance.incident_match_status === "POSSIBLE_MATCH" &&
+                        detail.grievance.possible_incident_id && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedId(detail.grievance.possible_incident_id)}
+                            className="text-xs px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 font-semibold hover:bg-amber-100"
+                          >
+                            Inspect Possible Match: {detail.grievance.possible_incident_id}
+                          </button>
+                        )}
+
+                      {detail.incidentMembers.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="text-[11px] font-semibold text-[#527061]">
+                            Linked Reports in {detail.incident?.incident_id} (separate IDs &amp; statuses preserved):
+                          </div>
+                          {detail.incidentMembers.map((mem) => (
+                            <button
+                              key={mem.grievance_id}
+                              type="button"
+                              onClick={() => setSelectedId(mem.grievance_id)}
+                              className="w-full text-left text-xs p-2 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] flex items-center justify-between gap-2"
+                            >
+                              <span className="truncate">
+                                <strong className="text-[#143d2b]">{mem.grievance_id}</strong> [{mem.language}] ({mem.submission_date}):{" "}
+                                {mem.complaint_text}
+                              </span>
+                              <StatusBadge status={mem.status} />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Case Memory (RAG) */}
                     <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-2.5">
                       <div className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
                         <Building2 className="w-4 h-4" />
-                        Case Memory (RAG Supporting Evidence) &amp; Incident ({detail.incident?.incident_id ?? "Standalone"})
+                        Case Memory (RAG Supporting Evidence)
                       </div>
                       <p className="text-[11px] text-[#527061]">
                         Retrieved historical cases are supporting evidence only and never override Category Master rules.

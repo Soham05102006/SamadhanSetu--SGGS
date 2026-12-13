@@ -1,5 +1,57 @@
 export type LangCode = "en" | "hi" | "mr";
 
+export const LANGUAGE_LABELS: Record<string, string> = {
+  en: "English (en)",
+  hi: "हिन्दी / Hindi (hi)",
+  mr: "मराठी / Marathi (mr)",
+};
+
+export const FOLLOW_UP_QUESTIONS: Record<
+  LangCode,
+  { complaint_detail: string; taluka: string; locality: string }
+> = {
+  en: {
+    complaint_detail:
+      "Please describe the issue in a bit more detail (what happened and since when).",
+    taluka: "Which taluka in Nanded district is this issue located in?",
+    locality: "Please provide the village, ward, or nearest landmark.",
+  },
+  hi: {
+    complaint_detail:
+      "कृपया समस्या का थोड़ा और विवरण दें (क्या हुआ और कब से हो रहा है)।",
+    taluka: "यह समस्या नांदेड़ जिले के किस तालुका में है?",
+    locality: "कृपया गाँव, वार्ड या निकटतम प्रमुख स्थान (लैंडमार्क) बताएं।",
+  },
+  mr: {
+    complaint_detail:
+      "कृपया तक्रारीचा थोडा अधिक तपशील द्या (काय घडले आणि कधीपासून होत आहे).",
+    taluka: "ही समस्या नांदेड जिल्ह्यातील कोणत्या तालुक्यात आहे?",
+    locality: "कृपया गाव, प्रभाग किंवा जवळचे प्रमुख ठिकाण (लँडमार्क) सांगा.",
+  },
+};
+
+export function getLocalizedFollowUp(
+  lang: string | undefined,
+  field: "complaint_detail" | "taluka" | "locality"
+): string {
+  const code: LangCode = lang === "hi" || lang === "mr" ? lang : "en";
+  return FOLLOW_UP_QUESTIONS[code][field];
+}
+
+export function getLocalizedCitizenNotification(
+  lang: string | undefined,
+  grievanceId: string,
+  deptName: string
+): string {
+  if (lang === "hi") {
+    return `[डेमो सूचना] आपकी शिकायत ${grievanceId} को ${deptName} को भेज दिया गया है (मॉक कार्य आदेश बनाया गया)।`;
+  }
+  if (lang === "mr") {
+    return `[डेमो सूचना] तुमची तक्रार ${grievanceId} ही ${deptName} कडे पाठवण्यात आली आहे (मॉक वर्क ऑर्डर तयार केला आहे).`;
+  }
+  return `[Demo Notification] Your grievance ${grievanceId} has been routed to ${deptName} (Mock Work Order created).`;
+}
+
 export const UI_COPY: Record<
   LangCode,
   {
@@ -15,19 +67,45 @@ export const UI_COPY: Record<
     voiceStart: string;
     voiceStop: string;
     voiceUnsupported: string;
+    voiceError: string;
     talukaLabel: string;
+    talukaAutoOption: string;
     localityLabel: string;
     localityPlaceholder: string;
     nameLabel: string;
     contactLabel: string;
     attachLabel: string;
     analyzeBtn: string;
+    analyzingBtn: string;
     reviewTitle: string;
     confirmBtn: string;
+    submittingBtn: string;
     backEditBtn: string;
+    missingInfoTitle: string;
+    missingInfoHint: string;
+    aiSummaryHeading: string;
+    categoryLabel: string;
+    deptLabel: string;
+    prioritySlaLabel: string;
+    locationLabel: string;
+    receiptTitle: string;
+    receiptSubtitle: string;
+    grievanceIdLabel: string;
+    statusLabel: string;
+    incidentGroupLabel: string;
+    submitAnotherBtn: string;
     trackTitle: string;
     trackPlaceholder: string;
     trackBtn: string;
+    infoRequestsTitle: string;
+    replyPlaceholder: string;
+    sendReplyBtn: string;
+    notificationsTitle: string;
+    auditTimelineTitle: string;
+    disputeTitle: string;
+    disputePlaceholder: string;
+    disputeBtn: string;
+    reopenBtn: string;
     demoBanner: string;
   }
 > = {
@@ -45,20 +123,46 @@ export const UI_COPY: Record<
       "Example: Water pipeline is leaking near Mukhed Town main road since yesterday morning...",
     voiceStart: "Speak (Voice Input)",
     voiceStop: "Stop Listening",
-    voiceUnsupported: "Voice input is not supported in this browser; please type your complaint.",
+    voiceUnsupported: "Voice input is unavailable in this browser; please type your complaint below.",
+    voiceError: "Voice capture could not complete. You can continue typing your complaint below.",
     talukaLabel: "Taluka (Nanded District)",
+    talukaAutoOption: "Auto-detect or select taluka...",
     localityLabel: "Village / Ward / Landmark",
     localityPlaceholder: "e.g., Vazirabad, Kinwat Town, CIDCO",
     nameLabel: "Your Name (Optional; hidden automatically for sensitive cases)",
     contactLabel: "Contact Phone / Email (Optional, demo only)",
     attachLabel: "Attach Photos or PDFs (Optional)",
     analyzeBtn: "Review & Structure Complaint",
+    analyzingBtn: "Analyzing with SamadhanSetu AI...",
     reviewTitle: "Review & Confirm Structured Complaint",
     confirmBtn: "Confirm & Submit Grievance",
+    submittingBtn: "Submitting...",
     backEditBtn: "Edit Details",
+    missingInfoTitle: "Missing Critical Information",
+    missingInfoHint: "Click Edit Details to add these now, or submit and reply later in Track Case.",
+    aiSummaryHeading: "AI Structured Summary (For Staff)",
+    categoryLabel: "Category (Source of Truth)",
+    deptLabel: "Responsible Department",
+    prioritySlaLabel: "Priority & SLA",
+    locationLabel: "Location",
+    receiptTitle: "Grievance Confirmed & Registered",
+    receiptSubtitle: "Your complaint has been logged with a traceable ID and routed per district policy.",
+    grievanceIdLabel: "Grievance ID",
+    statusLabel: "Status",
+    incidentGroupLabel: "Incident Group",
+    submitAnotherBtn: "Submit Another",
     trackTitle: "Track Your Grievance",
     trackPlaceholder: "Enter Grievance ID (e.g., GRV-00001)",
     trackBtn: "Track Case",
+    infoRequestsTitle: "Officer / Intake Information Requests",
+    replyPlaceholder: "Type your response...",
+    sendReplyBtn: "Send Reply",
+    notificationsTitle: "Citizen Status Messages (Demo)",
+    auditTimelineTitle: "Case Audit Timeline",
+    disputeTitle: "Not satisfied with resolution? Dispute or Request Reopening",
+    disputePlaceholder: "Explain why you are disputing or reopening this case...",
+    disputeBtn: "Dispute Decision",
+    reopenBtn: "Request Reopen",
     demoBanner:
       "Hackathon Demo Mode: Synthetic Nanded district data & mocked department dispatch channels. No real government systems are contacted.",
   },
@@ -76,20 +180,46 @@ export const UI_COPY: Record<
       "उदाहरण: मुखेड टाउन मुख्य सड़क के पास कल सुबह से पानी की पाइपलाइन लीक हो रही है...",
     voiceStart: "बोलकर लिखें (वॉइस इनपुट)",
     voiceStop: "सुनना बंद करें",
-    voiceUnsupported: "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है; कृपया टाइप करें।",
+    voiceUnsupported: "इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है; कृपया नीचे टाइप करें।",
+    voiceError: "वॉइस इनपुट पूरा नहीं हो सका। आप नीचे अपनी शिकायत टाइप करना जारी रख सकते हैं।",
     talukaLabel: "तालुका (नांदेड़ जिला)",
+    talukaAutoOption: "तालुका चुनें या स्वतः पहचानें...",
     localityLabel: "गाँव / वार्ड / स्थान",
     localityPlaceholder: "जैसे: वजीराबाद, किनवट टाउन, सिडको",
     nameLabel: "आपका नाम (वैकल्पिक; संवेदनशील मामलों में गोपनीय रखा जाएगा)",
     contactLabel: "संपर्क नंबर / ईमेल (वैकल्पिक, केवल डेमो)",
     attachLabel: "फोटो या पीडीएफ संलग्न करें (वैकल्पिक)",
     analyzeBtn: "समीक्षा और वर्गीकरण देखें",
+    analyzingBtn: "समाधानसेतु एआई जांच कर रहा है...",
     reviewTitle: "संरचित शिकायत की समीक्षा करें और पुष्टि करें",
     confirmBtn: "पुष्टि करें और शिकायत दर्ज करें",
+    submittingBtn: "दर्ज किया जा रहा है...",
     backEditBtn: "विवरण बदलें",
+    missingInfoTitle: "आवश्यक जानकारी अधूरी है",
+    missingInfoHint: "विवरण अभी जोड़ने के लिए 'विवरण बदलें' दबाएं, या सबमिट करके बाद में ट्रैक पेज पर जवाब दें।",
+    aiSummaryHeading: "एआई संरचित सारांश (स्टाफ के लिए)",
+    categoryLabel: "श्रेणी (नीति आधार)",
+    deptLabel: "संबंधित विभाग",
+    prioritySlaLabel: "प्राथमिकता और समय-सीमा (SLA)",
+    locationLabel: "स्थान",
+    receiptTitle: "शिकायत की पुष्टि और पंजीकरण हो गया",
+    receiptSubtitle: "आपकी शिकायत एक ट्रेस करने योग्य आईडी के साथ दर्ज हो गई है।",
+    grievanceIdLabel: "शिकायत आईडी",
+    statusLabel: "स्थिति",
+    incidentGroupLabel: "संबंधित घटना समूह",
+    submitAnotherBtn: "नई शिकायत दर्ज करें",
     trackTitle: "अपनी शिकायत की स्थिति देखें",
     trackPlaceholder: "शिकायत आईडी दर्ज करें (जैसे GRV-00001)",
     trackBtn: "स्थिति देखें",
+    infoRequestsTitle: "अधिकारी / इनटेक जानकारी अनुरोध",
+    replyPlaceholder: "अपना उत्तर लिखें...",
+    sendReplyBtn: "उत्तर भेजें",
+    notificationsTitle: "नागरिक स्थिति संदेश (डेमो)",
+    auditTimelineTitle: "शिकायत ऑडिट समयरेखा",
+    disputeTitle: "समाधान से संतुष्ट नहीं हैं? आपत्ति दर्ज करें या पुनः खोलने का अनुरोध करें",
+    disputePlaceholder: "बताएं कि आप इस निर्णय पर आपत्ति क्यों कर रहे हैं...",
+    disputeBtn: "निर्णय पर आपत्ति",
+    reopenBtn: "पुनः खोलने का अनुरोध",
     demoBanner:
       "हैकथॉन डेमो मोड: यह सिंथेटिक डेटा और मॉक डिस्पैच का उपयोग करता है। किसी वास्तविक सरकारी सिस्टम से संपर्क नहीं किया जाता।",
   },
@@ -107,22 +237,47 @@ export const UI_COPY: Record<
       "उदाहरण: मुखेड टाऊन मुख्य रस्त्याजवळ काल सकाळपासून पाण्याची पाईपलाईन गळत आहे...",
     voiceStart: "बोलून नोंदवा (व्हॉइस इनपुट)",
     voiceStop: "ऐकणे थांबवा",
-    voiceUnsupported: "या ब्राउझरमध्ये व्हॉइस इनपुट उपलब्ध नाही; कृपया टाइप करा.",
+    voiceUnsupported: "या ब्राउझरमध्ये व्हॉइस इनपुट उपलब्ध नाही; कृपया खाली टाइप करा.",
+    voiceError: "व्हॉइस इनपुट पूर्ण होऊ शकले नाही. तुम्ही खाली तक्रार टाइप करणे सुरू ठेवू शकता.",
     talukaLabel: "तालुका (नांदेड जिल्हा)",
+    talukaAutoOption: "तालुका निवडा किंवा आपोआप ओळखा...",
     localityLabel: "गाव / प्रभाग / ठिकाण",
     localityPlaceholder: "उदा. वजिराबाद, किनवट टाऊन, सिडको",
     nameLabel: "तुमचे नाव (पर्यायी; संवेदनशील प्रकरणांत गोपनीय ठेवले जाईल)",
     contactLabel: "संपर्क क्रमांक / ईमेल (पर्यायी, फक्त डेमो)",
     attachLabel: "फोटो किंवा पीडीएफ जोडा (पर्यायी)",
     analyzeBtn: "तपासणी आणि वर्गीकरण पहा",
+    analyzingBtn: "समाधानसेतू एआय तपासणी करत आहे...",
     reviewTitle: "संरचित तक्रारीचे पुनरावलोकन आणि पुष्टी करा",
     confirmBtn: "पुष्टी करा आणि तक्रार नोंदवा",
+    submittingBtn: "नोंदवले जात आहे...",
     backEditBtn: "तपशील बदला",
+    missingInfoTitle: "महत्त्वाची माहिती अपूर्ण आहे",
+    missingInfoHint: "तपशील आत्ता जोडण्यासाठी 'तपशील बदला' दाबा, किंवा सबमिट करून नंतर ट्रॅक पेजवर उत्तर द्या.",
+    aiSummaryHeading: "एआय संरचित सारांश (स्टाफसाठी)",
+    categoryLabel: "श्रेणी (धोरण आधार)",
+    deptLabel: "संबंधित विभाग",
+    prioritySlaLabel: "प्राधान्य आणि कालावधी (SLA)",
+    locationLabel: "ठिकाण",
+    receiptTitle: "तक्रार निश्चित आणि नोंदवली गेली",
+    receiptSubtitle: "तुमची तक्रार ट्रेस करण्यायोग्य आयडीसह नोंदवली गेली आहे.",
+    grievanceIdLabel: "तक्रार आयडी",
+    statusLabel: "स्थिती",
+    incidentGroupLabel: "संबंधित घटना गट",
+    submitAnotherBtn: "नवीन तक्रार नोंदवा",
     trackTitle: "तुमच्या तक्रारीची स्थिती पहा",
     trackPlaceholder: "तक्रार आयडी टाका (उदा. GRV-00001)",
     trackBtn: "स्थिती पहा",
+    infoRequestsTitle: "अधिकारी / इनटेक माहिती विनंती",
+    replyPlaceholder: "तुमचे उत्तर लिहा...",
+    sendReplyBtn: "उत्तर पाठवा",
+    notificationsTitle: "नागरिक स्थिती संदेश (डेमो)",
+    auditTimelineTitle: "तक्रार ऑडिट टाइमलाइन",
+    disputeTitle: "निराकरणावर समाधानी नाही? आक्षेप नोंदवा किंवा पुन्हा उघडण्याची विनंती करा",
+    disputePlaceholder: "तुम्ही या निर्णयावर आक्षेप का घेत आहात ते लिहा...",
+    disputeBtn: "निर्णयावर आक्षेप",
+    reopenBtn: "पुन्हा उघडण्याची विनंती",
     demoBanner:
       "हॅकाथॉन डेमो मोड: सिंथेटिक डेटा आणि मॉक डिस्पॅच वापरले आहे. कोणत्याही प्रत्यक्ष सरकारी प्रणालीशी संपर्क साधला जात नाही.",
   },
 };
-

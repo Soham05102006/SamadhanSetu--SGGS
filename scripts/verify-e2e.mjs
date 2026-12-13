@@ -219,6 +219,238 @@ async function run() {
   });
   assert(adminAnalytics.ok, "Expected Admin analytics 200");
   console.log("PASS: Citizen ownership enforcement & Explicit Admin RBAC verified");
+
+  // 11. Multilingual (EN / HI / MR) end-to-end verification
+  // 11a. Marathi (mr) routine complaint: preserves verbatim text, staff sees language='mr', citizen gets Marathi notification
+  const mrText = "रस्त्यावर मोठा खड्डा पडला आहे, नांदेड वजिराबाद परिसरात अपघात होण्याचा धोका आहे.";
+  const mrSubRes = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: mrText,
+      language: "mr",
+      taluka: "Nanded",
+      locality: "Vazirabad",
+      confirmed: true,
+    }),
+  });
+  assert(mrSubRes.status === 201, `Marathi submission failed: ${mrSubRes.status}`);
+  const mrCreated = await mrSubRes.json();
+  const mrStaffDetail = await fetch(`${BASE}/api/grievances/${mrCreated.grievanceId}`, {
+    headers: { "x-samadhan-session": adminHeader },
+  }).then((r) => r.json());
+  assert(mrStaffDetail.grievance.complaint_text === mrText, "Original Marathi text was altered");
+  assert(mrStaffDetail.grievance.language === "mr", `Expected language='mr', got ${mrStaffDetail.grievance.language}`);
+  assert(mrStaffDetail.grievance.ai_summary.length > 0, "Expected normalized English AI summary for staff");
+  const mrNotif = mrStaffDetail.notifications.find((n) => n.channel === "CITIZEN_INBOX_DEMO");
+  assert(mrNotif && mrNotif.message.includes("तुमची तक्रार"), "Expected Marathi citizen notification");
+
+  // 11b. Hindi (hi) missing-location complaint: localized Hindi follow-up & info_request
+  const hiMissingText = "यहाँ नाली जाम है और पानी भर रहा है।";
+  const hiPreview = await fetch(`${BASE}/api/triage/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ complaintText: hiMissingText, language: "hi" }),
+  }).then((r) => r.json());
+  assert(hiPreview.completenessStatus === "NEEDS_INFO", "Expected NEEDS_INFO for missing location");
+  assert(
+    hiPreview.followUpQuestions.some((q) => q.includes("नांदेड़ जिले के किस तालुका")),
+    "Expected localized Hindi follow-up question"
+  );
+
+  const hiSubRes = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: hiMissingText,
+      language: "hi",
+      taluka: "",
+      locality: "",
+      confirmed: true,
+    }),
+  });
+  assert(hiSubRes.status === 201, `Hindi missing-info submission failed: ${hiSubRes.status}`);
+  const hiCreated = await hiSubRes.json();
+  assert(hiCreated.status === "Needs Info", `Expected 'Needs Info', got ${hiCreated.status}`);
+  const hiDetail = await fetch(`${BASE}/api/grievances/${hiCreated.grievanceId}`, {
+    headers: { "x-samadhan-session": adminHeader },
+  }).then((r) => r.json());
+  assert(hiDetail.grievance.complaint_text === hiMissingText, "Original Hindi text was altered");
+  assert(hiDetail.grievance.language === "hi", "Expected language='hi'");
+  assert(
+    hiDetail.infoRequests.length === 1 && hiDetail.infoRequests[0].question.includes("तालुका"),
+    "Expected persisted Hindi info_request"
+  );
+  console.log("PASS: Multilingual (EN/HI/MR) submission, verbatim text preservation, localized missing-info & notifications verified");
+
+  // 12. Cross-Language Incident Grouping Verification
+  const testDate = "2026-12-13";
+  const oldDate = "2026-10-01"; // outside 14-day window
+
+  // 12a. English & Hindi reports of same issue (water pipe leak) at same locality (Barad, Mudkhed) & time
+  const enLeak = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "Main water pipeline is leaking near Barad square since morning.",
+      language: "en",
+      taluka: "Mudkhed",
+      locality: "Barad",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+
+  const hiLeak = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "बरड चौक के पास पानी की पाइपलाइन से लगातार रिसाव हो रहा है।",
+      language: "hi",
+      taluka: "Mudkhed",
+      locality: "Barad",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+  assert(hiLeak.incidentId !== null, "Expected EN + HI same issue/location/time to form an incident group");
+
+  const enLeakDetail = await fetch(`${BASE}/api/grievances/${enLeak.grievanceId}`, {
+    headers: { "x-samadhan-session": adminHeader },
+  }).then((r) => r.json());
+  const hiLeakDetail = await fetch(`${BASE}/api/grievances/${hiLeak.grievanceId}`, {
+    headers: { "x-samadhan-session": adminHeader },
+  }).then((r) => r.json());
+  assert(
+    enLeakDetail.grievance.incident_id === hiLeakDetail.grievance.incident_id,
+    "EN and HI reports must link to the same incident_id"
+  );
+  assert(enLeak.grievanceId !== hiLeak.grievanceId, "Separate grievance IDs must be preserved");
+  assert(hiLeakDetail.grievance.language === "hi", "HI language must be preserved");
+
+  // 12b. Hindi & Marathi reports of same issue (pothole) at same locality (Tamsa, Hadgaon) & time
+  const hiRoad = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "तामसा मुख्य सड़क पर बड़ा गड्ढा है, वाहन चालकों को खतरा है।",
+      language: "hi",
+      taluka: "Hadgaon",
+      locality: "Tamsa",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+
+  const mrRoad = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "तामसा मुख्य रस्त्यावर मोठा खड्डा पडला आहे.",
+      language: "mr",
+      taluka: "Hadgaon",
+      locality: "Tamsa",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+  assert(mrRoad.incidentId !== null, "Expected HI + MR same issue/location/time to form an incident group");
+
+  // 12c. Similar complaint at DIFFERENT location (Kuntur, Biloli) must remain separate
+  const diffLocLeak = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "Water pipeline is leaking near Kuntur bus stand.",
+      language: "en",
+      taluka: "Biloli",
+      locality: "Kuntur",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+  assert(
+    diffLocLeak.incidentId !== hiLeak.incidentId,
+    "Same issue at different location must not join Barad incident"
+  );
+
+  // 12d. Different issue (streetlight) at SAME location (Barad, Mudkhed) must remain separate
+  const diffIssueBarad = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "Streetlight is switched off near Barad temple lane.",
+      language: "en",
+      taluka: "Mudkhed",
+      locality: "Barad",
+      submissionDate: testDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+  assert(
+    diffIssueBarad.incidentId !== hiLeak.incidentId,
+    "Different issue at same location must not join Barad water leak incident"
+  );
+
+  // 12e. Same issue & location OUTSIDE 14-day window (2026-10-01) must remain separate
+  const oldBaradLeak = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      complaintText: "Water pipeline leakage reported near Barad main road.",
+      language: "en",
+      taluka: "Mudkhed",
+      locality: "Barad",
+      submissionDate: oldDate,
+      confirmed: true,
+    }),
+  }).then((r) => r.json());
+  assert(
+    oldBaradLeak.incidentId !== hiLeak.incidentId,
+    "Report outside 14-day window must not join 2026-12-13 Barad incident"
+  );
+  console.log("PASS: Cross-language incident grouping (EN+HI, HI+MR, diff location, diff issue, out-of-window) verified");
+
+  // 13. AI Quality & Evaluation Center: Admin-only RBAC & non-mutation check
+  for (const uid of ["USR-CITIZEN-01", "USR-OP-D001", "USR-OFF-D001", "USR-CAT-INFRA"]) {
+    const hdr = { "x-samadhan-session": JSON.stringify({ userId: uid }) };
+    const getForbidden = await fetch(`${BASE}/api/admin/eval`, {
+      headers: hdr,
+    });
+    assert(getForbidden.status === 403, `Expected 403 GET /api/admin/eval for ${uid}, got ${getForbidden.status}`);
+    const postForbidden = await fetch(`${BASE}/api/admin/eval`, {
+      method: "POST",
+      headers: hdr,
+    });
+    assert(postForbidden.status === 403, `Expected 403 POST /api/admin/eval for ${uid}, got ${postForbidden.status}`);
+  }
+
+  const adminHdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-ADMIN-01" }) };
+  const beforeAnalytics = await fetch(`${BASE}/api/admin/analytics`, {
+    headers: adminHdr,
+  }).then((r) => r.json());
+  const beforeTotalGrievances = beforeAnalytics.byStatus.reduce((s, r) => s + Number(r.count || 0), 0);
+
+  const evalPostRes = await fetch(`${BASE}/api/admin/eval`, {
+    method: "POST",
+    headers: adminHdr,
+  });
+  assert(evalPostRes.status === 200, `Expected 200 POST /api/admin/eval for Admin, got ${evalPostRes.status}`);
+  const evalData = await evalPostRes.json();
+  assert(evalData.report && evalData.report.isSyntheticFixtureResult === true, "Expected synthetic fixture disclaimer flag");
+  assert(evalData.report.totalCases >= 19, `Expected >= 19 eval cases, got ${evalData.report.totalCases}`);
+  assert(evalData.report.failedCount === 0, `Expected 0 failed eval cases, got ${evalData.report.failedCount}`);
+  assert(evalData.report.metrics.policyViolationCount === 0, "Expected 0 policy violations");
+
+  const afterAnalytics = await fetch(`${BASE}/api/admin/analytics`, {
+    headers: adminHdr,
+  }).then((r) => r.json());
+  const afterTotalGrievances = afterAnalytics.byStatus.reduce((s, r) => s + Number(r.count || 0), 0);
+  assert(
+    beforeTotalGrievances === afterTotalGrievances && beforeAnalytics.aiStats.totalRuns === afterAnalytics.aiStats.totalRuns,
+    "Running AI Quality Evaluation must not mutate grievances or agent_runs"
+  );
+  console.log("PASS: AI Quality Center Admin-only RBAC (403 for non-admin) and non-mutating evaluation verified");
 }
 
 run().catch((err) => {

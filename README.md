@@ -64,7 +64,33 @@ Open:
 - Citizen Portal: `http://localhost:3000`
 - Staff Portal: `http://localhost:3000/staff`
 
-To run the automated end-to-end API & RBAC verification against a running server:
+### Multilingual Demo Scenarios (English, Hindi, Marathi)
+On `http://localhost:3000`, switch between **English**, **हिन्दी**, and **मराठी** in the top bar or click the synthetic sample buttons:
+1. **Pipeline Leak (EN)**: English routine intake -> normalized summary + English citizen notification.
+2. **रस्ता खड्डा (MR)**: Marathi intake -> preserves original Marathi `complaint_text`, displays `Input Language: मराठी / Marathi (mr)` to staff, and creates a Marathi citizen notification.
+3. **Sensitive Hazard (HI)**: Hindi electrical hazard (`C010`) -> held for mandatory human review with identity protection.
+4. **Missing Location (HI)**: Hindi drainage issue without taluka/locality -> generates Hindi follow-up questions and saves `Needs Info` with a Hindi `info_requests` prompt.
+- *Speech Input*: Uses browser Web Speech API (`en-IN`, `hi-IN`, `mr-IN`) when available; falls back cleanly to typing if unsupported or if capture fails.
+
+### Cross-Language Incident Grouping
+- `INCIDENT_GROUPING_AGENT` (`src/lib/concepts.ts`, `src/lib/triage.ts`, `src/lib/agents.ts`) links reports under an `INC-XXXX` incident only when **all four** match:
+  1. Cross-language issue concepts (`extractCivicConcepts` across English, Hindi, and Marathi);
+  2. Same `category_id`;
+  3. Same `taluka` and `locality`;
+  4. Submission dates within `INCIDENT_WINDOW_DAYS` (14 days).
+- If location/category/window match but issue description overlap is uncertain, the case is marked **Possible Match Awaiting Review** instead of auto-grouping.
+- Grouping never merges citizen records, never leaks one citizen's PII to another, and never auto-escalates priority or overrides Category Master policy.
+
+To run the automated end-to-end API, scale, and evaluation verification against a running server:
 ```bash
 node scripts/verify-e2e.mjs
+node scripts/verify-scale.mjs
+npm.cmd run eval
 ```
+
+### AI Quality & Evaluation Center (Synthetic Fixtures Only)
+- **Purpose**: Helps Admins test and demonstrate multilingual AI triage, Category Master policy enforcement, completeness detection, spam quarantine, and cross-language incident grouping across English (`en`), Hindi (`hi`), and Marathi (`mr`) without mutating live complaints, creating work orders, or sending notifications.
+- **Run from CLI**: `npm.cmd run eval` (or `node scripts/run-eval.mjs`) calls `POST /api/admin/eval` as `USR-ADMIN-01` and verifies zero database mutations.
+- **Run in UI**: Sign in as **Admin** (`USR-ADMIN-01`) on `/staff`, open **Admin Console**, and click **Run Evaluation** in the **AI Quality & Evaluation Center** panel. Non-admin roles receive `403 Forbidden` from `/api/admin/eval`.
+- **Adding a new synthetic fixture**: Append a case to `cases` in `data/eval/triage-safety-eval.json` (`version: "2.0.0"`) with `id`, `language` (`en` | `hi` | `mr`), `scenarioType`, `description`, `input` (`complaintText`, `taluka`, `locality`, `submissionDate`), and `expected` assertions (`categoryId`, `departmentId`, `completenessStatus`, `sensitive`, `identityHiding`, `suspectedSpam`, `routingMode`, `prohibitedActions`, `groupWithCaseId`, `mustNotGroupWithCaseId`, `explanation`).
+- **Scope & Data Policy**: All reported accuracy, precision, and pass/fail metrics apply **only to the synthetic evaluation fixture set** and do not represent live operational performance. Real citizen form responses and PII are **never** imported or displayed by this feature.
