@@ -52,6 +52,7 @@ interface SpeechRecognitionLike {
 export function CitizenPortal() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
+  const idParam = searchParams.get("id");
   const initialTab =
     tabParam === "track" ? "track" : tabParam === "help" ? "help" : "submit";
 
@@ -117,7 +118,11 @@ export function CitizenPortal() {
     if (tabParam === "track" || tabParam === "help" || tabParam === "submit") {
       setActiveTab(tabParam);
     }
-  }, [tabParam]);
+    if (idParam) {
+      setActiveTab("track");
+      lookupCase(idParam);
+    }
+  }, [tabParam, idParam]);
 
   useEffect(() => {
     fetch("/api/meta")

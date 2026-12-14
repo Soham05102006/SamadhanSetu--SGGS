@@ -1822,6 +1822,178 @@ export function reviewPossibleIncidentMatch(
   return { ok: true as const, decision: "CONFIRM", incidentId };
 }
 
+export interface DepartmentSummary {
+  department: DepartmentRecord;
+  categoriesCount: number;
+  hasSensitivePolicy: boolean;
+  total: number;
+  openCount: number;
+  resolvedCount: number;
+  highSlaRiskCount: number;
+  sensitiveCount: number;
+  activeIncidentCount: number;
+  avgResolutionDays: number;
+}
+
+export function listDepartmentSummaries(): DepartmentSummary[] {
+  const db = getDb();
+  const departments = listDepartments();
+  const categories = listCategories();
+
+  const statsRows = db
+    .prepare(
+      `SELECT
+         department_id,
+         COUNT(*) AS total,
+         SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) AS open_count,
+         SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS resolved_count,
+         SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) AS high_sla_risk,
+         SUM(CASE WHEN sensitive = 1 THEN 1 ELSE 0 END) AS sensitive_count,
+         AVG(CASE WHEN resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) END) AS avg_days
+       FROM grievances
+       GROUP BY department_id`
+    )
+    .all() as Record<string, unknown>[];
+
+  const incidentRows = db
+    .prepare(
+      `SELECT department_id, COUNT(*) AS cnt
+       FROM incidents
+       WHERE status NOT IN ('Resolved', 'Closed')
+       GROUP BY department_id`
+    )
+    .all() as Record<string, unknown>[];
+
+  const statsByDept = new Map(statsRows.map((r) => [String(r.department_id), r]));
+  const incByDept = new Map(incidentRows.map((r) => [String(r.department_id), Number(r.cnt ?? 0)]));
+
+  return departments.map((department) => {
+    const deptCats = categories.filter((c) => c.responsible_department_id === department.department_id);
+    const s = statsByDept.get(department.department_id);
+    const total = Number(s?.total ?? 0);
+    const openCount = Number(s?.open_count ?? 0);
+    const resolvedCount = Number(s?.resolved_count ?? 0);
+    const highSlaRiskCount = Number(s?.high_sla_risk ?? 0);
+    const sensitiveCount = Number(s?.sensitive_count ?? 0);
+    const avgResolutionDays = s?.avg_days != null ? Number(Number(s.avg_days).toFixed(1)) : 0;
+
+    return {
+      department,
+      categoriesCount: deptCats.length,
+      hasSensitivePolicy: sensitiveCount > 0 || deptCats.some((c) => c.sensitive),
+      total,
+      openCount,
+      resolvedCount,
+      highSlaRiskCount,
+      sensitiveCount,
+      activeIncidentCount: incByDept.get(department.department_id) ?? 0,
+      avgResolutionDays,
+    };
+  });
+}
+
+export function getDepartmentOverview(departmentId: string) {
+  const db = getDb();
+  const departments = listDepartments();
+  const department = departments.find((d) => d.department_id === departmentId);
+  if (!department) return null;
+
+  const categories = listCategories().filter((c) => c.responsible_department_id === departmentId);
+  const rawGrievances = db
+    .prepare(
+      `SELECT g.*, d.department_name
+       FROM grievances g
+       LEFT JOIN departments d ON d.department_id = g.department_id
+       WHERE g.department_id = ? AND g.is_quarantined = 0
+       ORDER BY g.submission_date DESC, g.grievance_id DESC`
+    )
+    .all(departmentId) as Record<string, unknown>[];
+
+  const grievances = rawGrievances.map((row) => mapGrievance(row, true));
+  const openTickets = grievances.filter((g) => !["Resolved", "Closed"].includes(g.status));
+  const closedTickets = grievances.filter((g) => ["Resolved", "Closed"].includes(g.status));
+
+  const durations = closedTickets
+    .filter((g) => g.resolution_date)
+    .map((g) => {
+      const start = new Date(g.submission_date).getTime();
+      const end = new Date(g.resolution_date as string).getTime();
+      return Math.max(0, Math.round((end - start) / (1000 * 60 * 60 * 24)));
+    })
+    .filter((d) => Number.isFinite(d));
+
+  const avgResolutionDays =
+    durations.length > 0 ? Number((durations.reduce((a, b) => a + b, 0) / durations.length).toFixed(1)) : 0;
+
+  const slaMetCount = closedTickets.filter((g) => {
+    if (!g.resolution_date) return false;
+    const days = Math.max(0, Math.round((new Date(g.resolution_date).getTime() - new Date(g.submission_date).getTime()) / 86400000));
+    return days <= g.sla_days;
+  }).length;
+  const slaCompliancePct =
+    durations.length > 0 ? Number(((slaMetCount / durations.length) * 100).toFixed(1)) : 100;
+
+  const talukaMap = new Map<string, number>();
+  for (const g of grievances) {
+    talukaMap.set(g.broad_location_taluka, (talukaMap.get(g.broad_location_taluka) ?? 0) + 1);
+  }
+  const talukaBreakdown = Array.from(talukaMap.entries())
+    .map(([taluka, count]) => ({ taluka, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const incidentRows = db
+    .prepare(
+      `SELECT * FROM incidents
+       WHERE department_id = ?
+       ORDER BY complaint_count DESC, updated_at DESC`
+    )
+    .all(departmentId) as Record<string, unknown>[];
+
+  const incidents: IncidentRecord[] = incidentRows.map((r) => ({
+    incident_id: String(r.incident_id),
+    title: String(r.title),
+    category_id: String(r.category_id),
+    department_id: String(r.department_id),
+    taluka: String(r.taluka),
+    locality: String(r.locality),
+    status: String(r.status),
+    priority: String(r.priority) as PriorityLevel,
+    complaint_count: Number(r.complaint_count),
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
+  }));
+
+  const relatedCells =
+    departmentId === "D009"
+      ? departments.filter((d) => d.department_id === "D017" || d.department_id === "D018")
+      : [];
+
+  return {
+    department,
+    allDepartments: departments.map((d) => ({
+      department_id: d.department_id,
+      department_name: d.department_name,
+    })),
+    relatedCells,
+    categories,
+    metrics: {
+      total: grievances.length,
+      openCount: openTickets.length,
+      resolvedCount: closedTickets.length,
+      highSlaRiskCount: openTickets.filter((g) => g.sla_risk_level === "HIGH").length,
+      sensitiveCount: grievances.filter((g) => g.sensitive).length,
+      aiAutoClosedCount: grievances.filter((g) => g.ai_auto_closed).length,
+      humanResolvedCount: closedTickets.filter((g) => g.resolution_actor === "HUMAN_OFFICER").length,
+      avgResolutionDays,
+      slaCompliancePct,
+    },
+    talukaBreakdown,
+    incidents,
+    grievances,
+  };
+}
+
+
 
 
 

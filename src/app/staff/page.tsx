@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from "lucide-react";
 import { AdminConsole, type AdminAnalyticsData } from "@/components/AdminConsole";
 import { AppShell } from "@/components/AppShell";
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
@@ -89,6 +90,10 @@ export default function StaffPortalPage() {
   }, []);
 
   useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const deptParam = urlParams.get("dept")?.toUpperCase() || "";
+    const idParam = urlParams.get("id")?.toUpperCase() || "";
+
     Promise.all([
       fetch("/api/meta").then((r) => r.json()),
       fetch("/api/session").then((r) => r.json()),
@@ -98,10 +103,31 @@ export default function StaffPortalPage() {
         setCategories(meta.categories ?? []);
         setTalukas(meta.talukas ?? []);
         setAccounts(meta.accounts ?? []);
-        if (sessData?.session) {
-          setSession(sessData.session);
+        let activeSess = sessData?.session as SessionContext | undefined;
+        if (deptParam) {
+          setNavView("queue");
+          setDeptFilter(deptParam);
+          const allowedDepts = activeSess?.departmentIds ?? [];
+          if (
+            !activeSess ||
+            activeSess.role === "CITIZEN" ||
+            (activeSess.role !== "ADMIN" &&
+              activeSess.role !== "CATEGORY_OFFICER" &&
+              allowedDepts.length > 0 &&
+              !allowedDepts.includes(deptParam))
+          ) {
+            await syncSessionToServer("USR-ADMIN-01");
+          } else {
+            setSession(activeSess);
+          }
+        } else if (activeSess) {
+          setSession(activeSess);
         } else {
           await syncSessionToServer("USR-OP-D001");
+        }
+        if (idParam) {
+          setNavView("queue");
+          setSelectedId(idParam);
         }
       })
       .finally(() => setBooting(false));
@@ -526,14 +552,23 @@ export default function StaffPortalPage() {
             </h2>
             <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
               {departments.map((d) => (
-                <div key={d.department_id} className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs">
-                  <div className="font-bold text-[#102a1e]">
-                    {d.department_id} • {d.department_name}
+                <div key={d.department_id} className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-[#102a1e]">
+                      {d.department_id} • {d.department_name}
+                    </div>
+                    <div className="text-[#2f4f3f] mt-0.5">{d.service_scope}</div>
+                    <div className="text-[#527061] mt-1">
+                      Demo Channel: {d.contact_email_demo} | {d.mock_webhook_id}
+                    </div>
                   </div>
-                  <div className="text-[#2f4f3f] mt-0.5">{d.service_scope}</div>
-                  <div className="text-[#527061] mt-1">
-                    Demo Channel: {d.contact_email_demo} | {d.mock_webhook_id}
-                  </div>
+                  <Link
+                    href={`/departments/${d.department_id}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#143d2b] hover:bg-[#1b4d36] text-white font-semibold shrink-0"
+                  >
+                    Open Page
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
                 </div>
               ))}
             </div>

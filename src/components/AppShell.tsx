@@ -155,6 +155,13 @@ export function AppShell({
           Switch Account / Login
         </Link>
         <Link
+          href="/departments"
+          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#0d2b1d] hover:bg-[#1b4d36] text-xs font-semibold text-[#e8f5ee] border border-[#236145] transition"
+        >
+          20 Dept Pages
+          <ExternalLink className="w-3.5 h-3.5" />
+        </Link>
+        <Link
           href="/citizen"
           className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#236145] hover:bg-[#2d7856] text-xs font-semibold text-white transition"
         >
