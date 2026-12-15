@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from "lucide-react";
 import { AdminConsole, type AdminAnalyticsData } from "@/components/AdminConsole";
+import { DepartmentMapView } from "@/components/DepartmentMapView";
 import { AppShell } from "@/components/AppShell";
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
 import { RoleDashboard } from "@/components/RoleDashboards";
@@ -17,9 +19,9 @@ export default function StaffPortalPage() {
   const [adminTab, setAdminTab] = useState<"overview" | "assignments" | "ai_quality" | "activity">("overview");
   const [accounts, setAccounts] = useState<UserAccountRecord[]>([]);
   const [session, setSession] = useState<SessionContext>({
-    userId: "USR-OP-D001",
-    role: "DEPT_OPERATOR",
-    actorName: "Rohan Deshmukh — PWD Operator (Demo)",
+    userId: "USR-OFF-D001",
+    role: "DEPT_OFFICER",
+    actorName: "Meera Joshi — PWD Dept Officer (Demo)",
     departmentId: "D001",
     categoryId: null,
     departmentIds: ["D001"],
@@ -89,6 +91,10 @@ export default function StaffPortalPage() {
   }, []);
 
   useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const deptParam = urlParams.get("dept")?.toUpperCase() || "";
+    const idParam = urlParams.get("id")?.toUpperCase() || "";
+
     Promise.all([
       fetch("/api/meta").then((r) => r.json()),
       fetch("/api/session").then((r) => r.json()),
@@ -98,10 +104,31 @@ export default function StaffPortalPage() {
         setCategories(meta.categories ?? []);
         setTalukas(meta.talukas ?? []);
         setAccounts(meta.accounts ?? []);
-        if (sessData?.session) {
-          setSession(sessData.session);
+        let activeSess = sessData?.session as SessionContext | undefined;
+        if (deptParam) {
+          setNavView("queue");
+          setDeptFilter(deptParam);
+          const allowedDepts = activeSess?.departmentIds ?? [];
+          if (
+            !activeSess ||
+            activeSess.role === "CITIZEN" ||
+            (activeSess.role !== "ADMIN" &&
+              activeSess.role !== "CATEGORY_OFFICER" &&
+              allowedDepts.length > 0 &&
+              !allowedDepts.includes(deptParam))
+          ) {
+            await syncSessionToServer("USR-ADMIN-01");
+          } else {
+            setSession(activeSess);
+          }
+        } else if (activeSess) {
+          setSession(activeSess);
         } else {
-          await syncSessionToServer("USR-OP-D001");
+          await syncSessionToServer("USR-OFF-D001");
+        }
+        if (idParam) {
+          setNavView("queue");
+          setSelectedId(idParam);
         }
       })
       .finally(() => setBooting(false));
@@ -380,7 +407,7 @@ export default function StaffPortalPage() {
   const pageTitle =
     navView === "dashboard"
       ? "Role Dashboard"
-      : navView === "quarantine"
+      : navView === "map" ? "Department Map" : navView === "quarantine"
         ? "Flagged / Spam Review"
         : navView === "directory"
           ? "Department & Category Guide"
@@ -518,22 +545,43 @@ export default function StaffPortalPage() {
         />
       )}
 
+      {navView === "map" && (
+        <DepartmentMapView
+          session={session}
+          departments={departments}
+          categories={categories}
+          onOpenCase={(gid) => {
+            setSelectedId(gid);
+            setNavView("queue");
+          }}
+        />
+      )}
+
       {navView === "directory" && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
           <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm">
             <h2 className="font-bold text-base text-[#143d2b] mb-3">
               Department Directory ({departments.length} Departments — Synthetic Demo)
             </h2>
-            <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+            <div className="space-y-2">
               {departments.map((d) => (
-                <div key={d.department_id} className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs">
-                  <div className="font-bold text-[#102a1e]">
-                    {d.department_id} • {d.department_name}
+                <div key={d.department_id} className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-[#102a1e]">
+                      {d.department_id} • {d.department_name}
+                    </div>
+                    <div className="text-[#2f4f3f] mt-0.5">{d.service_scope}</div>
+                    <div className="text-[#527061] mt-1">
+                      Demo Channel: {d.contact_email_demo} | {d.mock_webhook_id}
+                    </div>
                   </div>
-                  <div className="text-[#2f4f3f] mt-0.5">{d.service_scope}</div>
-                  <div className="text-[#527061] mt-1">
-                    Demo Channel: {d.contact_email_demo} | {d.mock_webhook_id}
-                  </div>
+                  <Link
+                    href={`/departments/${d.department_id}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#143d2b] hover:bg-[#1b4d36] text-white font-semibold shrink-0"
+                  >
+                    Open Page
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
                 </div>
               ))}
             </div>
@@ -543,7 +591,7 @@ export default function StaffPortalPage() {
             <h2 className="font-bold text-base text-[#143d2b] mb-3">
               Category Master ({categories.length} Categories — Source of Truth)
             </h2>
-            <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+            <div className="space-y-2">
               {categories.map((c) => (
                 <div key={c.category_id} className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs">
                   <div className="flex items-center justify-between gap-2">

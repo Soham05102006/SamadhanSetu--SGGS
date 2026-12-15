@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import {
+  Building2,
   CheckCircle2,
   FileText,
   Globe,
@@ -10,8 +11,12 @@ import {
 } from "lucide-react";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicNavbar } from "@/components/PublicNavbar";
+import { listDepartments } from "@/lib/grievance-service";
+
+export const dynamic = "force-dynamic";
 
 export default function PublicLandingPage() {
+  const departments = listDepartments();
   return (
     <div className="min-h-screen flex flex-col bg-[#f4f9f6]">
       <PublicNavbar activePath="home" />
@@ -43,6 +48,13 @@ export default function PublicLandingPage() {
               >
                 <Search className="w-4 h-4" />
                 Track a Complaint
+              </Link>
+              <Link
+                href="/departments"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-sm font-semibold transition"
+              >
+                <Building2 className="w-4 h-4" />
+                Browse 20 Departments
               </Link>
             </div>
           </div>
@@ -88,6 +100,38 @@ export default function PublicLandingPage() {
               Follow your case status anytime with your Grievance ID, respond if an officer requests more details, or request a review if needed.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Connected 20 Departments */}
+      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-10 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-bold text-[#102a1e]">Connected District Departments ({departments.length})</h2>
+            <p className="text-xs text-[#2f4f3f]">
+              Click any department to open its dedicated grievance page, policy rules, and live queue.
+            </p>
+          </div>
+          <Link
+            href="/departments"
+            className="text-xs font-semibold text-[#143d2b] hover:underline"
+          >
+            Open Full Directory →
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5">
+          {departments.map((d) => (
+            <Link
+              key={d.department_id}
+              href={`/departments/${d.department_id}`}
+              className="bg-white rounded-xl border border-[#cde4d8] p-3 hover:border-[#143d2b] hover:bg-[#e8f5ee]/50 transition"
+            >
+              <div className="text-[11px] font-mono font-bold text-[#143d2b]">{d.department_id}</div>
+              <div className="text-xs font-semibold text-[#102a1e] mt-0.5 line-clamp-2">
+                {d.department_name}
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 

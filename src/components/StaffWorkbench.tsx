@@ -130,7 +130,6 @@ interface StaffWorkbenchProps {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  DEPT_OPERATOR: "Department Operator",
   DEPT_OFFICER: "Department Officer",
   CATEGORY_OFFICER: "Category Grievance Officer",
   ADMIN: "Admin",
@@ -171,6 +170,8 @@ export function StaffWorkbench({
 }: StaffWorkbenchProps) {
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [showAiTechDetails, setShowAiTechDetails] = useState(false);
+  const [incidentPage, setIncidentPage] = useState(1);
+  const [showAllAudit, setShowAllAudit] = useState(false);
   const [actionNote, setActionNote] = useState("");
   const [infoQuestion, setInfoQuestion] = useState("");
   const [targetDept, setTargetDept] = useState("D001");
@@ -182,6 +183,17 @@ export function StaffWorkbench({
     confirmLabel: string;
     tone: "danger" | "warning" | "primary";
   } | null>(null);
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    statusFilter !== "ALL" ||
+    priorityFilter !== "ALL" ||
+    slaRiskFilter !== "ALL" ||
+    deptFilter !== "ALL" ||
+    catFilter !== "ALL" ||
+    talukaFilter !== "ALL" ||
+    languageFilter !== "ALL" ||
+    groupingFilter !== "ALL";
 
   return (
     <div className="space-y-4">
@@ -201,12 +213,94 @@ export function StaffWorkbench({
         }}
       />
 
+      {/* 5 Compact Complaint Overview KPI Cards */}
+      {mode === "queue" && queueData?.kpi && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" aria-label="Complaint overview statistics">
+          <button
+            type="button"
+            onClick={() => onChangeFilters({ statusFilter: "ALL", priorityFilter: "ALL", slaRiskFilter: "ALL", page: 1 })}
+            className="text-left bg-white rounded-xl border border-[#cde4d8] p-4 hover:border-[#143d2b]/40 transition"
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#527061]">Total Complaints</div>
+            <div className="mt-1 text-2xl font-bold text-[#102a1e] tabular-nums">{queueData.kpi.total}</div>
+            <div className="mt-0.5 text-[11px] text-[#527061]">All scoped records</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeFilters({ statusFilter: "ALL", slaRiskFilter: "ALL", page: 1 })}
+            className="text-left bg-white rounded-xl border border-[#cde4d8] p-4 hover:border-[#143d2b]/40 transition"
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-800">Pending / Open</div>
+            <div className="mt-1 text-2xl font-bold text-[#102a1e] tabular-nums">{queueData.kpi.open}</div>
+            <div className="mt-0.5 text-[11px] text-[#527061]">Awaiting resolution</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onChangeFilters({
+                priorityFilter: priorityFilter === "CRITICAL" ? "ALL" : "CRITICAL",
+                page: 1,
+              })
+            }
+            className={`text-left rounded-xl border p-4 transition ${
+              priorityFilter === "CRITICAL"
+                ? "bg-rose-50 border-rose-300"
+                : "bg-white border-[#cde4d8] hover:border-rose-300"
+            }`}
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-rose-800">Critical / Sensitive</div>
+            <div className="mt-1 text-2xl font-bold text-rose-900 tabular-nums">{queueData.kpi.criticalSensitive}</div>
+            <div className="mt-0.5 text-[11px] text-rose-700/80">Priority &amp; policy hold</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onChangeFilters({
+                slaRiskFilter: slaRiskFilter === "HIGH" ? "ALL" : "HIGH",
+                page: 1,
+              })
+            }
+            className={`text-left rounded-xl border p-4 transition ${
+              slaRiskFilter === "HIGH"
+                ? "bg-amber-50 border-amber-300"
+                : "bg-white border-[#cde4d8] hover:border-amber-300"
+            }`}
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">High SLA Risk</div>
+            <div className="mt-1 text-2xl font-bold text-amber-900 tabular-nums">{queueData.kpi.urgentSla}</div>
+            <div className="mt-0.5 text-[11px] text-amber-800/80">Delay estimate alert</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onChangeFilters({
+                statusFilter: statusFilter === "Resolved" ? "ALL" : "Resolved",
+                page: 1,
+              })
+            }
+            className={`text-left rounded-xl border p-4 transition col-span-2 sm:col-span-1 ${
+              statusFilter === "Resolved"
+                ? "bg-emerald-50 border-emerald-300"
+                : "bg-white border-[#cde4d8] hover:border-emerald-300"
+            }`}
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Resolved</div>
+            <div className="mt-1 text-2xl font-bold text-emerald-900 tabular-nums">{queueData.kpi.resolved}</div>
+            <div className="mt-0.5 text-[11px] text-emerald-800/80">Completed cases</div>
+          </button>
+        </div>
+      )}
+
       {/* Compact Filter Bar + More Filters Disclosure */}
-      <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#143d2b]">
+      <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#143d2b] mr-1">
             <Filter className="w-4 h-4" />
-            Search &amp; Filters
+            <span>Filters</span>
           </div>
           <input
             type="text"
@@ -214,13 +308,13 @@ export function StaffWorkbench({
             value={searchQuery}
             onChange={(e) => onChangeFilters({ searchQuery: e.target.value, page: 1 })}
             placeholder="Search ID, text, locality..."
-            className="flex-1 min-w-[180px] rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
+            className="h-9 flex-1 min-w-[200px] rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-3 text-[13px] text-[#102a1e] placeholder:text-[#527061]"
           />
           <select
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => onChangeFilters({ statusFilter: e.target.value, page: 1 })}
-            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+            className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e]"
           >
             <option value="ALL">All Statuses</option>
             <option value="Submitted">Submitted</option>
@@ -238,7 +332,7 @@ export function StaffWorkbench({
             aria-label="Filter by priority"
             value={priorityFilter}
             onChange={(e) => onChangeFilters({ priorityFilter: e.target.value, page: 1 })}
-            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+            className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e]"
           >
             <option value="ALL">All Priorities</option>
             <option value="CRITICAL">CRITICAL</option>
@@ -250,7 +344,7 @@ export function StaffWorkbench({
             aria-label="Filter by SLA risk"
             value={slaRiskFilter}
             onChange={(e) => onChangeFilters({ slaRiskFilter: e.target.value, page: 1 })}
-            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+            className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e]"
           >
             <option value="ALL">All SLA Risks</option>
             <option value="HIGH">HIGH SLA Risk</option>
@@ -270,7 +364,7 @@ export function StaffWorkbench({
                 page: 1,
               })
             }
-            className="rounded-xl border border-[#cde4d8] bg-[#e8f5ee] px-2.5 py-1.5 text-xs font-semibold text-[#143d2b]"
+            className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#e8f5ee] px-2.5 text-[13px] font-semibold text-[#143d2b]"
           >
             <option value="ALL">All Complaints</option>
             <option value="INDIVIDUAL">Individual Complaints</option>
@@ -281,7 +375,7 @@ export function StaffWorkbench({
             aria-label="Page size"
             value={pageSize}
             onChange={(e) => onChangeFilters({ pageSize: Number(e.target.value), page: 1 })}
-            className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+            className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e]"
           >
             <option value={15}>15 / page</option>
             <option value={25}>25 / page</option>
@@ -290,21 +384,43 @@ export function StaffWorkbench({
           <button
             type="button"
             onClick={() => setShowMoreFilters((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs font-semibold text-[#143d2b] hover:bg-[#e8f5ee]"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] text-xs font-semibold text-[#143d2b] hover:bg-[#e8f5ee] transition"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            More filters
+            More
             {showMoreFilters ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() =>
+                onChangeFilters({
+                  searchQuery: "",
+                  statusFilter: "ALL",
+                  priorityFilter: "ALL",
+                  slaRiskFilter: "ALL",
+                  deptFilter: "ALL",
+                  catFilter: "ALL",
+                  talukaFilter: "ALL",
+                  languageFilter: "ALL",
+                  groupingFilter: "ALL",
+                  page: 1,
+                })
+              }
+              className="h-9 px-3 rounded-[10px] text-xs font-semibold text-[#527061] hover:text-[#102a1e] hover:bg-[#f4f9f6] transition"
+            >
+              Reset
+            </button>
+          )}
         </div>
 
         {showMoreFilters && (
-          <div className="pt-2.5 border-t border-[#e8f5ee] flex flex-wrap items-center gap-2.5">
+          <div className="pt-3 border-t border-[#e8f5ee] flex flex-wrap items-center gap-2">
             <select
               aria-label="Filter by department"
               value={deptFilter}
               onChange={(e) => onChangeFilters({ deptFilter: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs max-w-[200px]"
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e] max-w-[210px]"
             >
               <option value="ALL">All Departments</option>
               {departments.map((d) => (
@@ -317,7 +433,7 @@ export function StaffWorkbench({
               aria-label="Filter by category"
               value={catFilter}
               onChange={(e) => onChangeFilters({ catFilter: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs max-w-[200px]"
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e] max-w-[210px]"
             >
               <option value="ALL">All Categories</option>
               {categories.map((c) => (
@@ -330,7 +446,7 @@ export function StaffWorkbench({
               aria-label="Filter by taluka"
               value={talukaFilter}
               onChange={(e) => onChangeFilters({ talukaFilter: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e]"
             >
               <option value="ALL">All Talukas</option>
               {talukas.map((tk) => (
@@ -343,7 +459,7 @@ export function StaffWorkbench({
               aria-label="Filter by language"
               value={languageFilter}
               onChange={(e) => onChangeFilters({ languageFilter: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-1.5 text-xs"
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5 text-[13px] text-[#102a1e]"
             >
               <option value="ALL">All Languages</option>
               <option value="en">English (en)</option>
@@ -393,9 +509,8 @@ export function StaffWorkbench({
                       key={cl.clusterKey}
                       type="button"
                       onClick={() => onSelectClusterKey?.(cl.clusterKey)}
-                      className={`w-full text-left p-3.5 transition hover:bg-[#f4f9f6] ${
-                        active ? "bg-[#e8f5ee] border-l-4 border-[#143d2b]" : ""
-                      }`}
+                      className={`w-full text-left p-3.5 transition hover:bg-[#f4f9f6] ${active ? "bg-[#e8f5ee] border-l-4 border-[#143d2b]" : ""
+                        }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <span className="text-xs font-bold text-[#143d2b]">
@@ -406,11 +521,10 @@ export function StaffWorkbench({
                             {cl.reportCount} reports
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                              isPossible
-                                ? "bg-amber-100 text-amber-900 border-amber-300"
-                                : "bg-emerald-100 text-emerald-900 border-emerald-300"
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${isPossible
+                              ? "bg-amber-100 text-amber-900 border-amber-300"
+                              : "bg-emerald-100 text-emerald-900 border-emerald-300"
+                              }`}
                           >
                             {isPossible ? "Review needed" : "Confirmed"}
                           </span>
@@ -491,681 +605,756 @@ export function StaffWorkbench({
           </div>
         </div>
       ) : (
-      /* Split Queue + Case Detail */
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-5 bg-white rounded-2xl border border-[#cde4d8] shadow-sm overflow-hidden">
-          <div className="px-4 py-3 bg-[#e8f5ee] border-b border-[#cde4d8] flex items-center justify-between">
-            <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
-              <ClipboardList className="w-4 h-4" />
-              {mode === "quarantine" ? "Quarantined Queue" : "Active Grievance Queue"} ({queueData?.total ?? 0})
-            </span>
-            {loadingQueue && <span className="text-[11px] text-[#527061]">Loading...</span>}
-          </div>
+        /* Split Queue + Case Detail */
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          <div className="xl:col-span-5 xl:sticky xl:top-4 bg-white rounded-xl border border-[#cde4d8] overflow-hidden">
+            <div className="px-4 py-3 bg-[#f4f9f6] border-b border-[#cde4d8] flex items-center justify-between">
+              <span className="text-sm font-semibold text-[#102a1e] flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-[#143d2b]" />
+                {mode === "quarantine" ? "Quarantined Queue" : "Complaint Queue"}
+                <span className="px-2 py-0.5 rounded-full bg-[#e8f5ee] text-[#143d2b] text-xs font-semibold tabular-nums">
+                  {queueData?.total ?? 0}
+                </span>
+              </span>
+              {loadingQueue && <span className="text-xs text-[#527061]">Loading...</span>}
+            </div>
 
-          <div className="divide-y divide-[#e8f5ee] max-h-[680px] overflow-y-auto">
-            {queueData?.items.map((item) => {
-              const active = item.grievance_id === selectedId;
-              return (
-                <button
-                  key={item.grievance_id}
-                  type="button"
-                  onClick={() => onSelectId(item.grievance_id)}
-                  className={`w-full text-left p-3.5 transition hover:bg-[#f4f9f6] ${
-                    active ? "bg-[#e8f5ee] border-l-4 border-[#143d2b]" : ""
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-xs font-bold text-[#143d2b]">
-                      {item.grievance_id}
-                      {item.sensitive && (
-                        <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-900">
-                          SENSITIVE
+            <div className="divide-y divide-[#e8f5ee] max-h-[calc(100vh-14rem)] overflow-y-auto">
+              {queueData?.items.map((item) => {
+                const active = item.grievance_id === selectedId;
+                return (
+                  <button
+                    key={item.grievance_id}
+                    type="button"
+                    onClick={() => onSelectId(item.grievance_id)}
+                    className={`w-full text-left px-4 py-3.5 transition hover:bg-[#f4f9f6] ${
+                      active
+                        ? "bg-[#e8f5ee]/70 border-l-[3px] border-l-[#143d2b]"
+                        : "border-l-[3px] border-l-transparent"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[13px] font-bold text-[#143d2b] tabular-nums">
+                          {item.grievance_id}
                         </span>
-                      )}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <PriorityBadge priority={item.priority} />
-                      <StatusBadge status={item.status} />
+                        {item.sensitive && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">
+                            SENSITIVE
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <PriorityBadge priority={item.priority} />
+                        <StatusBadge status={item.status} />
+                      </div>
                     </div>
-                  </div>
-                  <div className="text-xs font-semibold text-[#102a1e] mt-1 line-clamp-1">{item.subcategory}</div>
-                  <div className="text-xs text-[#2f4f3f] mt-0.5 line-clamp-2">{item.complaint_text}</div>
-                  <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#527061]">
-                    <span>
-                      {item.broad_location_locality}, {item.broad_location_taluka}
-                    </span>
-                    <span>
-                      {item.department_id} • {item.submission_date}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-            {queueData && queueData.items.length === 0 && (
-              <div className="p-8 text-center text-xs text-[#527061]">
-                No grievances match your current role scope and filters.
+                    <div className="text-[13px] font-semibold text-[#102a1e] mt-1.5 line-clamp-1">
+                      {item.subcategory}
+                    </div>
+                    <div className="text-xs text-[#527061] mt-0.5 line-clamp-2 leading-relaxed">
+                      {item.complaint_text}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#527061]">
+                      <span className="truncate">
+                        {item.broad_location_locality}, {item.broad_location_taluka}
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {item.department_id} • {item.submission_date}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+              {queueData && queueData.items.length === 0 && (
+                <div className="p-10 text-center text-[13px] text-[#527061]">
+                  No grievances match your current role scope and filters.
+                </div>
+              )}
+            </div>
+
+            {queueData && queueData.total > queueData.pageSize && (
+              <div className="px-4 py-2.5 bg-[#f4f9f6] border-t border-[#cde4d8] flex items-center justify-between text-xs">
+                <span className="text-[#527061] tabular-nums">
+                  Page {queueData.page} of {Math.ceil(queueData.total / queueData.pageSize)}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Previous page"
+                    disabled={page <= 1}
+                    onClick={() => onChangeFilters({ page: Math.max(1, page - 1) })}
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#cde4d8] bg-white text-[#143d2b] hover:bg-[#e8f5ee] disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next page"
+                    disabled={page >= Math.ceil(queueData.total / queueData.pageSize)}
+                    onClick={() => onChangeFilters({ page: page + 1 })}
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#cde4d8] bg-white text-[#143d2b] hover:bg-[#e8f5ee] disabled:opacity-40"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
           </div>
 
-          {queueData && queueData.total > queueData.pageSize && (
-            <div className="px-4 py-2.5 bg-[#f4f9f6] border-t border-[#cde4d8] flex items-center justify-between text-xs">
-              <span className="text-[#527061]">
-                Page {queueData.page} of {Math.ceil(queueData.total / queueData.pageSize)}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Previous page"
-                  disabled={page <= 1}
-                  onClick={() => onChangeFilters({ page: Math.max(1, page - 1) })}
-                  className="p-1.5 rounded border border-[#cde4d8] bg-white disabled:opacity-40"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next page"
-                  disabled={page >= Math.ceil(queueData.total / queueData.pageSize)}
-                  onClick={() => onChangeFilters({ page: page + 1 })}
-                  className="p-1.5 rounded border border-[#cde4d8] bg-white disabled:opacity-40"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+          {/* Case Detail Panel */}
+          <div className="xl:col-span-7 bg-white rounded-xl border border-[#cde4d8] overflow-hidden">
+            {loadingDetail ? (
+              <div className="p-12 text-center text-[13px] text-[#527061]">Loading case details...</div>
+            ) : !detail ? (
+              <div className="p-12 text-center text-[13px] text-[#527061]">
+                Select a grievance from the queue to inspect details and permitted workflow actions.
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Case Detail Panel */}
-        <div className="xl:col-span-7 bg-[#e8f5ee] rounded-2xl border border-[#a3d1ba] p-4 sm:p-5 shadow-sm space-y-4">
-          {loadingDetail ? (
-            <div className="p-10 text-center text-sm text-[#2f4f3f]">Loading case details...</div>
-          ) : !detail ? (
-            <div className="p-10 text-center text-sm text-[#2f4f3f]">
-              Select a grievance from the queue to inspect details and permitted workflow actions.
-            </div>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="text-xs font-bold text-[#143d2b]">
-                    {detail.grievance.grievance_id} • {detail.grievance.data_origin}
-                  </div>
-                  <h2 className="text-lg font-bold text-[#102a1e]">
-                    {detail.grievance.category} — {detail.grievance.subcategory}
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2">
-                  <PriorityBadge priority={detail.grievance.priority} />
-                  <StatusBadge status={detail.grievance.status} />
-                </div>
-              </div>
-
-              <StatusTimeline status={detail.grievance.status} />
-
-              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
-                <div className="border-l-4 border-[#143d2b] bg-[#f4f9f6] rounded-r-lg px-3.5 py-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[#143d2b] uppercase">
-                      Original Citizen Complaint ({LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language})
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#527061]">
-                      AI Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#102a1e] mt-1 leading-relaxed">{detail.grievance.complaint_text}</p>
-                </div>
-
-                <div className="text-xs text-[#2f4f3f] bg-white p-2.5 rounded-lg border border-[#e8f5ee]">
-                  <span className="font-semibold text-[#143d2b]">AI Summary (Staff): </span>
-                  {detail.grievance.ai_summary}
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#e8f5ee] text-xs">
+            ) : (
+              <div>
+                <div className="px-5 py-4 bg-[#f4f9f6] border-b border-[#cde4d8] flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="text-[#527061]">Department</div>
-                    <div className="font-semibold text-[#102a1e]">
-                      {detail.grievance.department_id} • {detail.grievance.department_name}
+                    <div className="text-xs font-semibold text-[#527061] tabular-nums">
+                      {detail.grievance.grievance_id} • {detail.grievance.data_origin}
+                    </div>
+                    <h2 className="text-base font-bold text-[#102a1e] mt-0.5">
+                      {detail.grievance.category} — {detail.grievance.subcategory}
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <PriorityBadge priority={detail.grievance.priority} />
+                    <StatusBadge status={detail.grievance.status} />
+                  </div>
+                </div>
+
+                <div className="px-5 py-3.5 border-b border-[#e8f5ee]">
+                  <StatusTimeline status={detail.grievance.status} />
+                </div>
+
+                <div className="px-5 py-4 space-y-4">
+                  <div className="border-l-[3px] border-[#143d2b] bg-[#f4f9f6] rounded-r-[10px] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#143d2b] uppercase tracking-wide">
+                        Original Citizen Complaint ({LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language})
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#527061] tabular-nums">
+                        AI Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
+                      </span>
+                    </div>
+                    <p className="text-[13px] sm:text-sm text-[#102a1e] mt-1.5 leading-relaxed">
+                      {detail.grievance.complaint_text}
+                    </p>
+                  </div>
+
+                  <div className="text-[13px] text-[#2f4f3f] leading-relaxed">
+                    <span className="font-semibold text-[#102a1e]">AI Summary (Staff): </span>
+                    {detail.grievance.ai_summary}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-[#e8f5ee] text-xs">
+                    <div>
+                      <div className="text-[11px] text-[#527061]">Department</div>
+                      <div className="font-semibold text-[#102a1e] mt-0.5">
+                        {detail.grievance.department_id} • {detail.grievance.department_name}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[#527061]">Location</div>
+                      <div className="font-semibold text-[#102a1e] mt-0.5">
+                        {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[#527061]">SLA / Incident</div>
+                      <div className="font-semibold text-[#102a1e] mt-0.5">
+                        {detail.grievance.sla_days}d • {detail.incident?.incident_id ?? "Standalone"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[#527061]">Citizen Identity</div>
+                      <div className="font-semibold text-[#102a1e] mt-0.5 flex items-center gap-1">
+                        {detail.grievance.identity_hiding && <Lock className="w-3.5 h-3.5 text-rose-700" />}
+                        {detail.grievance.citizen_name || "Citizen"}
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[#527061]">Location</div>
-                    <div className="font-semibold text-[#102a1e]">
-                      {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
+
+                  {detail.grievance.policy_flags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {detail.grievance.policy_flags.map((f) => (
+                        <PolicyFlagBadge key={f} flag={f} />
+                      ))}
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[#527061]">SLA / Incident</div>
-                    <div className="font-semibold text-[#102a1e]">
-                      {detail.grievance.sla_days}d • {detail.incident?.incident_id ?? "Standalone"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[#527061]">Citizen Identity</div>
-                    <div className="font-semibold text-[#102a1e] flex items-center gap-1">
-                      {detail.grievance.identity_hiding && <Lock className="w-3 h-3 text-rose-700" />}
-                      {detail.grievance.citizen_name || "Citizen"}
-                    </div>
-                  </div>
+                  )}
                 </div>
 
-                {detail.grievance.policy_flags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {detail.grievance.policy_flags.map((f) => (
-                      <PolicyFlagBadge key={f} flag={f} />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {detail.attachments.length > 0 && (
-                <div className="bg-white rounded-xl border border-[#cde4d8] p-4">
-                  <div className="text-xs font-bold text-[#143d2b] mb-2">
-                    Attachments ({detail.attachments.length})
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {detail.attachments.map((att) => (
-                      <a
-                        key={att.attachment_id}
-                        href={`/api/attachments/${att.attachment_id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#f4f9f6] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] hover:bg-[#e8f5ee]"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        {att.original_name} ({Math.round(att.size_bytes / 1024)} KB)
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Grouped Role-Based Actions */}
-              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
-                    <ShieldAlert className="w-4 h-4" />
-                    Staff Actions ({ROLE_LABELS[session.role] ?? session.role})
-                  </span>
-                  <span className="text-[11px] text-[#527061]">Enforced on Server</span>
-                </div>
-
-                <input
-                  type="text"
-                  aria-label="Officer note or resolution summary"
-                  value={actionNote}
-                  onChange={(e) => setActionNote(e.target.value)}
-                  placeholder="Optional officer note / resolution summary..."
-                  className="w-full rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
-                />
-
-                {/* Review */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">Review</div>
-                  <div className="flex flex-wrap gap-2">
-                    {(session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                      <button
-                        type="button"
-                        disabled={busyAction}
-                        onClick={() => onRunAction("OPERATOR_REVIEW")}
-                        className="px-3 py-1.5 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold hover:bg-[#cde4d8]"
-                      >
-                        Mark Operator Reviewed
-                      </button>
-                    )}
-                    {(session.role === "DEPT_OPERATOR" || session.role === "ADMIN") && (
-                      <button
-                        type="button"
-                        disabled={busyAction}
-                        onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
-                        className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
-                      >
-                        Return for Correction
-                      </button>
-                    )}
-                    {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                      <button
-                        type="button"
-                        disabled={busyAction}
-                        onClick={() => onRunAction("ACCEPT_CASE")}
-                        className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36]"
-                      >
-                        Accept Case
-                      </button>
-                    )}
-                    {!detail.grievance.is_quarantined ? (
-                      <button
-                        type="button"
-                        disabled={busyAction}
-                        onClick={() =>
-                          setConfirmDialog({
-                            action: "QUARANTINE_SPAM",
-                            title: "Quarantine Suspected Spam?",
-                            description: `Move ${detail.grievance.grievance_id} to Quarantined for Review. The record is preserved and never deleted.`,
-                            confirmLabel: "Quarantine Case",
-                            tone: "danger",
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 text-xs font-semibold hover:bg-rose-100"
-                      >
-                        Quarantine (Suspected Spam)
-                      </button>
-                    ) : (
-                      (session.role === "DEPT_OFFICER" ||
-                        session.role === "CATEGORY_OFFICER" ||
-                        session.role === "ADMIN") && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() =>
-                            setConfirmDialog({
-                              action: "RESTORE_FROM_QUARANTINE",
-                              title: "Restore from Quarantine?",
-                              description: `Restore ${detail.grievance.grievance_id} back to the active review queue.`,
-                              confirmLabel: "Restore Case",
-                              tone: "primary",
-                            })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 text-xs font-semibold"
+                {detail.attachments.length > 0 && (
+                  <div className="px-5 py-3.5 border-t border-[#e8f5ee]">
+                    <div className="text-xs font-semibold text-[#143d2b] mb-2">
+                      Attachments ({detail.attachments.length})
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {detail.attachments.map((att) => (
+                        <a
+                          key={att.attachment_id}
+                          href={`/api/attachments/${att.attachment_id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#f4f9f6] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] hover:bg-[#e8f5ee]"
                         >
-                          Restore from Quarantine
-                        </button>
-                      )
-                    )}
-                  </div>
-                </div>
-
-                {/* Assign or Escalate */}
-                {(session.role === "DEPT_OPERATOR" ||
-                  session.role === "DEPT_OFFICER" ||
-                  session.role === "CATEGORY_OFFICER" ||
-                  session.role === "ADMIN") && (
-                  <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
-                      Assign or escalate
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {(session.role === "DEPT_OPERATOR" || session.role === "ADMIN") && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => onRunAction("FORWARD_TO_OFFICER")}
-                          className="px-3 py-1.5 rounded-lg bg-[#1b4d36] text-white text-xs font-semibold hover:bg-[#143d2b]"
-                        >
-                          Forward to Dept Officer
-                        </button>
-                      )}
-                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <select
-                            aria-label="Target department for escalation"
-                            value={targetDept}
-                            onChange={(e) => setTargetDept(e.target.value)}
-                            className="rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-2 py-1.5 text-xs"
-                          >
-                            {departments.map((d) => (
-                              <option key={d.department_id} value={d.department_id}>
-                                {d.department_id}: {d.department_name}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() =>
-                              onRunAction("FORWARD_TO_CATEGORY_OFFICER", {
-                                targetDepartmentId: targetDept,
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36]"
-                          >
-                            Escalate to Grievance Officer
-                          </button>
-                        </div>
-                      )}
-                      {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => onRunAction("DIRECT_DEPT_OFFICER")}
-                          className="px-3 py-1.5 rounded-lg bg-[#1b4d36] text-white text-xs font-semibold hover:bg-[#143d2b]"
-                        >
-                          Direct Dept Officer to Act
-                        </button>
-                      )}
+                          <FileText className="w-3.5 h-3.5" />
+                          {att.original_name} ({Math.round(att.size_bytes / 1024)} KB)
+                        </a>
+                      ))}
                     </div>
                   </div>
                 )}
 
-                {/* Update status (Resolve / Close / Demo Mock Actions) */}
-                {(session.role === "DEPT_OFFICER" ||
-                  session.role === "CATEGORY_OFFICER" ||
-                  session.role === "ADMIN") && (
-                  <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
-                      Update status (Demo actions clearly labelled)
-                    </div>
+                {/* Grouped Role-Based Actions */}
+                <div className="px-5 py-4 border-t border-[#e8f5ee] bg-[#fafdfc] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[#102a1e] flex items-center gap-1.5">
+                      <ShieldAlert className="w-4 h-4 text-[#143d2b]" />
+                      Staff Actions ({ROLE_LABELS[session.role] ?? session.role})
+                    </span>
+                    <span className="text-[11px] text-[#527061]">Enforced on Server</span>
+                  </div>
+
+                  <input
+                    type="text"
+                    aria-label="Officer note or resolution summary"
+                    value={actionNote}
+                    onChange={(e) => setActionNote(e.target.value)}
+                    placeholder="Optional officer note / resolution summary..."
+                    className="h-9 w-full rounded-[10px] border border-[#cde4d8] bg-white px-3 text-[13px] text-[#102a1e] placeholder:text-[#527061]"
+                  />
+
+                  {/* Review */}
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">Review</div>
                     <div className="flex flex-wrap gap-2">
                       {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
                         <button
                           type="button"
                           disabled={busyAction}
-                          onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
+                          onClick={() => onRunAction("OPERATOR_REVIEW")}
                           className="px-3 py-1.5 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold hover:bg-[#cde4d8]"
                         >
-                          Create Mock Work Order (Demo)
+                          Mark Intake Reviewed
                         </button>
                       )}
-                      <button
-                        type="button"
-                        disabled={busyAction}
-                        onClick={() =>
-                          setConfirmDialog({
-                            action: "DEMO_DISPATCH",
-                            title: "Run Mock Department Dispatch?",
-                            description: `Simulate a synthetic demo webhook dispatch to ${detail.departmentDemo.mock_webhook_id} (${detail.departmentDemo.contact_email_demo}). No real government system will be contacted.`,
-                            confirmLabel: "Run Demo Dispatch",
-                            tone: "warning",
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold hover:bg-amber-100 flex items-center gap-1"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        Demo Dispatch ({detail.departmentDemo.mock_webhook_id})
-                      </button>
-
-                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
-                        !detail.grievance.sensitive &&
-                        detail.grievance.status !== "Disputed" && (
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
+                          className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
+                        >
+                          Return for Correction
+                        </button>
+                      )}
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("ACCEPT_CASE")}
+                          className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36]"
+                        >
+                          Accept Case
+                        </button>
+                      )}
+                      {!detail.grievance.is_quarantined ? (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() =>
+                            setConfirmDialog({
+                              action: "QUARANTINE_SPAM",
+                              title: "Quarantine Suspected Spam?",
+                              description: `Move ${detail.grievance.grievance_id} to Quarantined for Review. The record is preserved and never deleted.`,
+                              confirmLabel: "Quarantine Case",
+                              tone: "danger",
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 text-xs font-semibold hover:bg-rose-100"
+                        >
+                          Quarantine (Suspected Spam)
+                        </button>
+                      ) : (
+                        (session.role === "DEPT_OFFICER" ||
+                          session.role === "CATEGORY_OFFICER" ||
+                          session.role === "ADMIN") && (
                           <button
                             type="button"
                             disabled={busyAction}
                             onClick={() =>
                               setConfirmDialog({
-                                action: "RESOLVE",
-                                payload: { resolutionText: actionNote },
-                                title: "Resolve Routine Case?",
-                                description: `Mark ${detail.grievance.grievance_id} as Resolved. Citizens can still dispute or request reopening.`,
-                                confirmLabel: "Resolve Case",
+                                action: "RESTORE_FROM_QUARANTINE",
+                                title: "Restore from Quarantine?",
+                                description: `Restore ${detail.grievance.grievance_id} back to the active review queue.`,
+                                confirmLabel: "Restore Case",
                                 tone: "primary",
                               })
                             }
-                            className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 text-xs font-semibold"
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Resolve Routine Case
+                            Restore from Quarantine
                           </button>
-                        )}
-
-                      {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() =>
-                              setConfirmDialog({
-                                action: "RESOLVE",
-                                payload: { resolutionText: actionNote },
-                                title: "Resolve Case?",
-                                description: `Record Grievance Officer resolution for ${detail.grievance.grievance_id}.`,
-                                confirmLabel: "Resolve Case",
-                                tone: "primary",
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Resolve Case
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() =>
-                              setConfirmDialog({
-                                action: "CLOSE",
-                                payload: { resolutionText: actionNote },
-                                title: "Close Case?",
-                                description: `Mark ${detail.grievance.grievance_id} as Closed. Audit history remains preserved.`,
-                                confirmLabel: "Close Case",
-                                tone: "warning",
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-semibold hover:bg-slate-800"
-                          >
-                            Close Case
-                          </button>
-                        </>
+                        )
                       )}
                     </div>
                   </div>
-                )}
 
-                {/* Request information */}
-                <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
-                    Request information
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={infoQuestion}
-                      onChange={(e) => setInfoQuestion(e.target.value)}
-                      placeholder="Ask citizen for missing critical information..."
-                      className="flex-1 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
-                    />
-                    <button
-                      type="button"
-                      disabled={busyAction || !infoQuestion.trim()}
-                      onClick={() => {
-                        onRunAction("REQUEST_INFO", { question: infoQuestion });
-                        setInfoQuestion("");
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
-                    >
-                      Request Info
-                    </button>
-                  </div>
-                </div>
-
-                {actionMsg && (
-                  <div
-                    className={`text-xs px-3 py-2 rounded-lg border ${
-                      actionMsg.type === "ok"
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                        : "bg-rose-50 border-rose-200 text-rose-900"
-                    }`}
-                  >
-                    {actionMsg.text}
-                  </div>
-                )}
-              </div>
-
-              {/* Incident Grouping */}
-              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
-                    <Layers className="w-4 h-4" />
-                    Incident Grouping &amp; Cross-Language Linking
-                  </span>
-                  {detail.incident ? (
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-semibold">
-                      Confirmed Group: {detail.incident.incident_id} ({detail.incident.complaint_count} related reports)
-                    </span>
-                  ) : detail.grievance.incident_match_status === "POSSIBLE_MATCH" ? (
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-semibold">
-                      Possible Match Awaiting Review
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-semibold">
-                      Standalone Report
-                    </span>
-                  )}
-                </div>
-
-                {detail.grievance.incident_match_evidence.length > 0 && (
-                  <ul className="list-disc pl-5 text-[11px] text-[#2f4f3f] space-y-0.5">
-                    {detail.grievance.incident_match_evidence.map((ev, i) => (
-                      <li key={i}>{ev}</li>
-                    ))}
-                  </ul>
-                )}
-
-                {detail.incidentMembers.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    {detail.incidentMembers.map((mem) => (
-                      <button
-                        key={mem.grievance_id}
-                        type="button"
-                        onClick={() => onSelectId(mem.grievance_id)}
-                        className="w-full text-left text-xs p-2 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] flex items-center justify-between gap-2"
-                      >
-                        <span className="truncate">
-                          <strong className="text-[#143d2b]">{mem.grievance_id}</strong> [{mem.language}]:{" "}
-                          {mem.complaint_text}
-                        </span>
-                        <StatusBadge status={mem.status} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Collapsed Technical Details */}
-              <div className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3">
-                <button
-                  type="button"
-                  onClick={() => setShowAiTechDetails((v) => !v)}
-                  className="w-full flex items-center justify-between text-xs font-bold text-[#143d2b]"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" />
-                    Technical details ({detail.agentRuns.length} agent steps • SLA {detail.grievance.sla_risk_level})
-                  </span>
-                  {showAiTechDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </button>
-
-                {showAiTechDetails && (
-                  <div className="pt-3 border-t border-[#e8f5ee] space-y-4">
-                    <div className="rounded-xl border border-[#cde4d8] p-3.5 space-y-2 bg-[#f4f9f6]">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
-                          <AlertTriangle className="w-4 h-4 text-amber-700" />
-                          SLA Delay Risk Estimate (Not a Verified Fact)
-                        </span>
-                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#cde4d8]">
-                          {detail.grievance.sla_risk_level} ({Math.round(detail.grievance.sla_risk_score * 100)}%)
-                        </span>
-                      </div>
-                      <ul className="list-disc pl-5 text-xs text-[#2f4f3f] space-y-0.5">
-                        {(detail.grievance.sla_risk_factors.length > 0
-                          ? detail.grievance.sla_risk_factors
-                          : [`Estimate: Configured SLA is ${detail.grievance.sla_days} day(s).`]
-                        ).map((rf, idx) => (
-                          <li key={idx}>{rf}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#143d2b]">
-                          Agent Activity Timeline ({detail.agentRuns.length} steps)
-                        </span>
-                        <div className="flex items-center gap-2">
-                          {detail.traceInfo && (
-                            <a
-                              href={detail.traceInfo.externalUrl || detail.traceInfo.localUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-[11px] font-semibold"
+                  {/* Assign or Escalate */}
+                  {(session.role === "DEPT_OFFICER" ||
+                    session.role === "CATEGORY_OFFICER" ||
+                    session.role === "ADMIN") && (
+                      <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
+                          Assign or escalate
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {session.role === "ADMIN" && (
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => onRunAction("FORWARD_TO_OFFICER")}
+                              className="px-3 py-1.5 rounded-lg bg-[#1b4d36] text-white text-xs font-semibold hover:bg-[#143d2b]"
                             >
-                              Trace: {detail.traceInfo.traceId}
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
+                              Forward to Dept Officer
+                            </button>
+                          )}
+                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <select
+                                aria-label="Target department for escalation"
+                                value={targetDept}
+                                onChange={(e) => setTargetDept(e.target.value)}
+                                className="rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-2 py-1.5 text-xs"
+                              >
+                                {departments.map((d) => (
+                                  <option key={d.department_id} value={d.department_id}>
+                                    {d.department_id}: {d.department_name}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  onRunAction("FORWARD_TO_CATEGORY_OFFICER", {
+                                    targetDepartmentId: targetDept,
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36]"
+                              >
+                                Escalate to Grievance Officer
+                              </button>
+                            </div>
+                          )}
+                          {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => onRunAction("DIRECT_DEPT_OFFICER")}
+                              className="px-3 py-1.5 rounded-lg bg-[#1b4d36] text-white text-xs font-semibold hover:bg-[#143d2b]"
+                            >
+                              Direct Dept Officer to Act
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Update status (Resolve / Close / Demo Mock Actions) */}
+                  {(session.role === "DEPT_OFFICER" ||
+                    session.role === "CATEGORY_OFFICER" ||
+                    session.role === "ADMIN") && (
+                      <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
+                          Update status (Demo actions clearly labelled)
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
+                              className="px-3 py-1.5 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold hover:bg-[#cde4d8]"
+                            >
+                              Create Mock Work Order (Demo)
+                            </button>
                           )}
                           <button
                             type="button"
                             disabled={busyAction}
-                            onClick={onRerunAgents}
-                            className="px-2.5 py-1 rounded-lg bg-[#143d2b] text-white text-[11px] font-semibold disabled:opacity-50"
+                            onClick={() =>
+                              setConfirmDialog({
+                                action: "DEMO_DISPATCH",
+                                title: "Run Mock Department Dispatch?",
+                                description: `Simulate a synthetic demo webhook dispatch to ${detail.departmentDemo.mock_webhook_id} (${detail.departmentDemo.contact_email_demo}). No real government system will be contacted.`,
+                                confirmLabel: "Run Demo Dispatch",
+                                tone: "warning",
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold hover:bg-amber-100 flex items-center gap-1"
                           >
-                            {detail.agentRuns.length > 0 ? "Re-run 6 Agents" : "Run 6-Agent Pipeline"}
+                            <Send className="w-3.5 h-3.5" />
+                            Demo Dispatch ({detail.departmentDemo.mock_webhook_id})
                           </button>
-                        </div>
-                      </div>
-                      {detail.agentRuns.map((run) => (
-                        <div key={run.run_id} className="p-2.5 rounded-lg bg-[#f4f9f6] border border-[#cde4d8] text-xs space-y-1">
-                          <div className="font-bold text-[#143d2b]">
-                            {run.step_order}. {run.agent_name} — {run.outcome} ({run.routing_decision})
-                          </div>
-                          <div className="text-[11px] text-[#2f4f3f]">{run.policy_rule}</div>
-                        </div>
-                      ))}
-                    </div>
 
-                    {(detail.workOrders.length > 0 || detail.notifications.length > 0) && (
-                      <div className="space-y-2">
-                        <div className="text-xs font-bold text-[#143d2b]">Mock Backend Actions (Synthetic Demo)</div>
-                        {detail.workOrders.map((wo) => (
-                          <div key={wo.work_order_id} className="text-xs p-2 rounded-lg bg-[#e8f5ee] border border-[#cde4d8]">
-                            <strong>{wo.work_order_id}</strong> • {wo.title} ({wo.status})
-                          </div>
-                        ))}
-                        {detail.notifications.map((n) => (
-                          <div key={n.notification_id} className="text-xs p-2 rounded-lg bg-[#f4f9f6] border border-[#cde4d8]">
-                            <strong>{n.notification_id}</strong> ({n.channel}): {n.message}
-                          </div>
-                        ))}
+                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
+                            !detail.grievance.sensitive &&
+                            detail.grievance.status !== "Disputed" && (
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    action: "RESOLVE",
+                                    payload: { resolutionText: actionNote },
+                                    title: "Resolve Routine Case?",
+                                    description: `Mark ${detail.grievance.grievance_id} as Resolved. Citizens can still dispute or request reopening.`,
+                                    confirmLabel: "Resolve Case",
+                                    tone: "primary",
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Resolve Routine Case
+                              </button>
+                            )}
+
+                          {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    action: "RESOLVE",
+                                    payload: { resolutionText: actionNote },
+                                    title: "Resolve Case?",
+                                    description: `Record Grievance Officer resolution for ${detail.grievance.grievance_id}.`,
+                                    confirmLabel: "Resolve Case",
+                                    tone: "primary",
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Resolve Case
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    action: "CLOSE",
+                                    payload: { resolutionText: actionNote },
+                                    title: "Close Case?",
+                                    description: `Mark ${detail.grievance.grievance_id} as Closed. Audit history remains preserved.`,
+                                    confirmLabel: "Close Case",
+                                    tone: "warning",
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-semibold hover:bg-slate-800"
+                              >
+                                Close Case
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     )}
 
-                    {detail.similarCases.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="text-xs font-bold text-[#143d2b] flex items-center gap-1.5">
-                          <Building2 className="w-4 h-4" />
-                          Case Memory (RAG Supporting Evidence)
-                        </div>
-                        {detail.similarCases.map((sc) => (
-                          <button
-                            key={sc.grievance_id}
-                            type="button"
-                            onClick={() => onSelectId(sc.grievance_id)}
-                            className="w-full text-left text-xs p-2.5 rounded-lg bg-[#f4f9f6] border border-[#cde4d8] flex items-center justify-between gap-2"
-                          >
-                            <span className="truncate">
-                              <strong>{sc.grievance_id}</strong>: {sc.complaint_text}
-                            </span>
-                            <StatusBadge status={sc.status} />
-                          </button>
-                        ))}
-                      </div>
+                  {/* Request information */}
+                  <div className="pt-2 border-t border-[#e8f5ee] space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#527061]">
+                      Request information
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={infoQuestion}
+                        onChange={(e) => setInfoQuestion(e.target.value)}
+                        placeholder="Ask citizen for missing critical information..."
+                        className="flex-1 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-3 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={busyAction || !infoQuestion.trim()}
+                        onClick={() => {
+                          onRunAction("REQUEST_INFO", { question: infoQuestion });
+                          setInfoQuestion("");
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+                      >
+                        Request Info
+                      </button>
+                    </div>
+                  </div>
+
+                  {actionMsg && (
+                    <div
+                      className={`text-xs px-3 py-2 rounded-lg border ${actionMsg.type === "ok"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                        : "bg-rose-50 border-rose-200 text-rose-900"
+                        }`}
+                    >
+                      {actionMsg.text}
+                    </div>
+                  )}
+                </div>
+
+                {/* Incident Grouping */}
+                <div className="px-5 py-4 border-t border-[#e8f5ee] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#102a1e] flex items-center gap-1.5">
+                      <Layers className="w-4 h-4 text-[#143d2b]" />
+                      Incident Grouping &amp; Cross-Language Linking
+                    </span>
+                    {detail.incident ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-semibold">
+                        Confirmed Group: {detail.incident.incident_id} ({detail.incident.complaint_count} related reports)
+                      </span>
+                    ) : detail.grievance.incident_match_status === "POSSIBLE_MATCH" ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-semibold">
+                        Possible Match Awaiting Review
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#f4f9f6] text-[#527061] border border-[#cde4d8] text-[11px] font-semibold">
+                        Standalone Report
+                      </span>
                     )}
                   </div>
-                )}
-              </div>
 
-              {/* Readable Audit Timeline */}
-              <div className="bg-white rounded-xl border border-[#cde4d8] p-4">
-                <div className="text-xs font-bold text-[#143d2b] mb-3">Audit Timeline</div>
-                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                  {detail.auditEvents.map((ev) => (
-                    <div key={ev.event_id} className="text-xs border-l-2 border-[#143d2b] pl-3 py-0.5">
-                      <div className="font-semibold text-[#102a1e]">
-                        {ev.action} • {ev.actor_name} ({ev.actor_role})
+                  {detail.grievance.incident_match_evidence.length > 0 && (
+                    <ul className="list-disc pl-5 text-xs text-[#2f4f3f] space-y-0.5">
+                      {detail.grievance.incident_match_evidence.map((ev, i) => (
+                        <li key={i}>{ev}</li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {detail.incidentMembers.length > 0 && (() => {
+                    const INC_PAGE_SIZE = 5;
+                    const totalIncPages = Math.max(1, Math.ceil(detail.incidentMembers.length / INC_PAGE_SIZE));
+                    const safeIncPage = Math.min(incidentPage, totalIncPages);
+                    const visibleMembers = detail.incidentMembers.slice(
+                      (safeIncPage - 1) * INC_PAGE_SIZE,
+                      safeIncPage * INC_PAGE_SIZE
+                    );
+                    return (
+                      <div className="space-y-2 pt-1">
+                        <div className="border border-[#cde4d8] rounded-[10px] divide-y divide-[#e8f5ee] overflow-hidden">
+                          {visibleMembers.map((mem) => (
+                            <button
+                              key={mem.grievance_id}
+                              type="button"
+                              onClick={() => {
+                                setIncidentPage(1);
+                                onSelectId(mem.grievance_id);
+                              }}
+                              className="w-full text-left px-3 py-2 bg-white hover:bg-[#f4f9f6] flex items-center justify-between gap-3 text-xs transition"
+                            >
+                              <div className="min-w-0 flex items-center gap-2">
+                                <span className="font-semibold text-[#143d2b] tabular-nums shrink-0">
+                                  {mem.grievance_id}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-[#f4f9f6] border border-[#cde4d8] text-[10px] font-semibold uppercase text-[#527061] shrink-0">
+                                  {mem.language}
+                                </span>
+                                <span className="text-[#2f4f3f] truncate">{mem.complaint_text}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <StatusBadge status={mem.status} />
+                                <span className="text-[11px] font-semibold text-[#143d2b] hidden sm:inline">View</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                        {totalIncPages > 1 && (
+                          <div className="flex items-center justify-between text-[11px] text-[#527061]">
+                            <span className="tabular-nums">
+                              Showing {(safeIncPage - 1) * INC_PAGE_SIZE + 1}–
+                              {Math.min(safeIncPage * INC_PAGE_SIZE, detail.incidentMembers.length)} of{" "}
+                              {detail.incidentMembers.length} related complaints
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={safeIncPage <= 1}
+                                onClick={() => setIncidentPage((p) => Math.max(1, p - 1))}
+                                className="h-7 px-2 rounded border border-[#cde4d8] bg-white text-[#143d2b] font-semibold disabled:opacity-40"
+                              >
+                                Prev
+                              </button>
+                              <button
+                                type="button"
+                                disabled={safeIncPage >= totalIncPages}
+                                onClick={() => setIncidentPage((p) => Math.min(totalIncPages, p + 1))}
+                                className="h-7 px-2 rounded border border-[#cde4d8] bg-white text-[#143d2b] font-semibold disabled:opacity-40"
+                              >
+                                Next
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <div className="text-[#2f4f3f] mt-0.5">{ev.explanation}</div>
-                      <div className="text-[11px] text-[#527061] mt-0.5">
-                        {new Date(ev.created_at).toLocaleString()}
+                    );
+                  })()}
+                </div>
+
+                {/* Collapsed Technical Details */}
+                <div className="px-5 py-3.5 border-t border-[#e8f5ee] space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAiTechDetails((v) => !v)}
+                    className="w-full flex items-center justify-between text-sm font-semibold text-[#102a1e] hover:text-[#143d2b]"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-[#143d2b]" />
+                      Technical details ({detail.agentRuns.length} agent steps • SLA {detail.grievance.sla_risk_level})
+                    </span>
+                    {showAiTechDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </button>
+
+                  {showAiTechDetails && (
+                    <div className="pt-3 border-t border-[#e8f5ee] space-y-4">
+                      <div className="rounded-[10px] border border-[#cde4d8] p-3.5 space-y-2 bg-[#f4f9f6]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#143d2b] flex items-center gap-1.5">
+                            <AlertTriangle className="w-4 h-4 text-amber-700" />
+                            SLA Delay Risk Estimate (Not a Verified Fact)
+                          </span>
+                          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white border border-[#cde4d8]">
+                            {detail.grievance.sla_risk_level} ({Math.round(detail.grievance.sla_risk_score * 100)}%)
+                          </span>
+                        </div>
+                        <ul className="list-disc pl-5 text-xs text-[#2f4f3f] space-y-0.5">
+                          {(detail.grievance.sla_risk_factors.length > 0
+                            ? detail.grievance.sla_risk_factors
+                            : [`Estimate: Configured SLA is ${detail.grievance.sla_days} day(s).`]
+                          ).map((rf, idx) => (
+                            <li key={idx}>{rf}</li>
+                          ))}
+                        </ul>
                       </div>
+
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#143d2b]">
+                            Agent Activity Timeline ({detail.agentRuns.length} steps)
+                          </span>
+                          <div className="flex items-center gap-2">
+                            {detail.traceInfo && (
+                              <a
+                                href={detail.traceInfo.externalUrl || detail.traceInfo.localUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-[11px] font-semibold"
+                              >
+                                Trace: {detail.traceInfo.traceId}
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={onRerunAgents}
+                              className="px-2.5 py-1 rounded-lg bg-[#143d2b] text-white text-[11px] font-semibold disabled:opacity-50"
+                            >
+                              {detail.agentRuns.length > 0 ? "Re-run 6 Agents" : "Run 6-Agent Pipeline"}
+                            </button>
+                          </div>
+                        </div>
+                        {detail.agentRuns.map((run) => (
+                          <div key={run.run_id} className="p-2.5 rounded-[10px] bg-[#f4f9f6] border border-[#cde4d8] text-xs space-y-1">
+                            <div className="font-semibold text-[#143d2b]">
+                              {run.step_order}. {run.agent_name} — {run.outcome} ({run.routing_decision})
+                            </div>
+                            <div className="text-[11px] text-[#2f4f3f]">{run.policy_rule}</div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {(detail.workOrders.length > 0 || detail.notifications.length > 0) && (
+                        <div className="space-y-2">
+                          <div className="text-xs font-semibold text-[#143d2b]">Mock Backend Actions (Synthetic Demo)</div>
+                          {detail.workOrders.map((wo) => (
+                            <div key={wo.work_order_id} className="text-xs p-2 rounded-[10px] bg-[#e8f5ee] border border-[#cde4d8]">
+                              <strong>{wo.work_order_id}</strong> • {wo.title} ({wo.status})
+                            </div>
+                          ))}
+                          {detail.notifications.map((n) => (
+                            <div key={n.notification_id} className="text-xs p-2 rounded-[10px] bg-[#f4f9f6] border border-[#cde4d8]">
+                              <strong>{n.notification_id}</strong> ({n.channel}): {n.message}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {detail.similarCases.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-xs font-semibold text-[#143d2b] flex items-center gap-1.5">
+                            <Building2 className="w-4 h-4" />
+                            Case Memory (RAG Supporting Evidence)
+                          </div>
+                          {detail.similarCases.map((sc) => (
+                            <button
+                              key={sc.grievance_id}
+                              type="button"
+                              onClick={() => onSelectId(sc.grievance_id)}
+                              className="w-full text-left text-xs p-2.5 rounded-[10px] bg-[#f4f9f6] border border-[#cde4d8] flex items-center justify-between gap-2"
+                            >
+                              <span className="truncate">
+                                <strong>{sc.grievance_id}</strong>: {sc.complaint_text}
+                              </span>
+                              <StatusBadge status={sc.status} />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  )}
+                </div>
+
+                {/* Readable Audit Timeline */}
+                <div className="px-5 py-4 border-t border-[#e8f5ee]">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="text-sm font-semibold text-[#102a1e]">
+                      Audit Timeline ({detail.auditEvents.length})
+                    </div>
+                    {detail.auditEvents.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllAudit((v) => !v)}
+                        className="text-xs font-semibold text-[#143d2b] hover:underline"
+                      >
+                        {showAllAudit ? "Show recent 5" : `Show all ${detail.auditEvents.length}`}
+                      </button>
+                    )}
+                  </div>
+                  <div className="space-y-2.5">
+                    {(showAllAudit ? detail.auditEvents : detail.auditEvents.slice(0, 5)).map((ev) => (
+                      <div key={ev.event_id} className="text-xs border-l-2 border-[#143d2b] pl-3 py-0.5">
+                        <div className="font-semibold text-[#102a1e]">
+                          {ev.action} • {ev.actor_name} ({ev.actor_role})
+                        </div>
+                        <div className="text-[#2f4f3f] mt-0.5">{ev.explanation}</div>
+                        <div className="text-[11px] text-[#527061] mt-0.5">
+                          {new Date(ev.created_at).toLocaleString()}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
-      </div>
       )}
     </div>
   );

@@ -1,0 +1,19 @@
+import React from "react";
+import { PublicFooter } from "@/components/PublicFooter";
+import { PublicNavbar } from "@/components/PublicNavbar";
+import { DepartmentDirectoryView } from "@/components/DepartmentDirectoryView";
+import { listDepartmentSummaries } from "@/lib/grievance-service";
+
+export const dynamic = "force-dynamic";
+
+export default function DepartmentsDirectoryPage() {
+  const summaries = listDepartmentSummaries();
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#f4f9f6]">
+      <PublicNavbar activePath="departments" />
+      <DepartmentDirectoryView summaries={summaries} />
+      <PublicFooter />
+    </div>
+  );
+}

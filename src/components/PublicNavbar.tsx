@@ -6,7 +6,7 @@ import { Menu, X } from "lucide-react";
 import type { LangCode } from "@/lib/i18n";
 
 interface PublicNavbarProps {
-  activePath?: "home" | "submit" | "track" | "help" | "login";
+  activePath?: "home" | "submit" | "track" | "help" | "departments" | "login";
   lang?: LangCode;
   onChangeLang?: (code: LangCode) => void;
 }
@@ -16,6 +16,7 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
 
   const navLinks = [
     { href: "/", label: "Home", id: "home" },
+    { href: "/departments", label: "Departments", id: "departments" },
     { href: "/#how-it-works", label: "How It Works", id: "help" },
     { href: "/citizen?tab=submit", label: "Submit Complaint", id: "submit" },
     { href: "/citizen?tab=track", label: "Track Complaint", id: "track" },

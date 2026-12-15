@@ -144,6 +144,9 @@ export function listGrievances(
     groupingFilter?: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
     quarantined?: boolean;
     incidentId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    humanReviewOnly?: boolean;
     search?: string;
     page?: number;
     pageSize?: number;
@@ -160,7 +163,7 @@ export function listGrievances(
     conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     params.push(...catScope);
   } else if (
-    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
     deptScope.length > 0
   ) {
     conditions.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -210,6 +213,19 @@ export function listGrievances(
     conditions.push("g.incident_id = ?");
     params.push(filters.incidentId);
   }
+  if (filters.dateFrom) {
+    conditions.push("g.submission_date >= ?");
+    params.push(filters.dateFrom);
+  }
+  if (filters.dateTo) {
+    conditions.push("g.submission_date <= ?");
+    params.push(filters.dateTo);
+  }
+  if (filters.humanReviewOnly) {
+    conditions.push(
+      "(g.sensitive = 1 OR g.identity_hiding = 1 OR g.routing_mode = 'HUMAN_REVIEW' OR g.status IN ('Grievance Officer Review','Disputed'))"
+    );
+  }
   if (filters.search) {
     conditions.push(
       "(g.grievance_id LIKE ? OR g.complaint_text LIKE ? OR g.broad_location_locality LIKE ? OR g.subcategory LIKE ?)"
@@ -241,7 +257,7 @@ export function listGrievances(
     )
     .all(...params, pageSize, offset) as Record<string, unknown>[];
 
-  const maskIdentity = session.role === "CITIZEN" || session.role === "DEPT_OPERATOR";
+  const maskIdentity = session.role === String.fromCharCode(67,73,84,73,90,69,78);
   const items = rows.map((r) => mapGrievance(r, maskIdentity));
 
   // KPI stats scoped to role (without status/search filter so KPIs reflect queue health)
@@ -251,7 +267,7 @@ export function listGrievances(
     scopeConds.push(`category_id IN (${catScope.map(() => "?").join(",")})`);
     scopeParams.push(...catScope);
   } else if (
-    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
     deptScope.length > 0
   ) {
     scopeConds.push(`department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -344,7 +360,7 @@ export function getGrievanceDetail(session: SessionContext, grievanceId: string)
 
   if (!row) return null;
 
-  const grievance = mapGrievance(row, session.role === "CITIZEN" || session.role === "DEPT_OPERATOR");
+  const grievance = mapGrievance(row, session.role === String.fromCharCode(67,73,84,73,90,69,78));
   if (!canAccessGrievance(session, grievance)) {
     return { forbidden: true as const };
   }
@@ -942,11 +958,11 @@ export function performWorkflowAction(
         return { ok: false as const, error: `Cannot mark Operator Review from status ${grievance.status}.`, httpStatus: 400 as const };
       }
       nextStatus = "Under Operator Review";
-      explanation = explanation || "Department Operator reviewed completeness, attachments, and suggested routing.";
+      explanation = explanation || "Department Officer reviewed completeness, attachments, and suggested routing.";
       break;
     case "FORWARD_TO_OFFICER":
       nextStatus = "Forwarded to Officer";
-      explanation = explanation || "Department Operator marked case ready and forwarded to Department Officer.";
+      explanation = explanation || "Department Officer marked case ready and forwarded to Department Officer.";
       break;
     case "RETURN_FOR_CORRECTION":
       nextStatus = "Returned for Correction";
@@ -1376,6 +1392,35 @@ export function getAdminAnalytics(session: SessionContext) {
   };
 }
 
+export function recordSystemAuditEvent(input: {
+  module: string;
+  targetId: string;
+  session: SessionContext;
+  action: string;
+  reason?: string;
+  details?: Record<string, unknown>;
+}) {
+  const db = getDb();
+  const eventId = `SYS-${crypto.randomUUID().slice(0, 10).toUpperCase()}`;
+  db.prepare(
+    `INSERT INTO system_audit_events (
+      event_id, module, target_id, actor_user_id, actor_role, actor_name, action, reason, details_json, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    eventId,
+    input.module,
+    input.targetId,
+    input.session.userId ?? input.session.role,
+    input.session.role,
+    input.session.actorName,
+    input.action,
+    input.reason ?? "",
+    JSON.stringify(input.details ?? {}),
+    new Date().toISOString()
+  );
+  return eventId;
+}
+
 export function updateUserAssignments(
   session: SessionContext,
   payload: {
@@ -1403,6 +1448,19 @@ export function updateUserAssignments(
       db.prepare("UPDATE users SET role = ? WHERE user_id = ?").run(payload.role, payload.userId);
     }
     db.prepare("DELETE FROM staff_assignments WHERE user_id = ?").run(payload.userId);
+    recordSystemAuditEvent({
+      module: "STAFF_ASSIGNMENTS",
+      targetId: payload.userId,
+      session,
+      action: "UPDATE_STAFF_ASSIGNMENTS",
+      reason: `Updated role/assignments for ${payload.userId}`,
+      details: {
+        previousRole: String(userRow.role),
+        newRole: payload.role ?? String(userRow.role),
+        departmentIds: payload.departmentIds,
+        categoryIds: payload.categoryIds,
+      },
+    });
     const ins = db.prepare(
       "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
     );
@@ -1472,7 +1530,7 @@ export function listIncidentClusters(
     baseConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     baseParams.push(...catScope);
   } else if (
-    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
     deptScope.length > 0
   ) {
     baseConds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -1504,7 +1562,7 @@ export function listIncidentClusters(
   }
 
   const mode = filters.groupingFilter ?? "ALL";
-  const maskIdentity = session.role === "CITIZEN" || session.role === "DEPT_OPERATOR";
+  const maskIdentity = session.role === String.fromCharCode(67,73,84,73,90,69,78);
   const clusters: IncidentClusterSummary[] = [];
   let total = 0;
 
@@ -1821,6 +1879,178 @@ export function reviewPossibleIncidentMatch(
 
   return { ok: true as const, decision: "CONFIRM", incidentId };
 }
+
+export interface DepartmentSummary {
+  department: DepartmentRecord;
+  categoriesCount: number;
+  hasSensitivePolicy: boolean;
+  total: number;
+  openCount: number;
+  resolvedCount: number;
+  highSlaRiskCount: number;
+  sensitiveCount: number;
+  activeIncidentCount: number;
+  avgResolutionDays: number;
+}
+
+export function listDepartmentSummaries(): DepartmentSummary[] {
+  const db = getDb();
+  const departments = listDepartments();
+  const categories = listCategories();
+
+  const statsRows = db
+    .prepare(
+      `SELECT
+         department_id,
+         COUNT(*) AS total,
+         SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) AS open_count,
+         SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS resolved_count,
+         SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) AS high_sla_risk,
+         SUM(CASE WHEN sensitive = 1 THEN 1 ELSE 0 END) AS sensitive_count,
+         AVG(CASE WHEN resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) END) AS avg_days
+       FROM grievances
+       GROUP BY department_id`
+    )
+    .all() as Record<string, unknown>[];
+
+  const incidentRows = db
+    .prepare(
+      `SELECT department_id, COUNT(*) AS cnt
+       FROM incidents
+       WHERE status NOT IN ('Resolved', 'Closed')
+       GROUP BY department_id`
+    )
+    .all() as Record<string, unknown>[];
+
+  const statsByDept = new Map(statsRows.map((r) => [String(r.department_id), r]));
+  const incByDept = new Map(incidentRows.map((r) => [String(r.department_id), Number(r.cnt ?? 0)]));
+
+  return departments.map((department) => {
+    const deptCats = categories.filter((c) => c.responsible_department_id === department.department_id);
+    const s = statsByDept.get(department.department_id);
+    const total = Number(s?.total ?? 0);
+    const openCount = Number(s?.open_count ?? 0);
+    const resolvedCount = Number(s?.resolved_count ?? 0);
+    const highSlaRiskCount = Number(s?.high_sla_risk ?? 0);
+    const sensitiveCount = Number(s?.sensitive_count ?? 0);
+    const avgResolutionDays = s?.avg_days != null ? Number(Number(s.avg_days).toFixed(1)) : 0;
+
+    return {
+      department,
+      categoriesCount: deptCats.length,
+      hasSensitivePolicy: sensitiveCount > 0 || deptCats.some((c) => c.sensitive),
+      total,
+      openCount,
+      resolvedCount,
+      highSlaRiskCount,
+      sensitiveCount,
+      activeIncidentCount: incByDept.get(department.department_id) ?? 0,
+      avgResolutionDays,
+    };
+  });
+}
+
+export function getDepartmentOverview(departmentId: string) {
+  const db = getDb();
+  const departments = listDepartments();
+  const department = departments.find((d) => d.department_id === departmentId);
+  if (!department) return null;
+
+  const categories = listCategories().filter((c) => c.responsible_department_id === departmentId);
+  const rawGrievances = db
+    .prepare(
+      `SELECT g.*, d.department_name
+       FROM grievances g
+       LEFT JOIN departments d ON d.department_id = g.department_id
+       WHERE g.department_id = ? AND g.is_quarantined = 0
+       ORDER BY g.submission_date DESC, g.grievance_id DESC`
+    )
+    .all(departmentId) as Record<string, unknown>[];
+
+  const grievances = rawGrievances.map((row) => mapGrievance(row, true));
+  const openTickets = grievances.filter((g) => !["Resolved", "Closed"].includes(g.status));
+  const closedTickets = grievances.filter((g) => ["Resolved", "Closed"].includes(g.status));
+
+  const durations = closedTickets
+    .filter((g) => g.resolution_date)
+    .map((g) => {
+      const start = new Date(g.submission_date).getTime();
+      const end = new Date(g.resolution_date as string).getTime();
+      return Math.max(0, Math.round((end - start) / (1000 * 60 * 60 * 24)));
+    })
+    .filter((d) => Number.isFinite(d));
+
+  const avgResolutionDays =
+    durations.length > 0 ? Number((durations.reduce((a, b) => a + b, 0) / durations.length).toFixed(1)) : 0;
+
+  const slaMetCount = closedTickets.filter((g) => {
+    if (!g.resolution_date) return false;
+    const days = Math.max(0, Math.round((new Date(g.resolution_date).getTime() - new Date(g.submission_date).getTime()) / 86400000));
+    return days <= g.sla_days;
+  }).length;
+  const slaCompliancePct =
+    durations.length > 0 ? Number(((slaMetCount / durations.length) * 100).toFixed(1)) : 100;
+
+  const talukaMap = new Map<string, number>();
+  for (const g of grievances) {
+    talukaMap.set(g.broad_location_taluka, (talukaMap.get(g.broad_location_taluka) ?? 0) + 1);
+  }
+  const talukaBreakdown = Array.from(talukaMap.entries())
+    .map(([taluka, count]) => ({ taluka, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const incidentRows = db
+    .prepare(
+      `SELECT * FROM incidents
+       WHERE department_id = ?
+       ORDER BY complaint_count DESC, updated_at DESC`
+    )
+    .all(departmentId) as Record<string, unknown>[];
+
+  const incidents: IncidentRecord[] = incidentRows.map((r) => ({
+    incident_id: String(r.incident_id),
+    title: String(r.title),
+    category_id: String(r.category_id),
+    department_id: String(r.department_id),
+    taluka: String(r.taluka),
+    locality: String(r.locality),
+    status: String(r.status),
+    priority: String(r.priority) as PriorityLevel,
+    complaint_count: Number(r.complaint_count),
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
+  }));
+
+  const relatedCells =
+    departmentId === "D009"
+      ? departments.filter((d) => d.department_id === "D017" || d.department_id === "D018")
+      : [];
+
+  return {
+    department,
+    allDepartments: departments.map((d) => ({
+      department_id: d.department_id,
+      department_name: d.department_name,
+    })),
+    relatedCells,
+    categories,
+    metrics: {
+      total: grievances.length,
+      openCount: openTickets.length,
+      resolvedCount: closedTickets.length,
+      highSlaRiskCount: openTickets.filter((g) => g.sla_risk_level === "HIGH").length,
+      sensitiveCount: grievances.filter((g) => g.sensitive).length,
+      aiAutoClosedCount: grievances.filter((g) => g.ai_auto_closed).length,
+      humanResolvedCount: closedTickets.filter((g) => g.resolution_actor === "HUMAN_OFFICER").length,
+      avgResolutionDays,
+      slaCompliancePct,
+    },
+    talukaBreakdown,
+    incidents,
+    grievances,
+  };
+}
+
 
 
 

@@ -4,7 +4,6 @@ import type { SessionContext, UserAccountRecord, UserRole } from "./types";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   CITIZEN: "Citizen",
-  DEPT_OPERATOR: "Department Operator",
   DEPT_OFFICER: "Department Officer",
   CATEGORY_OFFICER: "Category Grievance Officer",
   ADMIN: "Admin",
@@ -12,7 +11,6 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 const VALID_ROLES = new Set<UserRole>([
   "CITIZEN",
-  "DEPT_OPERATOR",
   "DEPT_OFFICER",
   "CATEGORY_OFFICER",
   "ADMIN",
@@ -39,20 +37,20 @@ export type WorkflowAction =
   | "CITIZEN_REOPEN";
 
 const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
-  OPERATOR_REVIEW: ["DEPT_OPERATOR", "DEPT_OFFICER", "ADMIN"],
-  FORWARD_TO_OFFICER: ["DEPT_OPERATOR", "ADMIN"],
-  RETURN_FOR_CORRECTION: ["DEPT_OPERATOR", "CATEGORY_OFFICER", "ADMIN"],
+  OPERATOR_REVIEW: ["DEPT_OFFICER", "ADMIN"],
+  FORWARD_TO_OFFICER: ["DEPT_OFFICER", "ADMIN"],
+  RETURN_FOR_CORRECTION: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   ACCEPT_CASE: ["DEPT_OFFICER", "ADMIN"],
   ASSIGN_OPERATOR_TEAM: ["DEPT_OFFICER", "ADMIN"],
   CREATE_MOCK_WORK_ORDER: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   FORWARD_TO_CATEGORY_OFFICER: ["DEPT_OFFICER", "ADMIN"],
   APPROVE_ROUTING: ["CATEGORY_OFFICER", "DEPT_OFFICER", "ADMIN"],
   DIRECT_DEPT_OFFICER: ["CATEGORY_OFFICER", "ADMIN"],
-  REQUEST_INFO: ["DEPT_OPERATOR", "DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+  REQUEST_INFO: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   UPDATE_STATUS: ["CATEGORY_OFFICER", "DEPT_OFFICER", "ADMIN"],
   RESOLVE: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   CLOSE: ["CATEGORY_OFFICER", "ADMIN"],
-  QUARANTINE_SPAM: ["DEPT_OPERATOR", "DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+  QUARANTINE_SPAM: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   RESTORE_FROM_QUARANTINE: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   DEMO_DISPATCH: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   CITIZEN_DISPUTE: ["CITIZEN", "ADMIN"],
@@ -75,7 +73,7 @@ export function listDemoAccounts(): UserAccountRecord[] {
       user_id: uid,
       email_demo: String(u.email_demo),
       full_name: String(u.full_name),
-      role: String(u.role) as UserRole,
+      role: (String(u.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : String(u.role)) as UserRole,
       is_active: Boolean(u.is_active),
       departmentIds: myAssigns
         .map((a) => (a.department_id ? String(a.department_id) : null))
@@ -177,7 +175,7 @@ export function canAccessGrievance(
     const cats = getEffectiveCatScope(session);
     return cats.length === 0 ? true : cats.includes(grievance.category_id);
   }
-  if (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") {
+  if (session.role === "DEPT_OFFICER") {
     const depts = getEffectiveDeptScope(session);
     return depts.length === 0 ? true : depts.includes(grievance.department_id);
   }
