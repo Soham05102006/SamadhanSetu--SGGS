@@ -1,6 +1,6 @@
 import type { UserRole } from "./types";
 
-export type StaffNavSection = "dashboard" | "queue" | "quarantine" | "directory" | "admin";
+export type StaffNavSection = "dashboard" | "queue" | "map" | "quarantine" | "directory" | "admin";
 
 export interface StaffNavItem {
   id: StaffNavSection;
@@ -12,22 +12,27 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     id: "dashboard",
     label: "Dashboard",
-    roles: ["DEPT_OPERATOR", "DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
   {
     id: "queue",
     label: "Complaint Queue",
-    roles: ["DEPT_OPERATOR", "DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+  },
+  {
+    id: "map",
+    label: "Department Map",
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
   {
     id: "quarantine",
     label: "Flagged / Spam",
-    roles: ["DEPT_OPERATOR", "DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
   {
     id: "directory",
     label: "Dept & Category Guide",
-    roles: ["DEPT_OPERATOR", "DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
   {
     id: "admin",
@@ -42,9 +47,10 @@ export function getAllowedNavForRole(role: UserRole): StaffNavItem[] {
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   CITIZEN: "Submit complaints in EN/HI/MR, track status, reply to information requests, and dispute or reopen resolved cases.",
-  DEPT_OPERATOR: "Review incoming department complaints for completeness, request missing details, flag spam, or forward to the Department Officer.",
-  DEPT_OFFICER: "Accept department cases, create mock work orders, resolve eligible routine issues, or escalate sensitive/disputed cases.",
-  CATEGORY_OFFICER: "Review sensitive, identity-hidden, disputed, low-confidence, and escalated cases within assigned categories.",
-  ADMIN: "Monitor aggregate system health, manage staff department/category assignments, and run synthetic AI quality evaluations.",
+  DEPT_OFFICER:
+    "Review incoming department complaints for completeness, request missing details, flag suspected spam, accept/assign work, create mock work orders, resolve eligible routine cases, or escalate policy-restricted cases.",
+  CATEGORY_OFFICER:
+    "Review sensitive, identity-hidden, disputed, low-confidence, overdue, and escalated cases within assigned categories.",
+  ADMIN:
+    "Monitor aggregate system health, manage staff assignments, inspect department maps, and run synthetic AI quality evaluations.",
 };
-

@@ -63,7 +63,7 @@ export function AdminConsole({
   evalError,
   onRunEval,
 }: AdminConsoleProps) {
-  const [editUserId, setEditUserId] = useState("USR-OP-D001");
+  const [editUserId, setEditUserId] = useState("USR-OFF-D001");
   const [editDepts, setEditDepts] = useState<string[]>(["D001"]);
   const [editCats, setEditCats] = useState<string[]>([]);
   const [adminMsg, setAdminMsg] = useState<string | null>(null);
@@ -84,9 +84,8 @@ export function AdminConsole({
             key={tab.id}
             type="button"
             onClick={() => onChangeTab(tab.id)}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${
-              adminTab === tab.id ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
-            }`}
+            className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${adminTab === tab.id ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
+              }`}
           >
             {tab.label}
           </button>
@@ -130,9 +129,9 @@ export function AdminConsole({
               </div>
 
               <div>
-                <h3 className="text-xs font-bold text-[#143d2b] mb-2">Department Workload &amp; SLA Risk</h3>
-                <div className="max-h-80 overflow-y-auto border border-[#cde4d8] rounded-xl divide-y divide-[#e8f5ee] text-xs">
-                  {adminAnalytics.byDept.map((d) => (
+                <h3 className="text-xs font-bold text-[#143d2b] mb-2">Department Workload &amp; SLA Risk (Top 10)</h3>
+                <div className="border border-[#cde4d8] rounded-xl divide-y divide-[#e8f5ee] text-xs">
+                  {adminAnalytics.byDept.slice(0, 10).map((d) => (
                     <div key={d.department_id} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium text-[#102a1e]">
                         {d.department_id} • {d.department_name}
@@ -295,11 +294,10 @@ export function AdminConsole({
           ) : (
             <>
               <div
-                className={`p-3 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${
-                  evalReport.metrics.policyViolationCount > 0
-                    ? "bg-rose-50 border-rose-300 text-rose-900"
-                    : "bg-emerald-50 border-emerald-200 text-emerald-900"
-                }`}
+                className={`p-3 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${evalReport.metrics.policyViolationCount > 0
+                  ? "bg-rose-50 border-rose-300 text-rose-900"
+                  : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  }`}
               >
                 <span>
                   {evalReport.metrics.policyViolationCount > 0
@@ -465,7 +463,7 @@ export function AdminConsole({
       )}
 
       {adminTab === "activity" && (
-        <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
+        <div className="bg-white rounded-xl border border-[#cde4d8] p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-base text-[#143d2b]">Recent System Activity (Audit Log)</h2>
             <button
@@ -477,8 +475,8 @@ export function AdminConsole({
             </button>
           </div>
           {adminAnalytics && (
-            <div className="max-h-[480px] overflow-y-auto border border-[#cde4d8] rounded-xl divide-y divide-[#e8f5ee] text-xs">
-              {adminAnalytics.recentAudit.map((ev) => (
+            <div className="border border-[#cde4d8] rounded-xl divide-y divide-[#e8f5ee] text-xs">
+              {adminAnalytics.recentAudit.slice(0, 15).map((ev) => (
                 <div key={ev.event_id} className="px-3.5 py-2.5">
                   <div className="font-semibold text-[#143d2b]">
                     {ev.grievance_id} • {ev.action} ({ev.actor_role})

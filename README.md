@@ -27,23 +27,21 @@ INTELLIGENT • PROACTIVE • TRANSPARENT
 ## Role Hierarchy & Permissions
 Enforced server-side in `src/lib/auth.ts` and `src/lib/grievance-service.ts` using persisted `users` and `staff_assignments`:
 1. **Citizen (`CITIZEN`)**: Submit & confirm complaints (text/voice in EN/HI/MR + attachments), track status, reply to info requests, dispute decisions, or request reopening.
-2. **Department Operator (`DEPT_OPERATOR`)**: Scoped to assigned department(s). Reviews completeness/attachments, marks `Under Operator Review`, forwards to Department Officer, requests missing info, returns for correction, or quarantines suspected spam. Cannot resolve/close or decide sensitive cases.
-3. **Department Officer (`DEPT_OFFICER`)**: Scoped to assigned department(s). Accepts cases, assigns teams, creates mock work orders, resolves **routine** non-sensitive/non-disputed/high-confidence cases, or escalates sensitive/disputed/overdue/misrouted cases to Category Grievance Officer.
-4. **Category Grievance Officer (`CATEGORY_OFFICER`)**: Scoped to assigned category/categories. Reviews sensitive, disputed, low-confidence, or escalated cases, corrects category/routing, directs Department Officer to act, and resolves/closes cases while respecting identity hiding.
-5. **Admin (`ADMIN`)**: Explicit admin role (never default). Views aggregate system health & AI metrics (without exposing unnecessary citizen PII), views audit logs, and manages officer role/department/category assignments via `/api/admin/assignments`.
+2. **Department Officer (`DEPT_OFFICER`)**: Consolidated department role scoped to assigned department(s). Performs intake completeness & attachment checks, requests missing info, returns cases for correction, flags/quarantines suspected spam, reviews AI routing, accepts/assigns eligible cases, creates mock work orders, resolves **routine** non-sensitive/non-disputed/high-confidence cases, or escalates sensitive/disputed/overdue/misrouted cases to Category Grievance Officer. (Legacy `DEPT_OPERATOR` records are non-destructively migrated to `DEPT_OFFICER` with `is_active = 0` while preserving `staff_assignments` and `audit_events`.)
+3. **Category Grievance Officer (`CATEGORY_OFFICER`)**: Scoped to assigned category/categories. Reviews sensitive, disputed, low-confidence, or escalated cases, corrects category/routing, directs Department Officer to act, and resolves/closes cases while respecting identity hiding.
+4. **Admin (`ADMIN`)**: Explicit admin role (never default). Views aggregate system health & AI metrics (without exposing unnecessary citizen PII), views audit logs, and manages officer role/department/category assignments via `/api/admin/assignments`.
 
 ---
 
 ## Status State Machine
-`Submitted` → `Needs Info` / `Under Operator Review` → `Forwarded to Officer` → `In Progress` → `Grievance Officer Review` (when sensitive, disputed, low-confidence, or escalated) → `Resolved` / `Closed` → (`Disputed` / `Reopened` → `Grievance Officer Review`).  
+`Submitted` → `Needs Info` / `Under Operator Review` (intake check) → `Forwarded to Officer` → `In Progress` → `Grievance Officer Review` (when sensitive, disputed, low-confidence, or escalated) → `Resolved` / `Closed` → (`Disputed` / `Reopened` → `Grievance Officer Review`).  
 Suspected spam enters `Quarantined for Review` and can be restored to `Submitted` by an officer/admin (never silently deleted).
 
 ---
 
 ## Demo Accounts (Synthetic)
-Selectable in the **Demo Staff Account** switcher on `/staff`:
+Selectable in the **Demo Staff Account** switcher on `/staff` or `/login`:
 - `USR-CITIZEN-01`: Aarav Citizen (Demo) — `CITIZEN`
-- `USR-OP-D001`, `USR-OP-D002`, `USR-OP-D003`: Department Operators (`D001`, `D002`, `D003`)
 - `USR-OFF-D001`, `USR-OFF-D002`, `USR-OFF-D003`: Department Officers (`D001`, `D002`, `D003`)
 - `USR-CAT-INFRA`: Category Grievance Officer (`C001–C005, C008`)
 - `USR-CAT-SAFETY`: Sensitive & Safety Grievance Officer (`C010, C017, C018, C026, C030`)
@@ -69,8 +67,19 @@ Open:
 ### Route Map & Demo Login
 - **`/`**: Public homepage with navigation (`Home`, `How It Works`, `Track Complaint`, `Staff Login`), Submit/Track entry points, and trust/privacy overview.
 - **`/citizen`**: Citizen workspace with **Submit Complaint**, **Track Complaint**, and **Help / How It Works**, supporting English, Hindi, and Marathi.
-- **`/login`**: Hackathon demo sign-in page grouping synthetic accounts by role (`Citizen`, `Department Operator`, `Department Officer`, `Category Grievance Officer`, `Admin`). Calls `POST /api/session` using `userId`; all role permissions and department/category scopes remain enforced server-side from SQLite (`src/lib/auth.ts`). Production authentication is not configured.
-- **`/staff`**: Protected Staff & Admin shell with role-specific dashboards (`RoleDashboard`), `Complaint Queue`, `Flagged / Spam`, `Dept & Category Guide`, and (for `Admin` only) `Admin Console` (`Overview`, `Staff & Assignments`, `AI Quality`, `System Activity`).
+- **`/login`**: Hackathon demo sign-in page grouping synthetic accounts by role (`Citizen`, `Department Officer`, `Category Grievance Officer`, `Admin`). Calls `POST /api/session` using `userId`; all role permissions and department/category scopes remain enforced server-side from SQLite (`src/lib/auth.ts`). Production authentication is not configured.
+- **`/staff`**: Protected Staff shell with role-specific dashboards (`RoleDashboard`), `Complaint Queue`, `Department Map`, `Flagged / Spam`, `Dept & Category Guide`, and compatibility link to `/admin`.
+- **`/admin`**: Dedicated server-protected **Admin Command Center** organized into 5 sidebar groups:
+  - **Overview**: `Executive Dashboard` (SQL-aggregated KPIs, intake/resolution trends, dept workload, taluka distribution, urgent review), `Regional Map` (2D taluka-level schematic with privacy masking).
+  - **Complaint Operations**: `All Complaints`, `Human Review & Sensitive`, `Quarantined / Suspected Spam`, `Incident Groups & Matches`, `Disputed Cases` — with date-range filtering and privacy-safe CSV export (`/api/admin/export`).
+  - **Departments & Access**: Searchable `Department Directory`, `Category Master`, and audited `Staff & Assignments` (`/api/admin/assignments`).
+  - **AI & System Oversight**: `AI Quality & Evaluation`, `Work Orders & Notifications (Demo)`, paginated `Audit & System Activity` (`/api/admin/operations?kind=audit|system_audit`), and `Traces / System Health`.
+  - **Account**: `Admin Profile` (`/api/admin/profile`) persisting display name and preferred language in SQLite with system audit logging.
+
+### Department Map (Taluka-Level Schematic & Privacy Masking)
+- Accessible from `/staff` (**Department Map**) via `GET /api/staff/map` and `src/components/DepartmentMapView.tsx`.
+- **Role Scopes**: Department Officers see only their assigned department(s); Category Grievance Officers see only their assigned categories; Admin can inspect all departments or filter by a specific department.
+- **Precision & Privacy**: Uses verified taluka names (`broad_location_taluka` across Nanded's 16 talukas) rather than fabricated GPS coordinates, and masks precise locality (`Protected Locality (Taluka-level only)`) and citizen identity for all sensitive or identity-hiding cases. Includes an accessible taluka summary table alongside the schematic view.
 
 ### Multilingual Demo Scenarios (English, Hindi, Marathi)
 On `http://localhost:3000/citizen`, switch between **EN**, **हिन्दी**, and **मराठी** in the top bar or expand **Demo sample inputs (Synthetic)**:

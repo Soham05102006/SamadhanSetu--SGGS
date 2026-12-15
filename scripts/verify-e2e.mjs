@@ -13,7 +13,7 @@ async function run() {
   assert(meta.departments.length === 20, `Expected 20 departments, got ${meta.departments.length}`);
   assert(meta.categories.length === 30, `Expected 30 categories, got ${meta.categories.length}`);
   assert(meta.talukas.length === 16, `Expected 16 talukas, got ${meta.talukas.length}`);
-  assert(meta.accounts.length >= 11, `Expected >= 11 demo accounts, got ${meta.accounts.length}`);
+  assert(meta.accounts.length >= 8, `Expected >= 8 demo accounts, got ${meta.accounts.length}`);
   console.log("PASS: Seeded 20 departments, 30 categories, 16 talukas, and demo accounts");
 
   // 2. Citizen & spoofed-role header cannot access staff queue or admin analytics
@@ -76,17 +76,17 @@ async function run() {
   assert(created.grievanceId.startsWith("GRV-"), `Expected GRV-XXXXX, got ${created.grievanceId}`);
   console.log(`PASS: Confirmed submission created ${created.grievanceId} (Incident: ${created.incidentId ?? "none"})`);
 
-  // 6. Staff workflow RBAC using persisted userId accounts
-  const opHeader = JSON.stringify({ userId: "USR-OP-D001" });
-  const opResolveRes = await fetch(`${BASE}/api/grievances/${created.grievanceId}`, {
+  // 6. Staff workflow RBAC using persisted userId accounts (Operator tasks transferred to Dept Officer)
+  const opHeader = JSON.stringify({ userId: "USR-OFF-D001" });
+  const citizenResolveRes = await fetch(`${BASE}/api/grievances/${created.grievanceId}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json", "x-samadhan-session": opHeader },
+    headers: { "Content-Type": "application/json", "x-samadhan-session": JSON.stringify({ userId: "USR-CITIZEN-01" }) },
     body: JSON.stringify({ action: "RESOLVE" }),
   });
-  assert(opResolveRes.status === 403, `Expected 403 for Operator RESOLVE, got ${opResolveRes.status}`);
+  assert(citizenResolveRes.status === 403, `Expected 403 for Citizen RESOLVE, got ${citizenResolveRes.status}`);
 
   // Cross-department isolation: Water Operator (D002) cannot access D001 case
-  const otherOpHeader = JSON.stringify({ userId: "USR-OP-D002" });
+  const otherOpHeader = JSON.stringify({ userId: "USR-OFF-D002" });
   const crossDeptRes = await fetch(`${BASE}/api/grievances/${created.grievanceId}`, {
     headers: { "x-samadhan-session": otherOpHeader },
   });
@@ -412,7 +412,7 @@ async function run() {
   console.log("PASS: Cross-language incident grouping (EN+HI, HI+MR, diff location, diff issue, out-of-window) verified");
 
   // 13. AI Quality & Evaluation Center: Admin-only RBAC & non-mutation check
-  for (const uid of ["USR-CITIZEN-01", "USR-OP-D001", "USR-OFF-D001", "USR-CAT-INFRA"]) {
+  for (const uid of ["USR-CITIZEN-01", "USR-OFF-D001", "USR-OFF-D001", "USR-CAT-INFRA"]) {
     const hdr = { "x-samadhan-session": JSON.stringify({ userId: uid }) };
     const getForbidden = await fetch(`${BASE}/api/admin/eval`, {
       headers: hdr,
@@ -505,8 +505,8 @@ async function run() {
   );
 
   // Operator D001 sees only D001 clusters; Operator D002 does not see D001/D003 clusters
-  const op1Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OP-D001" }) };
-  const op2Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OP-D002" }) };
+  const op1Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) };
+  const op2Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D002" }) };
 
   const op1Clusters = await fetch(`${BASE}/api/incidents?groupingFilter=CONFIRMED_GROUPS`, {
     headers: op1Hdr,
@@ -549,6 +549,137 @@ async function run() {
     "Language + groupingFilter=CONFIRMED_GROUPS must filter accurately"
   );
   console.log("PASS: Incident Cluster API, 3-language cluster summary, and Operator department filter isolation verified");
+
+  // 15. Admin Command Center Analytics & Operations RBAC
+  for (const uid of ["USR-CITIZEN-01", "USR-OFF-D001", "USR-OFF-D001", "USR-CAT-INFRA"]) {
+    const hdr = { "x-samadhan-session": JSON.stringify({ userId: uid }) };
+    const opsForbidden = await fetch(`${BASE}/api/admin/operations?kind=work_orders`, { headers: hdr });
+    assert(opsForbidden.status === 403, `Expected 403 GET /api/admin/operations for ${uid}, got ${opsForbidden.status}`);
+  }
+  const richAnalytics = await fetch(`${BASE}/api/admin/analytics?rangeMonths=12`, { headers: adminHdr }).then((r) => r.json());
+  assert(
+    richAnalytics.summary && richAnalytics.summary.totalGrievances > 0 && Array.isArray(richAnalytics.trends),
+    "Admin analytics must include real SQLite summary and monthly trends"
+  );
+  const opsWo = await fetch(`${BASE}/api/admin/operations?kind=work_orders&page=1&pageSize=10`, { headers: adminHdr }).then((r) => r.json());
+  assert(opsWo.ok === true && Array.isArray(opsWo.items), "Admin operations work_orders must return paginated items");
+  console.log("PASS: Admin Command Center analytics, trends, and operations RBAC verified");
+
+  // 16. Operator Removal & Department Map RBAC + Privacy Masking
+  const metaCheck = await fetch(`${BASE}/api/meta`).then((r) => r.json());
+  const activeOperators = (metaCheck.accounts || []).filter((a) => a.role === "DEPT_OPERATOR" && a.is_active !== 0);
+  assert(activeOperators.length === 0, `Expected 0 active DEPT_OPERATOR accounts, found ${activeOperators.length}`);
+
+  const citizenMapRes = await fetch(`${BASE}/api/staff/map`, {
+    headers: { "x-samadhan-session": JSON.stringify({ userId: "USR-CITIZEN-01" }) },
+  });
+  assert(citizenMapRes.status === 403, `Expected 403 GET /api/staff/map for CITIZEN, got ${citizenMapRes.status}`);
+
+  const d001Map = await fetch(`${BASE}/api/staff/map`, {
+    headers: { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
+  }).then((r) => r.json());
+  assert(d001Map.ok === true && typeof d001Map.precisionNotice === "string" && Array.isArray(d001Map.talukas), "D001 map payload must include precisionNotice and talukas");
+  const d001Cases = d001Map.talukas.flatMap((t) => t.cases || []);
+  assert(
+    d001Cases.every((c) => c.department_id === "D001"),
+    "Department Officer map must only include cases assigned to their department (D001)"
+  );
+
+  const safetyMap = await fetch(`${BASE}/api/staff/map`, {
+    headers: { "x-samadhan-session": JSON.stringify({ userId: "USR-CAT-SAFETY" }) },
+  }).then((r) => r.json());
+  const safetyCases = (safetyMap.talukas || []).flatMap((t) => t.cases || []);
+  const sensitiveMapCase = safetyCases.find((c) => c.sensitive || c.identity_hiding);
+  assert(
+    !sensitiveMapCase || sensitiveMapCase.locality === "Protected Locality (Taluka-level only)",
+    `Sensitive/identity-hidden map cases must mask locality, got ${sensitiveMapCase?.locality}`
+  );
+  console.log("PASS: Zero active DEPT_OPERATOR accounts & Department Map RBAC/privacy masking verified");
+
+  // 17. Admin Portal Profile, Global Search, Privacy-Safe CSV Export & System Audit
+  const offProfileRes = await fetch(`${BASE}/api/admin/profile`, {
+    headers: { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
+  });
+  assert(offProfileRes.status === 403, `Expected 403 GET /api/admin/profile for DEPT_OFFICER, got ${offProfileRes.status}`);
+
+  const adminProfileGet = await fetch(`${BASE}/api/admin/profile`, { headers: adminHdr }).then((r) => r.json());
+  assert(adminProfileGet.ok === true && adminProfileGet.profile?.user_id === "USR-ADMIN-01", "Admin profile GET must return USR-ADMIN-01");
+
+  const crossProfilePatch = await fetch(`${BASE}/api/admin/profile`, {
+    method: "PATCH",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ userId: "USR-OFF-D001", full_name: "Tamper", preferred_language: "en" }),
+  });
+  assert(crossProfilePatch.status === 403, `Expected 403 for editing another userId, got ${crossProfilePatch.status}`);
+
+  const validProfilePatch = await fetch(`${BASE}/api/admin/profile`, {
+    method: "PATCH",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ full_name: "System Administrator (Verified)", preferred_language: "hi" }),
+  }).then((r) => r.json());
+  assert(validProfilePatch.ok === true && validProfilePatch.profile?.preferred_language === "hi", "Admin profile PATCH must persist preferred_language");
+
+  // Restore Admin profile cleanly
+  await fetch(`${BASE}/api/admin/profile`, {
+    method: "PATCH",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ full_name: "System Administrator (Demo)", preferred_language: "en" }),
+  });
+
+  const sysAuditRes = await fetch(`${BASE}/api/admin/operations?kind=system_audit&page=1&pageSize=10`, { headers: adminHdr }).then((r) => r.json());
+  assert(
+    sysAuditRes.ok === true && sysAuditRes.items.some((e) => e.action === "UPDATE_ADMIN_PROFILE"),
+    "System audit must record UPDATE_ADMIN_PROFILE"
+  );
+
+  const searchForbidden = await fetch(`${BASE}/api/admin/search?q=Nanded`, {
+    headers: { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
+  });
+  assert(searchForbidden.status === 403, `Expected 403 GET /api/admin/search for non-Admin, got ${searchForbidden.status}`);
+
+  const adminSearch = await fetch(`${BASE}/api/admin/search?q=Nanded`, { headers: adminHdr }).then((r) => r.json());
+  assert(adminSearch.ok === true && Array.isArray(adminSearch.grievances), "Admin global search must return structured results");
+
+  const exportRes = await fetch(`${BASE}/api/admin/export?quarantined=false`, { headers: adminHdr });
+  assert(exportRes.status === 200 && (exportRes.headers.get("content-type") || "").includes("text/csv"), "Admin export must return CSV");
+
+  const auditPaginated = await fetch(`${BASE}/api/admin/operations?kind=audit&page=1&pageSize=10`, { headers: adminHdr }).then((r) => r.json());
+  assert(auditPaginated.ok === true && Array.isArray(auditPaginated.items), "Paginated grievance audit must return items");
+
+  console.log("PASS: Admin Profile persistence/ownership, Global Search, CSV Export & System Audit verified");
+
+  // 18. Officer Supervision (Read-Only + Audited), SLA Centre & Executive KPIs
+  const supForbidden = await fetch(`${BASE}/api/admin/supervision`, {
+    headers: { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
+  });
+  assert(supForbidden.status === 403, `Expected 403 GET /api/admin/supervision for non-Admin, got ${supForbidden.status}`);
+
+  const supList = await fetch(`${BASE}/api/admin/supervision`, { headers: adminHdr }).then((r) => r.json());
+  assert(supList.ok === true && Array.isArray(supList.officers) && supList.officers.length >= 4, "Supervision must list registered officers");
+
+  const supView = await fetch(`${BASE}/api/admin/supervision?officerId=USR-OFF-D001`, { headers: adminHdr }).then((r) => r.json());
+  assert(supView.ok === true && supView.supervisoryMode === "READ_ONLY" && supView.officer?.user_id === "USR-OFF-D001", "Supervisory view must open in READ_ONLY mode");
+
+  await fetch(`${BASE}/api/admin/supervision`, {
+    method: "POST",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "EXIT_SUPERVISORY_VIEW", officerId: "USR-OFF-D001" }),
+  });
+
+  const supAudit = await fetch(`${BASE}/api/admin/operations?kind=system_audit&page=1&pageSize=10`, { headers: adminHdr }).then((r) => r.json());
+  assert(
+    supAudit.items.some((e) => e.action === "SUPERVISORY_VIEW_OPENED" && e.target_id === "USR-OFF-D001"),
+    "Supervisory view open must be recorded in system_audit_events"
+  );
+
+  const slaRes = await fetch(`${BASE}/api/admin/sla`, { headers: adminHdr }).then((r) => r.json());
+  assert(slaRes.ok === true && Array.isArray(slaRes.breached) && Array.isArray(slaRes.deptCompliance), "SLA Centre API must return breached & deptCompliance");
+
+  assert(
+    typeof richAnalytics.summary.resolutionRatePct === "number" && Array.isArray(richAnalytics.byPriority),
+    "Executive analytics must include resolutionRatePct and byPriority"
+  );
+  console.log("PASS: Officer Supervision (read-only + audited), SLA Centre & Executive KPIs verified");
 }
 
 run().catch((err) => {

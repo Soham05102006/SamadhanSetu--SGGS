@@ -9,6 +9,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Menu,
   ShieldAlert,
   UserCheck,
@@ -32,7 +33,6 @@ interface AppShellProps {
 
 const ROLE_LABELS: Record<string, string> = {
   CITIZEN: "Citizen",
-  DEPT_OPERATOR: "Department Operator",
   DEPT_OFFICER: "Department Officer",
   CATEGORY_OFFICER: "Category Grievance Officer",
   ADMIN: "Admin",
@@ -44,6 +44,8 @@ function NavIcon({ id }: { id: StaffNavSection }) {
       return <LayoutDashboard className="w-4 h-4 shrink-0" />;
     case "queue":
       return <ClipboardList className="w-4 h-4 shrink-0" />;
+    case "map":
+      return <MapPin className="w-4 h-4 shrink-0" />;
     case "quarantine":
       return <AlertTriangle className="w-4 h-4 shrink-0" />;
     case "directory":
@@ -62,7 +64,6 @@ export function AppShell({
   quarantinedCount,
   loading = false,
   onSelectNav,
-  onSelectNav: _onSelectNav,
   onSwitchAccount,
   children,
 }: AppShellProps) {
@@ -71,7 +72,7 @@ export function AppShell({
 
   const renderSidebarBody = (onItemClick?: () => void) => (
     <div className="flex flex-col justify-between h-full">
-      <div className="p-5 space-y-5">
+      <div className="p-5 space-y-5 overflow-y-auto flex-1">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-lg bg-[#236145] border border-[#a3d1ba]/40 flex items-center justify-center font-bold text-lg text-[#e8f5ee]">
             S
@@ -146,17 +147,26 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="p-5 border-t border-[#236145] space-y-2">
+      <div className="p-4 border-t border-[#236145] space-y-2 shrink-0 bg-[#0d2b1d]">
+        {session.role === "ADMIN" && (
+          <Link
+            href="/admin"
+            className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#e8f5ee] hover:bg-white text-xs font-bold text-[#143d2b] transition"
+          >
+            Admin Command Center
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        )}
         <Link
           href="/login"
-          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#0d2b1d] hover:bg-[#1b4d36] text-xs font-semibold text-[#e8f5ee] border border-[#236145] transition"
+          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-xs font-semibold text-[#e8f5ee] border border-[#236145] transition"
         >
           <LogOut className="w-3.5 h-3.5" />
           Switch Account / Login
         </Link>
         <Link
           href="/departments"
-          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#0d2b1d] hover:bg-[#1b4d36] text-xs font-semibold text-[#e8f5ee] border border-[#236145] transition"
+          className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-xs font-semibold text-[#e8f5ee] border border-[#236145] transition"
         >
           20 Dept Pages
           <ExternalLink className="w-3.5 h-3.5" />
@@ -180,7 +190,7 @@ export function AppShell({
           <ShieldAlert className="w-10 h-10 text-amber-700 mx-auto" />
           <h1 className="text-lg font-bold text-[#102a1e]">Staff Sign-In Required</h1>
           <p className="text-sm text-[#2f4f3f]">
-            You are currently signed in as a Citizen. Please select a Department Operator, Department Officer, Category Grievance Officer, or Admin demo account to access the Staff Workbench.
+            You are currently signed in as a Citizen. Please select a Department Officer, Category Grievance Officer, or Admin demo account to access the Staff Workbench.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-1">
             <Link
@@ -204,7 +214,7 @@ export function AppShell({
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#f4f9f6]">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:block lg:w-68 bg-[#143d2b] text-white shrink-0">
+      <aside className="hidden lg:block lg:w-68 bg-[#143d2b] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen">
         {renderSidebarBody()}
       </aside>
 
@@ -282,4 +292,3 @@ export function AppShell({
     </div>
   );
 }
-

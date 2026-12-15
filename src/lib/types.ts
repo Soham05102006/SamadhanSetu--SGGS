@@ -1,6 +1,5 @@
 export type UserRole =
   | "CITIZEN"
-  | "DEPT_OPERATOR"
   | "DEPT_OFFICER"
   | "CATEGORY_OFFICER"
   | "ADMIN";

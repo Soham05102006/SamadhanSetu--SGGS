@@ -11,7 +11,6 @@ import type { UserAccountRecord, UserRole } from "@/lib/types";
 
 const ROLE_ORDER: Array<{ role: UserRole; label: string }> = [
   { role: "CITIZEN", label: "Citizen" },
-  { role: "DEPT_OPERATOR", label: "Department Operator" },
   { role: "DEPT_OFFICER", label: "Department Officer" },
   { role: "CATEGORY_OFFICER", label: "Category Grievance Officer" },
   { role: "ADMIN", label: "Admin" },
@@ -48,6 +47,8 @@ export default function LoginPage() {
       }
       if (account.role === "CITIZEN") {
         router.push("/citizen");
+      } else if (account.role === "ADMIN") {
+        router.push("/admin");
       } else {
         router.push("/staff");
       }

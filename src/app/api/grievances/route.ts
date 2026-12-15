@@ -34,6 +34,9 @@ export async function GET(req: Request) {
           ? false
           : undefined,
     incidentId: searchParams.get("incidentId") ?? undefined,
+    dateFrom: searchParams.get("dateFrom") ?? undefined,
+    dateTo: searchParams.get("dateTo") ?? undefined,
+    humanReviewOnly: searchParams.get("humanReviewOnly") === "true" ? true : undefined,
     search: searchParams.get("search") ?? undefined,
     page: Number(searchParams.get("page") ?? 1),
     pageSize: Number(searchParams.get("pageSize") ?? 20),

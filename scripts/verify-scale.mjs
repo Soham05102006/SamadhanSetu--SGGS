@@ -87,18 +87,18 @@ async function run() {
     );
     console.log(`PASS: Admin paginated filtered queue (page 20, 25/page of ${qData.total} matches) in ${qMs}ms`);
 
-    // 2. Role boundary preserved at scale (D001 Operator only sees D001)
+    // 2. Role boundary preserved at scale (D001 Dept Officer only sees D001)
     const opRes = await fetch(`${BASE}/api/grievances?page=1&pageSize=25&search=SCALE`, {
-      headers: { "x-samadhan-session": opHeader },
+      headers: { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
     });
-    assert(opRes.ok, `Operator queue failed: ${opRes.status}`);
+    assert(opRes.ok, `Dept Officer queue failed: ${opRes.status}`);
     const opData = await opRes.json();
-    assert(opData.items.length === 25, "Expected 25 items for D001 operator");
+    assert(opData.items.length === 25, "Expected 25 items for D001 officer");
     assert(
       opData.items.every((it) => it.department_id === "D001"),
       "Role department boundary leaked another department at scale"
     );
-    console.log(`PASS: Department Operator scope preserved across ${opData.total} D001 rows`);
+    console.log(`PASS: Department Officer scope preserved across ${opData.total} D001 rows`);
 
     // 3. Paginated Citizen History at scale (USR-CITIZEN-01 owns 1000 scale rows)
     const myRes = await fetch(`${BASE}/api/grievances/my?page=2&pageSize=10`);

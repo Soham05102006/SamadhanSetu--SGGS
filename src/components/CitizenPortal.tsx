@@ -358,7 +358,7 @@ export function CitizenPortal() {
       </div>
 
       {/* Citizen Task Navigation */}
-      <section className="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-6 pb-4">
+      <section className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-4">
         <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#102a1e] tracking-tight">
@@ -407,7 +407,7 @@ export function CitizenPortal() {
         </div>
       </section>
 
-      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1">
+      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1">
         {activeTab === "help" ? (
           <div className="bg-white rounded-2xl border border-[#cde4d8] p-6 shadow-sm space-y-5">
             <h2 className="text-lg font-bold text-[#143d2b]">How SamadhanSetu Works for Citizens</h2>
@@ -433,7 +433,7 @@ export function CitizenPortal() {
             </div>
           </div>
         ) : activeTab === "submit" ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-8">
               {submittedReceipt ? (
                 <div className="bg-[#e8f5ee] border border-[#a3d1ba] rounded-2xl p-6 sm:p-8 shadow-sm">

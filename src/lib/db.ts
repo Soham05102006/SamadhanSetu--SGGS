@@ -186,7 +186,21 @@ function createSchema(db: DatabaseSync) {
       email_demo TEXT NOT NULL UNIQUE,
       full_name TEXT NOT NULL,
       role TEXT NOT NULL,
+      preferred_language TEXT NOT NULL DEFAULT 'en',
       is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS system_audit_events (
+      event_id TEXT PRIMARY KEY,
+      module TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      actor_user_id TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      action TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      details_json TEXT NOT NULL DEFAULT '{}',
       created_at TEXT NOT NULL
     );
 
@@ -242,6 +256,12 @@ function createSchema(db: DatabaseSync) {
   db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_queue_scope ON grievances(is_quarantined, department_id, status, submission_date);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_sla_risk ON grievances(sla_risk_level);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_grievances_priority ON grievances(priority);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_sys_audit_created ON system_audit_events(created_at DESC);");
+
+  const userCols = db.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
+  if (!userCols.some((c) => c.name === "preferred_language")) {
+    db.exec("ALTER TABLE users ADD COLUMN preferred_language TEXT NOT NULL DEFAULT 'en'");
+  }
 }
 
 function seedIfEmpty(db: DatabaseSync) {
@@ -459,6 +479,19 @@ export function getDb(): DatabaseSync {
 }
 
 function seedDemoUsersIfEmpty(db: DatabaseSync) {
+  // Repeatable, non-destructive migration: convert any legacy DEPT_OPERATOR accounts
+  // to DEPT_OFFICER (inactive in UI) while preserving staff_assignments and audit_events.
+  db.prepare(
+    `UPDATE users
+     SET role = 'DEPT_OFFICER',
+         is_active = 0,
+         full_name = CASE
+           WHEN full_name LIKE '%(Legacy%' THEN full_name
+           ELSE replace(full_name, '(Demo)', '(Legacy — Migrated to Dept Officer)')
+         END
+     WHERE role = 'DEPT_OPERATOR'`
+  ).run();
+
   const cnt = (db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }).cnt;
   if (cnt > 0) return;
 
@@ -477,30 +510,6 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
       full_name: "Aarav Citizen (Demo)",
       role: "CITIZEN",
       depts: [],
-      cats: [],
-    },
-    {
-      user_id: "USR-OP-D001",
-      email_demo: "operator.pwd@example.invalid",
-      full_name: "Rohan Deshmukh — PWD Operator (Demo)",
-      role: "DEPT_OPERATOR",
-      depts: ["D001"],
-      cats: [],
-    },
-    {
-      user_id: "USR-OP-D002",
-      email_demo: "operator.water@example.invalid",
-      full_name: "Sneha Kulkarni — Water Operator (Demo)",
-      role: "DEPT_OPERATOR",
-      depts: ["D002"],
-      cats: [],
-    },
-    {
-      user_id: "USR-OP-D003",
-      email_demo: "operator.sanitation@example.invalid",
-      full_name: "Vikram Jadhav — Sanitation Operator (Demo)",
-      role: "DEPT_OPERATOR",
-      depts: ["D003"],
       cats: [],
     },
     {

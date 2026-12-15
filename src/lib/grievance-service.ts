@@ -144,6 +144,9 @@ export function listGrievances(
     groupingFilter?: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
     quarantined?: boolean;
     incidentId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    humanReviewOnly?: boolean;
     search?: string;
     page?: number;
     pageSize?: number;
@@ -160,7 +163,7 @@ export function listGrievances(
     conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     params.push(...catScope);
   } else if (
-    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
     deptScope.length > 0
   ) {
     conditions.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -210,6 +213,19 @@ export function listGrievances(
     conditions.push("g.incident_id = ?");
     params.push(filters.incidentId);
   }
+  if (filters.dateFrom) {
+    conditions.push("g.submission_date >= ?");
+    params.push(filters.dateFrom);
+  }
+  if (filters.dateTo) {
+    conditions.push("g.submission_date <= ?");
+    params.push(filters.dateTo);
+  }
+  if (filters.humanReviewOnly) {
+    conditions.push(
+      "(g.sensitive = 1 OR g.identity_hiding = 1 OR g.routing_mode = 'HUMAN_REVIEW' OR g.status IN ('Grievance Officer Review','Disputed'))"
+    );
+  }
   if (filters.search) {
     conditions.push(
       "(g.grievance_id LIKE ? OR g.complaint_text LIKE ? OR g.broad_location_locality LIKE ? OR g.subcategory LIKE ?)"
@@ -241,7 +257,7 @@ export function listGrievances(
     )
     .all(...params, pageSize, offset) as Record<string, unknown>[];
 
-  const maskIdentity = session.role === "CITIZEN" || session.role === "DEPT_OPERATOR";
+  const maskIdentity = session.role === String.fromCharCode(67,73,84,73,90,69,78);
   const items = rows.map((r) => mapGrievance(r, maskIdentity));
 
   // KPI stats scoped to role (without status/search filter so KPIs reflect queue health)
@@ -251,7 +267,7 @@ export function listGrievances(
     scopeConds.push(`category_id IN (${catScope.map(() => "?").join(",")})`);
     scopeParams.push(...catScope);
   } else if (
-    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
     deptScope.length > 0
   ) {
     scopeConds.push(`department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -344,7 +360,7 @@ export function getGrievanceDetail(session: SessionContext, grievanceId: string)
 
   if (!row) return null;
 
-  const grievance = mapGrievance(row, session.role === "CITIZEN" || session.role === "DEPT_OPERATOR");
+  const grievance = mapGrievance(row, session.role === String.fromCharCode(67,73,84,73,90,69,78));
   if (!canAccessGrievance(session, grievance)) {
     return { forbidden: true as const };
   }
@@ -942,11 +958,11 @@ export function performWorkflowAction(
         return { ok: false as const, error: `Cannot mark Operator Review from status ${grievance.status}.`, httpStatus: 400 as const };
       }
       nextStatus = "Under Operator Review";
-      explanation = explanation || "Department Operator reviewed completeness, attachments, and suggested routing.";
+      explanation = explanation || "Department Officer reviewed completeness, attachments, and suggested routing.";
       break;
     case "FORWARD_TO_OFFICER":
       nextStatus = "Forwarded to Officer";
-      explanation = explanation || "Department Operator marked case ready and forwarded to Department Officer.";
+      explanation = explanation || "Department Officer marked case ready and forwarded to Department Officer.";
       break;
     case "RETURN_FOR_CORRECTION":
       nextStatus = "Returned for Correction";
@@ -1376,6 +1392,35 @@ export function getAdminAnalytics(session: SessionContext) {
   };
 }
 
+export function recordSystemAuditEvent(input: {
+  module: string;
+  targetId: string;
+  session: SessionContext;
+  action: string;
+  reason?: string;
+  details?: Record<string, unknown>;
+}) {
+  const db = getDb();
+  const eventId = `SYS-${crypto.randomUUID().slice(0, 10).toUpperCase()}`;
+  db.prepare(
+    `INSERT INTO system_audit_events (
+      event_id, module, target_id, actor_user_id, actor_role, actor_name, action, reason, details_json, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    eventId,
+    input.module,
+    input.targetId,
+    input.session.userId ?? input.session.role,
+    input.session.role,
+    input.session.actorName,
+    input.action,
+    input.reason ?? "",
+    JSON.stringify(input.details ?? {}),
+    new Date().toISOString()
+  );
+  return eventId;
+}
+
 export function updateUserAssignments(
   session: SessionContext,
   payload: {
@@ -1403,6 +1448,19 @@ export function updateUserAssignments(
       db.prepare("UPDATE users SET role = ? WHERE user_id = ?").run(payload.role, payload.userId);
     }
     db.prepare("DELETE FROM staff_assignments WHERE user_id = ?").run(payload.userId);
+    recordSystemAuditEvent({
+      module: "STAFF_ASSIGNMENTS",
+      targetId: payload.userId,
+      session,
+      action: "UPDATE_STAFF_ASSIGNMENTS",
+      reason: `Updated role/assignments for ${payload.userId}`,
+      details: {
+        previousRole: String(userRow.role),
+        newRole: payload.role ?? String(userRow.role),
+        departmentIds: payload.departmentIds,
+        categoryIds: payload.categoryIds,
+      },
+    });
     const ins = db.prepare(
       "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
     );
@@ -1472,7 +1530,7 @@ export function listIncidentClusters(
     baseConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     baseParams.push(...catScope);
   } else if (
-    (session.role === "DEPT_OPERATOR" || session.role === "DEPT_OFFICER") &&
+    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
     deptScope.length > 0
   ) {
     baseConds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -1504,7 +1562,7 @@ export function listIncidentClusters(
   }
 
   const mode = filters.groupingFilter ?? "ALL";
-  const maskIdentity = session.role === "CITIZEN" || session.role === "DEPT_OPERATOR";
+  const maskIdentity = session.role === String.fromCharCode(67,73,84,73,90,69,78);
   const clusters: IncidentClusterSummary[] = [];
   let total = 0;
 

@@ -61,10 +61,11 @@ interface AttentionItem {
 function pickAttentionItems(role: SessionContext["role"], items: GrievanceRecord[]): AttentionItem[] {
   const active = items.filter((g) => !["Resolved", "Closed"].includes(g.status));
 
-  if (role === "DEPT_OPERATOR") {
+  if (role === "DEPT_OFFICER") {
     const prioritized = [
       ...active.filter((g) => g.status === "Needs Info" || g.status === "Returned for Correction"),
-      ...active.filter((g) => g.status === "Submitted" || g.status === "Under Operator Review"),
+      ...active.filter((g) => g.sla_risk_level === "HIGH" || g.sla_days <= 2),
+      ...active.filter((g) => g.status === "Submitted" || g.status === "In Progress"),
       ...active,
     ];
     const seen = new Set<string>();
@@ -75,45 +76,20 @@ function pickAttentionItems(role: SessionContext["role"], items: GrievanceRecord
       if (item.incident_id && seenIncidents.has(item.incident_id)) continue;
       seen.add(item.grievance_id);
       if (item.incident_id) seenIncidents.add(item.incident_id);
+      const isUrgent = item.sla_risk_level === "HIGH" || item.sla_days <= 2;
       const isMissing = item.status === "Needs Info" || item.status === "Returned for Correction";
       out.push({
         item,
         reason: item.incident_id
           ? `Part of ${item.incident_id} — open Related Reports to review cluster`
-          : isMissing
-            ? "Incomplete — awaiting citizen details or correction"
-            : item.sensitive
-              ? "Sensitive case — verify intake & route to officer"
-              : "New intake — check completeness & forward",
-        tone: isMissing ? "warning" : item.sensitive ? "critical" : "normal",
-      });
-      if (out.length >= 4) break;
-    }
-    return out;
-  }
-
-  if (role === "DEPT_OFFICER") {
-    const prioritized = [
-      ...active.filter((g) => g.sla_risk_level === "HIGH" || g.sla_days <= 2),
-      ...active.filter((g) => g.status === "Forwarded to Officer" || g.status === "In Progress"),
-      ...active,
-    ];
-    const seen = new Set<string>();
-    const out: AttentionItem[] = [];
-    for (const item of prioritized) {
-      if (seen.has(item.grievance_id)) continue;
-      seen.add(item.grievance_id);
-      const isUrgent = item.sla_risk_level === "HIGH" || item.sla_days <= 2;
-      out.push({
-        item,
-        reason: item.sensitive
-          ? "Sensitive — requires escalation to Grievance Officer"
-          : isUrgent
-            ? `High SLA risk (${item.sla_days}d SLA)`
-            : item.status === "Forwarded to Officer"
-              ? "Ready to accept & assign work"
-              : "In progress — update resolution note",
-        tone: item.sensitive ? "critical" : isUrgent ? "warning" : "normal",
+          : item.sensitive
+            ? "Sensitive — requires escalation to Grievance Officer"
+            : isMissing
+              ? "Incomplete — awaiting citizen details or correction"
+              : isUrgent
+                ? `High SLA risk (${item.sla_days}d SLA)`
+                : "Ready for department review & action",
+        tone: item.sensitive ? "critical" : isUrgent || isMissing ? "warning" : "normal",
       });
       if (out.length >= 4) break;
     }
@@ -220,15 +196,10 @@ export function RoleDashboard({
     string,
     { heading: string; welcome: string; primaryLabel: string; primaryAction: () => void }
   > = {
-    DEPT_OPERATOR: {
-      heading: "Department Operator Workspace",
-      welcome: "Verify incoming complaints for completeness, request missing citizen details, or forward ready cases.",
-      primaryLabel: "Open Complaint Queue",
-      primaryAction: () => onOpenNav("queue"),
-    },
     DEPT_OFFICER: {
       heading: "Department Officer Workspace",
-      welcome: "Review assigned cases, track SLA deadlines, resolve eligible routine complaints, or escalate policy holds.",
+      welcome:
+        "Review incoming complaints for completeness, request missing details, manage mock work orders, resolve routine cases, or escalate policy holds.",
       primaryLabel: "Review Assigned Cases",
       primaryAction: () => onOpenNav("queue"),
     },
@@ -246,12 +217,12 @@ export function RoleDashboard({
     },
   };
 
-  const meta = roleMeta[session.role] ?? roleMeta.DEPT_OPERATOR;
+  const meta = roleMeta[session.role] ?? roleMeta.DEPT_OFFICER;
 
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="space-y-5 w-full">
       {/* 1. Role Heading & Assignment */}
-      <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white rounded-xl border border-[#cde4d8] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-[#143d2b]">{assignmentLabel}</span>
@@ -277,38 +248,6 @@ export function RoleDashboard({
       </div>
 
       {/* 2. Clickable Role-Specific Summary Cards */}
-      {session.role === "DEPT_OPERATOR" && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button
-            type="button"
-            onClick={() => onOpenNav("queue", undefined, { statusFilter: "Submitted" })}
-            className="text-left bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm hover:border-[#143d2b] transition"
-          >
-            <div className="text-xs font-semibold text-[#527061]">Awaiting Intake Review</div>
-            <div className="text-2xl font-bold text-[#143d2b] mt-1">{counts.open}</div>
-            <div className="text-xs text-[#2f4f3f] mt-0.5">Open in assigned department</div>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenNav("queue", undefined, { statusFilter: "Needs Info" })}
-            className="text-left bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm hover:border-amber-600 transition"
-          >
-            <div className="text-xs font-semibold text-[#527061]">Urgent / Needs Follow-up</div>
-            <div className="text-2xl font-bold text-amber-800 mt-1">{counts.urgentSla}</div>
-            <div className="text-xs text-[#2f4f3f] mt-0.5">Short SLA or incomplete</div>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenNav("quarantine")}
-            className="text-left bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm hover:border-rose-600 transition"
-          >
-            <div className="text-xs font-semibold text-[#527061]">Flagged for Review</div>
-            <div className="text-2xl font-bold text-rose-800 mt-1">{counts.quarantined}</div>
-            <div className="text-xs text-[#2f4f3f] mt-0.5">Suspected spam (preserved)</div>
-          </button>
-        </div>
-      )}
-
       {session.role === "DEPT_OFFICER" && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <button
@@ -433,7 +372,7 @@ export function RoleDashboard({
       )}
 
       {/* Related Reports / Incident Clusters (Shown once per incident, never duplicating individual rows) */}
-      {(session.role === "DEPT_OPERATOR" || incidentClusters.length > 0) && (
+      {(session.role === "DEPT_OFFICER" || incidentClusters.length > 0) && (
         <section className="bg-white rounded-2xl border border-[#cde4d8] shadow-sm overflow-hidden">
           <div className="px-4 sm:px-5 py-3.5 bg-[#e8f5ee] border-b border-[#cde4d8] flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -593,37 +532,16 @@ export function RoleDashboard({
           <section className="bg-white rounded-2xl border border-[#cde4d8] p-4 sm:p-5 shadow-sm space-y-3">
             <h3 className="text-sm font-bold text-[#143d2b]">Quick actions</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-              {session.role === "DEPT_OPERATOR" && (
+              {session.role === "DEPT_OFFICER" && (
                 <>
                   <button
                     type="button"
                     onClick={() => onOpenNav("queue", undefined, { statusFilter: "Submitted" })}
                     className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] flex items-center justify-between"
                   >
-                    <span>Review next submitted complaint</span>
+                    <span>Review new &amp; intake cases</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenNav("queue", undefined, { statusFilter: "Needs Info" })}
-                    className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] flex items-center justify-between"
-                  >
-                    <span>View missing-information cases</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenNav("quarantine")}
-                    className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] flex items-center justify-between"
-                  >
-                    <span>View flagged / suspected spam</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
-
-              {session.role === "DEPT_OFFICER" && (
-                <>
                   <button
                     type="button"
                     onClick={() => onOpenNav("queue", undefined, { statusFilter: "In Progress" })}
@@ -642,10 +560,10 @@ export function RoleDashboard({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onOpenNav("queue", undefined, { statusFilter: "Grievance Officer Review" })}
-                    className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] flex items-center justify-between"
+                    onClick={() => onOpenNav("map")}
+                    className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#e8f5ee] hover:bg-[#cde4d8] border border-[#cde4d8] text-xs font-semibold text-[#143d2b] flex items-center justify-between"
                   >
-                    <span>View escalated cases</span>
+                    <span>Open Department Map</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </>
