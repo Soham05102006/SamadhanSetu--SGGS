@@ -739,22 +739,22 @@ export function AdminCommandCenter() {
 
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-4 border-b border-[#1e523a] shrink-0">
+      <div className="px-4 py-4 bg-[#0d2b1d] border-b border-[#236145]/80 shrink-0">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-[10px] bg-[#236145] border border-[#a3d1ba]/30 flex items-center justify-center font-bold text-base text-[#e8f5ee]">
+          <div className="w-10 h-10 rounded-xl bg-[#236145] border border-[#a3d1ba]/35 flex items-center justify-center font-bold text-lg text-[#e8f5ee] shrink-0">
             S
           </div>
           <div className="min-w-0">
-            <div className="font-bold text-[15px] leading-tight text-white truncate">SamadhanSetu</div>
-            <div className="text-[11px] text-[#a3d1ba] truncate">Admin Command Center</div>
+            <div className="font-bold text-base tracking-tight leading-tight text-white truncate">SamadhanSetu</div>
+            <div className="text-[11px] font-medium text-[#95c9ae] truncate">Admin Command Center</div>
           </div>
         </Link>
       </div>
 
       {/* Independently Scrollable Sidebar Groups */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4" aria-label="Admin sections">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-3" aria-label="Admin sections">
         {NAV_GROUPS.map((grp, idx) => (
-          <div key={grp.group} className={idx > 0 ? "pt-3 border-t border-[#1e523a]/70 space-y-1" : "space-y-1"}>
+          <div key={grp.group} className={idx > 0 ? "pt-2.5 border-t border-[#1e523a]/70 space-y-0.5" : "space-y-0.5"}>
             <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8ec2a8]">
               {grp.group}
             </div>
@@ -765,9 +765,9 @@ export function AdminCommandCenter() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateSection(item.id)}
-                  className={`w-full h-9 flex items-center gap-2.5 px-3 rounded-[10px] text-[13px] transition text-left ${active
-                    ? "bg-[#e8f5ee] text-[#143d2b] font-semibold"
-                    : "text-[#e8f5ee]/90 font-medium hover:bg-[#1b4d36] hover:text-white"
+                  className={`w-full h-[34px] flex items-center gap-2.5 px-2.5 rounded-lg text-[13px] transition text-left ${active
+                    ? "bg-[#e8f5ee] text-[#123726] font-semibold"
+                    : "text-[#e8f5ee]/90 font-medium hover:bg-[#1a4933] hover:text-white"
                     }`}
                 >
                   {item.icon}
@@ -828,7 +828,7 @@ export function AdminCommandCenter() {
       />
 
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:w-68 lg:z-30 bg-[#143d2b] text-white">
+      <aside className="hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:w-68 lg:z-30 bg-[#123726] text-white border-r border-[#1e523a]">
         {renderSidebarContent()}
       </aside>
 
@@ -862,7 +862,7 @@ export function AdminCommandCenter() {
             onClick={() => setMobileOpen(false)}
           />
           <aside
-            className="relative z-10 w-72 max-w-[85vw] h-full bg-[#143d2b] text-white shadow-2xl flex flex-col"
+            className="relative z-10 w-72 max-w-[85vw] h-full bg-[#123726] text-white shadow-2xl flex flex-col"
             aria-label="Mobile Admin Navigation"
           >
             <div className="flex items-center justify-end px-3 pt-2 lg:hidden">
@@ -1099,6 +1099,7 @@ export function AdminCommandCenter() {
               rangeMonths={rangeMonths}
               onChangeRange={setRangeMonths}
               onNavigate={navigateSection}
+              onRefresh={loadAnalytics}
             />
           )}
 
