@@ -12,7 +12,7 @@ import {
 import { getDb, UPLOADS_DIR } from "./db";
 import { runSixAgentPipeline } from "./agents";
 import { buildTraceLinks } from "./observability";
-import { previewTriage } from "./triage";
+import { previewTriage, SAMPLE_TALUKAS } from "./triage";
 import type {
   AgentRunRecord,
   AttachmentRecord,
@@ -2022,6 +2022,98 @@ export function getDepartmentOverview(departmentId: string) {
     updated_at: String(r.updated_at),
   }));
 
+  const talukaGrid = SAMPLE_TALUKAS.map((taluka) => {
+    const tTickets = grievances.filter((g) => g.broad_location_taluka === taluka);
+    const tOpen = tTickets.filter((g) => !["Resolved", "Closed"].includes(g.status));
+    const tHigh = tOpen.filter((g) => g.sla_risk_level === "HIGH");
+    const tClusters = incidents.filter((inc) => inc.taluka === taluka && inc.status !== "Closed");
+    return {
+      taluka,
+      total: tTickets.length,
+      openCount: tOpen.length,
+      highRiskCount: tHigh.length,
+      clusterCount: tClusters.length,
+    };
+  });
+
+  const feedbackCounts = {
+    satisfied: grievances.filter((g) => g.citizen_feedback === "Satisfied").length,
+    partial: grievances.filter((g) => g.citizen_feedback === "Partially satisfied").length,
+    notSatisfied: grievances.filter((g) => g.citizen_feedback === "Not satisfied").length,
+    pending: grievances.filter(
+      (g) => !["Satisfied", "Partially satisfied", "Not satisfied"].includes(g.citizen_feedback)
+    ).length,
+  };
+
+  const priorityCounts = {
+    CRITICAL: grievances.filter((g) => g.priority === "CRITICAL").length,
+    HIGH: grievances.filter((g) => g.priority === "HIGH").length,
+    MEDIUM: grievances.filter((g) => g.priority === "MEDIUM").length,
+    LOW: grievances.filter((g) => g.priority === "LOW").length,
+  };
+
+  const refTimeMs = Date.now();
+  const slaWatchlist = openTickets
+    .map((g) => {
+      const subMs = new Date(g.submission_date).getTime();
+      const daysOpen = Number.isFinite(subMs) ? Math.max(0, Math.round((refTimeMs - subMs) / 86400000)) : 0;
+      const overdueBy = Math.max(0, daysOpen - g.sla_days);
+      return {
+        grievance_id: g.grievance_id,
+        subcategory: g.subcategory,
+        taluka: g.broad_location_taluka,
+        locality: g.broad_location_locality,
+        sla_days: g.sla_days,
+        daysOpen,
+        overdueBy,
+        sla_risk_level: g.sla_risk_level,
+        sla_risk_score: g.sla_risk_score,
+        sensitive: g.sensitive,
+        priority: g.priority,
+      };
+    })
+    .sort((a, b) => b.overdueBy - a.overdueBy || b.sla_risk_score - a.sla_risk_score)
+    .slice(0, 8);
+
+  const workOrderRows = db
+    .prepare(
+      `SELECT work_order_id, grievance_id, department_id, title, status, actor, created_at
+       FROM mock_work_orders
+       WHERE department_id = ?
+       ORDER BY created_at DESC
+       LIMIT 8`
+    )
+    .all(departmentId) as Record<string, unknown>[];
+
+  const workOrders = workOrderRows.map((w) => ({
+    work_order_id: String(w.work_order_id),
+    grievance_id: String(w.grievance_id),
+    title: String(w.title),
+    status: String(w.status),
+    actor: String(w.actor),
+    created_at: String(w.created_at),
+  }));
+
+  const notifRows = db
+    .prepare(
+      `SELECT n.notification_id, n.grievance_id, n.channel, n.recipient_demo, n.message, n.created_at, g.identity_hiding
+       FROM mock_notifications n
+       JOIN grievances g ON g.grievance_id = n.grievance_id
+       WHERE g.department_id = ?
+       ORDER BY n.created_at DESC
+       LIMIT 8`
+    )
+    .all(departmentId) as Record<string, unknown>[];
+
+  const notifications = notifRows.map((n) => ({
+    notification_id: String(n.notification_id),
+    grievance_id: String(n.grievance_id),
+    channel: String(n.channel),
+    recipient_demo: Boolean(n.identity_hiding) ? "Protected Channel Only" : String(n.recipient_demo),
+    message: String(n.message),
+    created_at: String(n.created_at),
+  }));
+
   const relatedCells =
     departmentId === "D009"
       ? departments.filter((d) => d.department_id === "D017" || d.department_id === "D018")
@@ -2041,12 +2133,19 @@ export function getDepartmentOverview(departmentId: string) {
       resolvedCount: closedTickets.length,
       highSlaRiskCount: openTickets.filter((g) => g.sla_risk_level === "HIGH").length,
       sensitiveCount: grievances.filter((g) => g.sensitive).length,
+      sensitiveAutoClosedCount: grievances.filter((g) => g.sensitive && g.ai_auto_closed).length,
       aiAutoClosedCount: grievances.filter((g) => g.ai_auto_closed).length,
       humanResolvedCount: closedTickets.filter((g) => g.resolution_actor === "HUMAN_OFFICER").length,
       avgResolutionDays,
       slaCompliancePct,
     },
     talukaBreakdown,
+    talukaGrid,
+    feedbackCounts,
+    priorityCounts,
+    slaWatchlist,
+    workOrders,
+    notifications,
     incidents,
     grievances,
   };
