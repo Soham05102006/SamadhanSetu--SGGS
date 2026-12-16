@@ -9,6 +9,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  Mail,
   MapPin,
   Menu,
   ShieldAlert,
@@ -46,6 +47,8 @@ function NavIcon({ id }: { id: StaffNavSection }) {
       return <ClipboardList className="w-4 h-4 shrink-0" />;
     case "map":
       return <MapPin className="w-4 h-4 shrink-0" />;
+    case "comms":
+      return <Mail className="w-4 h-4 shrink-0" />;
     case "quarantine":
       return <AlertTriangle className="w-4 h-4 shrink-0" />;
     case "directory":
@@ -250,6 +253,32 @@ export function AppShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
+        {session.isSupervisory && (
+          <div className="bg-amber-100 border-b border-amber-300 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-800 shrink-0" />
+              <span>
+                <strong>Admin Supervisory Mode (Read-Only)</strong> — Viewing{" "}
+                <strong>{session.actorName}</strong> ({ROLE_LABELS[session.role] ?? session.role}). Initiated by{" "}
+                {session.supervisoryAdminName ?? "Admin"} (logged).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch("/api/session", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "EXIT_SUPERVISORY" }),
+                });
+                window.location.href = "/admin";
+              }}
+              className="h-8 px-3 rounded-lg bg-[#143d2b] text-white font-semibold hover:bg-[#1b4d36]"
+            >
+              Return to Admin
+            </button>
+          </div>
+        )}
         {/* Top Bar */}
         <header className="bg-white border-b border-[#cde4d8] px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>

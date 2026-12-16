@@ -89,24 +89,58 @@ export function listDemoAccounts(): UserAccountRecord[] {
 export function resolveAccountSession(userId: string): SessionContext | null {
   const accounts = listDemoAccounts();
   const found = accounts.find((a) => a.user_id === userId);
-  if (!found) return null;
-  return {
-    userId: found.user_id,
-    role: found.role,
-    actorName: found.full_name,
-    departmentId: found.departmentIds[0] ?? null,
-    categoryId: found.categoryIds[0] ?? null,
-    departmentIds: found.departmentIds,
-    categoryIds: found.categoryIds,
-  };
+  if (found) {
+    return {
+      userId: found.user_id,
+      role: found.role,
+      actorName: found.full_name,
+      departmentId: found.departmentIds[0] ?? null,
+      categoryId: found.categoryIds[0] ?? null,
+      departmentIds: found.departmentIds,
+      categoryIds: found.categoryIds,
+    };
+  }
+  // Also resolve suspended/disabled citizen accounts so suspension enforcement cannot fall back to default citizen
+  const db = getDb();
+  const row = db
+    .prepare("SELECT user_id, full_name, role, account_status FROM users WHERE user_id = ? AND role = 'CITIZEN'")
+    .get(userId) as { user_id: string; full_name: string; role: string; account_status: string } | undefined;
+  if (row) {
+    return {
+      userId: row.user_id,
+      role: "CITIZEN",
+      actorName: row.full_name,
+      departmentId: null,
+      categoryId: null,
+      departmentIds: [],
+      categoryIds: [],
+    };
+  }
+  return null;
 }
 
-function normalizeParsedSession(parsed: Partial<SessionContext>): SessionContext | null {
+function normalizeParsedSession(
+  parsed: Partial<SessionContext> & { supervisoryTargetUserId?: string }
+): SessionContext | null {
   // Always resolve role and assignments from persisted SQLite users/staff_assignments
   // so client cookies/headers cannot spoof roles, departmentIds, or categoryIds.
   if (parsed.userId) {
     const fromDb = resolveAccountSession(parsed.userId);
-    if (fromDb) return fromDb;
+    if (!fromDb) return null;
+
+    if (fromDb.role === "ADMIN" && parsed.supervisoryTargetUserId) {
+      const target = resolveAccountSession(parsed.supervisoryTargetUserId);
+      if (target && (target.role === "DEPT_OFFICER" || target.role === "CATEGORY_OFFICER")) {
+        return {
+          ...target,
+          isSupervisory: true,
+          supervisoryAdminId: fromDb.userId,
+          supervisoryAdminName: fromDb.actorName,
+          readOnly: true,
+        };
+      }
+    }
+    return fromDb;
   }
   return null;
 }

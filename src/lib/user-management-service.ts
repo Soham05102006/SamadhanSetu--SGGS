@@ -1,0 +1,359 @@
+import crypto from "node:crypto";
+import { getDb } from "./db";
+import { recordSystemAuditEvent } from "./grievance-service";
+import type { SessionContext } from "./types";
+
+function maskMobile(raw: unknown): string {
+  const s = String(raw ?? "").trim();
+  if (!s) return "Not provided";
+  if (s.length <= 4) return "****";
+  return `${"*".repeat(s.length - 4)}${s.slice(-4)}`;
+}
+
+export function getCitizenOverviewStats(session: SessionContext) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const today = new Date().toISOString().slice(0, 10);
+  const row = db
+    .prepare(
+      `SELECT
+         COUNT(*) as total_citizens,
+         SUM(CASE WHEN verification_status = 'Verified' THEN 1 ELSE 0 END) as verified_citizens,
+         SUM(CASE WHEN verification_status IN ('Pending Verification', 'Additional Information Required') THEN 1 ELSE 0 END) as pending_verification,
+         SUM(CASE WHEN account_status IN ('Suspended', 'Disabled') THEN 1 ELSE 0 END) as suspended_citizens,
+         SUM(CASE WHEN account_status = 'Active' AND is_active = 1 THEN 1 ELSE 0 END) as active_citizens,
+         SUM(CASE WHEN is_flagged = 1 THEN 1 ELSE 0 END) as flagged_accounts,
+         SUM(CASE WHEN substr(created_at, 1, 10) = ? THEN 1 ELSE 0 END) as new_today
+       FROM users
+       WHERE role = 'CITIZEN'`
+    )
+    .get(today) as Record<string, number | null>;
+
+  const recentVerifications = db
+    .prepare(
+      `SELECT uv.verification_id, uv.user_id, u.full_name, uv.decision, uv.reason, uv.reviewed_by_name, uv.created_at
+       FROM user_verifications uv
+       JOIN users u ON uv.user_id = u.user_id
+       ORDER BY uv.created_at DESC
+       LIMIT 5`
+    )
+    .all() as Record<string, unknown>[];
+
+  const recentSuspensions = db
+    .prepare(
+      `SELECT us.suspension_id, us.user_id, u.full_name, us.action, us.suspension_type, us.reason, us.created_at
+       FROM user_suspensions us
+       JOIN users u ON us.user_id = u.user_id
+       ORDER BY us.created_at DESC
+       LIMIT 5`
+    )
+    .all() as Record<string, unknown>[];
+
+  return {
+    ok: true as const,
+    stats: {
+      totalCitizens: Number(row?.total_citizens ?? 0),
+      verifiedCitizens: Number(row?.verified_citizens ?? 0),
+      pendingVerification: Number(row?.pending_verification ?? 0),
+      suspendedCitizens: Number(row?.suspended_citizens ?? 0),
+      activeCitizens: Number(row?.active_citizens ?? 0),
+      flaggedAccounts: Number(row?.flagged_accounts ?? 0),
+      newRegistrationsToday: Number(row?.new_today ?? 0),
+    },
+    recentVerifications,
+    recentSuspensions,
+  };
+}
+
+export function listCitizens(
+  session: SessionContext,
+  opts?: { filter?: string; q?: string; page?: number; pageSize?: number }
+) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const conds: string[] = ["u.role = 'CITIZEN'"];
+  const params: (string | number)[] = [];
+
+  if (opts?.filter && opts.filter !== "ALL") {
+    if (opts.filter === "Suspended") {
+      conds.push("u.account_status IN ('Suspended', 'Disabled')");
+    } else if (opts.filter === "Flagged") {
+      conds.push("u.is_flagged = 1");
+    } else {
+      conds.push("u.verification_status = ?");
+      params.push(opts.filter);
+    }
+  }
+
+  if (opts?.q?.trim()) {
+    const term = `%${opts.q.trim()}%`;
+    conds.push("(u.user_id LIKE ? OR u.full_name LIKE ? OR u.email_demo LIKE ?)");
+    params.push(term, term, term);
+  }
+
+  const where = `WHERE ${conds.join(" AND ")}`;
+  const page = Math.max(1, opts?.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, opts?.pageSize ?? 15));
+  const offset = (page - 1) * pageSize;
+
+  const total = Number(
+    (db.prepare(`SELECT COUNT(*) as cnt FROM users u ${where}`).get(...params) as { cnt: number }).cnt
+  );
+
+  const rows = db
+    .prepare(
+      `SELECT u.user_id, u.full_name, u.email_demo, u.mobile_demo, u.verification_status,
+              u.account_status, u.is_flagged, u.flag_reason, u.is_active, u.last_login_at, u.created_at,
+              COUNT(g.grievance_id) as total_complaints,
+              SUM(CASE WHEN g.is_quarantined = 1 THEN 1 ELSE 0 END) as flagged_complaints
+       FROM users u
+       LEFT JOIN grievances g ON u.user_id = g.citizen_user_id
+       ${where}
+       GROUP BY u.user_id
+       ORDER BY u.is_flagged DESC, u.created_at DESC
+       LIMIT ? OFFSET ?`
+    )
+    .all(...params, pageSize, offset) as Record<string, unknown>[];
+
+  const items = rows.map((r) => ({
+    user_id: String(r.user_id),
+    full_name: String(r.full_name),
+    email_demo: String(r.email_demo),
+    mobile_masked: maskMobile(r.mobile_demo),
+    verification_status: String(r.verification_status ?? "Pending Verification"),
+    account_status: String(r.account_status ?? "Active"),
+    is_flagged: Boolean(r.is_flagged),
+    flag_reason: r.flag_reason ? String(r.flag_reason) : null,
+    is_active: Boolean(r.is_active),
+    last_login_at: r.last_login_at ? String(r.last_login_at) : null,
+    created_at: String(r.created_at),
+    total_complaints: Number(r.total_complaints ?? 0),
+    flagged_complaints: Number(r.flagged_complaints ?? 0),
+  }));
+
+  return { ok: true as const, items, total, page, pageSize };
+}
+
+export function getCitizenProfile(session: SessionContext, userId: string) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const u = db
+    .prepare("SELECT * FROM users WHERE user_id = ? AND role = 'CITIZEN'")
+    .get(userId) as Record<string, unknown> | undefined;
+  if (!u) {
+    return { ok: false as const, error: "Citizen account not found.", httpStatus: 404 as const };
+  }
+
+  const counts = db
+    .prepare(
+      `SELECT
+         COUNT(*) as total,
+         SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved,
+         SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
+         SUM(CASE WHEN status = 'Disputed' THEN 1 ELSE 0 END) as disputed,
+         SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as flagged
+       FROM grievances
+       WHERE citizen_user_id = ?`
+    )
+    .get(userId) as Record<string, number | null>;
+
+  const complaints = db
+    .prepare(
+      `SELECT grievance_id, subcategory, department_id, status, priority, is_quarantined, submission_date
+       FROM grievances
+       WHERE citizen_user_id = ?
+       ORDER BY submission_date DESC
+       LIMIT 20`
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  const verifications = db
+    .prepare("SELECT * FROM user_verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
+    .all(userId) as Record<string, unknown>[];
+
+  const suspensions = db
+    .prepare("SELECT * FROM user_suspensions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
+    .all(userId) as Record<string, unknown>[];
+
+  const flags = db
+    .prepare("SELECT * FROM user_flags WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
+    .all(userId) as Record<string, unknown>[];
+
+  return {
+    ok: true as const,
+    citizen: {
+      user_id: String(u.user_id),
+      full_name: String(u.full_name),
+      email_demo: String(u.email_demo),
+      mobile_masked: maskMobile(u.mobile_demo),
+      verification_status: String(u.verification_status ?? "Pending Verification"),
+      account_status: String(u.account_status ?? "Active"),
+      is_flagged: Boolean(u.is_flagged),
+      flag_reason: u.flag_reason ? String(u.flag_reason) : null,
+      is_active: Boolean(u.is_active),
+      last_login_at: u.last_login_at ? String(u.last_login_at) : null,
+      created_at: String(u.created_at),
+      verification_note: "Synthetic demo verification (no Aadhaar or live KYC document storage).",
+    },
+    complaintStats: {
+      total: Number(counts?.total ?? 0),
+      resolved: Number(counts?.resolved ?? 0),
+      pending: Number(counts?.pending ?? 0),
+      disputed: Number(counts?.disputed ?? 0),
+      flagged: Number(counts?.flagged ?? 0),
+    },
+    complaints,
+    verifications,
+    suspensions,
+    flags,
+  };
+}
+
+export function moderateCitizenVerification(
+  session: SessionContext,
+  userId: string,
+  input: {
+    decision: "Verified" | "Rejected" | "Additional Information Required";
+    reason?: string;
+  }
+) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const allowed = new Set(["Verified", "Rejected", "Additional Information Required"]);
+  if (!allowed.has(input.decision)) {
+    return { ok: false as const, error: "Invalid verification decision.", httpStatus: 400 as const };
+  }
+  const reason = (input.reason ?? "").trim();
+  if (input.decision !== "Verified" && !reason) {
+    return { ok: false as const, error: "A reason is required when rejecting or requesting info.", httpStatus: 400 as const };
+  }
+
+  const db = getDb();
+  const u = db.prepare("SELECT user_id, full_name FROM users WHERE user_id = ? AND role = 'CITIZEN'").get(userId);
+  if (!u) {
+    return { ok: false as const, error: "Citizen account not found.", httpStatus: 404 as const };
+  }
+
+  const now = new Date().toISOString();
+  const verificationId = `VER-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+  db.prepare("UPDATE users SET verification_status = ? WHERE user_id = ?").run(input.decision, userId);
+  db.prepare(
+    `INSERT INTO user_verifications (verification_id, user_id, decision, reason, reviewed_by_user_id, reviewed_by_name, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(verificationId, userId, input.decision, reason || "Verified by Admin (Demo)", session.userId ?? "ADMIN", session.actorName, now);
+
+  recordSystemAuditEvent({
+    module: "USER_VERIFICATION",
+    targetId: userId,
+    session,
+    action: `VERIFICATION_${input.decision.toUpperCase().replace(/\s+/g, "_")}`,
+    reason: reason || `Marked ${input.decision}`,
+    details: { verificationId, decision: input.decision },
+  });
+
+  return getCitizenProfile(session, userId);
+}
+
+export function moderateCitizenAccount(
+  session: SessionContext,
+  userId: string,
+  input: {
+    action: "FLAG" | "CLEAR_FLAG" | "WARN" | "SUSPEND" | "REINSTATE" | "DISABLE";
+    reason: string;
+    suspensionType?: "Temporary" | "Indefinite" | "Permanent";
+    durationDays?: number;
+    evidenceIds?: string[];
+  }
+) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const reason = (input.reason ?? "").trim();
+  if (!reason) {
+    return { ok: false as const, error: "A mandatory reason is required for account moderation.", httpStatus: 400 as const };
+  }
+
+  const db = getDb();
+  const u = db.prepare("SELECT user_id, full_name FROM users WHERE user_id = ? AND role = 'CITIZEN'").get(userId);
+  if (!u) {
+    return { ok: false as const, error: "Citizen account not found.", httpStatus: 404 as const };
+  }
+
+  const now = new Date().toISOString();
+
+  if (input.action === "FLAG" || input.action === "WARN" || input.action === "CLEAR_FLAG") {
+    const isFlagged = input.action === "FLAG" ? 1 : input.action === "CLEAR_FLAG" ? 0 : undefined;
+    if (isFlagged !== undefined) {
+      db.prepare("UPDATE users SET is_flagged = ?, flag_reason = ? WHERE user_id = ?").run(
+        isFlagged,
+        isFlagged ? reason : null,
+        userId
+      );
+    }
+    db.prepare(
+      `INSERT INTO user_flags (flag_id, user_id, flag_type, reason, acted_by_user_id, acted_by_name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      `FLG-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      userId,
+      input.action,
+      reason,
+      session.userId ?? "ADMIN",
+      session.actorName,
+      now
+    );
+  } else if (input.action === "SUSPEND" || input.action === "DISABLE") {
+    const nextStatus = input.action === "DISABLE" ? "Disabled" : "Suspended";
+    const suspType = input.action === "DISABLE" ? "Permanent" : (input.suspensionType ?? "Temporary");
+    db.prepare("UPDATE users SET account_status = ?, is_active = 0 WHERE user_id = ?").run(nextStatus, userId);
+    db.prepare(
+      `INSERT INTO user_suspensions (
+        suspension_id, user_id, action, suspension_type, duration_days, reason, evidence_ids_json, acted_by_user_id, acted_by_name, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      `SUS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      userId,
+      input.action,
+      suspType,
+      input.durationDays ?? null,
+      reason,
+      JSON.stringify(input.evidenceIds ?? []),
+      session.userId ?? "ADMIN",
+      session.actorName,
+      now
+    );
+  } else if (input.action === "REINSTATE") {
+    db.prepare("UPDATE users SET account_status = 'Active', is_active = 1, is_flagged = 0, flag_reason = NULL WHERE user_id = ?").run(userId);
+    db.prepare(
+      `INSERT INTO user_suspensions (
+        suspension_id, user_id, action, suspension_type, duration_days, reason, evidence_ids_json, acted_by_user_id, acted_by_name, created_at
+      ) VALUES (?, ?, 'REINSTATE', 'Reinstated', NULL, ?, '[]', ?, ?, ?)`
+    ).run(
+      `SUS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      userId,
+      reason,
+      session.userId ?? "ADMIN",
+      session.actorName,
+      now
+    );
+  }
+
+  recordSystemAuditEvent({
+    module: "USER_MODERATION",
+    targetId: userId,
+    session,
+    action: `CITIZEN_${input.action}`,
+    reason,
+    details: { suspensionType: input.suspensionType, durationDays: input.durationDays },
+  });
+
+  return getCitizenProfile(session, userId);
+}

@@ -6,6 +6,28 @@ export type UserRole =
 
 export type PriorityLevel = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 
+export const REQUEST_CATEGORIES = [
+  "Complaint Clarification",
+  "Additional Information",
+  "Complaint Reassignment",
+  "Departmental Assistance",
+  "Technical/Portal Issue",
+  "Work Order Clarification",
+  "Resolution Verification",
+  "Administrative Approval",
+  "General Request",
+  "Other",
+] as const;
+
+export const REQUEST_STATUSES = [
+  "Pending",
+  "Accepted",
+  "Rejected",
+  "Responded",
+  "In Progress",
+  "Closed",
+] as const;
+
 export interface SessionContext {
   userId?: string | null;
   role: UserRole;
@@ -14,6 +36,10 @@ export interface SessionContext {
   categoryId?: string | null;
   departmentIds?: string[];
   categoryIds?: string[];
+  isSupervisory?: boolean;
+  supervisoryAdminId?: string | null;
+  supervisoryAdminName?: string | null;
+  readOnly?: boolean;
 }
 
 export interface UserAccountRecord {

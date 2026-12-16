@@ -1,0 +1,64 @@
+import { NextResponse } from "next/server";
+import { getSessionContext } from "@/lib/auth";
+import {
+  getCitizenProfile,
+  moderateCitizenAccount,
+  moderateCitizenVerification,
+} from "@/lib/user-management-service";
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const session = await getSessionContext();
+  const res = getCitizenProfile(session, id);
+  if (!res.ok) {
+    return NextResponse.json({ error: res.error }, { status: res.httpStatus });
+  }
+  return NextResponse.json(res);
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const session = await getSessionContext();
+  const body = (await req.json()) as {
+    kind?: "verification" | "moderation";
+    decision?: "Verified" | "Rejected" | "Additional Information Required";
+    action?: "FLAG" | "CLEAR_FLAG" | "WARN" | "SUSPEND" | "REINSTATE" | "DISABLE";
+    reason?: string;
+    suspensionType?: "Temporary" | "Indefinite" | "Permanent";
+    durationDays?: number;
+    evidenceIds?: string[];
+  };
+
+  if (body.kind === "verification" && body.decision) {
+    const res = moderateCitizenVerification(session, id, {
+      decision: body.decision,
+      reason: body.reason,
+    });
+    if (!res.ok) {
+      return NextResponse.json({ error: res.error }, { status: res.httpStatus });
+    }
+    return NextResponse.json(res);
+  }
+
+  if (body.kind === "moderation" && body.action) {
+    const res = moderateCitizenAccount(session, id, {
+      action: body.action,
+      reason: body.reason ?? "",
+      suspensionType: body.suspensionType,
+      durationDays: body.durationDays,
+      evidenceIds: body.evidenceIds,
+    });
+    if (!res.ok) {
+      return NextResponse.json({ error: res.error }, { status: res.httpStatus });
+    }
+    return NextResponse.json(res);
+  }
+
+  return NextResponse.json({ error: "Invalid moderation payload." }, { status: 400 });
+}

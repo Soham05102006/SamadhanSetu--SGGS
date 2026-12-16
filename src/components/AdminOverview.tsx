@@ -16,6 +16,10 @@ import type { AdminAnalyticsPayload } from "@/lib/admin-service";
 
 export type AdminSectionId =
   | "overview"
+  | "exceptions"
+  | "organization"
+  | "ai_policy"
+  | "system_health"
   | "regional_map"
   | "all_complaints"
   | "human_review"
@@ -26,6 +30,9 @@ export type AdminSectionId =
   | "categories"
   | "assignments"
   | "supervision"
+  | "users"
+  | "requests"
+  | "comms"
   | "sla"
   | "ai_quality"
   | "work_orders"
@@ -198,7 +205,14 @@ export function AdminOverview({
             <strong className="text-[#143d2b] tabular-nums">{s.activeIncidents}</strong>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigate("users")}
+            className="h-8 px-3 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] font-semibold border border-[#cde4d8]"
+          >
+            User Management
+          </button>
           <button
             type="button"
             onClick={() => onNavigate("supervision")}

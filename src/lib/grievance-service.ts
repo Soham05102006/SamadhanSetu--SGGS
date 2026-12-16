@@ -1575,7 +1575,7 @@ export function listIncidentClusters(
            FROM grievances g
            ${confirmedWhere}
            GROUP BY g.incident_id
-           HAVING COUNT(*) >= 1
+           HAVING COUNT(*) >= 2
          )`
       )
       .get(...baseParams) as { cnt: number };
@@ -1591,6 +1591,7 @@ export function listIncidentClusters(
          FROM grievances g
          ${confirmedWhere}
          GROUP BY g.incident_id
+         HAVING COUNT(*) >= 2
          ORDER BY MAX(g.submission_date) DESC, COUNT(*) DESC
          LIMIT ? OFFSET ?`
       )

@@ -34,6 +34,12 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   const session = await getSessionContext();
+  if (session.isSupervisory && session.readOnly) {
+    return NextResponse.json(
+      { error: "Read-only Admin Supervisory Mode: cannot modify incident matches." },
+      { status: 403 }
+    );
+  }
   if (!isStaffRole(session.role)) {
     return NextResponse.json(
       { error: "Staff role required to review incident matches." },

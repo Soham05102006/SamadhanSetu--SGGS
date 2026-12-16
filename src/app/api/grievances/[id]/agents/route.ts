@@ -8,6 +8,12 @@ export async function POST(
 ) {
   const { id } = await context.params;
   const session = await getSessionContext();
+  if (session.isSupervisory && session.readOnly) {
+    return NextResponse.json(
+      { error: "Read-only Admin Supervisory Mode: cannot re-run agents in supervisory view." },
+      { status: 403 }
+    );
+  }
   const res = rerunAgentsForGrievance(session, id);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });

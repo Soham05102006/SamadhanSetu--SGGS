@@ -16,24 +16,29 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  Mail,
   MapPin,
   Menu,
+  MessageSquare,
   Search,
   ShieldAlert,
   Sparkles,
   User,
   UserCheck,
+  Users,
   X,
 } from "lucide-react";
 import { AdminConsole } from "@/components/AdminConsole";
 import { AdminOverview, type AdminSectionId } from "@/components/AdminOverview";
 import { AdminProfilePanel } from "@/components/AdminProfilePanel";
+import { CommsPortalPanel } from "@/components/CommsPortalPanel";
 import { PolicyFlagBadge, PriorityBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DepartmentMapView } from "@/components/DepartmentMapView";
 import { OfficerSupervisionPanel } from "@/components/OfficerSupervisionPanel";
 import { SlaMonitoringPanel } from "@/components/SlaMonitoringPanel";
 import { StaffWorkbench, type DetailResponse, type QueueResponse } from "@/components/StaffWorkbench";
+import { UserManagementPanel } from "@/components/UserManagementPanel";
 import type { AdminAnalyticsPayload } from "@/lib/admin-service";
 import type { EvalSuiteReport } from "@/lib/eval-runner";
 import type { IncidentClusterSummary } from "@/lib/grievance-service";
@@ -45,7 +50,7 @@ const NAV_GROUPS: Array<{
   items: Array<{ id: AdminSectionId; label: Record<LangCode, string>; icon: React.ReactNode }>;
 }> = [
   {
-    group: "01 · Executive Overview",
+    group: "01 · OVERVIEW",
     items: [
       {
         id: "overview",
@@ -55,7 +60,7 @@ const NAV_GROUPS: Array<{
     ],
   },
   {
-    group: "02 · Grievance Management",
+    group: "02 · GRIEVANCES",
     items: [
       {
         id: "all_complaints",
@@ -64,52 +69,47 @@ const NAV_GROUPS: Array<{
       },
       {
         id: "incidents",
-        label: { en: "Incident Groups & Matches", hi: "घटना समूह", mr: "घटना गट" },
+        label: { en: "Incident Groups", hi: "घटना समूह", mr: "घटना गट" },
         icon: <Layers className="w-4 h-4 shrink-0" />,
       },
       {
-        id: "human_review",
-        label: { en: "Human Review & Sensitive", hi: "मानवीय समीक्षा", mr: "मानवी पुनरावलोकन" },
+        id: "exceptions",
+        label: { en: "Review & Exceptions", hi: "समीक्षा और अपवाद", mr: "पुनरावलोकन व अपवाद" },
         icon: <ShieldAlert className="w-4 h-4 shrink-0" />,
-      },
-      {
-        id: "disputed",
-        label: { en: "Disputed Cases", hi: "विवादित मामले", mr: "वादग्रस्त प्रकरणे" },
-        icon: <AlertTriangle className="w-4 h-4 shrink-0" />,
-      },
-      {
-        id: "quarantined",
-        label: { en: "Quarantined / Suspected Spam", hi: "स्पैम समीक्षा", mr: "स्पॅम पुनरावलोकन" },
-        icon: <AlertTriangle className="w-4 h-4 shrink-0" />,
       },
     ],
   },
   {
-    group: "03 · Departments & Workforce",
+    group: "03 · ORGANIZATION",
     items: [
       {
-        id: "departments",
-        label: { en: "Department Directory", hi: "विभाग निर्देशिका", mr: "विभाग निर्देशिका" },
+        id: "users",
+        label: { en: "User Management", hi: "नागरिक प्रबंधन", mr: "नागरिक व्यवस्थापन" },
+        icon: <Users className="w-4 h-4 shrink-0" />,
+      },
+      {
+        id: "organization",
+        label: { en: "Departments & Staff", hi: "विभाग और स्टाफ", mr: "विभाग व कर्मचारी" },
         icon: <Building2 className="w-4 h-4 shrink-0" />,
       },
       {
-        id: "assignments",
-        label: { en: "Staff & Assignments", hi: "स्टाफ असाइनमेंट", mr: "स्टाफ नेमणूक" },
-        icon: <UserCheck className="w-4 h-4 shrink-0" />,
-      },
-      {
         id: "supervision",
-        label: { en: "Officer Supervision", hi: "अधिकारी पर्यवेक्षण", mr: "अधिकारी पर्यवेक्षण" },
+        label: { en: "Officer Oversight", hi: "अधिकारी पर्यवेक्षण", mr: "अधिकारी देखरेख" },
         icon: <Eye className="w-4 h-4 shrink-0" />,
       },
     ],
   },
   {
-    group: "04 · Operations & Field",
+    group: "04 · OPERATIONS",
     items: [
       {
+        id: "requests",
+        label: { en: "Request Inbox", hi: "अनुरोध इनबॉक्स", mr: "विनंती इनबॉक्स" },
+        icon: <MessageSquare className="w-4 h-4 shrink-0" />,
+      },
+      {
         id: "work_orders",
-        label: { en: "Work Orders & Notifications", hi: "कार्य आदेश (डेमो)", mr: "वर्क ऑर्डर (डेमो)" },
+        label: { en: "Work Orders", hi: "कार्य आदेश", mr: "वर्क ऑर्डर" },
         icon: <Bell className="w-4 h-4 shrink-0" />,
       },
       {
@@ -120,46 +120,36 @@ const NAV_GROUPS: Array<{
     ],
   },
   {
-    group: "05 · Geographic Intelligence",
+    group: "05 · INTELLIGENCE",
     items: [
       {
         id: "regional_map",
         label: { en: "Regional Map", hi: "क्षेत्रीय मानचित्र", mr: "प्रादेशिक नकाशा" },
         icon: <MapPin className="w-4 h-4 shrink-0" />,
       },
-    ],
-  },
-  {
-    group: "06 · AI & Policy Governance",
-    items: [
       {
-        id: "ai_quality",
-        label: { en: "AI Quality & Evaluation", hi: "एआई गुणवत्ता", mr: "एआय गुणवत्ता" },
-        icon: <Sparkles className="w-4 h-4 shrink-0" />,
-      },
-      {
-        id: "categories",
-        label: { en: "Category Master (Policy)", hi: "श्रेणी मास्टर", mr: "श्रेणी मास्टर" },
-        icon: <Layers className="w-4 h-4 shrink-0" />,
-      },
-      {
-        id: "traces",
-        label: { en: "Traces / System Health", hi: "एजेंट ट्रेस", mr: "एजंट ट्रेस" },
+        id: "ai_policy",
+        label: { en: "AI & Policy", hi: "एआई और नीति", mr: "एआय व धोरण" },
         icon: <Sparkles className="w-4 h-4 shrink-0" />,
       },
     ],
   },
   {
-    group: "07 · Security & System Admin",
+    group: "06 · SYSTEM",
     items: [
+      {
+        id: "system_health",
+        label: { en: "System Health", hi: "सिस्टम स्वास्थ्य", mr: "सिस्टम आरोग्य" },
+        icon: <Sparkles className="w-4 h-4 shrink-0" />,
+      },
       {
         id: "audit",
-        label: { en: "Audit & System Activity", hi: "ऑडिट गतिविधि", mr: "ऑडिट नोंदी" },
+        label: { en: "Audit Logs", hi: "ऑडिट लॉग", mr: "ऑडिट नोंदी" },
         icon: <ShieldAlert className="w-4 h-4 shrink-0" />,
       },
       {
         id: "profile",
-        label: { en: "Admin Profile", hi: "एडमिन प्रोफ़ाइल", mr: "प्रशासक प्रोफाइल" },
+        label: { en: "Admin Settings", hi: "एडमिन सेटिंग्स", mr: "प्रशासक सेटिंग्ज" },
         icon: <User className="w-4 h-4 shrink-0" />,
       },
     ],
@@ -168,6 +158,9 @@ const NAV_GROUPS: Array<{
 
 export function AdminCommandCenter() {
   const [section, setSection] = useState<AdminSectionId>("overview");
+  const [exceptionTab, setExceptionTab] = useState<"human_review" | "disputed" | "quarantined">("human_review");
+  const [orgTab, setOrgTab] = useState<"departments" | "assignments">("departments");
+  const [aiTab, setAiTab] = useState<"ai_quality" | "categories">("ai_quality");
   const [lang, setLang] = useState<LangCode>("en");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [booting, setBooting] = useState(true);
@@ -337,7 +330,9 @@ export function AdminCommandCenter() {
       const params = new URLSearchParams();
       params.set("page", String(page));
       params.set("pageSize", String(pageSize));
-      params.set("quarantined", section === "quarantined" ? "true" : "false");
+      const isQuar = section === "exceptions" && exceptionTab === "quarantined";
+      const isHumanRev = section === "exceptions" && exceptionTab === "human_review";
+      params.set("quarantined", isQuar ? "true" : "false");
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
       if (catFilter !== "ALL") params.set("categoryId", catFilter);
@@ -346,7 +341,7 @@ export function AdminCommandCenter() {
       if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
       if (languageFilter !== "ALL") params.set("language", languageFilter);
       if (groupingFilter !== "ALL") params.set("groupingFilter", groupingFilter);
-      if (section === "human_review") params.set("humanReviewOnly", "true");
+      if (isHumanRev) params.set("humanReviewOnly", "true");
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
@@ -365,6 +360,7 @@ export function AdminCommandCenter() {
   }, [
     session?.role,
     section,
+    exceptionTab,
     page,
     pageSize,
     statusFilter,
@@ -469,16 +465,14 @@ export function AdminCommandCenter() {
     if (session?.role !== "ADMIN") return;
     if (
       section === "all_complaints" ||
-      section === "human_review" ||
-      section === "quarantined" ||
-      section === "incidents" ||
-      section === "disputed"
+      section === "exceptions" ||
+      section === "incidents"
     ) {
       loadQueue();
       loadClusters();
     } else if (section === "work_orders") {
       loadOperations(opsKind === "notifications" ? "notifications" : "work_orders", opsPage);
-    } else if (section === "traces") {
+    } else if (section === "system_health") {
       loadOperations("traces", opsPage);
     } else if (section === "audit") {
       loadOperations(auditTab, opsPage, auditSearch);
@@ -511,23 +505,53 @@ export function AdminCommandCenter() {
     nextSection: AdminSectionId,
     opts?: { deptId?: string; grievanceId?: string }
   ) {
-    setSection(nextSection);
     setPage(1);
     setOpsPage(1);
     setMobileOpen(false);
-    if (nextSection === "human_review") {
+
+    // Map consolidated legacy aliases cleanly without breaking drill-downs
+    if (nextSection === "human_review" || nextSection === "exceptions") {
+      setSection("exceptions");
+      setExceptionTab("human_review");
       setStatusFilter("ALL");
       setGroupingFilter("ALL");
     } else if (nextSection === "disputed") {
+      setSection("exceptions");
+      setExceptionTab("disputed");
       setStatusFilter("Disputed");
       setGroupingFilter("ALL");
-    } else if (nextSection === "incidents") {
-      setStatusFilter("ALL");
-      setGroupingFilter("CONFIRMED_GROUPS");
-    } else if (nextSection === "all_complaints") {
+    } else if (nextSection === "quarantined") {
+      setSection("exceptions");
+      setExceptionTab("quarantined");
       setStatusFilter("ALL");
       setGroupingFilter("ALL");
+    } else if (nextSection === "departments" || nextSection === "organization") {
+      setSection("organization");
+      setOrgTab("departments");
+    } else if (nextSection === "assignments") {
+      setSection("organization");
+      setOrgTab("assignments");
+    } else if (nextSection === "ai_quality" || nextSection === "ai_policy") {
+      setSection("ai_policy");
+      setAiTab("ai_quality");
+    } else if (nextSection === "categories") {
+      setSection("ai_policy");
+      setAiTab("categories");
+    } else if (nextSection === "traces" || nextSection === "system_health") {
+      setSection("system_health");
+    } else if (nextSection === "comms") {
+      setSection("requests");
+    } else {
+      setSection(nextSection);
+      if (nextSection === "incidents") {
+        setStatusFilter("ALL");
+        setGroupingFilter("CONFIRMED_GROUPS");
+      } else if (nextSection === "all_complaints") {
+        setStatusFilter("ALL");
+        setGroupingFilter("ALL");
+      }
     }
+
     if (opts?.deptId) setDeptFilter(opts.deptId);
     else if (nextSection !== "all_complaints") setDeptFilter("ALL");
     if (opts?.grievanceId) setSelectedId(opts.grievanceId);
@@ -645,12 +669,19 @@ export function AdminCommandCenter() {
     departments: "Searchable directory of all 20 departments with workload and demo routing channels.",
     categories: "Authoritative 30-category policy matrix (SLA, sensitivity, identity hiding, auto-resolution).",
     assignments: "Manage officer roles and department/category assignments (audited).",
-    supervision: "Read-only audited supervision of Departmental and Grievance Officers.",
+    supervision: "Open officer portals in read-only supervisory mode, create accounts, or issue one-time password resets.",
+    users: "Citizen account directory, verification approvals, suspicious account flags, and suspensions.",
+    requests: "Cross-role requests between Admin, Department Officers, and Category Grievance Officers.",
+    comms: "Direct official messages and Admin announcements.",
     sla: "Centralized SLA breach monitoring, risk estimates, and escalation levels.",
     ai_quality: "Synthetic AI triage & safety evaluation suite (isolated from live complaints).",
     work_orders: "Operations Centre for simulated work orders, citizen notifications, and mock dispatches.",
     audit: "Paginated grievance and system-level Admin audit logs.",
     traces: "Local SQLite 6-agent pipeline traces (no private chain-of-thought exposed).",
+    exceptions: "Human review holds, sensitive/identity-hidden cases, disputed cases, and quarantined spam.",
+    organization: "Searchable department directory and audited staff role/department assignments.",
+    ai_policy: "Synthetic AI triage evaluation suite and authoritative Category Master policy matrix.",
+    system_health: "Local SQLite 6-agent pipeline traces and system health (no private chain-of-thought exposed).",
     profile: "Manage your persisted Admin display name and language preference.",
   };
 
@@ -682,11 +713,10 @@ export function AdminCommandCenter() {
                   key={item.id}
                   type="button"
                   onClick={() => navigateSection(item.id)}
-                  className={`w-full h-9 flex items-center gap-2.5 px-3 rounded-[10px] text-[13px] transition text-left ${
-                    active
-                      ? "bg-[#e8f5ee] text-[#143d2b] font-semibold"
-                      : "text-[#e8f5ee]/90 font-medium hover:bg-[#1b4d36] hover:text-white"
-                  }`}
+                  className={`w-full h-9 flex items-center gap-2.5 px-3 rounded-[10px] text-[13px] transition text-left ${active
+                    ? "bg-[#e8f5ee] text-[#143d2b] font-semibold"
+                    : "text-[#e8f5ee]/90 font-medium hover:bg-[#1b4d36] hover:text-white"
+                    }`}
                 >
                   {item.icon}
                   <span className="truncate">{item.label[lang]}</span>
@@ -829,9 +859,8 @@ export function AdminCommandCenter() {
                   key={code}
                   type="button"
                   onClick={() => setLang(code)}
-                  className={`h-7 px-2.5 rounded-[7px] text-xs font-semibold transition ${
-                    lang === code ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
-                  }`}
+                  className={`h-7 px-2.5 rounded-[7px] text-xs font-semibold transition ${lang === code ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
+                    }`}
                 >
                   {code === "en" ? "EN" : code === "hi" ? "हिन्दी" : "मराठी"}
                 </button>
@@ -880,10 +909,10 @@ export function AdminCommandCenter() {
                 </button>
               </div>
               {globalSearchResults.grievances.length === 0 &&
-              globalSearchResults.departments.length === 0 &&
-              globalSearchResults.categories.length === 0 &&
-              globalSearchResults.staff.length === 0 &&
-              globalSearchResults.incidents.length === 0 ? (
+                globalSearchResults.departments.length === 0 &&
+                globalSearchResults.categories.length === 0 &&
+                globalSearchResults.staff.length === 0 &&
+                globalSearchResults.incidents.length === 0 ? (
                 <div className="text-xs text-[#527061]">No matching records found.</div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
@@ -1011,120 +1040,169 @@ export function AdminCommandCenter() {
           )}
 
           {(section === "all_complaints" ||
-            section === "human_review" ||
-            section === "quarantined" ||
-            section === "incidents" ||
-            section === "disputed") && (
-            <div className="space-y-4">
-              <div className="bg-white rounded-xl border border-[#cde4d8] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-semibold text-[#143d2b]">Date Range:</span>
-                  <input
-                    type="date"
-                    aria-label="Filter from date"
-                    value={dateFrom}
-                    onChange={(e) => {
-                      setDateFrom(e.target.value);
-                      setPage(1);
-                    }}
-                    className="h-8 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-2 text-xs text-[#102a1e]"
-                  />
-                  <span className="text-[#527061]">to</span>
-                  <input
-                    type="date"
-                    aria-label="Filter to date"
-                    value={dateTo}
-                    onChange={(e) => {
-                      setDateTo(e.target.value);
-                      setPage(1);
-                    }}
-                    className="h-8 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-2 text-xs text-[#102a1e]"
-                  />
-                  {(dateFrom || dateTo) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateFrom("");
-                        setDateTo("");
+            section === "exceptions" ||
+            section === "incidents") && (
+              <div className="space-y-4">
+                {section === "exceptions" && (
+                  <div className="bg-white rounded-xl border border-[#cde4d8] p-2 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: "human_review", label: "Human Review & Sensitive", status: "ALL" },
+                        { id: "disputed", label: "Disputed Cases", status: "Disputed" },
+                        { id: "quarantined", label: "Quarantined / Suspected Spam", status: "ALL" },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setExceptionTab(t.id);
+                          setStatusFilter(t.status);
+                          setPage(1);
+                        }}
+                        className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
+                          exceptionTab === t.id
+                            ? "bg-[#143d2b] text-white"
+                            : "text-[#143d2b] hover:bg-[#e8f5ee]"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="bg-white rounded-xl border border-[#cde4d8] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-[#143d2b]">Date Range:</span>
+                    <input
+                      type="date"
+                      aria-label="Filter from date"
+                      value={dateFrom}
+                      onChange={(e) => {
+                        setDateFrom(e.target.value);
                         setPage(1);
                       }}
-                      className="text-xs font-semibold text-[#527061] hover:text-[#102a1e]"
-                    >
-                      Clear dates
-                    </button>
-                  )}
+                      className="h-8 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-2 text-xs text-[#102a1e]"
+                    />
+                    <span className="text-[#527061]">to</span>
+                    <input
+                      type="date"
+                      aria-label="Filter to date"
+                      value={dateTo}
+                      onChange={(e) => {
+                        setDateTo(e.target.value);
+                        setPage(1);
+                      }}
+                      className="h-8 rounded-lg border border-[#cde4d8] bg-[#f4f9f6] px-2 text-xs text-[#102a1e]"
+                    />
+                    {(dateFrom || dateTo) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDateFrom("");
+                          setDateTo("");
+                          setPage(1);
+                        }}
+                        className="text-xs font-semibold text-[#527061] hover:text-[#102a1e]"
+                      >
+                        Clear dates
+                      </button>
+                    )}
+                  </div>
+                  <a
+                    href={`/api/admin/export?${new URLSearchParams({
+                      ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
+                      ...(deptFilter !== "ALL" ? { departmentId: deptFilter } : {}),
+                      ...(catFilter !== "ALL" ? { categoryId: catFilter } : {}),
+                      ...(priorityFilter !== "ALL" ? { priority: priorityFilter } : {}),
+                      ...(slaRiskFilter !== "ALL" ? { slaRisk: slaRiskFilter } : {}),
+                      ...(talukaFilter !== "ALL" ? { taluka: talukaFilter } : {}),
+                      ...(languageFilter !== "ALL" ? { language: languageFilter } : {}),
+                      ...(dateFrom ? { dateFrom } : {}),
+                      ...(dateTo ? { dateTo } : {}),
+                      ...(section === "exceptions" && exceptionTab === "human_review" ? { humanReviewOnly: "true" } : {}),
+                      ...(section === "exceptions" && exceptionTab === "quarantined" ? { quarantined: "true" } : { quarantined: "false" }),
+                      ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
+                    }).toString()}`}
+                    className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#e8f5ee] hover:bg-[#cde4d8] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export Privacy-Safe CSV (Max 100)
+                  </a>
                 </div>
-                <a
-                  href={`/api/admin/export?${new URLSearchParams({
-                    ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
-                    ...(deptFilter !== "ALL" ? { departmentId: deptFilter } : {}),
-                    ...(catFilter !== "ALL" ? { categoryId: catFilter } : {}),
-                    ...(priorityFilter !== "ALL" ? { priority: priorityFilter } : {}),
-                    ...(slaRiskFilter !== "ALL" ? { slaRisk: slaRiskFilter } : {}),
-                    ...(talukaFilter !== "ALL" ? { taluka: talukaFilter } : {}),
-                    ...(languageFilter !== "ALL" ? { language: languageFilter } : {}),
-                    ...(dateFrom ? { dateFrom } : {}),
-                    ...(dateTo ? { dateTo } : {}),
-                    ...(section === "human_review" ? { humanReviewOnly: "true" } : {}),
-                    ...(section === "quarantined" ? { quarantined: "true" } : { quarantined: "false" }),
-                    ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
-                  }).toString()}`}
-                  className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#e8f5ee] hover:bg-[#cde4d8] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold transition"
+
+                <StaffWorkbench
+                  mode={section === "exceptions" && exceptionTab === "quarantined" ? "quarantine" : "queue"}
+                  session={session}
+                  departments={departments}
+                  categories={categories}
+                  talukas={talukas}
+                  queueData={queueData}
+                  loadingQueue={loadingQueue}
+                  page={page}
+                  pageSize={pageSize}
+                  searchQuery={searchQuery}
+                  statusFilter={statusFilter}
+                  priorityFilter={priorityFilter}
+                  slaRiskFilter={slaRiskFilter}
+                  deptFilter={deptFilter}
+                  catFilter={catFilter}
+                  talukaFilter={talukaFilter}
+                  languageFilter={languageFilter}
+                  groupingFilter={groupingFilter}
+                  clusterData={clusterData}
+                  selectedClusterKey={selectedClusterKey}
+                  onSelectClusterKey={setSelectedClusterKey}
+                  onReviewPossibleMatch={reviewPossibleMatch}
+                  onChangeFilters={(next) => {
+                    if (next.page !== undefined) setPage(next.page);
+                    if (next.pageSize !== undefined) setPageSize(next.pageSize);
+                    if (next.searchQuery !== undefined) setSearchQuery(next.searchQuery);
+                    if (next.statusFilter !== undefined) setStatusFilter(next.statusFilter);
+                    if (next.priorityFilter !== undefined) setPriorityFilter(next.priorityFilter);
+                    if (next.slaRiskFilter !== undefined) setSlaRiskFilter(next.slaRiskFilter);
+                    if (next.deptFilter !== undefined) setDeptFilter(next.deptFilter);
+                    if (next.catFilter !== undefined) setCatFilter(next.catFilter);
+                    if (next.talukaFilter !== undefined) setTalukaFilter(next.talukaFilter);
+                    if (next.languageFilter !== undefined) setLanguageFilter(next.languageFilter);
+                    if (next.groupingFilter !== undefined) setGroupingFilter(next.groupingFilter);
+                  }}
+                  selectedId={selectedId}
+                  onSelectId={setSelectedId}
+                  detail={detail}
+                  loadingDetail={loadingDetail}
+                  busyAction={busyAction}
+                  actionMsg={actionMsg}
+                  onRunAction={runAction}
+                  onRerunAgents={rerunAgents}
+                />
+              </div>
+            )}
+
+          {section === "organization" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-2 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOrgTab("departments")}
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
+                    orgTab === "departments" ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
+                  }`}
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  Export Privacy-Safe CSV (Max 100)
-                </a>
+                  Department Directory ({departments.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrgTab("assignments")}
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
+                    orgTab === "assignments" ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
+                  }`}
+                >
+                  Staff &amp; Assignments
+                </button>
               </div>
 
-              <StaffWorkbench
-                mode={section === "quarantined" ? "quarantine" : "queue"}
-              session={session}
-              departments={departments}
-              categories={categories}
-              talukas={talukas}
-              queueData={queueData}
-              loadingQueue={loadingQueue}
-              page={page}
-              pageSize={pageSize}
-              searchQuery={searchQuery}
-              statusFilter={statusFilter}
-              priorityFilter={priorityFilter}
-              slaRiskFilter={slaRiskFilter}
-              deptFilter={deptFilter}
-              catFilter={catFilter}
-              talukaFilter={talukaFilter}
-              languageFilter={languageFilter}
-              groupingFilter={groupingFilter}
-              clusterData={clusterData}
-              selectedClusterKey={selectedClusterKey}
-              onSelectClusterKey={setSelectedClusterKey}
-              onReviewPossibleMatch={reviewPossibleMatch}
-              onChangeFilters={(next) => {
-                if (next.page !== undefined) setPage(next.page);
-                if (next.pageSize !== undefined) setPageSize(next.pageSize);
-                if (next.searchQuery !== undefined) setSearchQuery(next.searchQuery);
-                if (next.statusFilter !== undefined) setStatusFilter(next.statusFilter);
-                if (next.priorityFilter !== undefined) setPriorityFilter(next.priorityFilter);
-                if (next.slaRiskFilter !== undefined) setSlaRiskFilter(next.slaRiskFilter);
-                if (next.deptFilter !== undefined) setDeptFilter(next.deptFilter);
-                if (next.catFilter !== undefined) setCatFilter(next.catFilter);
-                if (next.talukaFilter !== undefined) setTalukaFilter(next.talukaFilter);
-                if (next.languageFilter !== undefined) setLanguageFilter(next.languageFilter);
-                if (next.groupingFilter !== undefined) setGroupingFilter(next.groupingFilter);
-              }}
-              selectedId={selectedId}
-              onSelectId={setSelectedId}
-              detail={detail}
-              loadingDetail={loadingDetail}
-              busyAction={busyAction}
-              actionMsg={actionMsg}
-              onRunAction={runAction}
-              onRerunAgents={rerunAgents}
-            />
-            </div>
-          )}
-
-          {section === "departments" && (() => {
+              {orgTab === "departments" ? (() => {
             const deptMatches = departments.filter((d) => {
               if (!dirSearch.trim()) return true;
               const q = dirSearch.trim().toLowerCase();
@@ -1199,9 +1277,53 @@ export function AdminCommandCenter() {
                 </div>
               </div>
             );
-          })()}
+          })() : (
+            <AdminConsole
+              adminTab="assignments"
+              onChangeTab={(tab) => {
+                if (tab === "overview") setSection("overview");
+                else if (tab === "assignments") setOrgTab("assignments");
+                else if (tab === "ai_quality") navigateSection("ai_policy");
+                else setSection("audit");
+              }}
+              adminAnalytics={analytics}
+              onRefreshAnalytics={loadAnalytics}
+              accounts={accounts}
+              onAccountsUpdated={setAccounts}
+              evalMeta={evalMeta}
+              evalReport={evalReport}
+              evalRunning={evalRunning}
+              evalError={evalError}
+              onRunEval={runEval}
+            />
+          )}
+            </div>
+          )}
 
-          {section === "categories" && (() => {
+          {section === "ai_policy" && (
+            <div className="space-y-4">
+              <div className="bg-white rounded-xl border border-[#cde4d8] p-2 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAiTab("ai_quality")}
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
+                    aiTab === "ai_quality" ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
+                  }`}
+                >
+                  AI Quality &amp; Evaluation
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiTab("categories")}
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${
+                    aiTab === "categories" ? "bg-[#143d2b] text-white" : "text-[#143d2b] hover:bg-[#e8f5ee]"
+                  }`}
+                >
+                  Category Master ({categories.length})
+                </button>
+              </div>
+
+              {aiTab === "categories" ? (() => {
             const catMatches = categories.filter((c) => {
               if (!catSearch.trim()) return true;
               const q = catSearch.trim().toLowerCase();
@@ -1255,15 +1377,13 @@ export function AdminCommandCenter() {
                 </div>
               </div>
             );
-          })()}
-
-          {(section === "assignments" || section === "ai_quality") && (
+          })() : (
             <AdminConsole
-              adminTab={section === "assignments" ? "assignments" : "ai_quality"}
+              adminTab="ai_quality"
               onChangeTab={(tab) => {
                 if (tab === "overview") setSection("overview");
-                else if (tab === "assignments") setSection("assignments");
-                else if (tab === "ai_quality") setSection("ai_quality");
+                else if (tab === "assignments") navigateSection("assignments");
+                else if (tab === "ai_quality") setAiTab("ai_quality");
                 else setSection("audit");
               }}
               adminAnalytics={analytics}
@@ -1277,6 +1397,8 @@ export function AdminCommandCenter() {
               onRunEval={runEval}
             />
           )}
+            </div>
+          )}
 
           {section === "profile" && (
             <AdminProfilePanel
@@ -1288,6 +1410,21 @@ export function AdminCommandCenter() {
           {section === "supervision" && (
             <OfficerSupervisionPanel
               onOpenCase={(gid) => navigateSection("all_complaints", { grievanceId: gid })}
+            />
+          )}
+
+          {section === "users" && (
+            <UserManagementPanel
+              onOpenCase={(gid) => navigateSection("all_complaints", { grievanceId: gid })}
+            />
+          )}
+
+          {(section === "requests" || section === "comms") && (
+            <CommsPortalPanel
+              key={section}
+              session={session}
+              accounts={accounts}
+              initialTab={section === "comms" ? "communications" : "requests"}
             />
           )}
 
@@ -1326,11 +1463,10 @@ export function AdminCommandCenter() {
                       setAuditTab("audit");
                       setOpsPage(1);
                     }}
-                    className={`h-9 px-3 rounded-[10px] text-xs font-semibold ${
-                      auditTab === "audit"
-                        ? "bg-[#143d2b] text-white"
-                        : "bg-[#f4f9f6] text-[#143d2b] border border-[#cde4d8]"
-                    }`}
+                    className={`h-9 px-3 rounded-[10px] text-xs font-semibold ${auditTab === "audit"
+                      ? "bg-[#143d2b] text-white"
+                      : "bg-[#f4f9f6] text-[#143d2b] border border-[#cde4d8]"
+                      }`}
                   >
                     Grievance Audit
                   </button>
@@ -1340,11 +1476,10 @@ export function AdminCommandCenter() {
                       setAuditTab("system_audit");
                       setOpsPage(1);
                     }}
-                    className={`h-9 px-3 rounded-[10px] text-xs font-semibold ${
-                      auditTab === "system_audit"
-                        ? "bg-[#143d2b] text-white"
-                        : "bg-[#f4f9f6] text-[#143d2b] border border-[#cde4d8]"
-                    }`}
+                    className={`h-9 px-3 rounded-[10px] text-xs font-semibold ${auditTab === "system_audit"
+                      ? "bg-[#143d2b] text-white"
+                      : "bg-[#f4f9f6] text-[#143d2b] border border-[#cde4d8]"
+                      }`}
                   >
                     Admin System Audit
                   </button>
@@ -1453,11 +1588,10 @@ export function AdminCommandCenter() {
                             setOpsPage(1);
                             setSelectedOpsItem(null);
                           }}
-                          className={`h-8 px-3 rounded-lg text-xs font-semibold transition ${
-                            opsSubTab === tab.id
-                              ? "bg-[#143d2b] text-white"
-                              : "bg-white text-[#143d2b] border border-[#cde4d8] hover:bg-[#e8f5ee]"
-                          }`}
+                          className={`h-8 px-3 rounded-lg text-xs font-semibold transition ${opsSubTab === tab.id
+                            ? "bg-[#143d2b] text-white"
+                            : "bg-white text-[#143d2b] border border-[#cde4d8] hover:bg-[#e8f5ee]"
+                            }`}
                         >
                           {tab.label}
                         </button>
@@ -1620,7 +1754,7 @@ export function AdminCommandCenter() {
             </div>
           )}
 
-          {section === "traces" && (
+          {section === "system_health" && (
             <div className="bg-white rounded-xl border border-[#cde4d8] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
