@@ -5,13 +5,17 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpDown,
   Building2,
   FileText,
   Layers,
   Search,
   ShieldAlert,
 } from "lucide-react";
+import { DepartmentIcon, getDepartmentHealthStatus } from "@/components/DepartmentIcon";
 import type { DepartmentSummary } from "@/lib/grievance-service";
+
+type DirectorySort = "ID" | "OPEN_DESC" | "RISK_DESC" | "AVG_DESC" | "AVG_ASC";
 
 export function DepartmentDirectoryView({
   summaries,
@@ -20,10 +24,11 @@ export function DepartmentDirectoryView({
 }) {
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<"ALL" | "SENSITIVE" | "SLA_RISK">("ALL");
+  const [sortBy, setSortBy] = useState<DirectorySort>("ID");
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return summaries.filter((item) => {
+    const list = summaries.filter((item) => {
       const matchesText =
         !q ||
         item.department.department_id.toLowerCase().includes(q) ||
@@ -34,7 +39,23 @@ export function DepartmentDirectoryView({
       if (mode === "SLA_RISK") return item.highSlaRiskCount > 0;
       return true;
     });
-  }, [summaries, search, mode]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "OPEN_DESC") return b.openCount - a.openCount;
+      if (sortBy === "RISK_DESC") return b.highSlaRiskCount - a.highSlaRiskCount || b.openCount - a.openCount;
+      if (sortBy === "AVG_DESC") return b.avgResolutionDays - a.avgResolutionDays;
+      if (sortBy === "AVG_ASC") return a.avgResolutionDays - b.avgResolutionDays;
+      return a.department.department_id.localeCompare(b.department.department_id);
+    });
+  }, [summaries, search, mode, sortBy]);
+
+  const topHotspots = useMemo(
+    () =>
+      [...summaries]
+        .sort((a, b) => b.highSlaRiskCount - a.highSlaRiskCount || b.openCount - a.openCount)
+        .slice(0, 3),
+    [summaries]
+  );
 
   const totals = useMemo(() => {
     return summaries.reduce(
@@ -116,7 +137,7 @@ export function DepartmentDirectoryView({
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-sm text-[#102a1e] focus:outline-none focus:ring-2 focus:ring-[#143d2b]/30"
           />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(
             [
               { id: "ALL", label: "All 20 Departments" },
@@ -137,39 +158,91 @@ export function DepartmentDirectoryView({
               {btn.label}
             </button>
           ))}
+
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs font-semibold text-[#143d2b]">
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#527061]" />
+            <select
+              aria-label="Sort departments"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as DirectorySort)}
+              className="bg-transparent focus:outline-none"
+            >
+              <option value="ID">Sort: ID (D001–D020)</option>
+              <option value="OPEN_DESC">Sort: Most Open Queue</option>
+              <option value="RISK_DESC">Sort: Highest SLA Risk</option>
+              <option value="AVG_DESC">Sort: Slowest Turnaround</option>
+              <option value="AVG_ASC">Sort: Fastest Turnaround</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      {/* Busiest / Highest Attention Strip */}
+      <section className="bg-[#e8f5ee] rounded-2xl border border-[#cde4d8] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-bold text-[#143d2b] flex items-center gap-1.5">
+          <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
+          Highest Workload Watch:
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {topHotspots.map((spot) => (
+            <Link
+              key={spot.department.department_id}
+              href={`/departments/${spot.department.department_id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#cde4d8] hover:border-[#143d2b] text-[#102a1e] font-semibold transition"
+            >
+              <DepartmentIcon id={spot.department.department_id} className="w-3.5 h-3.5 text-[#143d2b]" />
+              <span>{spot.department.department_id}</span>
+              <span className="text-amber-700">({spot.openCount} open</span>
+              {spot.highSlaRiskCount > 0 && (
+                <span className="text-rose-700">• {spot.highSlaRiskCount} risk</span>
+              )}
+              <span>)</span>
+            </Link>
+          ))}
         </div>
       </section>
 
       <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((item) => {
           const d = item.department;
+          const health = getDepartmentHealthStatus(item.highSlaRiskCount, item.hasSensitivePolicy);
           return (
             <article
               key={d.department_id}
               className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm hover:border-[#143d2b] transition flex flex-col justify-between gap-4"
             >
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8]">
-                    {d.department_id}
+                  <div className="flex items-center gap-2">
+                    <span className="w-8 h-8 rounded-xl bg-[#e8f5ee] border border-[#cde4d8] text-[#143d2b] flex items-center justify-center shrink-0">
+                      <DepartmentIcon id={d.department_id} className="w-4 h-4" />
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#143d2b] text-white font-mono">
+                      {d.department_id}
+                    </span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${health.cls}`}>
+                    {health.label}
                   </span>
-                  {item.hasSensitivePolicy ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
-                      <ShieldAlert className="w-3 h-3" />
-                      Sensitive Rules
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      <Layers className="w-3 h-3" />
-                      {item.categoriesCount} Categories
-                    </span>
-                  )}
                 </div>
 
                 <h2 className="font-bold text-base text-[#102a1e] leading-snug">
                   {d.department_name}
                 </h2>
                 <p className="text-xs text-[#2f4f3f] line-clamp-2">{d.service_scope}</p>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#f4f9f6] text-[#2f4f3f] border border-[#cde4d8]">
+                    <Layers className="w-3 h-3" />
+                    {item.categoriesCount} Categories
+                  </span>
+                  {item.hasSensitivePolicy && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+                      <ShieldAlert className="w-3 h-3" />
+                      Sensitive Rules
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-4 gap-2 py-2.5 border-y border-[#e2efe8] text-center">
@@ -219,6 +292,11 @@ export function DepartmentDirectoryView({
             </article>
           );
         })}
+        {filtered.length === 0 && (
+          <div className="col-span-full bg-white rounded-2xl border border-[#cde4d8] p-8 text-center text-sm text-[#527061]">
+            No departments match your current search or filter.
+          </div>
+        )}
       </section>
     </main>
   );

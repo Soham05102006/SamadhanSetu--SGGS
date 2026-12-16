@@ -53,6 +53,8 @@ export function CitizenPortal() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const idParam = searchParams.get("id");
+  const deptParam = searchParams.get("dept")?.toUpperCase() ?? "";
+  const categoryParam = searchParams.get("category")?.toUpperCase() ?? "";
   const initialTab =
     tabParam === "track" ? "track" : tabParam === "help" ? "help" : "submit";
 
@@ -68,7 +70,8 @@ export function CitizenPortal() {
   const [citizenName, setCitizenName] = useState("");
   const [citizenContact, setCitizenContact] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const [overrideCategoryId, setOverrideCategoryId] = useState("");
+  const [overrideCategoryId, setOverrideCategoryId] = useState(categoryParam);
+  const [preselectedDept, setPreselectedDept] = useState(deptParam);
 
   // Voice input state
   const [listening, setListening] = useState(false);
@@ -118,11 +121,17 @@ export function CitizenPortal() {
     if (tabParam === "track" || tabParam === "help" || tabParam === "submit") {
       setActiveTab(tabParam);
     }
+    if (deptParam) {
+      setPreselectedDept(deptParam);
+    }
+    if (categoryParam) {
+      setOverrideCategoryId(categoryParam);
+    }
     if (idParam) {
       setActiveTab("track");
       lookupCase(idParam);
     }
-  }, [tabParam, idParam]);
+  }, [tabParam, idParam, deptParam, categoryParam]);
 
   useEffect(() => {
     fetch("/api/meta")
@@ -489,6 +498,37 @@ export function CitizenPortal() {
                   onSubmit={handleAnalyze}
                   className="bg-white rounded-2xl border border-[#cde4d8] p-5 sm:p-6 shadow-sm space-y-6"
                 >
+                  {(preselectedDept || overrideCategoryId) && (
+                    <div className="rounded-xl bg-[#e8f5ee] border border-[#cde4d8] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#143d2b]">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 shrink-0" />
+                        <span>
+                          Pre-selected context:{" "}
+                          {preselectedDept && <strong className="font-mono">{preselectedDept}</strong>}
+                          {(() => {
+                            const matchedCat = categories.find(
+                              (c) => c.category_id === overrideCategoryId
+                            );
+                            if (matchedCat) {
+                              return ` • ${matchedCat.category_id} (${matchedCat.subcategory}, ${matchedCat.sla_days}d SLA)`;
+                            }
+                            return overrideCategoryId ? ` • ${overrideCategoryId}` : "";
+                          })()}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreselectedDept("");
+                          setOverrideCategoryId("");
+                        }}
+                        className="font-semibold underline hover:text-[#102a1e]"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label htmlFor="citizen-complaint-text" className="text-sm font-bold text-[#143d2b]">

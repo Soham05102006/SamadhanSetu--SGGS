@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicNavbar } from "@/components/PublicNavbar";
@@ -21,7 +21,9 @@ export default async function DepartmentPage({
   return (
     <div className="min-h-screen flex flex-col bg-[#f4f9f6]">
       <PublicNavbar activePath="departments" />
-      <DepartmentDetailView data={overview} />
+      <Suspense fallback={<div className="flex-1 p-8 text-center text-sm text-[#143d2b]">Loading department workspace...</div>}>
+        <DepartmentDetailView data={overview} />
+      </Suspense>
       <PublicFooter />
     </div>
   );
