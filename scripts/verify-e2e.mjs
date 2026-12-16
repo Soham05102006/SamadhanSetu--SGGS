@@ -850,6 +850,79 @@ async function run() {
   assert(reinstateRes.ok === true && reinstateRes.citizen?.account_status === "Active", "Admin must reinstate citizen");
 
   console.log("PASS: Dynamic Dependent Recipients & Citizen User Management (Verification, Suspension, Reinstatement) verified");
+
+  // 21. Grievance Sorting, Overdue Filter & Admin Bulk Actions
+  const oldestRes = await fetch(`${BASE}/api/grievances?page=1&pageSize=5&sort=oldest`, {
+    headers: adminHdr,
+  });
+  assert(oldestRes.status === 200, "Admin sort=oldest should return 200");
+  const oldestData = await oldestRes.json();
+  assert(Array.isArray(oldestData.items) && oldestData.items.length > 0, "sort=oldest must return items");
+  assert(
+    typeof oldestData.kpi?.inProgress === "number" &&
+      typeof oldestData.kpi?.overdue === "number" &&
+      typeof oldestData.kpi?.disputed === "number",
+    "Expanded KPI counts (inProgress, overdue, disputed) must be returned"
+  );
+
+  const overdueRes = await fetch(`${BASE}/api/grievances?page=1&pageSize=5&overdueOnly=true&sort=overdue_first`, {
+    headers: adminHdr,
+  });
+  assert(overdueRes.status === 200, "Admin overdueOnly=true&sort=overdue_first should return 200");
+
+  const targetBulkId = oldestData.items[0].grievance_id;
+  const origPriority = oldestData.items[0].priority;
+
+  const nonAdminBulk = await fetch(`${BASE}/api/grievances/bulk`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
+    body: JSON.stringify({
+      grievanceIds: [targetBulkId],
+      action: "SET_PRIORITY",
+      priority: "HIGH",
+      reason: "Unauthorized test",
+    }),
+  });
+  assert(nonAdminBulk.status === 403, `Expected 403 for non-Admin bulk action, got ${nonAdminBulk.status}`);
+
+  const noReasonBulk = await fetch(`${BASE}/api/grievances/bulk`, {
+    method: "POST",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      grievanceIds: [targetBulkId],
+      action: "SET_PRIORITY",
+      priority: "HIGH",
+      reason: "  ",
+    }),
+  });
+  assert(noReasonBulk.status === 400, `Expected 400 for bulk action without reason, got ${noReasonBulk.status}`);
+
+  const adminBulkOk = await fetch(`${BASE}/api/grievances/bulk`, {
+    method: "POST",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      grievanceIds: [targetBulkId],
+      action: "SET_PRIORITY",
+      priority: origPriority === "HIGH" ? "MEDIUM" : "HIGH",
+      reason: "E2E bulk priority verification",
+    }),
+  });
+  assert(adminBulkOk.status === 200, `Expected 200 for Admin bulk action, got ${adminBulkOk.status}`);
+  const bulkJson = await adminBulkOk.json();
+  assert(bulkJson.ok === true && bulkJson.updatedCount === 1, "Bulk action should update 1 grievance");
+
+  // Restore original priority
+  await fetch(`${BASE}/api/grievances/bulk`, {
+    method: "POST",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      grievanceIds: [targetBulkId],
+      action: "SET_PRIORITY",
+      priority: origPriority,
+      reason: "E2E restore original priority",
+    }),
+  });
+  console.log("PASS: Grievance Sorting, Overdue Filter & Admin Bulk Actions verified");
 }
 
 run().catch((err) => {
