@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionContext, resolveAccountSession, ROLE_LABELS } from "@/lib/auth";
+import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import type { SessionContext, UserRole } from "@/lib/types";
 
 export async function GET() {
@@ -8,7 +9,87 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as Partial<SessionContext>;
+  const body = (await req.json()) as Partial<SessionContext> & {
+    action?: "START_SUPERVISORY" | "EXIT_SUPERVISORY";
+    targetUserId?: string;
+  };
+
+  if (body.action === "START_SUPERVISORY") {
+    const current = await getSessionContext();
+    const adminId = current.isSupervisory ? current.supervisoryAdminId : current.userId;
+    const adminSession = adminId ? resolveAccountSession(adminId) : null;
+    if (!adminSession || adminSession.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: only Admin may start a supervisory portal session." },
+        { status: 403 }
+      );
+    }
+    const target = body.targetUserId ? resolveAccountSession(body.targetUserId) : null;
+    if (!target || (target.role !== "DEPT_OFFICER" && target.role !== "CATEGORY_OFFICER")) {
+      return NextResponse.json(
+        { error: "Target officer account not found." },
+        { status: 404 }
+      );
+    }
+
+    recordSystemAuditEvent({
+      module: "PORTAL_SUPERVISION",
+      targetId: target.userId ?? "",
+      session: adminSession,
+      action: "SUPERVISORY_PORTAL_OPENED",
+      reason: `Admin ${adminSession.actorName} opened read-only supervisory portal for ${target.actorName} (${target.role})`,
+      details: { targetUserId: target.userId, targetRole: target.role, readOnly: true },
+    });
+
+    const supSession: SessionContext = {
+      ...target,
+      isSupervisory: true,
+      supervisoryAdminId: adminSession.userId,
+      supervisoryAdminName: adminSession.actorName,
+      readOnly: true,
+    };
+
+    const res = NextResponse.json({ session: supSession });
+    res.cookies.set(
+      "samadhan_session",
+      JSON.stringify({ userId: adminSession.userId, supervisoryTargetUserId: target.userId }),
+      {
+        path: "/",
+        httpOnly: false,
+        sameSite: "lax",
+        maxAge: 60 * 60 * 8,
+      }
+    );
+    return res;
+  }
+
+  if (body.action === "EXIT_SUPERVISORY") {
+    const current = await getSessionContext();
+    const adminId = current.isSupervisory ? current.supervisoryAdminId : current.userId;
+    const adminSession = adminId ? resolveAccountSession(adminId) : null;
+    if (!adminSession || adminSession.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (current.isSupervisory && current.userId) {
+      recordSystemAuditEvent({
+        module: "PORTAL_SUPERVISION",
+        targetId: current.userId,
+        session: adminSession,
+        action: "SUPERVISORY_PORTAL_CLOSED",
+        reason: `Admin exited supervisory portal for ${current.userId}`,
+      });
+    }
+
+    const res = NextResponse.json({ session: adminSession });
+    res.cookies.set("samadhan_session", JSON.stringify({ userId: adminSession.userId }), {
+      path: "/",
+      httpOnly: false,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return res;
+  }
 
   let nextSession: SessionContext | null = null;
   if (body.userId) {

@@ -680,6 +680,176 @@ async function run() {
     "Executive analytics must include resolutionRatePct and byPriority"
   );
   console.log("PASS: Officer Supervision (read-only + audited), SLA Centre & Executive KPIs verified");
+
+  // 19. Cross-Role Portal Supervision, Password Reset, Requests/Comms Privacy & Incident Group Integrity
+  const supStartForbidden = await fetch(`${BASE}/api/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
+    body: JSON.stringify({ action: "START_SUPERVISORY", targetUserId: "USR-CAT-INFRA" }),
+  });
+  assert(supStartForbidden.status === 403, `Expected 403 START_SUPERVISORY for non-Admin, got ${supStartForbidden.status}`);
+
+  const supStartRes = await fetch(`${BASE}/api/session`, {
+    method: "POST",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "START_SUPERVISORY", targetUserId: "USR-OFF-D001" }),
+  });
+  assert(supStartRes.status === 200, `Expected 200 START_SUPERVISORY for Admin, got ${supStartRes.status}`);
+  const supCookie = supStartRes.headers.get("set-cookie") || "";
+  assert(supCookie.includes("supervisoryTargetUserId"), "Supervisory cookie must encode supervisoryTargetUserId");
+
+  // Mutating grievance under supervisory cookie must fail with 403 (read-only)
+  const supMutate = await fetch(`${BASE}/api/grievances/GRV-00001`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", cookie: supCookie.split(";")[0] },
+    body: JSON.stringify({ action: "ACCEPT_CASE" }),
+  });
+  assert(supMutate.status === 403, `Expected 403 mutation under read-only supervisory mode, got ${supMutate.status}`);
+
+  await fetch(`${BASE}/api/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie: supCookie.split(";")[0] },
+    body: JSON.stringify({ action: "EXIT_SUPERVISORY" }),
+  });
+
+  // Password reset (Admin-only, one-time token, never exposes existing password)
+  const pwdForbidden = await fetch(`${BASE}/api/admin/officers/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) },
+    body: JSON.stringify({ userId: "USR-OFF-D002" }),
+  });
+  assert(pwdForbidden.status === 403, `Expected 403 password reset for non-Admin, got ${pwdForbidden.status}`);
+
+  const pwdReset = await fetch(`${BASE}/api/admin/officers/reset-password`, {
+    method: "POST",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ userId: "USR-OFF-D001" }),
+  }).then((r) => r.json());
+  assert(pwdReset.ok === true && String(pwdReset.oneTimeResetCode).startsWith("RST-"), "Admin password reset must return one-time RST- code");
+
+  // Shared Request Engine + Privacy
+  const d001Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D001" }) };
+  const d002Hdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-OFF-D002" }) };
+  const catInfraHdr = { "x-samadhan-session": JSON.stringify({ userId: "USR-CAT-INFRA" }) };
+
+  const reqCreate = await fetch(`${BASE}/api/requests`, {
+    method: "POST",
+    headers: { ...d001Hdr, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      subject: "Need policy clarification on road repair",
+      description: "Please confirm escalation SLA for Mukhed road repair.",
+      category: "Complaint Clarification",
+      recipientUserId: "USR-CAT-INFRA",
+      priority: "HIGH",
+    }),
+  }).then((r) => r.json());
+  assert(reqCreate.ok === true && String(reqCreate.requestId).startsWith("REQ-"), "Dept Officer -> Category Officer request must succeed");
+
+  const reqPrivacy = await fetch(`${BASE}/api/requests/${reqCreate.requestId}`, { headers: d002Hdr });
+  assert(reqPrivacy.status === 403, `Unrelated officer D002 must get 403 on private request, got ${reqPrivacy.status}`);
+
+  const reqReply = await fetch(`${BASE}/api/requests/${reqCreate.requestId}`, {
+    method: "PATCH",
+    headers: { ...catInfraHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ replyText: "Confirmed, escalate if overdue.", status: "Accepted" }),
+  }).then((r) => r.json());
+  assert(reqReply.ok === true && reqReply.request?.status === "Accepted", "Category Officer reply must update request status");
+
+  // Official Communications (Admin announcement vs non-Admin restriction)
+  const annForbidden = await fetch(`${BASE}/api/communications`, {
+    method: "POST",
+    headers: { ...d001Hdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ commType: "ANNOUNCEMENT", subject: "Unauthorized", body: "Should fail" }),
+  });
+  assert(annForbidden.status === 403, `Non-Admin announcement must return 403, got ${annForbidden.status}`);
+
+  const annOk = await fetch(`${BASE}/api/communications`, {
+    method: "POST",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ commType: "ANNOUNCEMENT", subject: "Hackathon Demo Notice", body: "All officers review SLA queue." }),
+  }).then((r) => r.json());
+  assert(annOk.ok === true && String(annOk.commId).startsWith("COM-"), "Admin announcement must succeed");
+
+  // Incident Groups integrity: confirmed groups must have >= 2 distinct members
+  const incGroups = await fetch(`${BASE}/api/incidents?groupingFilter=CONFIRMED_GROUPS&page=1&pageSize=10`, { headers: adminHdr }).then((r) => r.json());
+  assert(
+    (incGroups.clusters || []).every((c) => c.reportCount >= 2),
+    "Confirmed incident groups must have >= 2 related reports"
+  );
+  console.log("PASS: Cross-Role Portal Supervision, Password Reset, Requests/Comms Privacy & Incident Group Integrity verified");
+
+  // 20. Dynamic Dependent Recipients & Citizen User Management (Verification, Flagging, Suspension)
+  const d001Rec = await fetch(`${BASE}/api/comms/recipients?mode=request&role=DEPT_OFFICER&departmentId=D001`, { headers: adminHdr }).then((r) => r.json());
+  assert(
+    d001Rec.ok === true && d001Rec.recipients.some((r) => r.user_id === "USR-OFF-D001") && !d001Rec.recipients.some((r) => r.user_id === "USR-OFF-D002"),
+    "Dynamic recipients for D001 must include USR-OFF-D001 and exclude D002"
+  );
+  const d002Rec = await fetch(`${BASE}/api/comms/recipients?mode=request&role=DEPT_OFFICER&departmentId=D002`, { headers: adminHdr }).then((r) => r.json());
+  assert(
+    d002Rec.ok === true && d002Rec.recipients.some((r) => r.user_id === "USR-OFF-D002") && !d002Rec.recipients.some((r) => r.user_id === "USR-OFF-D001"),
+    "Dynamic recipients for D002 must refresh to USR-OFF-D002"
+  );
+
+  const usersForbidden = await fetch(`${BASE}/api/admin/users`, { headers: d001Hdr });
+  assert(usersForbidden.status === 403, `Expected 403 GET /api/admin/users for non-Admin, got ${usersForbidden.status}`);
+
+  const usersRes = await fetch(`${BASE}/api/admin/users`, { headers: adminHdr }).then((r) => r.json());
+  assert(usersRes.ok === true && usersRes.stats?.totalCitizens >= 4 && Array.isArray(usersRes.items), "Admin users directory must list seeded citizens");
+
+  // Reject verification without reason -> 400
+  const verNoReason = await fetch(`${BASE}/api/admin/users/USR-CITIZEN-03`, {
+    method: "PATCH",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: "verification", decision: "Rejected", reason: "" }),
+  });
+  assert(verNoReason.status === 400, `Expected 400 when rejecting verification without reason, got ${verNoReason.status}`);
+
+  const verApprove = await fetch(`${BASE}/api/admin/users/USR-CITIZEN-02`, {
+    method: "PATCH",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: "verification", decision: "Verified", reason: "Demo verification approved" }),
+  }).then((r) => r.json());
+  assert(verApprove.ok === true && verApprove.citizen?.verification_status === "Verified", "Admin must approve citizen verification");
+
+  // Suspend USR-CITIZEN-04 with mandatory reason -> block POST /api/grievances -> Reinstate
+  const suspendRes = await fetch(`${BASE}/api/admin/users/USR-CITIZEN-04`, {
+    method: "PATCH",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      kind: "moderation",
+      action: "SUSPEND",
+      suspensionType: "Temporary",
+      durationDays: 7,
+      reason: "Repeated duplicate spam submissions (E2E test)",
+    }),
+  }).then((r) => r.json());
+  assert(suspendRes.ok === true && suspendRes.citizen?.account_status === "Suspended", "Admin must suspend citizen with reason");
+
+  const suspendedSubmit = await fetch(`${BASE}/api/grievances`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-samadhan-session": JSON.stringify({ userId: "USR-CITIZEN-04" }) },
+    body: JSON.stringify({
+      complaintText: "Testing suspended submission block in Mukhed",
+      language: "en",
+      taluka: "Mukhed",
+      locality: "Barad",
+      confirmed: true,
+    }),
+  });
+  assert(suspendedSubmit.status === 403, `Expected 403 for suspended citizen submitting complaint, got ${suspendedSubmit.status}`);
+
+  const reinstateRes = await fetch(`${BASE}/api/admin/users/USR-CITIZEN-04`, {
+    method: "PATCH",
+    headers: { ...adminHdr, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      kind: "moderation",
+      action: "REINSTATE",
+      reason: "Reinstated after E2E verification",
+    }),
+  }).then((r) => r.json());
+  assert(reinstateRes.ok === true && reinstateRes.citizen?.account_status === "Active", "Admin must reinstate citizen");
+
+  console.log("PASS: Dynamic Dependent Recipients & Citizen User Management (Verification, Suspension, Reinstatement) verified");
 }
 
 run().catch((err) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Eye, Lock, Search, ShieldAlert, UserCheck } from "lucide-react";
+import { ArrowLeft, ExternalLink, Eye, KeyRound, Lock, Plus, Search, ShieldAlert, UserCheck } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import type { SupervisedOfficerSummary } from "@/lib/admin-service";
 
@@ -43,6 +43,14 @@ export function OfficerSupervisionPanel({
 
   const [supervised, setSupervised] = useState<SupervisedDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [acctMsg, setAcctMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newOfficer, setNewOfficer] = useState({
+    fullName: "",
+    emailDemo: "",
+    role: "DEPT_OFFICER" as "DEPT_OFFICER" | "CATEGORY_OFFICER",
+    scopeId: "D001",
+  });
 
   const loadOfficers = useCallback(async () => {
     setLoading(true);
@@ -74,6 +82,82 @@ export function OfficerSupervisionPanel({
       }
     } finally {
       setLoadingDetail(false);
+    }
+  }
+
+  async function openActualPortal(officerId: string) {
+    setLoadingDetail(true);
+    setAcctMsg(null);
+    try {
+      const res = await fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "START_SUPERVISORY", targetUserId: officerId }),
+      });
+      if (res.ok) {
+        window.location.href = "/staff";
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setAcctMsg({ type: "err", text: err.error || "Unable to open officer portal." });
+      }
+    } finally {
+      setLoadingDetail(false);
+    }
+  }
+
+  async function handleResetPassword(officerId: string) {
+    setAcctMsg(null);
+    const res = await fetch("/api/admin/officers/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: officerId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setAcctMsg({ type: "err", text: data.error || "Password reset failed." });
+    } else {
+      setAcctMsg({
+        type: "ok",
+        text: `One-time reset code for ${officerId}: ${data.oneTimeResetCode} (expires ${new Date(data.expiresAt).toLocaleTimeString()}). ${data.notice}`,
+      });
+    }
+  }
+
+  async function handleToggleActive(officerId: string, nextActive: boolean) {
+    setAcctMsg(null);
+    const res = await fetch("/api/admin/officers", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: officerId, isActive: nextActive }),
+    });
+    if (res.ok) {
+      setAcctMsg({ type: "ok", text: `Account ${officerId} ${nextActive ? "activated" : "deactivated"}.` });
+      await loadOfficers();
+    }
+  }
+
+  async function handleCreateOfficer(e: React.FormEvent) {
+    e.preventDefault();
+    setAcctMsg(null);
+    const res = await fetch("/api/admin/officers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullName: newOfficer.fullName,
+        emailDemo: newOfficer.emailDemo,
+        role: newOfficer.role,
+        departmentIds: newOfficer.role === "DEPT_OFFICER" ? [newOfficer.scopeId] : [],
+        categoryIds: newOfficer.role === "CATEGORY_OFFICER" ? [newOfficer.scopeId] : [],
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setAcctMsg({ type: "err", text: data.error || "Failed to create officer." });
+    } else {
+      setAcctMsg({ type: "ok", text: `Created officer account ${data.userId}.` });
+      setShowCreate(false);
+      setNewOfficer({ fullName: "", emailDemo: "", role: "DEPT_OFFICER", scopeId: "D001" });
+      await loadOfficers();
     }
   }
 
@@ -238,10 +322,87 @@ export function OfficerSupervisionPanel({
             <option value="INACTIVE">Legacy / Inactive</option>
           </select>
         </div>
-        <div className="text-xs text-[#527061]">
-          {loading ? "Loading..." : `${officers.length} officers`}
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs text-[#527061]">
+            {loading ? "Loading..." : `${officers.length} officers`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New Officer
+          </button>
         </div>
       </div>
+
+      {acctMsg && (
+        <div
+          className={`px-4 py-2.5 rounded-xl border text-xs font-semibold ${
+            acctMsg.type === "ok"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-rose-50 border-rose-200 text-rose-900"
+          }`}
+        >
+          {acctMsg.text}
+        </div>
+      )}
+
+      {showCreate && (
+        <form onSubmit={handleCreateOfficer} className="bg-white rounded-xl border border-[#cde4d8] p-4 space-y-3 text-xs">
+          <div className="font-semibold text-sm text-[#102a1e]">Create Officer Account (Demo)</div>
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <input
+              type="text"
+              required
+              placeholder="Full name"
+              value={newOfficer.fullName}
+              onChange={(e) => setNewOfficer({ ...newOfficer, fullName: e.target.value })}
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-3"
+            />
+            <input
+              type="email"
+              required
+              placeholder="demo-officer@samadhansetu.demo"
+              value={newOfficer.emailDemo}
+              onChange={(e) => setNewOfficer({ ...newOfficer, emailDemo: e.target.value })}
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-3"
+            />
+            <select
+              aria-label="New officer role"
+              value={newOfficer.role}
+              onChange={(e) =>
+                setNewOfficer({
+                  ...newOfficer,
+                  role: e.target.value as "DEPT_OFFICER" | "CATEGORY_OFFICER",
+                  scopeId: e.target.value === "DEPT_OFFICER" ? "D001" : "C001",
+                })
+              }
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-2.5"
+            >
+              <option value="DEPT_OFFICER">Department Officer</option>
+              <option value="CATEGORY_OFFICER">Category Grievance Officer</option>
+            </select>
+            <input
+              type="text"
+              required
+              placeholder={newOfficer.role === "DEPT_OFFICER" ? "Dept ID (e.g. D001)" : "Cat ID (e.g. C001)"}
+              value={newOfficer.scopeId}
+              onChange={(e) => setNewOfficer({ ...newOfficer, scopeId: e.target.value })}
+              className="h-9 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-3"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="h-8 px-3.5 rounded-lg bg-[#143d2b] text-white font-semibold">
+              Create Account
+            </button>
+            <button type="button" onClick={() => setShowCreate(false)} className="h-8 px-3 rounded-lg border border-[#cde4d8]">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="bg-white rounded-xl border border-[#cde4d8] overflow-hidden">
         <div className="px-4 py-3 bg-[#f4f9f6] border-b border-[#cde4d8] flex items-center justify-between">
@@ -289,15 +450,43 @@ export function OfficerSupervisionPanel({
                   <td className="px-4 py-3 text-right font-semibold text-emerald-800 tabular-nums">{o.resolvedCount}</td>
                   <td className="px-4 py-3 text-right font-semibold text-rose-800 tabular-nums">{o.highSlaRiskCount}</td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      disabled={loadingDetail}
-                      onClick={() => openSupervisoryView(o.user_id)}
-                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#e8f5ee] hover:bg-[#cde4d8] text-[#143d2b] border border-[#cde4d8] font-semibold"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      View Officer Dashboard
-                    </button>
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        disabled={loadingDetail || !o.is_active}
+                        onClick={() => openActualPortal(o.user_id)}
+                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#143d2b] hover:bg-[#1b4d36] text-white font-semibold disabled:opacity-40"
+                        title="Open actual officer portal in Read-Only Admin Supervisory Mode"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Open Portal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loadingDetail}
+                        onClick={() => openSupervisoryView(o.user_id)}
+                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#e8f5ee] hover:bg-[#cde4d8] text-[#143d2b] border border-[#cde4d8] font-semibold"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Summary
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleResetPassword(o.user_id)}
+                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold"
+                        title="Issue one-time password reset token"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(o.user_id, !o.is_active)}
+                        className="h-8 px-2.5 rounded-lg bg-white hover:bg-[#f4f9f6] text-[#527061] border border-[#cde4d8] font-semibold"
+                      >
+                        {o.is_active ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

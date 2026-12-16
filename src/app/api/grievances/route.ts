@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
+import { getDb } from "@/lib/db";
 import { createConfirmedGrievance, listGrievances } from "@/lib/grievance-service";
 
 export async function GET(req: Request) {
@@ -96,6 +97,20 @@ export async function POST(req: Request) {
   }
 
   const session = await getSessionContext();
+  if (session.userId) {
+    const db = getDb();
+    const userStatus = db
+      .prepare("SELECT account_status FROM users WHERE user_id = ?")
+      .get(session.userId) as { account_status?: string } | undefined;
+    if (userStatus?.account_status === "Suspended" || userStatus?.account_status === "Disabled") {
+      return NextResponse.json(
+        {
+          error: `Account is ${userStatus.account_status.toLowerCase()} and cannot submit new complaints. Existing complaints remain preserved for review.`,
+        },
+        { status: 403 }
+      );
+    }
+  }
   const created = await createConfirmedGrievance({
     complaintText,
     language,

@@ -187,7 +187,98 @@ function createSchema(db: DatabaseSync) {
       full_name TEXT NOT NULL,
       role TEXT NOT NULL,
       preferred_language TEXT NOT NULL DEFAULT 'en',
+      must_change_password INTEGER NOT NULL DEFAULT 0,
+      last_login_at TEXT,
       is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS password_resets (
+      reset_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL,
+      initiated_by TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS internal_requests (
+      request_id TEXT PRIMARY KEY,
+      subject TEXT NOT NULL,
+      description TEXT NOT NULL,
+      category TEXT NOT NULL,
+      sender_user_id TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      recipient_user_id TEXT NOT NULL,
+      recipient_role TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      priority TEXT NOT NULL DEFAULT 'MEDIUM',
+      related_grievance_id TEXT,
+      deadline TEXT,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS internal_request_messages (
+      message_id TEXT PRIMARY KEY,
+      request_id TEXT NOT NULL REFERENCES internal_requests(request_id) ON DELETE CASCADE,
+      sender_user_id TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS official_communications (
+      comm_id TEXT PRIMARY KEY,
+      comm_type TEXT NOT NULL DEFAULT 'DIRECT',
+      subject TEXT NOT NULL,
+      body TEXT NOT NULL,
+      sender_user_id TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      recipient_user_id TEXT,
+      recipient_role TEXT,
+      department_id TEXT,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      parent_comm_id TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_verifications (
+      verification_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      decision TEXT NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      reviewed_by_user_id TEXT NOT NULL,
+      reviewed_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_suspensions (
+      suspension_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      action TEXT NOT NULL,
+      suspension_type TEXT NOT NULL DEFAULT 'Temporary',
+      duration_days INTEGER,
+      reason TEXT NOT NULL,
+      evidence_ids_json TEXT NOT NULL DEFAULT '[]',
+      acted_by_user_id TEXT NOT NULL,
+      acted_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_flags (
+      flag_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      flag_type TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      acted_by_user_id TEXT NOT NULL,
+      acted_by_name TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
 
@@ -262,6 +353,31 @@ function createSchema(db: DatabaseSync) {
   if (!userCols.some((c) => c.name === "preferred_language")) {
     db.exec("ALTER TABLE users ADD COLUMN preferred_language TEXT NOT NULL DEFAULT 'en'");
   }
+  if (!userCols.some((c) => c.name === "must_change_password")) {
+    db.exec("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!userCols.some((c) => c.name === "last_login_at")) {
+    db.exec("ALTER TABLE users ADD COLUMN last_login_at TEXT");
+  }
+  if (!userCols.some((c) => c.name === "mobile_demo")) {
+    db.exec("ALTER TABLE users ADD COLUMN mobile_demo TEXT");
+  }
+  if (!userCols.some((c) => c.name === "verification_status")) {
+    db.exec("ALTER TABLE users ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'Pending Verification'");
+  }
+  if (!userCols.some((c) => c.name === "account_status")) {
+    db.exec("ALTER TABLE users ADD COLUMN account_status TEXT NOT NULL DEFAULT 'Active'");
+  }
+  if (!userCols.some((c) => c.name === "is_flagged")) {
+    db.exec("ALTER TABLE users ADD COLUMN is_flagged INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!userCols.some((c) => c.name === "flag_reason")) {
+    db.exec("ALTER TABLE users ADD COLUMN flag_reason TEXT");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_users_citizen_mod ON users(role, account_status, verification_status);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_req_recipient ON internal_requests(recipient_user_id, status);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_req_sender ON internal_requests(sender_user_id, status);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_comm_recipient ON official_communications(recipient_user_id, is_read);");
 }
 
 function seedIfEmpty(db: DatabaseSync) {
@@ -493,6 +609,24 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
   ).run();
 
   const cnt = (db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }).cnt;
+
+  // Idempotently ensure synthetic demo citizen accounts exist for User Management & Verification
+  const nowDemo = new Date().toISOString();
+  db.prepare(
+    `UPDATE users SET verification_status = 'Verified', mobile_demo = COALESCE(mobile_demo, '9800000001')
+     WHERE user_id = 'USR-CITIZEN-01' AND mobile_demo IS NULL`
+  ).run();
+  const insCitizen = db.prepare(
+    `INSERT OR IGNORE INTO users (
+       user_id, email_demo, full_name, role, preferred_language,
+       mobile_demo, verification_status, account_status, is_flagged, flag_reason,
+       is_active, created_at
+     ) VALUES (?, ?, ?, 'CITIZEN', ?, ?, ?, ?, ?, ?, 1, ?)`
+  );
+  insCitizen.run("USR-CITIZEN-02", "priya.citizen.demo@example.invalid", "Priya Deshmukh (Demo)", "mr", "9800000002", "Pending Verification", "Active", 0, null, nowDemo);
+  insCitizen.run("USR-CITIZEN-03", "rohan.citizen.demo@example.invalid", "Rohan Kulkarni (Demo)", "hi", "9800000003", "Additional Information Required", "Active", 0, null, nowDemo);
+  insCitizen.run("USR-CITIZEN-04", "anita.citizen.demo@example.invalid", "Anita Patil (Demo)", "en", "9800000004", "Pending Verification", "Active", 1, "Repeated duplicate submissions in 24h (Synthetic demo signal)", nowDemo);
+
   if (cnt > 0) return;
 
   const now = new Date().toISOString();

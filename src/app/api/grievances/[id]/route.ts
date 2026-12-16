@@ -24,6 +24,12 @@ export async function PATCH(
 ) {
   const { id } = await context.params;
   const session = await getSessionContext();
+  if (session.isSupervisory && session.readOnly) {
+    return NextResponse.json(
+      { error: "Read-only Admin Supervisory Mode: return to Admin or use explicit elevation to mutate records." },
+      { status: 403 }
+    );
+  }
   const body = (await req.json()) as {
     action: WorkflowAction;
     note?: string;

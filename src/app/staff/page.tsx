@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from "lucide-react";
 import { AdminConsole, type AdminAnalyticsData } from "@/components/AdminConsole";
 import { DepartmentMapView } from "@/components/DepartmentMapView";
 import { AppShell } from "@/components/AppShell";
+import { CommsPortalPanel } from "@/components/CommsPortalPanel";
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
 import { RoleDashboard } from "@/components/RoleDashboards";
 import { StaffWorkbench, type DetailResponse, type QueueResponse } from "@/components/StaffWorkbench";
@@ -555,6 +556,10 @@ export default function StaffPortalPage() {
             setNavView("queue");
           }}
         />
+      )}
+
+      {navView === "comms" && (
+        <CommsPortalPanel session={session} accounts={accounts} />
       )}
 
       {navView === "directory" && (
