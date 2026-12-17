@@ -50,7 +50,19 @@ export interface UserAccountRecord {
   is_active: boolean;
   departmentIds: string[];
   categoryIds: string[];
+  assigned_region?: string | null;
+  designation?: string | null;
+  permissions?: OfficerPermissions;
   created_at: string;
+}
+
+export interface OfficerPermissions {
+  can_resolve_routine: boolean;
+  can_create_work_order: boolean;
+  can_quarantine_spam: boolean;
+  can_request_info: boolean;
+  can_escalate: boolean;
+  can_reassign_team: boolean;
 }
 
 export interface DepartmentRecord {
@@ -64,6 +76,8 @@ export interface DepartmentRecord {
   mock_webhook_id: string;
   is_real_contact: boolean;
   notes: string;
+  assignment_rule?: string;
+  escalation_hours?: number;
 }
 
 export interface CategoryRecord {
@@ -137,6 +151,8 @@ export interface GrievanceRecord {
   sla_risk_factors: string[];
   routing_mode: string;
   assigned_to_user_id: string | null;
+  assigned_officer_name?: string | null;
+  sla_due_date?: string;
   assigned_team: string | null;
   dispute_reason: string | null;
   reopen_count: number;
@@ -252,4 +268,97 @@ export interface TriagePreviewResult {
   similarCases: SimilarCaseMatch[];
   evidence: string[];
   policyRationale: string;
+}
+
+
+export interface OfficerLeaveRequestRecord {
+  leave_id: string;
+  officer_user_id: string;
+  officer_name: string;
+  officer_role: string;
+  officer_designation?: string;
+  department_ids?: string[];
+  department_names?: string[];
+  leave_type: string;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  status: "Pending" | "Approved" | "Rejected" | "Cancelled";
+  replacement_user_id: string | null;
+  replacement_name?: string | null;
+  admin_remarks: string | null;
+  reviewed_by_user_id: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ComplaintReassignmentRecord {
+  reassignment_id: string;
+  grievance_id: string;
+  from_user_id: string | null;
+  from_user_name: string | null;
+  to_user_id: string;
+  to_user_name: string;
+  from_department_id: string | null;
+  to_department_id: string | null;
+  leave_id: string | null;
+  reason: string;
+  status: "Pending" | "Completed" | "Cancelled";
+  acted_by_user_id: string;
+  acted_by_name: string;
+  created_at: string;
+}
+
+export interface SlaEscalationRuleRecord {
+  rule_id: string;
+  level_order: number;
+  level_name: string;
+  trigger_condition: string;
+  threshold_pct: number;
+  escalate_to_role: string;
+  auto_notify: boolean;
+  description: string;
+  is_active: boolean;
+  updated_at: string;
+}
+
+export interface CommunicationDispatchRecord {
+  dispatch_id: string;
+  audience_type: "CITIZEN" | "CATEGORY_OFFICER" | "DEPT_OFFICER" | "ALL_STAFF" | "ANNOUNCEMENT";
+  recipient_user_id: string | null;
+  recipient_label: string;
+  channel: "PORTAL_INBOX" | "EMAIL" | "WHATSAPP";
+  subject: string;
+  body: string;
+  related_grievance_id: string | null;
+  delivery_status:
+    | "DELIVERED_IN_PORTAL"
+    | "PUBLISHED"
+    | "FAILED_NOT_CONFIGURED"
+    | "BLOCKED_OPT_OUT"
+    | "BLOCKED_POLICY";
+  status_detail: string;
+  sender_user_id: string;
+  sender_name: string;
+  created_at: string;
+}
+
+export interface SystemSettingRecord {
+  setting_key: string;
+  setting_value: string;
+  category: "GENERAL" | "AI_POLICY" | "NOTIFICATIONS" | "SECURITY";
+  description: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface RolePermissionRecord {
+  role: UserRole;
+  permission_key: string;
+  allowed: boolean;
+  locked: boolean;
+  description: string;
+  updated_at: string;
 }

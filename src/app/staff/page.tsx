@@ -1,12 +1,24 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from "lucide-react";
-import { AdminConsole, type AdminAnalyticsData } from "@/components/AdminConsole";
-import { DepartmentMapView } from "@/components/DepartmentMapView";
+import type { AdminAnalyticsData } from "@/components/AdminConsole";
+
+const AdminConsole = dynamic(
+  () => import("@/components/AdminConsole").then((m) => m.AdminConsole),
+  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
+const DepartmentMapView = dynamic(
+  () => import("@/components/DepartmentMapView").then((m) => m.DepartmentMapView),
+  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
 import { AppShell } from "@/components/AppShell";
-import { CommsPortalPanel } from "@/components/CommsPortalPanel";
+const CommsPortalPanel = dynamic(
+  () => import("@/components/CommsPortalPanel").then((m) => m.CommsPortalPanel),
+  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
 import { RoleDashboard } from "@/components/RoleDashboards";
 import { StaffWorkbench, type DetailResponse, type QueueResponse } from "@/components/StaffWorkbench";
@@ -273,10 +285,10 @@ export default function StaffPortalPage() {
     if (navView === "dashboard" || navView === "queue" || navView === "quarantine") {
       loadQueue();
     }
-    if (navView === "dashboard" || navView === "queue") {
+    if (navView === "dashboard" || (navView === "queue" && (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES"))) {
       loadClusters();
     }
-  }, [navView, loadQueue, loadClusters]);
+  }, [navView, groupingFilter, loadQueue, loadClusters]);
 
   async function reviewPossibleMatch(candidateId: string, decision: "CONFIRM" | "SEPARATE") {
     setBusyAction(true);
@@ -310,12 +322,23 @@ export default function StaffPortalPage() {
       setDetail(null);
       return;
     }
+    const controller = new AbortController();
     setLoadingDetail(true);
     setActionMsg(null);
-    fetch(`/api/grievances/${encodeURIComponent(selectedId)}`)
+    fetch(`/api/grievances/${encodeURIComponent(selectedId)}`, { signal: controller.signal })
       .then(async (r) => (r.ok ? r.json() : null))
-      .then((data) => setDetail(data))
-      .finally(() => setLoadingDetail(false));
+      .then((data) => {
+        if (!controller.signal.aborted) setDetail(data);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setActionMsg({ type: "err", text: "Unable to load complaint details." });
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDetail(false);
+      });
+    return () => controller.abort();
   }, [selectedId, session.role]);
 
   async function switchAccount(userId: string) {

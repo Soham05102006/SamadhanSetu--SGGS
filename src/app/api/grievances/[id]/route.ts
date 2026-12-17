@@ -37,6 +37,9 @@ export async function PATCH(
     newStatus?: string;
     resolutionText?: string;
     targetDepartmentId?: string;
+    targetCategoryId?: string;
+    assignedUserId?: string;
+    assignedTeam?: string;
   };
 
   if (!body.action) {

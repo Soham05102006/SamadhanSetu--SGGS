@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSessionContext } from "@/lib/auth";
+
+import { invalidateAllOperationalCaches } from "@/lib/server-cache";
+
 import {
   getCitizenProfile,
   moderateCitizenAccount,
@@ -43,6 +46,7 @@ export async function PATCH(
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: res.httpStatus });
     }
+    invalidateAllOperationalCaches();
     return NextResponse.json(res);
   }
 
@@ -57,6 +61,7 @@ export async function PATCH(
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: res.httpStatus });
     }
+    invalidateAllOperationalCaches();
     return NextResponse.json(res);
   }
 

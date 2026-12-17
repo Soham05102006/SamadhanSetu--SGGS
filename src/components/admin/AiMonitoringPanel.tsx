@@ -1,0 +1,783 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  AlertTriangle,
+  Bot,
+  CheckCircle2,
+  ExternalLink,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { PriorityBadge, StatusBadge } from "@/components/Badges";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useAdminContext } from "@/components/admin/AdminContext";
+import { EmptyStateCard } from "@/components/ui/DesignSystem";
+import type { EvalSuiteReport } from "@/lib/eval-runner";
+
+interface AiMonitoringPayload {
+  ok: true;
+  serviceStatus: {
+    engineName: string;
+    status: string;
+    externalLlmConfigured: boolean;
+    externalLlmNote: string;
+    totalRuns: number;
+    totalTraces: number;
+    avgDurationMs: number;
+    avgConfidence: number;
+    lastRunAt: string | null;
+    policyGateEnforced: boolean;
+  };
+  agentPerformance: Array<{
+    agent_name: string;
+    runCount: number;
+    avgDurationMs: number;
+    avgConfidence: number;
+    autoCount: number;
+    humanReviewCount: number;
+    quarantineCount: number;
+    attentionCount: number;
+  }>;
+  classificationStats: {
+    confidenceBuckets: { low: number; medium: number; high: number };
+    routingDistribution: Array<{ routing_mode: string; count: number }>;
+    priorityDistribution: Array<{ priority: string; count: number }>;
+  };
+  humanReviewQueue: Array<{
+    grievance_id: string;
+    category_id: string;
+    category: string;
+    subcategory: string;
+    department_id: string;
+    status: string;
+    priority: string;
+    ai_confidence: number;
+    ai_summary: string;
+    routing_mode: string;
+    sensitive: boolean;
+    identity_hiding: boolean;
+    completeness_status: string;
+    is_quarantined: boolean;
+    incident_match_status: string;
+    possible_incident_id: string | null;
+    taluka: string;
+    submission_date: string;
+  }>;
+  recentRuns: Array<{
+    run_id: string;
+    grievance_id: string;
+    trace_id: string;
+    agent_name: string;
+    step_order: number;
+    confidence: number;
+    outcome: string;
+    routing_decision: string;
+    policy_rule: string;
+    action_taken: string;
+    duration_ms: number;
+    created_at: string;
+  }>;
+  evalMeta: {
+    version: string;
+    suiteName: string;
+    totalCases: number;
+    byLanguage: Record<string, number>;
+  };
+  evalReport: EvalSuiteReport | null;
+}
+
+export function AiMonitoringPanel() {
+  const { session, categories, departments, showToast, refreshBadgeCounts } = useAdminContext();
+  const [tab, setTab] = useState<"overview" | "review" | "traces" | "eval">("overview");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<AiMonitoringPayload | null>(null);
+
+  const [traceFilter, setTraceFilter] = useState<"ALL" | "ATTENTION">("ALL");
+  const [overrideDeptByGid, setOverrideDeptByGid] = useState<Record<string, string>>({});
+  const [overrideCatByGid, setOverrideCatByGid] = useState<Record<string, string>>({});
+  const [overrideNoteByGid, setOverrideNoteByGid] = useState<Record<string, string>>({});
+  const [busyGid, setBusyGid] = useState<string | null>(null);
+  const [confirmRestoreGid, setConfirmRestoreGid] = useState<string | null>(null);
+
+  const [evalRunning, setEvalRunning] = useState(false);
+  const [showAllEvalCases, setShowAllEvalCases] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/ai-monitoring");
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Unable to load AI monitoring metrics.");
+      } else {
+        setData(json as AiMonitoringPayload);
+      }
+    } catch {
+      setError("Network error loading AI monitoring data.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (session?.role === "ADMIN") {
+      void loadData();
+    }
+  }, [session?.role, loadData]);
+
+  const filteredRuns = useMemo(() => {
+    const runs = data?.recentRuns ?? [];
+    if (traceFilter === "ALL") return runs;
+    return runs.filter((r) => ["HUMAN_REVIEW", "NEEDS_INFO", "QUARANTINED", "ERROR"].includes(r.outcome));
+  }, [data?.recentRuns, traceFilter]);
+
+  async function handleHumanOverride(
+    g: AiMonitoringPayload["humanReviewQueue"][number],
+    action: "APPROVE_ROUTING" | "DIRECT_DEPT_OFFICER" | "RESTORE_FROM_QUARANTINE"
+  ) {
+    setBusyGid(g.grievance_id);
+    try {
+      const targetCategoryId = overrideCatByGid[g.grievance_id] || g.category_id;
+      const selectedCat = categories.find((c) => c.category_id === targetCategoryId);
+      const targetDepartmentId =
+        overrideDeptByGid[g.grievance_id] || selectedCat?.responsible_department_id || g.department_id;
+      const note =
+        overrideNoteByGid[g.grievance_id]?.trim() ||
+        (action === "RESTORE_FROM_QUARANTINE"
+          ? "Restored from spam quarantine by Super Admin human review."
+          : `Human AI review decision (${action}) recorded by Super Admin.`);
+
+      const res = await fetch(`/api/grievances/${encodeURIComponent(g.grievance_id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          targetCategoryId,
+          targetDepartmentId,
+          note,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast("err", json.error || "Override action failed.");
+      } else {
+        showToast("ok", `Human review decision saved for ${g.grievance_id}.`);
+        await Promise.all([loadData(), refreshBadgeCounts()]);
+      }
+    } catch {
+      showToast("err", "Network error applying override.");
+    } finally {
+      setBusyGid(null);
+      setConfirmRestoreGid(null);
+    }
+  }
+
+  async function handleRerunPipeline(grievanceId: string) {
+    setBusyGid(grievanceId);
+    try {
+      const res = await fetch(`/api/grievances/${encodeURIComponent(grievanceId)}/agents`, {
+        method: "POST",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast("err", json.error || "Failed to re-run AI agent pipeline.");
+      } else {
+        showToast("ok", `Re-ran 6-agent AI pipeline on ${grievanceId}.`);
+        await loadData();
+      }
+    } catch {
+      showToast("err", "Network error re-running pipeline.");
+    } finally {
+      setBusyGid(null);
+    }
+  }
+
+  async function handleRunEval() {
+    setEvalRunning(true);
+    try {
+      const res = await fetch("/api/admin/eval", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast("err", json.error || "Failed to execute evaluation suite.");
+      } else {
+        showToast("ok", "Completed synthetic multilingual AI evaluation run.");
+        await loadData();
+      }
+    } catch {
+      showToast("err", "Network error executing evaluation suite.");
+    } finally {
+      setEvalRunning(false);
+    }
+  }
+
+  if (loading && !data) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-28 rounded-2xl bg-slate-200/70" />
+        <div className="h-64 rounded-2xl bg-slate-200/70" />
+      </div>
+    );
+  }
+
+  const totalConf =
+    (data?.classificationStats.confidenceBuckets.low ?? 0) +
+    (data?.classificationStats.confidenceBuckets.medium ?? 0) +
+    (data?.classificationStats.confidenceBuckets.high ?? 0);
+
+  return (
+    <div className="space-y-5">
+      {/* Header & Service Status */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
+              <Bot className="w-5 h-5 text-[#2563EB]" />
+              AI Monitoring &amp; Evaluation Center
+            </h1>
+            <p className="text-xs text-[#64748B] mt-1">
+              Monitor AI classification, confidence calibration, policy-gate holds, human review overrides, and synthetic benchmarks.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
+
+        {data && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl border border-teal-200 bg-[#F0FDFA] md:col-span-2 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-[#142B4A]">{data.serviceStatus.engineName}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-700 text-white">
+                  {data.serviceStatus.status}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#334155]">{data.serviceStatus.externalLlmNote}</p>
+            </div>
+            <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+              <div className="text-[#64748B]">Executed Runs / Traces</div>
+              <div className="text-lg font-bold text-[#142B4A] mt-0.5">
+                {data.serviceStatus.totalRuns} runs • {data.serviceStatus.totalTraces} traces
+              </div>
+              <div className="text-[11px] text-[#64748B]">Avg latency: {data.serviceStatus.avgDurationMs} ms</div>
+            </div>
+            <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+              <div className="text-[#64748B]">Policy Gate &amp; Confidence</div>
+              <div className="text-lg font-bold text-[#142B4A] mt-0.5">
+                {Math.round(data.serviceStatus.avgConfidence * 100)}% avg conf
+              </div>
+              <div className="text-[11px] text-[#0D9488] font-semibold">
+                {data.serviceStatus.policyGateEnforced ? "Policy Gate Enforced (Safe Boundaries)" : "Warning"}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Policy Safeguard Notice */}
+      <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-950 flex items-start gap-2">
+        <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+        <span>
+          <strong>Human-in-the-Loop Governance:</strong> AI classification, priority scoring, and incident cluster hints assist triage but never substitute final administrative authority on sensitive, low-confidence (&lt;0.72), disputed, or incomplete cases.
+        </span>
+      </div>
+
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+          {error}
+        </div>
+      )}
+
+      {/* Sub-navigation tabs */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["overview", "Pipeline & Model Metrics", Activity],
+            ["review", `Human Review & Overrides (${data?.humanReviewQueue.length ?? 0})`, AlertTriangle],
+            ["traces", `Recent Runs & Errors (${data?.recentRuns.length ?? 0})`, Bot],
+            ["eval", "Synthetic Benchmark Eval", Sparkles],
+          ] as const
+        ).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
+              tab === id
+                ? "bg-[#142B4A] text-white"
+                : "bg-white text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && data && (
+        <div className="space-y-5">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+            <h2 className="text-sm font-bold text-[#142B4A]">6-Agent Pipeline Execution Breakdown</h2>
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
+                  <tr>
+                    <th className="p-3">Agent</th>
+                    <th className="p-3">Runs</th>
+                    <th className="p-3">Avg Latency</th>
+                    <th className="p-3">Avg Confidence</th>
+                    <th className="p-3">Auto Action</th>
+                    <th className="p-3">Human Review</th>
+                    <th className="p-3">Quarantined</th>
+                    <th className="p-3">Attention / Errors</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {data.agentPerformance.map((a) => (
+                    <tr key={a.agent_name} className="hover:bg-[#F8FAFC]">
+                      <td className="p-3 font-semibold text-[#142B4A]">{a.agent_name}</td>
+                      <td className="p-3">{a.runCount}</td>
+                      <td className="p-3">{a.avgDurationMs} ms</td>
+                      <td className="p-3 font-semibold">{Math.round(a.avgConfidence * 100)}%</td>
+                      <td className="p-3 text-emerald-700 font-semibold">{a.autoCount}</td>
+                      <td className="p-3 text-amber-700 font-semibold">{a.humanReviewCount}</td>
+                      <td className="p-3 text-slate-700">{a.quarantineCount}</td>
+                      <td className="p-3 text-rose-700 font-semibold">{a.attentionCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Confidence Calibration</h3>
+              {(
+                [
+                  ["High (>= 85%)", data.classificationStats.confidenceBuckets.high, "bg-emerald-600"],
+                  ["Medium (72% - 84%)", data.classificationStats.confidenceBuckets.medium, "bg-amber-500"],
+                  ["Low (< 72% Hold)", data.classificationStats.confidenceBuckets.low, "bg-rose-600"],
+                ] as const
+              ).map(([label, val, color]) => (
+                <div key={label} className="space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="font-medium text-[#334155]">{label}</span>
+                    <span className="font-bold text-[#142B4A]">{val}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full ${color}`}
+                      style={{ width: `${totalConf > 0 ? Math.round((val / totalConf) * 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">AI Routing Outcomes</h3>
+              {data.classificationStats.routingDistribution.map((r) => (
+                <div key={r.routing_mode} className="flex items-center justify-between text-xs py-1 border-b border-[#F1F5F9] last:border-0">
+                  <span className="font-medium text-[#334155]">{r.routing_mode}</span>
+                  <span className="font-bold text-[#142B4A]">{r.count}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">AI Priority Assignments</h3>
+              {data.classificationStats.priorityDistribution.map((p) => (
+                <div key={p.priority} className="flex items-center justify-between text-xs py-1 border-b border-[#F1F5F9] last:border-0">
+                  <PriorityBadge priority={p.priority as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"} />
+                  <span className="font-bold text-[#142B4A]">{p.count} complaints</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "review" && data && (
+        <div className="space-y-4">
+          {data.humanReviewQueue.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
+              <EmptyStateCard
+                icon={CheckCircle2}
+                title="Human review queue is clear"
+                description="No open complaints require manual AI routing review or quarantine override right now."
+              />
+            </div>
+          ) : (
+            data.humanReviewQueue.map((g) => (
+              <div
+                key={g.grievance_id}
+                className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-sm text-[#142B4A]">{g.grievance_id}</span>
+                    <StatusBadge status={g.status} />
+                    <PriorityBadge priority={g.priority as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"} />
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B4A] font-semibold">
+                      Conf: {Math.round(g.ai_confidence * 100)}% • {g.routing_mode}
+                    </span>
+                    {g.sensitive && (
+                      <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 font-bold">
+                        SENSITIVE
+                      </span>
+                    )}
+                    {g.is_quarantined && (
+                      <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                        QUARANTINED
+                      </span>
+                    )}
+                  </div>
+                  <Link
+                    href={`/admin/complaints?grievanceId=${encodeURIComponent(g.grievance_id)}`}
+                    className="inline-flex items-center gap-1 text-[#2563EB] font-semibold hover:underline"
+                  >
+                    Full Detail <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                <div className="text-[#334155]">
+                  <strong>AI Classification:</strong> {g.category} / {g.subcategory} ({g.department_id}) • Taluka: {g.taluka}
+                </div>
+                {g.ai_summary && (
+                  <div className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]">
+                    <strong>AI Summary:</strong> {g.ai_summary}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-[#64748B]">Override Category</span>
+                    <select
+                      value={overrideCatByGid[g.grievance_id] ?? g.category_id}
+                      onChange={(e) => {
+                        const cid = e.target.value;
+                        const match = categories.find((c) => c.category_id === cid);
+                        setOverrideCatByGid((prev) => ({ ...prev, [g.grievance_id]: cid }));
+                        if (match) {
+                          setOverrideDeptByGid((prev) => ({
+                            ...prev,
+                            [g.grievance_id]: match.responsible_department_id,
+                          }));
+                        }
+                      }}
+                      className="w-full h-8 px-2 rounded-lg border border-[#CBD5E1] bg-white"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.category_id} value={c.category_id}>
+                          {c.subcategory} ({c.category})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-semibold text-[#64748B]">Override Department</span>
+                    <select
+                      value={overrideDeptByGid[g.grievance_id] ?? g.department_id}
+                      onChange={(e) =>
+                        setOverrideDeptByGid((prev) => ({ ...prev, [g.grievance_id]: e.target.value }))
+                      }
+                      className="w-full h-8 px-2 rounded-lg border border-[#CBD5E1] bg-white"
+                    >
+                      {departments.map((d) => (
+                        <option key={d.department_id} value={d.department_id}>
+                          {d.department_name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="space-y-1">
+                    <span className="font-semibold text-[#64748B]">Admin Review Note</span>
+                    <input
+                      type="text"
+                      value={overrideNoteByGid[g.grievance_id] ?? ""}
+                      onChange={(e) =>
+                        setOverrideNoteByGid((prev) => ({ ...prev, [g.grievance_id]: e.target.value }))
+                      }
+                      placeholder="Rationale for human decision..."
+                      className="w-full h-8 px-2.5 rounded-lg border border-[#CBD5E1]"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={busyGid === g.grievance_id}
+                    onClick={() => void handleHumanOverride(g, "APPROVE_ROUTING")}
+                    className="h-8 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    Approve / Override Routing
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyGid === g.grievance_id}
+                    onClick={() => void handleHumanOverride(g, "DIRECT_DEPT_OFFICER")}
+                    className="h-8 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    Direct to Dept Officer
+                  </button>
+                  {g.is_quarantined && (
+                    <button
+                      type="button"
+                      disabled={busyGid === g.grievance_id}
+                      onClick={() => setConfirmRestoreGid(g.grievance_id)}
+                      className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer disabled:opacity-60"
+                    >
+                      Restore from Quarantine
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busyGid === g.grievance_id}
+                    onClick={() => void handleRerunPipeline(g.grievance_id)}
+                    className="h-8 px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#142B4A] font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    Re-run 6-Agent AI
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === "traces" && data && (
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-bold text-[#142B4A]">Recent Agent Runs &amp; Attention Monitor</h2>
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setTraceFilter("ALL")}
+                className={`h-8 px-3 rounded-lg font-semibold cursor-pointer ${
+                  traceFilter === "ALL" ? "bg-[#142B4A] text-white" : "bg-[#F8FAFC] border border-[#E2E8F0]"
+                }`}
+              >
+                All Runs ({data.recentRuns.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTraceFilter("ATTENTION")}
+                className={`h-8 px-3 rounded-lg font-semibold cursor-pointer ${
+                  traceFilter === "ATTENTION" ? "bg-rose-600 text-white" : "bg-[#F8FAFC] border border-[#E2E8F0]"
+                }`}
+              >
+                Holds / Attention Only
+              </button>
+            </div>
+          </div>
+
+          {filteredRuns.length === 0 ? (
+            <EmptyStateCard
+              icon={Bot}
+              title="No matching agent trace steps"
+              description="No AI holds or errors match the current filter."
+            />
+          ) : (
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
+                  <tr>
+                    <th className="p-2.5">Case / Trace</th>
+                    <th className="p-2.5">Agent (Step)</th>
+                    <th className="p-2.5">Confidence</th>
+                    <th className="p-2.5">Outcome</th>
+                    <th className="p-2.5">Policy Rule &amp; Action</th>
+                    <th className="p-2.5">Latency</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {filteredRuns.map((r) => (
+                    <tr key={r.run_id} className="hover:bg-[#F8FAFC]">
+                      <td className="p-2.5">
+                        <div className="font-mono font-bold text-[#142B4A]">{r.grievance_id}</div>
+                        <div className="font-mono text-[10px] text-[#64748B]">{r.trace_id}</div>
+                      </td>
+                      <td className="p-2.5 font-semibold text-[#142B4A]">
+                        {r.agent_name} (#{r.step_order})
+                      </td>
+                      <td className="p-2.5">{Math.round(Number(r.confidence) * 100)}%</td>
+                      <td className="p-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            r.outcome === "AUTO_ACTION"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : r.outcome === "HUMAN_REVIEW"
+                                ? "bg-amber-50 text-amber-800 border-amber-200"
+                                : "bg-rose-50 text-rose-800 border-rose-200"
+                          }`}
+                        >
+                          {r.outcome}
+                        </span>
+                      </td>
+                      <td className="p-2.5 max-w-md">
+                        <div className="font-mono text-[11px] text-[#64748B]">{r.policy_rule}</div>
+                        <div className="text-[#334155] mt-0.5">{r.action_taken}</div>
+                      </td>
+                      <td className="p-2.5 text-[#64748B]">{r.duration_ms} ms</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "eval" && data && (
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-bold text-[#142B4A]">
+                {data.evalMeta.suiteName} ({data.evalMeta.version})
+              </h2>
+              <p className="text-xs text-[#64748B] mt-0.5">
+                {data.evalMeta.totalCases} curated multilingual fixtures across EN / HI / MR — runs safely in-memory without modifying operational records.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={evalRunning}
+              onClick={() => void handleRunEval()}
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              {evalRunning ? "Running Benchmark..." : "Run Evaluation Suite"}
+            </button>
+          </div>
+
+          {!data.evalReport ? (
+            <EmptyStateCard
+              icon={Sparkles}
+              title="No evaluation run recorded in this session"
+              description="Click Run Evaluation Suite above to execute all synthetic multilingual triage checks."
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="text-emerald-800">Pass Rate</div>
+                  <div className="text-xl font-bold text-emerald-900 mt-0.5">
+                    {data.evalReport.totalCases > 0
+                      ? Math.round((data.evalReport.passedCount / data.evalReport.totalCases) * 1000) / 10
+                      : 0}
+                    %
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div className="text-[#64748B]">Passed Cases</div>
+                  <div className="text-xl font-bold text-[#142B4A] mt-0.5">
+                    {data.evalReport.passedCount} / {data.evalReport.totalCases}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div className="text-[#64748B]">Failed Cases</div>
+                  <div className="text-xl font-bold text-rose-700 mt-0.5">{data.evalReport.failedCount}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div className="text-[#64748B]">Run At</div>
+                  <div className="font-semibold text-[#142B4A] mt-1">
+                    {new Date(data.evalReport.lastRunAt).toLocaleString("en-IN")}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowAllEvalCases((v) => !v)}
+                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer"
+                >
+                  {showAllEvalCases ? "Show Failed Only" : `Show All ${data.evalReport.cases.length} Cases`}
+                </button>
+              </div>
+
+              {(() => {
+                const visible = showAllEvalCases
+                  ? data.evalReport.cases
+                  : data.evalReport.cases.filter((c) => !c.passed);
+                if (visible.length === 0) {
+                  return (
+                    <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                      All {data.evalReport.totalCases} multilingual synthetic fixtures passed with 0 failures.
+                    </div>
+                  );
+                }
+                return (
+                  <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
+                        <tr>
+                          <th className="p-2.5">Case / Lang</th>
+                          <th className="p-2.5">Expected</th>
+                          <th className="p-2.5">Actual</th>
+                          <th className="p-2.5">Trace / Reasons</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F5F9]">
+                        {visible.map((c) => (
+                          <tr key={c.id} className={c.passed ? "bg-white" : "bg-rose-50/40"}>
+                            <td className="p-2.5 font-semibold text-[#142B4A]">
+                              <div>{c.id}</div>
+                              <div className="text-[11px] font-normal text-[#64748B]">
+                                {c.language.toUpperCase()} • {c.passed ? "PASS" : "FAIL"}
+                              </div>
+                            </td>
+                            <td className="p-2.5 text-[#334155] max-w-xs">{c.expectedSummary}</td>
+                            <td className="p-2.5 text-[#334155] max-w-xs">{c.actualSummary}</td>
+                            <td className="p-2.5 text-[#334155]">
+                              <div className="font-mono text-[11px] text-[#64748B]">{c.traceId}</div>
+                              <div className="text-[11px] text-[#475569] mt-0.5">
+                                {c.failures.length > 0 ? c.failures.join("; ") : c.reasons[0]}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(confirmRestoreGid)}
+        title="Restore Complaint from Spam Quarantine"
+        description={`Restore ${confirmRestoreGid ?? ""} back into active routing and flag it for officer handling?`}
+        confirmLabel="Restore Case"
+        tone="warning"
+        busy={busyGid !== null}
+        onCancel={() => setConfirmRestoreGid(null)}
+        onConfirm={() => {
+          const item = data?.humanReviewQueue.find((q) => q.grievance_id === confirmRestoreGid);
+          if (item) {
+            void handleHumanOverride(item, "RESTORE_FROM_QUARANTINE");
+          }
+        }}
+      />
+    </div>
+  );
+}

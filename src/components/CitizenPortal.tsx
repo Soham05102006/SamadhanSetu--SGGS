@@ -45,7 +45,15 @@ interface SpeechRecognitionLike {
 
 const RECENT_STORAGE_KEY = "samadhansetu_recent_tracks";
 
-export function CitizenPortal() {
+export function CitizenPortal({
+  initialDepartments = [],
+  initialCategories = [],
+  initialTalukas = [],
+}: {
+  initialDepartments?: DepartmentRecord[];
+  initialCategories?: CategoryRecord[];
+  initialTalukas?: string[];
+} = {}) {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const idParam = searchParams.get("id");
@@ -54,9 +62,9 @@ export function CitizenPortal() {
 
   const [lang, setLang] = usePortalLang();
   const [activeTab, setActiveTab] = useState<"submit" | "track" | "help">(initialTab);
-  const [talukas, setTalukas] = useState<string[]>([]);
-  const [categories, setCategories] = useState<CategoryRecord[]>([]);
-  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
+  const [talukas, setTalukas] = useState<string[]>(initialTalukas);
+  const [categories, setCategories] = useState<CategoryRecord[]>(initialCategories);
+  const [departments, setDepartments] = useState<DepartmentRecord[]>(initialDepartments);
 
   // Form state
   const [complaintText, setComplaintText] = useState("");
@@ -152,14 +160,21 @@ export function CitizenPortal() {
   }
 
   useEffect(() => {
-    fetch("/api/meta")
-      .then((r) => r.json())
-      .then((data) => {
-        setTalukas(data.talukas ?? []);
-        setCategories(data.categories ?? []);
-        setDepartments(data.departments ?? []);
-      })
-      .catch(() => {});
+    if (
+      initialTalukas.length === 0 ||
+      initialCategories.length === 0 ||
+      initialDepartments.length === 0
+    ) {
+      fetch("/api/meta")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data) return;
+          setTalukas(data.talukas ?? []);
+          setCategories(data.categories ?? []);
+          setDepartments(data.departments ?? []);
+        })
+        .catch(() => {});
+    }
 
     loadMyHistory(1);
 
@@ -309,6 +324,7 @@ export function CitizenPortal() {
 
   async function handleAnalyze(e: React.FormEvent) {
     e.preventDefault();
+    if (analyzing) return;
     setSubmitError(null);
     if (complaintText.trim().length < 5) {
       setSubmitError("Please enter at least 5 characters describing your grievance.");
@@ -345,25 +361,32 @@ export function CitizenPortal() {
 
   async function handleOverrideCategory(nextCat: string) {
     setOverrideCategoryId(nextCat);
-    const res = await fetch("/api/triage/preview", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        complaintText,
-        language: lang,
-        taluka,
-        locality,
-        overrideCategoryId: nextCat,
-      }),
-    });
-    if (res.ok) {
-      const updated = (await res.json()) as TriagePreviewResult;
-      setPreview(updated);
-      setLivePreview(updated);
+    try {
+      const res = await fetch("/api/triage/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          complaintText,
+          language: lang,
+          taluka,
+          locality,
+          overrideCategoryId: nextCat,
+        }),
+      });
+      if (res.ok) {
+        const updated = (await res.json()) as TriagePreviewResult;
+        setPreview(updated);
+        setLivePreview(updated);
+      } else {
+        notify("error", "Unable to recalculate department routing.");
+      }
+    } catch {
+      notify("error", "Network error while recalculating department routing.");
     }
   }
 
   async function handleConfirmSubmit() {
+    if (submitting) return;
     setSubmitError(null);
     setSubmitting(true);
     try {

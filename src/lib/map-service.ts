@@ -117,61 +117,87 @@ export function getDepartmentMapData(
     incident_count: number;
   }>;
 
-  const catStmt = db.prepare(
-    `SELECT g.category_id, g.subcategory, COUNT(*) as cnt
-     FROM grievances g
-     ${whereClause} AND g.broad_location_taluka = ?
-     GROUP BY g.category_id, g.subcategory
-     ORDER BY cnt DESC
-     LIMIT 3`
-  );
+  const topCatRows = db
+    .prepare(
+      `SELECT taluka, category_id, subcategory, cnt
+       FROM (
+         SELECT g.broad_location_taluka as taluka, g.category_id, g.subcategory, COUNT(*) as cnt,
+                ROW_NUMBER() OVER (PARTITION BY g.broad_location_taluka ORDER BY COUNT(*) DESC) as rn
+         FROM grievances g
+         ${whereClause}
+         GROUP BY g.broad_location_taluka, g.category_id, g.subcategory
+       )
+       WHERE rn <= 3`
+    )
+    .all(...params) as Array<{
+    taluka: string;
+    category_id: string;
+    subcategory: string;
+    cnt: number;
+  }>;
 
-  const caseStmt = db.prepare(
-    `SELECT g.grievance_id, g.category_id, g.subcategory, g.department_id,
-            g.status, g.priority, g.sla_risk_level, g.sensitive, g.identity_hiding,
-            g.incident_id, g.submission_date, g.broad_location_locality
-     FROM grievances g
-     ${whereClause} AND g.broad_location_taluka = ?
-     ORDER BY CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END,
-              g.submission_date DESC
-     LIMIT 6`
-  );
+  const topCaseRows = db
+    .prepare(
+      `SELECT taluka, grievance_id, category_id, subcategory, department_id,
+              status, priority, sla_risk_level, sensitive, identity_hiding,
+              incident_id, submission_date, broad_location_locality
+       FROM (
+         SELECT g.broad_location_taluka as taluka, g.grievance_id, g.category_id, g.subcategory, g.department_id,
+                g.status, g.priority, g.sla_risk_level, g.sensitive, g.identity_hiding,
+                g.incident_id, g.submission_date, g.broad_location_locality,
+                ROW_NUMBER() OVER (
+                  PARTITION BY g.broad_location_taluka
+                  ORDER BY CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END,
+                           g.submission_date DESC
+                ) as rn
+         FROM grievances g
+         ${whereClause}
+       )
+       WHERE rn <= 6`
+    )
+    .all(...params) as Record<string, unknown>[];
+
+  const catsByTaluka = new Map<string, Array<{ category_id: string; subcategory: string; count: number }>>();
+  for (const r of topCatRows) {
+    const key = String(r.taluka || "Unspecified");
+    const list = catsByTaluka.get(key) ?? [];
+    list.push({
+      category_id: String(r.category_id),
+      subcategory: String(r.subcategory),
+      count: Number(r.cnt),
+    });
+    catsByTaluka.set(key, list);
+  }
+
+  const casesByTaluka = new Map<string, TalukaMapCase[]>();
+  for (const c of topCaseRows) {
+    const key = String(c.taluka || "Unspecified");
+    const list = casesByTaluka.get(key) ?? [];
+    const sensitive = Boolean(c.sensitive);
+    const identityHiding = Boolean(c.identity_hiding);
+    list.push({
+      grievance_id: String(c.grievance_id),
+      category_id: String(c.category_id),
+      subcategory: String(c.subcategory),
+      department_id: String(c.department_id),
+      status: String(c.status),
+      priority: String(c.priority) as PriorityLevel,
+      sla_risk_level: String(c.sla_risk_level ?? "LOW"),
+      sensitive,
+      identity_hiding: identityHiding,
+      incident_id: c.incident_id ? String(c.incident_id) : null,
+      submission_date: String(c.submission_date),
+      // Mask precise locality for sensitive or identity-hidden cases
+      locality:
+        sensitive || identityHiding
+          ? "Protected Locality (Taluka-level only)"
+          : String(c.broad_location_locality || "Unspecified"),
+    });
+    casesByTaluka.set(key, list);
+  }
 
   const talukas: TalukaMapSummary[] = aggRows.map((row) => {
     const tk = String(row.taluka || "Unspecified");
-    const topCategories = (catStmt.all(...params, tk) as Array<{
-      category_id: string;
-      subcategory: string;
-      cnt: number;
-    }>).map((c) => ({
-      category_id: String(c.category_id),
-      subcategory: String(c.subcategory),
-      count: Number(c.cnt),
-    }));
-
-    const cases = (caseStmt.all(...params, tk) as Record<string, unknown>[]).map((c) => {
-      const sensitive = Boolean(c.sensitive);
-      const identityHiding = Boolean(c.identity_hiding);
-      return {
-        grievance_id: String(c.grievance_id),
-        category_id: String(c.category_id),
-        subcategory: String(c.subcategory),
-        department_id: String(c.department_id),
-        status: String(c.status),
-        priority: String(c.priority) as PriorityLevel,
-        sla_risk_level: String(c.sla_risk_level ?? "LOW"),
-        sensitive,
-        identity_hiding: identityHiding,
-        incident_id: c.incident_id ? String(c.incident_id) : null,
-        submission_date: String(c.submission_date),
-        // Mask precise locality for sensitive or identity-hidden cases
-        locality:
-          sensitive || identityHiding
-            ? "Protected Locality (Taluka-level only)"
-            : String(c.broad_location_locality || "Unspecified"),
-      };
-    });
-
     return {
       taluka: tk,
       total: Number(row.total ?? 0),
@@ -180,8 +206,8 @@ export function getDepartmentMapData(
       highSlaRisk: Number(row.high_sla_risk ?? 0),
       sensitiveCount: Number(row.sensitive_count ?? 0),
       incidentCount: Number(row.incident_count ?? 0),
-      topCategories,
-      cases,
+      topCategories: catsByTaluka.get(tk) ?? [],
+      cases: casesByTaluka.get(tk) ?? [],
     };
   });
 
@@ -193,4 +219,3 @@ export function getDepartmentMapData(
     talukas,
   };
 }
-

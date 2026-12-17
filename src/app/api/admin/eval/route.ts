@@ -5,6 +5,7 @@ import {
   getLastEvaluationReport,
   runSafeEvaluationSuite,
 } from "@/lib/eval-runner";
+import { invalidateCache } from "@/lib/server-cache";
 
 export async function GET() {
   const session = await getSessionContext();
@@ -32,10 +33,10 @@ export async function POST() {
   }
 
   const report = runSafeEvaluationSuite();
+  invalidateCache(["admin:ai_monitoring"]);
   return NextResponse.json({
     ok: true,
     meta: getEvaluationFixtureMeta(),
     report,
   });
 }
-

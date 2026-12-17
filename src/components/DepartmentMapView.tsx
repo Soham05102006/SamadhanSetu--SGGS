@@ -19,6 +19,27 @@ const NANDED_TALUKA_ZONES: Array<{ zone: string; talukas: string[] }> = [
   { zone: "Western & Southern Talukas", talukas: ["Loha", "Kandhar", "Naigaon", "Dharmabad", "Biloli", "Mukhed", "Degloor"] },
 ];
 
+const TALUKA_2D_COORDS: Record<string, { x: number; y: number }> = {
+  Mahur: { x: 265, y: 42 },
+  Kinwat: { x: 375, y: 55 },
+  Himayatnagar: { x: 300, y: 98 },
+  Hadgaon: { x: 185, y: 105 },
+  Ardhapur: { x: 145, y: 168 },
+  Nanded: { x: 195, y: 195 },
+  Mudkhed: { x: 255, y: 175 },
+  Bhokar: { x: 335, y: 155 },
+  Umri: { x: 305, y: 215 },
+  Loha: { x: 110, y: 245 },
+  Kandhar: { x: 155, y: 295 },
+  Naigaon: { x: 245, y: 265 },
+  Dharmabad: { x: 370, y: 255 },
+  Biloli: { x: 330, y: 310 },
+  Mukhed: { x: 190, y: 345 },
+  Degloor: { x: 295, y: 360 },
+};
+
+
+
 export function DepartmentMapView({
   session,
   departments,
@@ -193,9 +214,56 @@ export function DepartmentMapView({
           {/* Schematic Nanded District Taluka Map */}
           <div className="xl:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#142B4A]">Nanded District Taluka Schematic</h2>
-              <span className="text-[11px] text-[#64748B]">Click any taluka to inspect</span>
+              <h2 className="text-sm font-bold text-[#142B4A]">Nanded District Taluka 2D Map &amp; Markers</h2>
             </div>
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <svg
+                viewBox="0 0 460 400"
+                className="w-full h-64 sm:h-72 select-none"
+                role="img"
+                aria-label="2D schematic regional complaint marker map of Nanded district talukas"
+              >
+                <rect x="12" y="12" width="436" height="376" rx="16" fill="#F0FDFA" stroke="#CBD5E1" strokeWidth="1.5" />
+                <path d="M 40 205 Q 195 180 390 240" fill="none" stroke="#38BDF8" strokeWidth="4" strokeOpacity="0.45" />
+                <text x="26" y="34" fontSize="10" fontWeight="700" fill="#142B4A" opacity="0.75">
+                  NANDED DISTRICT — 2D TALUKA DISTRIBUTION (APPROX. SCHEMATIC)
+                </text>
+                {Object.entries(TALUKA_2D_COORDS).map(([tk, pos]) => {
+                  const info = byName.get(tk);
+                  const total = info?.total ?? 0;
+                  const open = info?.openCount ?? 0;
+                  const highRisk = info?.highSlaRisk ?? 0;
+                  const isSel = selectedTaluka === tk;
+                  const r = Math.min(22, Math.max(11, 10 + Math.round(Math.sqrt(total) * 1.4)));
+                  const fill = isSel
+                    ? "#142B4A"
+                    : highRisk > 0
+                      ? "#DC2626"
+                      : open > 0
+                        ? "#2563EB"
+                        : "#94A3B8";
+                  return (
+                    <g key={tk} onClick={() => setSelectedTaluka(tk)} style={{ cursor: "pointer" }}>
+                      {isSel && <circle cx={pos.x} cy={pos.y} r={r + 5} fill="none" stroke="#2563EB" strokeWidth="2.5" />}
+                      <circle cx={pos.x} cy={pos.y} r={r} fill={fill} fillOpacity={isSel ? 1 : 0.88} stroke="#FFFFFF" strokeWidth="2" />
+                      <text x={pos.x} y={pos.y + 3.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#FFFFFF">
+                        {total}
+                      </text>
+                      <text x={pos.x} y={pos.y + r + 11} textAnchor="middle" fontSize="9.5" fontWeight={isSel ? "700" : "600"} fill="#172033">
+                        {tk}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+              <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#64748B] pt-2 border-t border-slate-200 mt-2">
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#142B4A]" /> Selected Taluka</span>
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" /> High SLA Risk</span>
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> Active Open Cases</span>
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#94A3B8]" /> Zero Matching</span>
+              </div>
+            </div>
+
 
             <div className="space-y-3">
               {NANDED_TALUKA_ZONES.map((z) => (
