@@ -504,25 +504,25 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
   }
 
   const queueSection = (
-    <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-4">
+    <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-bold text-base text-[#102a1e]">
+          <h2 className="font-bold text-base text-[#172033]">
             Department Grievance Queue ({filteredGrievances.length} matching)
           </h2>
-          <p className="text-xs text-[#527061]">
+          <p className="text-xs text-[#64748B]">
             Click any row or <strong>Quick View</strong> to inspect complaint timeline and actions.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-[#527061] flex items-center gap-1">
+          <span className="text-xs text-[#64748B] flex items-center gap-1">
             <Lock className="w-3.5 h-3.5" />
             Identity-hiding enforced
           </span>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] border border-[#cde4d8] text-xs font-semibold text-[#143d2b]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#CBD5E1] text-xs font-semibold text-[#142B4A]"
           >
             <Download className="w-3.5 h-3.5" />
             Export CSV
@@ -550,8 +550,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             }}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
               quickPill === pill.id
-                ? "bg-[#143d2b] text-white border-[#143d2b]"
-                : "bg-[#f4f9f6] text-[#2f4f3f] border-[#cde4d8] hover:bg-[#e8f5ee]"
+                ? "bg-[#142B4A] text-white border-[#142B4A]"
+                : "bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:bg-[#EFF6FF]"
             }`}
           >
             {pill.label}
@@ -586,7 +586,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
       {/* Search & Dropdowns */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
         <div className="relative sm:col-span-2">
-          <Search className="w-4 h-4 text-[#527061] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={search}
@@ -595,7 +595,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               setPage(1);
             }}
             placeholder="Search GRV ID, complaint text, or locality..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-xs"
           />
         </div>
 
@@ -606,7 +606,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs"
+          className="px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-xs"
         >
           <option value="ALL">All Statuses</option>
           {statuses.map((st) => (
@@ -623,7 +623,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             setPriorityFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs"
+          className="px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-xs"
         >
           <option value="ALL">All Priorities</option>
           <option value="CRITICAL">CRITICAL</option>
@@ -639,7 +639,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             setTalukaFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs"
+          className="px-3 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-xs"
         >
           <option value="ALL">All 16 Talukas</option>
           {talukas.map((t) => (
@@ -653,7 +653,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
       <div className="overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead>
-            <tr className="border-b border-[#cde4d8] text-[#527061] uppercase text-[11px]">
+            <tr className="border-b border-[#CBD5E1] text-[#64748B] uppercase text-[11px]">
               <th className="py-2.5 pr-3">Grievance</th>
               <th className="py-2.5 pr-3">Description &amp; Category</th>
               <th className="py-2.5 pr-3">Location</th>
@@ -662,7 +662,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               <th className="py-2.5 pr-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#e2efe8]">
+          <tbody className="divide-y divide-[#F1F5F9]">
             {pagedGrievances.length > 0 ? (
               pagedGrievances.map((g) => {
                 const isUrgentRow =
@@ -672,28 +672,28 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                   <tr
                     key={g.grievance_id}
                     onClick={() => setDrawerTicket(g)}
-                    className={`hover:bg-[#f4f9f6] cursor-pointer transition ${
+                    className={`hover:bg-[#F8FAFC] cursor-pointer transition ${
                       isUrgentRow ? "border-l-4 border-l-rose-500 bg-rose-50/20" : ""
                     }`}
                   >
                     <td className="py-3 pr-3 pl-2 whitespace-nowrap">
-                      <div className="font-mono font-bold text-[#143d2b]">{g.grievance_id}</div>
-                      <div className="text-[11px] text-[#527061]">{g.submission_date}</div>
+                      <div className="font-mono font-bold text-[#142B4A]">{g.grievance_id}</div>
+                      <div className="text-[11px] text-[#64748B]">{g.submission_date}</div>
                     </td>
                   <td className="py-3 pr-3 max-w-md">
-                    <div className="text-[#102a1e] line-clamp-2">{g.complaint_text}</div>
-                    <div className="text-[11px] text-[#527061] mt-0.5">
+                    <div className="text-[#172033] line-clamp-2">{g.complaint_text}</div>
+                    <div className="text-[11px] text-[#64748B] mt-0.5">
                       {g.category_id} • {g.subcategory}
                       {g.incident_id ? ` • ${g.incident_id}` : ""}
                     </div>
                   </td>
-                  <td className="py-3 pr-3 whitespace-nowrap text-[#2f4f3f]">
+                  <td className="py-3 pr-3 whitespace-nowrap text-[#334155]">
                     <div>{g.broad_location_taluka}</div>
-                    <div className="text-[11px] text-[#527061]">{g.broad_location_locality}</div>
+                    <div className="text-[11px] text-[#64748B]">{g.broad_location_locality}</div>
                   </td>
                   <td className="py-3 pr-3 space-y-1">
                     <StatusBadge status={g.status} />
-                    <div className="text-[11px] text-[#527061]">SLA: {g.sla_days}d</div>
+                    <div className="text-[11px] text-[#64748B]">SLA: {g.sla_days}d</div>
                   </td>
                   <td className="py-3 pr-3 space-y-1">
                     <PriorityBadge priority={g.priority} />
@@ -712,14 +712,14 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       <button
                         type="button"
                         onClick={() => setDrawerTicket(g)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#e8f5ee] hover:bg-[#d8ede1] text-[#143d2b] font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#142B4A] font-semibold"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Quick View
                       </button>
                       <Link
                         href={`/citizen?tab=track&id=${g.grievance_id}`}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#143d2b] hover:bg-[#1b4d36] text-white font-semibold"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold"
                       >
                         Track
                       </Link>
@@ -730,7 +730,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               })
             ) : (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-[#527061]">
+                <td colSpan={6} className="py-8 text-center text-[#64748B]">
                   No grievances match the current filters for {department.department_id}.
                 </td>
               </tr>
@@ -740,8 +740,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 border-t border-[#e2efe8] text-xs">
-          <span className="text-[#527061]">
+        <div className="flex items-center justify-between pt-2 border-t border-[#F1F5F9] text-xs">
+          <span className="text-[#64748B]">
             Page {page} of {totalPages}
           </span>
           <div className="flex gap-2">
@@ -749,7 +749,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-3 py-1.5 rounded-lg border border-[#cde4d8] disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] disabled:opacity-40"
             >
               Previous
             </button>
@@ -757,7 +757,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-3 py-1.5 rounded-lg border border-[#cde4d8] disabled:opacity-40"
+              className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] disabled:opacity-40"
             >
               Next
             </button>
@@ -775,19 +775,19 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
           <div className="flex items-center gap-2 flex-wrap">
             <Link
               href="/departments"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#dcebe2] text-xs font-semibold text-[#143d2b] hover:bg-[#eef6f1] transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#142B4A] hover:bg-[#EFF6FF] transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               All 20
             </Link>
 
-            <div className="inline-flex items-center rounded-xl border border-[#dcebe2] bg-white shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+            <div className="inline-flex items-center rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
               <Link
                 href={prevDept ? `/departments/${prevDept.department_id}` : "#"}
                 aria-disabled={!prevDept}
                 title={prevDept ? `${prevDept.department_id} — ${prevDept.department_name}` : "First department"}
-                className={`p-1.5 border-r border-[#edf4f0] transition ${
-                  prevDept ? "text-[#143d2b] hover:bg-[#eef6f1]" : "text-[#a4b8ad] pointer-events-none"
+                className={`p-1.5 border-r border-[#F1F5F9] transition ${
+                  prevDept ? "text-[#142B4A] hover:bg-[#EFF6FF]" : "text-[#CBD5E1] pointer-events-none"
                 }`}
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -798,7 +798,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 onChange={(e) => {
                   router.push(`/departments/${e.target.value}`);
                 }}
-                className="bg-transparent px-2.5 py-1.5 text-xs font-semibold text-[#102a1e] focus:outline-none max-w-[230px] sm:max-w-[300px]"
+                className="bg-transparent px-2.5 py-1.5 text-xs font-semibold text-[#172033] focus:outline-none max-w-[230px] sm:max-w-[300px]"
               >
                 {allDepartments.map((d) => (
                   <option key={d.department_id} value={d.department_id}>
@@ -810,8 +810,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 href={nextDept ? `/departments/${nextDept.department_id}` : "#"}
                 aria-disabled={!nextDept}
                 title={nextDept ? `${nextDept.department_id} — ${nextDept.department_name}` : "Last department"}
-                className={`p-1.5 border-l border-[#edf4f0] transition ${
-                  nextDept ? "text-[#143d2b] hover:bg-[#eef6f1]" : "text-[#a4b8ad] pointer-events-none"
+                className={`p-1.5 border-l border-[#F1F5F9] transition ${
+                  nextDept ? "text-[#142B4A] hover:bg-[#EFF6FF]" : "text-[#CBD5E1] pointer-events-none"
                 }`}
               >
                 <ChevronRight className="w-4 h-4" />
@@ -822,7 +822,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
           <div className="flex flex-wrap items-center gap-2">
             {viewMode === "simple" && (
               <div
-                className="inline-flex rounded-xl bg-white p-1 border border-[#dcebe2] shadow-[0_1px_2px_rgba(16,42,30,0.03)]"
+                className="inline-flex rounded-xl bg-white p-1 border border-[#E2E8F0] shadow-[0_1px_2px_rgba(16,42,30,0.03)]"
                 role="group"
                 aria-label="Citizen view language"
               >
@@ -839,8 +839,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                     onClick={() => setCitizenLang(l.id)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
                       citizenLang === l.id
-                        ? "bg-[#143d2b] text-white"
-                        : "text-[#2f4f3f] hover:bg-[#e8f5ee]"
+                        ? "bg-[#142B4A] text-white"
+                        : "text-[#334155] hover:bg-[#EFF6FF]"
                     }`}
                   >
                     {l.label}
@@ -850,7 +850,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             )}
 
             <div
-              className="inline-flex rounded-xl bg-white p-1 border border-[#dcebe2] shadow-[0_1px_2px_rgba(16,42,30,0.03)]"
+              className="inline-flex rounded-xl bg-white p-1 border border-[#E2E8F0] shadow-[0_1px_2px_rgba(16,42,30,0.03)]"
               role="group"
               aria-label="Page view mode"
             >
@@ -859,8 +859,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 onClick={() => setViewMode("simple")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                   viewMode === "simple"
-                    ? "bg-[#143d2b] text-white"
-                    : "text-[#2f4f3f] hover:bg-[#e8f5ee]"
+                    ? "bg-[#142B4A] text-white"
+                    : "text-[#334155] hover:bg-[#EFF6FF]"
                 }`}
               >
                 Simple View (Citizen)
@@ -870,8 +870,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 onClick={() => setViewMode("ai")}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                   viewMode === "ai"
-                    ? "bg-[#143d2b] text-white"
-                    : "text-[#2f4f3f] hover:bg-[#e8f5ee]"
+                    ? "bg-[#142B4A] text-white"
+                    : "text-[#334155] hover:bg-[#EFF6FF]"
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -882,7 +882,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
         </div>
 
         {/* Clean Executive Hero Department Card */}
-        <section className="bg-white rounded-2xl border border-[#dcebe2] p-5 sm:p-6 shadow-[0_1px_3px_rgba(16,42,30,0.04)] space-y-4">
+        <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-[0_1px_3px_rgba(16,42,30,0.04)] space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-4 max-w-2xl">
               <div
@@ -892,31 +892,31 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               </div>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[#f4f9f6] text-[#143d2b] border border-[#dcebe2] font-mono">
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0] font-mono">
                     {department.department_id}
                   </span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${healthStatus.cls}`}>
                     {healthStatus.label}
                   </span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-[#102a1e] tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] tracking-tight">
                   {department.department_name}
                 </h1>
-                <p className="text-sm text-[#4a6658]">{department.service_scope}</p>
+                <p className="text-sm text-[#475569]">{department.service_scope}</p>
               </div>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <Link
                 href={`/citizen?tab=submit&dept=${department.department_id}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-white text-xs font-semibold shadow-sm transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold shadow-sm transition"
               >
                 <FileText className="w-3.5 h-3.5" />
                 Submit Complaint
               </Link>
               <Link
                 href={`/staff?dept=${department.department_id}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold transition"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Staff Workbench
@@ -924,15 +924,15 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3 border-t border-[#edf4f0] text-xs text-[#4a6658] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3 border-t border-[#F1F5F9] text-xs text-[#475569] tabular-nums">
             <span>
-              Coverage: <strong className="text-[#102a1e]">{department.jurisdiction_type} (16 Talukas)</strong>
+              Coverage: <strong className="text-[#172033]">{department.jurisdiction_type} (16 Talukas)</strong>
             </span>
             <span>
-              Covered Services: <strong className="text-[#102a1e]">{categories.length}</strong>
+              Covered Services: <strong className="text-[#172033]">{categories.length}</strong>
             </span>
             <span>
-              SLA Met: <strong className="text-[#143d2b]">{metrics.slaCompliancePct}%</strong>
+              SLA Met: <strong className="text-[#142B4A]">{metrics.slaCompliancePct}%</strong>
             </span>
             {metrics.sensitiveCount > 0 && (
               <span className="text-purple-800 font-semibold">
@@ -946,18 +946,18 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
         {viewMode === "simple" && (
           <>
             {/* Compact 1-Row Quick Guide Strip */}
-            <section className="rounded-xl bg-[#eef6f1] border border-[#d6e8dd] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#2f4f3f]">
-                <span className="font-bold text-[#143d2b]">{uiCopy.step1Title}</span>
-                <span className="hidden sm:inline text-[#8fb39f]">•</span>
-                <span className="font-bold text-[#143d2b]">{uiCopy.step2Title}</span>
-                <span className="hidden sm:inline text-[#8fb39f]">•</span>
-                <span className="font-bold text-[#143d2b]">{uiCopy.step3Title}</span>
+            <section className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#334155]">
+                <span className="font-bold text-[#142B4A]">{uiCopy.step1Title}</span>
+                <span className="hidden sm:inline text-[#CBD5E1]">•</span>
+                <span className="font-bold text-[#142B4A]">{uiCopy.step2Title}</span>
+                <span className="hidden sm:inline text-[#CBD5E1]">•</span>
+                <span className="font-bold text-[#142B4A]">{uiCopy.step3Title}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setViewMode("ai")}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#143d2b] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#142B4A] hover:underline"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 {uiCopy.switchToAi}
@@ -965,38 +965,38 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             </section>
 
             <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
-                  <span className="w-2 h-2 rounded-full bg-[#143d2b]" />
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
+                  <span className="w-2 h-2 rounded-full bg-[#142B4A]" />
                   {uiCopy.totalCases}
                 </div>
-                <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.total}</div>
+                <div className="text-2xl font-bold text-[#172033] mt-1">{metrics.total}</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                   <span className="w-2 h-2 rounded-full bg-amber-500" />
                   {uiCopy.openQueue}
                 </div>
                 <div className="text-2xl font-bold text-amber-700 mt-1">{metrics.openCount}</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                   <span className="w-2 h-2 rounded-full bg-emerald-600" />
                   {uiCopy.resolvedClosed}
                 </div>
                 <div className="text-2xl font-bold text-emerald-700 mt-1">{metrics.resolvedCount}</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                   <span className="w-2 h-2 rounded-full bg-sky-600" />
                   {uiCopy.avgTurnaround}
                 </div>
-                <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.avgResolutionDays}d</div>
+                <div className="text-2xl font-bold text-[#172033] mt-1">{metrics.avgResolutionDays}d</div>
               </div>
             </section>
 
-            <section className="bg-white rounded-2xl border border-[#dcebe2] p-5 shadow-[0_1px_3px_rgba(16,42,30,0.04)] space-y-3">
-              <h2 className="font-bold text-base text-[#102a1e]">
+            <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-[0_1px_3px_rgba(16,42,30,0.04)] space-y-3">
+              <h2 className="font-bold text-base text-[#172033]">
                 {uiCopy.servicesHeading} — {department.department_name}
               </h2>
               {categories.length > 0 ? (
@@ -1004,19 +1004,19 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                   {categories.map((c) => (
                     <div
                       key={c.category_id}
-                      className="rounded-xl bg-[#f7faf8] border border-[#dcebe2] hover:border-[#143d2b]/50 hover:shadow-sm transition p-3.5 flex flex-col justify-between gap-2.5"
+                      className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#142B4A]/50 hover:shadow-sm transition p-3.5 flex flex-col justify-between gap-2.5"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-[#dcebe2] text-[#143d2b]">
+                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[#142B4A]">
                             {c.category_id}
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800 shrink-0 tabular-nums">
                             {c.sla_days}d SLA
                           </span>
                         </div>
-                        <div className="font-bold text-sm text-[#102a1e]">{c.subcategory}</div>
-                        <div className="text-[#527061]">{c.category}</div>
+                        <div className="font-bold text-sm text-[#172033]">{c.subcategory}</div>
+                        <div className="text-[#64748B]">{c.category}</div>
                         {c.sensitive && (
                           <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
                             <ShieldAlert className="w-3 h-3" />
@@ -1026,7 +1026,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       </div>
                       <Link
                         href={`/citizen?tab=submit&dept=${department.department_id}&category=${c.category_id}`}
-                        className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-[#e8f5ee] hover:bg-[#143d2b] text-[#143d2b] hover:text-white font-semibold transition text-center"
+                        className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-[#EFF6FF] hover:bg-[#142B4A] text-[#142B4A] hover:text-white font-semibold transition text-center"
                       >
                         {uiCopy.fileForCategory}
                       </Link>
@@ -1043,7 +1043,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       <Link
                         key={cell.department_id}
                         href={`/departments/${cell.department_id}`}
-                        className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-[#143d2b] hover:bg-[#e8f5ee]"
+                        className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-[#142B4A] hover:bg-[#EFF6FF]"
                       >
                         {cell.department_id} • {cell.department_name} →
                       </Link>
@@ -1062,66 +1062,66 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
           <>
             {/* 6 Executive KPIs */}
             <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 tabular-nums">
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
-                  <span className="w-2 h-2 rounded-full bg-[#143d2b]" />
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
+                  <span className="w-2 h-2 rounded-full bg-[#142B4A]" />
                   Total Cases
                 </div>
-                <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.total}</div>
-                <div className="text-[11px] text-[#527061]">Active + History</div>
+                <div className="text-2xl font-bold text-[#172033] mt-1">{metrics.total}</div>
+                <div className="text-[11px] text-[#64748B]">Active + History</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                   <span className="w-2 h-2 rounded-full bg-amber-500" />
                   Open Queue
                 </div>
                 <div className="text-2xl font-bold text-amber-700 mt-1">{metrics.openCount}</div>
-                <div className="text-[11px] text-[#527061]">Awaiting action</div>
+                <div className="text-[11px] text-[#64748B]">Awaiting action</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)] space-y-1.5">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)] space-y-1.5">
                 <div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                     <span className="w-2 h-2 rounded-full bg-emerald-600" />
                     Resolved / Closed
                   </div>
                   <div className="text-2xl font-bold text-emerald-700 mt-1">{metrics.resolvedCount}</div>
                 </div>
-                <div className="h-1.5 rounded-full bg-[#e8f5ee] overflow-hidden flex">
+                <div className="h-1.5 rounded-full bg-[#EFF6FF] overflow-hidden flex">
                   <div className="bg-emerald-600" style={{ width: `${humanSplitPct}%` }} />
                   <div className="bg-sky-500" style={{ width: `${100 - humanSplitPct}%` }} />
                 </div>
-                <div className="text-[10px] text-[#527061]">
+                <div className="text-[10px] text-[#64748B]">
                   Human: {metrics.humanResolvedCount} • AI: {metrics.aiAutoClosedCount}
                 </div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                   <span className="w-2 h-2 rounded-full bg-sky-600" />
                   Avg Turnaround
                 </div>
-                <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.avgResolutionDays}d</div>
-                <div className="text-[11px] text-[#527061]">SLA Met: {metrics.slaCompliancePct}%</div>
+                <div className="text-2xl font-bold text-[#172033] mt-1">{metrics.avgResolutionDays}d</div>
+                <div className="text-[11px] text-[#64748B]">SLA Met: {metrics.slaCompliancePct}%</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                   <span className="w-2 h-2 rounded-full bg-rose-500" />
                   High SLA Risk
                 </div>
                 <div className="text-2xl font-bold text-rose-700 mt-1">{metrics.highSlaRiskCount}</div>
-                <div className="text-[11px] text-[#527061]">Early-warning alerts</div>
+                <div className="text-[11px] text-[#64748B]">Early-warning alerts</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#64748B]">
                   <span className="w-2 h-2 rounded-full bg-purple-500" />
                   Sensitive Cases
                 </div>
                 <div className="text-2xl font-bold text-purple-800 mt-1">{metrics.sensitiveCount}</div>
-                <div className="text-[11px] text-[#527061]">100% Human Review</div>
+                <div className="text-[11px] text-[#64748B]">100% Human Review</div>
               </div>
             </section>
 
             {/* 4 Clean Workspace Tabs */}
-            <div className="bg-white rounded-2xl border border-[#cde4d8] p-1.5 shadow-sm flex flex-wrap gap-1.5">
+            <div className="bg-white rounded-2xl border border-[#CBD5E1] p-1.5 shadow-sm flex flex-wrap gap-1.5">
               {(
                 [
                   { id: "overview", label: "1. Overview & Taluka Heatmap" },
@@ -1136,8 +1136,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                   onClick={() => setAiTab(tab.id)}
                   className={`flex-1 min-w-[160px] px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
                     aiTab === tab.id
-                      ? "bg-[#143d2b] text-white shadow-sm"
-                      : "text-[#2f4f3f] hover:bg-[#e8f5ee]"
+                      ? "bg-[#142B4A] text-white shadow-sm"
+                      : "text-[#334155] hover:bg-[#EFF6FF]"
                   }`}
                 >
                   {tab.label}
@@ -1149,10 +1149,10 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             {aiTab === "overview" && (
               <div className="space-y-5">
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                  <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-4">
+                  <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-4">
                     <div className="flex items-center justify-between">
-                      <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
-                        <Activity className="w-4 h-4 text-[#143d2b]" />
+                      <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
+                        <Activity className="w-4 h-4 text-[#142B4A]" />
                         SLA Health &amp; Citizen Sentiment
                       </h2>
                       <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -1163,13 +1163,13 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                     <div className="flex flex-wrap items-center gap-6">
                       <div className="relative w-24 h-24 shrink-0">
                         <svg className="w-24 h-24 -rotate-90" viewBox="0 0 96 96">
-                          <circle cx="48" cy="48" r={ringRadius} fill="none" stroke="#e2efe8" strokeWidth="10" />
+                          <circle cx="48" cy="48" r={ringRadius} fill="none" stroke="#F1F5F9" strokeWidth="10" />
                           <circle
                             cx="48"
                             cy="48"
                             r={ringRadius}
                             fill="none"
-                            stroke={metrics.slaCompliancePct >= 70 ? "#143d2b" : "#d97706"}
+                            stroke={metrics.slaCompliancePct >= 70 ? "#142B4A" : "#d97706"}
                             strokeWidth="10"
                             strokeLinecap="round"
                             strokeDasharray={ringCirc}
@@ -1177,18 +1177,18 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                           />
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center">
-                          <span className="text-base font-bold text-[#102a1e]">{metrics.slaCompliancePct}%</span>
-                          <span className="text-[10px] text-[#527061]">SLA Met</span>
+                          <span className="text-base font-bold text-[#172033]">{metrics.slaCompliancePct}%</span>
+                          <span className="text-[10px] text-[#64748B]">SLA Met</span>
                         </div>
                       </div>
 
                       <div className="flex-1 min-w-[200px] space-y-2.5 text-xs">
                         <div>
                           <div className="flex justify-between mb-1">
-                            <span className="font-semibold text-[#2f4f3f]">Citizen Verification Sentiment</span>
-                            <span className="text-[#527061]">{satisfiedPct}% fully satisfied</span>
+                            <span className="font-semibold text-[#334155]">Citizen Verification Sentiment</span>
+                            <span className="text-[#64748B]">{satisfiedPct}% fully satisfied</span>
                           </div>
-                          <div className="h-2.5 rounded-full bg-[#e8f5ee] overflow-hidden flex">
+                          <div className="h-2.5 rounded-full bg-[#EFF6FF] overflow-hidden flex">
                             <div
                               className="bg-emerald-600"
                               style={{ width: `${(feedbackCounts.satisfied / totalFeedback) * 100}%` }}
@@ -1202,7 +1202,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                               style={{ width: `${(feedbackCounts.notSatisfied / totalFeedback) * 100}%` }}
                             />
                           </div>
-                          <div className="flex flex-wrap gap-3 mt-1.5 text-[11px] text-[#527061]">
+                          <div className="flex flex-wrap gap-3 mt-1.5 text-[11px] text-[#64748B]">
                             <span>Satisfied: {feedbackCounts.satisfied}</span>
                             <span>Partial: {feedbackCounts.partial}</span>
                             <span>Not satisfied: {feedbackCounts.notSatisfied}</span>
@@ -1213,10 +1213,10 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                           {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as PriorityLevel[]).map((prio) => (
                             <div
                               key={prio}
-                              className="rounded-lg bg-[#f4f9f6] border border-[#cde4d8] px-2 py-1.5 text-center"
+                              className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-2 py-1.5 text-center"
                             >
-                              <div className="text-[10px] font-bold text-[#527061]">{prio}</div>
-                              <div className="text-sm font-bold text-[#102a1e]">{priorityCounts[prio]}</div>
+                              <div className="text-[10px] font-bold text-[#64748B]">{prio}</div>
+                              <div className="text-sm font-bold text-[#172033]">{priorityCounts[prio]}</div>
                             </div>
                           ))}
                         </div>
@@ -1224,14 +1224,14 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                     </div>
                   </section>
 
-                  <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
+                  <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
-                          <MapPin className="w-4 h-4 text-[#143d2b]" />
+                        <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-[#142B4A]" />
                           Nanded 16-Taluka Zonal Map (Click to Inspect)
                         </h2>
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#527061] mt-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-[#64748B] mt-1">
                           <span className="inline-flex items-center gap-1">
                             <span className="w-2 h-2 rounded-full bg-rose-500" /> SLA Risk / High Load
                           </span>
@@ -1247,7 +1247,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                         <button
                           type="button"
                           onClick={() => setTalukaFilter("ALL")}
-                          className="text-xs font-semibold text-[#143d2b] underline"
+                          className="text-xs font-semibold text-[#142B4A] underline"
                         >
                           Clear ({talukaFilter})
                         </button>
@@ -1263,9 +1263,9 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                         const zoneTotal = zoneCells.reduce((sum, c) => sum + c.total, 0);
                         return (
                           <div key={belt.zone} className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px] font-bold text-[#527061] uppercase tracking-wide tabular-nums">
+                            <div className="flex items-center justify-between text-[11px] font-bold text-[#64748B] uppercase tracking-wide tabular-nums">
                               <span>{belt.zone}</span>
-                              <span className="px-2 py-0.5 rounded-full bg-[#f4f9f6] border border-[#cde4d8] text-[#143d2b] text-[10px]">
+                              <span className="px-2 py-0.5 rounded-full bg-[#F8FAFC] border border-[#CBD5E1] text-[#142B4A] text-[10px]">
                                 {zoneOpen} open / {zoneTotal} total
                               </span>
                             </div>
@@ -1274,14 +1274,14 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                                 const ratio = cell.total / maxTalukaTotal;
                                 const isSelected = talukaFilter === cell.taluka;
                                 const heatCls = isSelected
-                                  ? "bg-[#143d2b] text-white border-[#143d2b] shadow-sm"
+                                  ? "bg-[#142B4A] text-white border-[#142B4A] shadow-sm"
                                   : cell.highRiskCount > 0 || ratio >= 0.7
                                     ? "bg-rose-50 border-rose-300 text-rose-950 hover:border-rose-500 hover:shadow-sm"
                                     : ratio >= 0.4
                                       ? "bg-amber-50 border-amber-300 text-amber-950 hover:border-amber-500 hover:shadow-sm"
                                       : cell.total > 0
-                                        ? "bg-[#e8f5ee] border-[#b6dbc7] text-[#102a1e] hover:border-[#143d2b] hover:shadow-sm"
-                                        : "bg-[#f8fbf9] border-[#e2efe8] text-[#527061]";
+                                        ? "bg-[#EFF6FF] border-[#93C5FD] text-[#172033] hover:border-[#142B4A] hover:shadow-sm"
+                                        : "bg-[#F8FAFC] border-[#F1F5F9] text-[#64748B]";
                                 return (
                                   <button
                                     key={cell.taluka}
@@ -1297,7 +1297,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                                       <span className="text-xs font-bold truncate">{cell.taluka}</span>
                                       <span className="text-xs font-extrabold">{cell.total}</span>
                                     </div>
-                                    <div className={`text-[10px] mt-0.5 ${isSelected ? "text-[#cde4d8]" : "opacity-80"}`}>
+                                    <div className={`text-[10px] mt-0.5 ${isSelected ? "text-[#CBD5E1]" : "opacity-80"}`}>
                                       Open {cell.openCount} • Risk {cell.highRiskCount}
                                     </div>
                                   </button>
@@ -1312,9 +1312,9 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 </div>
 
                 {/* Pre-Emptive SLA Radar */}
-                <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
+                <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
+                    <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
                       <Clock className="w-4 h-4 text-rose-700" />
                       Pre-Emptive SLA Early-Warning Radar
                     </h2>
@@ -1328,11 +1328,11 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       {slaWatchlist.map((item) => (
                         <div
                           key={item.grievance_id}
-                          className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] flex items-center justify-between gap-3 text-xs"
+                          className="p-3 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] flex items-center justify-between gap-3 text-xs"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono font-bold text-[#143d2b]">{item.grievance_id}</span>
+                              <span className="font-mono font-bold text-[#142B4A]">{item.grievance_id}</span>
                               <PriorityBadge priority={item.priority} />
                               {item.overdueBy > 0 ? (
                                 <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">
@@ -1344,14 +1344,14 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                                 </span>
                               )}
                             </div>
-                            <div className="text-[#102a1e] font-medium mt-1 truncate">{item.subcategory}</div>
-                            <div className="text-[11px] text-[#527061]">
+                            <div className="text-[#172033] font-medium mt-1 truncate">{item.subcategory}</div>
+                            <div className="text-[11px] text-[#64748B]">
                               {item.taluka} / {item.locality}
                             </div>
                           </div>
                           <Link
                             href={`/staff?dept=${department.department_id}&id=${item.grievance_id}`}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#143d2b] hover:bg-[#1b4d36] text-white font-semibold shrink-0"
+                            className="px-2.5 py-1.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold shrink-0"
                           >
                             Escalate
                           </Link>
@@ -1374,14 +1374,14 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             {/* TAB 3: AI TRIAGE & CLUSTERS */}
             {aiTab === "ai" && (
               <div className="space-y-5">
-                <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-4">
+                <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
-                        <Bot className="w-4 h-4 text-[#143d2b]" />
+                      <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
+                        <Bot className="w-4 h-4 text-[#142B4A]" />
                         Test {department.department_id} AI Triage Agent (Live Multilingual Preview)
                       </h2>
-                      <p className="text-xs text-[#527061]">
+                      <p className="text-xs text-[#64748B]">
                         Try Marathi, Hindi, or English complaints to inspect live categorization, Policy Gate, RAG evidence, and incident clustering.
                       </p>
                     </div>
@@ -1394,7 +1394,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                             setAiInput(s.text);
                             setAiLang(s.lang);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-[#e8f5ee] hover:bg-[#d8ede1] text-[#143d2b] border border-[#cde4d8] text-[11px] font-semibold"
+                          className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#142B4A] border border-[#CBD5E1] text-[11px] font-semibold"
                         >
                           {s.label}
                         </button>
@@ -1408,13 +1408,13 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       value={aiInput}
                       onChange={(e) => setAiInput(e.target.value)}
                       placeholder="Type a complaint in Marathi, Hindi, or English..."
-                      className="w-full rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-3 py-2 text-xs text-[#102a1e]"
+                      className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs text-[#172033]"
                     />
                     <div className="flex gap-2">
                       <select
                         value={aiLang}
                         onChange={(e) => setAiLang(e.target.value as "en" | "hi" | "mr")}
-                        className="rounded-xl border border-[#cde4d8] bg-[#f4f9f6] px-2.5 py-2 text-xs font-semibold"
+                        className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-2 text-xs font-semibold"
                       >
                         <option value="mr">मराठी (MR)</option>
                         <option value="hi">हिन्दी (HI)</option>
@@ -1423,7 +1423,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       <button
                         type="submit"
                         disabled={aiLoading}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-white text-xs font-semibold disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-50"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         {aiLoading ? "Analyzing..." : "Run 6-Agent Check"}
@@ -1438,17 +1438,17 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                   )}
 
                   {aiPreview && (
-                    <div className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+                    <div className="rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
                       <div className="space-y-1.5">
-                        <div className="font-bold text-[#102a1e]">1. Routed Category &amp; Policy Gate</div>
+                        <div className="font-bold text-[#172033]">1. Routed Category &amp; Policy Gate</div>
                         <div>
-                          <span className="font-mono font-bold text-[#143d2b]">{aiPreview.category.category_id}</span>{" "}
+                          <span className="font-mono font-bold text-[#142B4A]">{aiPreview.category.category_id}</span>{" "}
                           • {aiPreview.category.subcategory}
                         </div>
-                        <div className="text-[#2f4f3f]">
+                        <div className="text-[#334155]">
                           Target: <strong>{aiPreview.department.department_id}</strong> ({aiPreview.department.department_name})
                         </div>
-                        <div className="text-[#2f4f3f]">
+                        <div className="text-[#334155]">
                           Location: {aiPreview.locality || "Pending"}, {aiPreview.taluka || "Pending"} • Confidence:{" "}
                           <strong>{Math.round(aiPreview.confidence * 100)}%</strong>
                         </div>
@@ -1461,11 +1461,11 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="font-bold text-[#102a1e]">2. Cluster &amp; Completeness</div>
-                        <div className="text-[#2f4f3f]">
+                        <div className="font-bold text-[#172033]">2. Cluster &amp; Completeness</div>
+                        <div className="text-[#334155]">
                           Completeness: <strong>{aiPreview.completenessStatus}</strong>
                         </div>
-                        <div className="text-[#2f4f3f]">
+                        <div className="text-[#334155]">
                           Cluster Match:{" "}
                           <strong>
                             {aiPreview.matchedIncident
@@ -1473,22 +1473,22 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                               : aiPreview.incidentMatchStatus}
                           </strong>
                         </div>
-                        <div className="text-[11px] text-[#527061]">{aiPreview.policyRationale}</div>
+                        <div className="text-[11px] text-[#64748B]">{aiPreview.policyRationale}</div>
                       </div>
 
                       <div className="space-y-1.5">
-                        <div className="font-bold text-[#102a1e]">3. Top RAG Evidence</div>
+                        <div className="font-bold text-[#172033]">3. Top RAG Evidence</div>
                         {aiPreview.similarCases.slice(0, 2).map((sc) => (
-                          <div key={sc.grievance_id} className="bg-white rounded-lg border border-[#cde4d8] p-2">
-                            <div className="font-semibold text-[#143d2b]">
+                          <div key={sc.grievance_id} className="bg-white rounded-lg border border-[#CBD5E1] p-2">
+                            <div className="font-semibold text-[#142B4A]">
                               {sc.grievance_id} • {Math.round(sc.similarityScore * 100)}% match ({sc.status})
                             </div>
-                            <div className="text-[11px] text-[#527061] line-clamp-1">{sc.complaint_text}</div>
+                            <div className="text-[11px] text-[#64748B] line-clamp-1">{sc.complaint_text}</div>
                           </div>
                         ))}
                         <Link
                           href="/citizen?tab=submit"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#143d2b] hover:underline pt-1"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#142B4A] hover:underline pt-1"
                         >
                           Open Full Citizen Submit Form →
                         </Link>
@@ -1497,9 +1497,9 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                   )}
                 </section>
 
-                <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
+                <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
+                    <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 text-amber-700" />
                       Root Incident Clusters — Drill-Down ({incidents.length})
                     </h2>
@@ -1513,13 +1513,13 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                         return (
                           <div
                             key={inc.incident_id}
-                            className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3.5 text-xs space-y-2"
+                            className="rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 text-xs space-y-2"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <button
                                 type="button"
                                 onClick={() => setExpandedIncidentId(isOpen ? null : inc.incident_id)}
-                                className="text-left flex-1 flex items-center gap-1.5 font-bold text-[#102a1e]"
+                                className="text-left flex-1 flex items-center gap-1.5 font-bold text-[#172033]"
                               >
                                 {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                 <span>
@@ -1532,8 +1532,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                             </div>
 
                             {isOpen && (
-                              <div className="pt-2 border-t border-[#cde4d8] space-y-2">
-                                <div className="text-[11px] text-[#527061]">
+                              <div className="pt-2 border-t border-[#CBD5E1] space-y-2">
+                                <div className="text-[11px] text-[#64748B]">
                                   Zero silent drops: every linked citizen keeps an individual tracking ID.
                                 </div>
                                 <div className="flex flex-wrap gap-1.5">
@@ -1541,7 +1541,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                                     <Link
                                       key={lg.grievance_id}
                                       href={`/citizen?tab=track&id=${lg.grievance_id}`}
-                                      className="px-2 py-1 rounded-lg bg-white border border-[#cde4d8] font-mono text-[11px] text-[#143d2b] hover:bg-[#e8f5ee]"
+                                      className="px-2 py-1 rounded-lg bg-white border border-[#CBD5E1] font-mono text-[11px] text-[#142B4A] hover:bg-[#EFF6FF]"
                                     >
                                       {lg.grievance_id} ({lg.status})
                                     </Link>
@@ -1554,7 +1554,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                                     setPage(1);
                                     setAiTab("queue");
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-[#143d2b] text-white text-[11px] font-semibold"
+                                  className="px-2.5 py-1 rounded-lg bg-[#142B4A] text-white text-[11px] font-semibold"
                                 >
                                   Open Cluster in Queue →
                                 </button>
@@ -1565,7 +1565,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       })}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#527061]">No grouped incident clusters currently recorded in this department.</p>
+                    <p className="text-xs text-[#64748B]">No grouped incident clusters currently recorded in this department.</p>
                   )}
                 </section>
               </div>
@@ -1574,29 +1574,29 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             {/* TAB 4: POLICY & ACTIVITY */}
             {aiTab === "policy" && (
               <div className="space-y-5">
-                <section className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)] flex flex-wrap items-center gap-3 text-xs text-[#2f4f3f]">
-                  <span className="font-bold text-[#102a1e]">Routing Channel:</span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] border border-[#dcebe2]">
+                <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)] flex flex-wrap items-center gap-3 text-xs text-[#334155]">
+                  <span className="font-bold text-[#172033]">Routing Channel:</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                     Webhook: <code className="font-semibold">{department.mock_webhook_id}</code>
                   </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] border border-[#dcebe2]">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                     Demo Email: <code className="font-semibold">{department.contact_email_demo}</code>
                   </span>
                 </section>
-                <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
+                <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-[#143d2b]" />
+                    <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-[#142B4A]" />
                       Category Master Rules ({categories.length} Categories)
                     </h2>
-                    <span className="text-xs text-[#527061]">Source of Truth from categories.csv</span>
+                    <span className="text-xs text-[#64748B]">Source of Truth from categories.csv</span>
                   </div>
 
                   {categories.length > 0 ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-xs text-left">
                         <thead>
-                          <tr className="border-b border-[#cde4d8] text-[#527061] uppercase text-[11px]">
+                          <tr className="border-b border-[#CBD5E1] text-[#64748B] uppercase text-[11px]">
                             <th className="py-2 pr-3">ID</th>
                             <th className="py-2 pr-3">Category / Subcategory</th>
                             <th className="py-2 pr-3">Default Assignee</th>
@@ -1605,16 +1605,16 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                             <th className="py-2 pr-3">Safety &amp; Policy</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#e2efe8]">
+                        <tbody className="divide-y divide-[#F1F5F9]">
                           {categories.map((c) => (
                             <tr key={c.category_id}>
-                              <td className="py-2.5 pr-3 font-mono font-bold text-[#143d2b]">{c.category_id}</td>
+                              <td className="py-2.5 pr-3 font-mono font-bold text-[#142B4A]">{c.category_id}</td>
                               <td className="py-2.5 pr-3">
-                                <div className="font-semibold text-[#102a1e]">{c.subcategory}</div>
-                                <div className="text-[#527061]">{c.category}</div>
+                                <div className="font-semibold text-[#172033]">{c.subcategory}</div>
+                                <div className="text-[#64748B]">{c.category}</div>
                               </td>
-                              <td className="py-2.5 pr-3 text-[#2f4f3f]">{c.default_assignee}</td>
-                              <td className="py-2.5 pr-3 font-bold text-[#102a1e]">{c.sla_days}d</td>
+                              <td className="py-2.5 pr-3 text-[#334155]">{c.default_assignee}</td>
+                              <td className="py-2.5 pr-3 font-bold text-[#172033]">{c.sla_days}d</td>
                               <td className="py-2.5 pr-3">
                                 <PriorityBadge priority={c.default_priority} />
                               </td>
@@ -1624,7 +1624,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                                   {c.identity_hiding && <PolicyFlagBadge flag="IDENTITY_PROTECTED" />}
                                   {!c.auto_resolution_allowed && <PolicyFlagBadge flag="NO_AUTO_CLOSE" />}
                                 </div>
-                                <div className="text-[11px] text-[#527061]">{c.policy_note}</div>
+                                <div className="text-[11px] text-[#64748B]">{c.policy_note}</div>
                               </td>
                             </tr>
                           ))}
@@ -1644,7 +1644,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                           <Link
                             key={cell.department_id}
                             href={`/departments/${cell.department_id}`}
-                            className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-[#143d2b] hover:bg-[#e8f5ee]"
+                            className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-semibold text-[#142B4A] hover:bg-[#EFF6FF]"
                           >
                             {cell.department_id} • {cell.department_name} →
                           </Link>
@@ -1655,57 +1655,57 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 </section>
 
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-                  <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
-                    <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
-                      <Wrench className="w-4 h-4 text-[#143d2b]" />
+                  <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-3">
+                    <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
+                      <Wrench className="w-4 h-4 text-[#142B4A]" />
                       Autonomous Work Orders ({workOrders.length})
                     </h2>
                     {workOrders.length > 0 ? (
                       <div className="space-y-2 max-h-60 overflow-y-auto pr-1 text-xs">
                         {workOrders.map((wo) => (
-                          <div key={wo.work_order_id} className="p-2.5 rounded-xl bg-[#f4f9f6] border border-[#cde4d8]">
+                          <div key={wo.work_order_id} className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1]">
                             <div className="flex justify-between gap-2">
-                              <strong className="font-mono text-[#143d2b]">{wo.work_order_id}</strong>
+                              <strong className="font-mono text-[#142B4A]">{wo.work_order_id}</strong>
                               <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                                 {wo.status}
                               </span>
                             </div>
-                            <div className="text-[#102a1e] mt-0.5">{wo.title}</div>
-                            <div className="text-[11px] text-[#527061]">
+                            <div className="text-[#172033] mt-0.5">{wo.title}</div>
+                            <div className="text-[11px] text-[#64748B]">
                               Ticket: {wo.grievance_id} • Actor: {wo.actor}
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#527061]">
+                      <p className="text-xs text-[#64748B]">
                         No runtime mock work orders generated yet for {department.department_id}.
                       </p>
                     )}
                   </section>
 
-                  <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
-                    <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
-                      <Bell className="w-4 h-4 text-[#143d2b]" />
+                  <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-sm space-y-3">
+                    <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-[#142B4A]" />
                       Department Notifications Log ({notifications.length})
                     </h2>
                     {notifications.length > 0 ? (
                       <div className="space-y-2 max-h-60 overflow-y-auto pr-1 text-xs">
                         {notifications.map((ntf) => (
-                          <div key={ntf.notification_id} className="p-2.5 rounded-xl bg-[#f4f9f6] border border-[#cde4d8]">
+                          <div key={ntf.notification_id} className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1]">
                             <div className="flex justify-between gap-2">
-                              <strong className="font-mono text-[#143d2b]">{ntf.notification_id}</strong>
-                              <span className="text-[10px] text-[#527061]">{ntf.channel}</span>
+                              <strong className="font-mono text-[#142B4A]">{ntf.notification_id}</strong>
+                              <span className="text-[10px] text-[#64748B]">{ntf.channel}</span>
                             </div>
-                            <div className="text-[#102a1e] mt-0.5">{ntf.message}</div>
-                            <div className="text-[11px] text-[#527061]">
+                            <div className="text-[#172033] mt-0.5">{ntf.message}</div>
+                            <div className="text-[11px] text-[#64748B]">
                               Ticket: {ntf.grievance_id} • To: {ntf.recipient_demo}
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#527061]">
+                      <p className="text-xs text-[#64748B]">
                         No runtime notifications dispatched yet for {department.department_id}.
                       </p>
                     )}
@@ -1730,34 +1730,34 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-[#0b1f16]/40 backdrop-blur-[1px] flex justify-end"
+            className="fixed inset-0 z-50 bg-[#0B192C]/40 backdrop-blur-[1px] flex justify-end"
             onClick={() => setDrawerTicket(null)}
           >
             <aside
-              className="w-full max-w-lg bg-white h-full shadow-2xl border-l border-[#dcebe2] flex flex-col"
+              className="w-full max-w-lg bg-white h-full shadow-2xl border-l border-[#E2E8F0] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Sticky Drawer Header */}
-              <div className="px-5 py-4 border-b border-[#edf4f0] flex items-start justify-between gap-3 shrink-0 bg-white">
+              <div className="px-5 py-4 border-b border-[#F1F5F9] flex items-start justify-between gap-3 shrink-0 bg-white">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-[#143d2b]">
+                    <span className="text-xs font-mono font-bold text-[#142B4A]">
                       {drawerTicket.grievance_id}
                     </span>
                     <StatusBadge status={drawerTicket.status} />
                     <PriorityBadge priority={drawerTicket.priority} />
                   </div>
-                  <h3 className="text-base font-bold text-[#102a1e] mt-1">
+                  <h3 className="text-base font-bold text-[#172033] mt-1">
                     {drawerTicket.subcategory}
                   </h3>
-                  <div className="text-xs text-[#527061]">
+                  <div className="text-xs text-[#64748B]">
                     {drawerTicket.broad_location_taluka} • {drawerTicket.broad_location_locality}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDrawerTicket(null)}
-                  className="p-1.5 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#102a1e] shrink-0"
+                  className="p-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#172033] shrink-0"
                   aria-label="Close drawer"
                 >
                   <X className="w-4 h-4" />
@@ -1778,12 +1778,12 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 )}
 
                 {/* Aligned 4-Step Progress Stepper */}
-                <div className="rounded-xl bg-[#f7faf8] border border-[#dcebe2] p-3.5 space-y-2.5">
+                <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#527061]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                       Case Progress
                     </span>
-                    <span className="text-[11px] font-bold text-[#143d2b] tabular-nums">
+                    <span className="text-[11px] font-bold text-[#142B4A] tabular-nums">
                       Stage {stage} / 4
                     </span>
                   </div>
@@ -1796,15 +1796,15 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                             <span
                               className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border ${
                                 reached
-                                  ? "bg-[#143d2b] text-white border-[#143d2b]"
-                                  : "bg-white text-[#527061] border-[#cde4d8]"
+                                  ? "bg-[#142B4A] text-white border-[#142B4A]"
+                                  : "bg-white text-[#64748B] border-[#CBD5E1]"
                               }`}
                             >
                               {reached ? <Check className="w-3 h-3" /> : idx + 1}
                             </span>
                             <span
                               className={`text-[10px] font-semibold whitespace-nowrap ${
-                                reached ? "text-[#102a1e]" : "text-[#527061]"
+                                reached ? "text-[#172033]" : "text-[#64748B]"
                               }`}
                             >
                               {step}
@@ -1813,7 +1813,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                           {idx < 3 && (
                             <div
                               className={`h-0.5 flex-1 mt-3 rounded-full ${
-                                idx + 1 < stage ? "bg-[#143d2b]" : "bg-[#cde4d8]"
+                                idx + 1 < stage ? "bg-[#142B4A]" : "bg-[#CBD5E1]"
                               }`}
                             />
                           )}
@@ -1824,15 +1824,15 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 </div>
 
                 {/* Complaint & Resolution Text Data */}
-                <div className="rounded-xl border border-[#dcebe2] overflow-hidden text-xs">
-                  <div className="bg-[#f7faf8] px-3.5 py-2 border-b border-[#edf4f0] font-bold text-[#102a1e]">
+                <div className="rounded-xl border border-[#E2E8F0] overflow-hidden text-xs">
+                  <div className="bg-[#F8FAFC] px-3.5 py-2 border-b border-[#F1F5F9] font-bold text-[#172033]">
                     Complaint &amp; AI Summary
                   </div>
                   <div className="p-3.5 space-y-2.5 bg-white">
-                    <p className="text-[#102a1e] leading-relaxed">{drawerTicket.complaint_text}</p>
+                    <p className="text-[#172033] leading-relaxed">{drawerTicket.complaint_text}</p>
                     {drawerTicket.ai_summary && (
-                      <div className="pt-2 border-t border-[#edf4f0] text-[11px] text-[#4a6658]">
-                        <span className="font-semibold text-[#143d2b]">AI Summary:</span>{" "}
+                      <div className="pt-2 border-t border-[#F1F5F9] text-[11px] text-[#475569]">
+                        <span className="font-semibold text-[#142B4A]">AI Summary:</span>{" "}
                         {drawerTicket.ai_summary}
                       </div>
                     )}
@@ -1846,63 +1846,63 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 </div>
 
                 {/* Structured Case & Work Data Table */}
-                <div className="rounded-xl border border-[#dcebe2] overflow-hidden text-xs tabular-nums">
-                  <div className="bg-[#f7faf8] px-3.5 py-2 border-b border-[#edf4f0] font-bold text-[#102a1e] flex items-center justify-between">
+                <div className="rounded-xl border border-[#E2E8F0] overflow-hidden text-xs tabular-nums">
+                  <div className="bg-[#F8FAFC] px-3.5 py-2 border-b border-[#F1F5F9] font-bold text-[#172033] flex items-center justify-between">
                     <span>Case &amp; Work Data</span>
-                    <span className="font-mono text-[10px] text-[#527061]">
+                    <span className="font-mono text-[10px] text-[#64748B]">
                       {drawerTicket.category_id} • {drawerTicket.language.toUpperCase()}
                     </span>
                   </div>
-                  <dl className="divide-y divide-[#edf4f0] bg-white">
+                  <dl className="divide-y divide-[#F1F5F9] bg-white">
                     <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
-                      <dt className="text-[#527061]">Submitted / Closed</dt>
-                      <dd className="font-semibold text-[#102a1e] text-right">
+                      <dt className="text-[#64748B]">Submitted / Closed</dt>
+                      <dd className="font-semibold text-[#172033] text-right">
                         {drawerTicket.submission_date} → {drawerTicket.resolution_date || "Open"}
                       </dd>
                     </div>
                     <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
-                      <dt className="text-[#527061]">Target SLA &amp; Risk</dt>
-                      <dd className="font-semibold text-[#102a1e] text-right">
+                      <dt className="text-[#64748B]">Target SLA &amp; Risk</dt>
+                      <dd className="font-semibold text-[#172033] text-right">
                         {drawerTicket.sla_days} day(s) • {drawerTicket.sla_risk_level} (
                         {Math.round(drawerTicket.sla_risk_score * 100)}%)
                       </dd>
                     </div>
                     <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
-                      <dt className="text-[#527061]">Routing &amp; Team</dt>
-                      <dd className="font-semibold text-[#102a1e] text-right">
+                      <dt className="text-[#64748B]">Routing &amp; Team</dt>
+                      <dd className="font-semibold text-[#172033] text-right">
                         {drawerTicket.assigned_team || drawerTicket.routing_mode}
                       </dd>
                     </div>
                     <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
-                      <dt className="text-[#527061]">Resolution Actor</dt>
-                      <dd className="font-semibold text-[#102a1e] text-right">
+                      <dt className="text-[#64748B]">Resolution Actor</dt>
+                      <dd className="font-semibold text-[#172033] text-right">
                         {drawerTicket.resolution_actor}
                         {drawerTicket.ai_auto_closed ? " (AI Auto-Closed)" : ""}
                       </dd>
                     </div>
                     <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
-                      <dt className="text-[#527061]">AI Confidence</dt>
-                      <dd className="font-semibold text-[#143d2b] text-right">
+                      <dt className="text-[#64748B]">AI Confidence</dt>
+                      <dd className="font-semibold text-[#142B4A] text-right">
                         {Math.round(drawerTicket.ai_confidence * 100)}% ({drawerTicket.completeness_status})
                       </dd>
                     </div>
                     <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
-                      <dt className="text-[#527061]">Cluster Link</dt>
-                      <dd className="font-semibold text-[#102a1e] text-right">
+                      <dt className="text-[#64748B]">Cluster Link</dt>
+                      <dd className="font-semibold text-[#172033] text-right">
                         {drawerTicket.incident_id
                           ? `${drawerTicket.incident_id} (${drawerTicket.incident_match_status})`
                           : "Standalone"}
                       </dd>
                     </div>
                     <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
-                      <dt className="text-[#527061]">Citizen Feedback</dt>
+                      <dt className="text-[#64748B]">Citizen Feedback</dt>
                       <dd
                         className={`font-semibold text-right ${
                           drawerTicket.citizen_feedback === "Not satisfied"
                             ? "text-rose-700"
                             : drawerTicket.citizen_feedback === "Satisfied"
                               ? "text-emerald-700"
-                              : "text-[#102a1e]"
+                              : "text-[#172033]"
                         }`}
                       >
                         {drawerTicket.citizen_feedback}
@@ -1914,33 +1914,33 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
 
                 {/* Linked Work Orders & Dispatch Activity */}
                 {(ticketWorkOrders.length > 0 || ticketNotifications.length > 0 || drawerTicket.sla_risk_factors.length > 0) && (
-                  <div className="rounded-xl border border-[#dcebe2] overflow-hidden text-xs">
-                    <div className="bg-[#f7faf8] px-3.5 py-2 border-b border-[#edf4f0] font-bold text-[#102a1e]">
+                  <div className="rounded-xl border border-[#E2E8F0] overflow-hidden text-xs">
+                    <div className="bg-[#F8FAFC] px-3.5 py-2 border-b border-[#F1F5F9] font-bold text-[#172033]">
                       Work Queue &amp; Risk Signals
                     </div>
                     <div className="p-3.5 space-y-2 bg-white">
                       {drawerTicket.sla_risk_factors.length > 0 && (
-                        <div className="text-[11px] text-[#4a6658]">
-                          <span className="font-semibold text-[#102a1e]">SLA Factors:</span>{" "}
+                        <div className="text-[11px] text-[#475569]">
+                          <span className="font-semibold text-[#172033]">SLA Factors:</span>{" "}
                           {drawerTicket.sla_risk_factors.join(", ")}
                         </div>
                       )}
                       {ticketWorkOrders.map((wo) => (
-                        <div key={wo.work_order_id} className="rounded-lg bg-[#f7faf8] border border-[#dcebe2] p-2">
-                          <div className="flex justify-between font-mono text-[11px] font-bold text-[#143d2b]">
+                        <div key={wo.work_order_id} className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-2">
+                          <div className="flex justify-between font-mono text-[11px] font-bold text-[#142B4A]">
                             <span>{wo.work_order_id}</span>
                             <span>{wo.status}</span>
                           </div>
-                          <div className="text-[#102a1e] mt-0.5">{wo.title}</div>
+                          <div className="text-[#172033] mt-0.5">{wo.title}</div>
                         </div>
                       ))}
                       {ticketNotifications.map((ntf) => (
-                        <div key={ntf.notification_id} className="rounded-lg bg-[#f7faf8] border border-[#dcebe2] p-2">
-                          <div className="flex justify-between text-[11px] text-[#527061]">
-                            <span className="font-mono font-bold text-[#143d2b]">{ntf.notification_id}</span>
+                        <div key={ntf.notification_id} className="rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-2">
+                          <div className="flex justify-between text-[11px] text-[#64748B]">
+                            <span className="font-mono font-bold text-[#142B4A]">{ntf.notification_id}</span>
                             <span>{ntf.channel}</span>
                           </div>
-                          <div className="text-[#102a1e] mt-0.5">{ntf.message}</div>
+                          <div className="text-[#172033] mt-0.5">{ntf.message}</div>
                         </div>
                       ))}
                     </div>
@@ -1949,12 +1949,12 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               </div>
 
               {/* Sticky Action Footer */}
-              <div className="p-4 border-t border-[#edf4f0] bg-white shrink-0 space-y-2">
+              <div className="p-4 border-t border-[#F1F5F9] bg-white shrink-0 space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => copyTicketTrackingLink(drawerTicket.grievance_id)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold"
                   >
                     {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedLink ? "Link Copied" : "Copy Track Link"}
@@ -1962,7 +1962,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     Print Brief
@@ -1971,13 +1971,13 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                 <div className="grid grid-cols-2 gap-2">
                   <Link
                     href={`/citizen?tab=track&id=${drawerTicket.grievance_id}`}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#e8f5ee] hover:bg-[#d8ede1] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold"
                   >
                     Citizen Tracker
                   </Link>
                   <Link
                     href={`/staff?dept=${department.department_id}&id=${drawerTicket.grievance_id}`}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-white text-xs font-semibold"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Staff Workbench

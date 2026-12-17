@@ -557,3 +557,299 @@ export const UI_COPY: Record<
     helpSectionSubtitle: "तक्रार आयडी, स्थितीचा अर्थ, SLA कालावधी आणि विभाग संपर्क प्रक्रिया जाणून घ्या.",
   },
 };
+
+export const NAV_COPY: Record<
+  LangCode,
+  {
+    brand: string;
+    subtitle: string;
+    home: string;
+    departments: string;
+    howItWorks: string;
+    aboutUs: string;
+    submit: string;
+    track: string;
+    citizenLogin: string;
+    staffLogin: string;
+    active: string;
+  }
+> = {
+  en: {
+    brand: "SamadhanSetu",
+    subtitle: "Agentic AI Civic Grievance Redressal",
+    home: "Home",
+    departments: "Departments",
+    howItWorks: "How It Works",
+    aboutUs: "About Us",
+    submit: "Submit Complaint",
+    track: "Track Complaint",
+    citizenLogin: "Citizen Portal",
+    staffLogin: "Staff Login",
+    active: "Active",
+  },
+  hi: {
+    brand: "समाधानसेतु",
+    subtitle: "एजेंटिक एआई नागरिक शिकायत निवारण",
+    home: "होम",
+    departments: "विभाग",
+    howItWorks: "कार्यप्रणाली",
+    aboutUs: "हमारे बारे में",
+    submit: "शिकायत दर्ज करें",
+    track: "शिकायत ट्रैक करें",
+    citizenLogin: "नागरिक पोर्टल",
+    staffLogin: "स्टाफ लॉगिन",
+    active: "सक्रिय",
+  },
+  mr: {
+    brand: "समाधानसेतू",
+    subtitle: "एजेंटिक एआय नागरी तक्रार निवारण",
+    home: "मुख्यपृष्ठ",
+    departments: "विभाग",
+    howItWorks: "कार्यपद्धती",
+    aboutUs: "आमच्याबद्दल",
+    submit: "तक्रार नोंदवा",
+    track: "तक्रार ट्रॅक करा",
+    citizenLogin: "नागरिक पोर्टल",
+    staffLogin: "स्टाफ लॉगिन",
+    active: "सक्रिय",
+  },
+};
+
+export const HOME_COPY: Record<
+  LangCode,
+  {
+    heroBadge: string;
+    heroTitleLead: string;
+    heroTitleHighlight: string;
+    heroDesc: string;
+    ctaSubmit: string;
+    ctaTrack: string;
+    ctaDepartments: string;
+    statsHeading: string;
+    statsNote: string;
+    statTotalDepts: string;
+    statTotalDeptsSub: string;
+    statTotalComplaints: string;
+    statTotalComplaintsSub: string;
+    statResolved: string;
+    statResolvedSub: string;
+    statProcessing: string;
+    statProcessingSub: string;
+    howTag: string;
+    howTitle: string;
+    howSubtitle: string;
+    howHelpLink: string;
+    step1Title: string;
+    step1Desc: string;
+    step2Title: string;
+    step2Desc: string;
+    step3Title: string;
+    step3Desc: string;
+    step4Title: string;
+    step4Desc: string;
+    aiSectionTag: string;
+    aiSectionTitle: string;
+    aiSectionDesc: string;
+    deptTag: string;
+    deptTitle: string;
+    deptSubtitle: string;
+    deptAllLink: string;
+    aboutTag: string;
+    aboutTitle: string;
+    aboutDesc: string;
+    trust1Title: string;
+    trust1Desc: string;
+    trust2Title: string;
+    trust2Desc: string;
+    trust3Title: string;
+    trust3Desc: string;
+    faqTitle: string;
+    faqSubtitle: string;
+    bottomPrompt: string;
+    bottomCitizenCta: string;
+    bottomStaffCta: string;
+    illusPill: string;
+    illusHub: string;
+    illusCare: string;
+  }
+> = {
+  en: {
+    heroBadge: "DIGITAL CIVIC GOVERNANCE • NANDED DISTRICT (DEMO)",
+    heroTitleLead: "Your Voice. Your Rights.",
+    heroTitleHighlight: "Our Responsibility.",
+    heroDesc:
+      "A smarter, faster, and more transparent way to resolve public grievances through AI-powered governance.",
+    ctaSubmit: "Submit a Complaint",
+    ctaTrack: "Track Your Complaint",
+    ctaDepartments: "Explore Departments",
+    statsHeading: "Platform Data Snapshot",
+    statsNote: "Aggregate counts from local SQLite database (Synthetic demo dataset)",
+    statTotalDepts: "Departments",
+    statTotalDeptsSub: "Connected civic service units",
+    statTotalComplaints: "Complaints Logged",
+    statTotalComplaintsSub: "Individual Grievance IDs",
+    statResolved: "Resolved / Closed",
+    statResolvedSub: "Completed case records",
+    statProcessing: "Under Processing",
+    statProcessingSub: "Active officer & AI review",
+    howTag: "4-Step Transparent Workflow",
+    howTitle: "How SamadhanSetu Works",
+    howSubtitle:
+      "From multilingual reporting to verified human resolution, every step is traceable.",
+    howHelpLink: "Citizen Help Guide",
+    step1Title: "1. Submit in Your Language",
+    step1Desc: "Type or speak in English, Hindi, or Marathi and attach supporting photos or PDFs.",
+    step2Title: "2. 6-Agent AI Triage",
+    step2Desc: "Intake, Policy Gate, Case Memory, Incident Grouping & SLA Risk agents structure your case.",
+    step3Title: "3. Review & Confirm",
+    step3Desc: "Inspect and edit the suggested category and department before final submission.",
+    step4Title: "4. Track & Resolve",
+    step4Desc: "Follow real-time status milestones, reply to info requests, or dispute resolutions.",
+    aiSectionTag: "Agentic AI Pipeline",
+    aiSectionTitle: "Intelligent Assistance with Mandatory Human Oversight",
+    aiSectionDesc:
+      "Six specialized agents structure complaints, detect local clusters, and estimate SLA risks—while sensitive, disputed, and low-confidence cases always route to human officers.",
+    deptTag: "Department-Wise Governance",
+    deptTitle: "Connected District Departments",
+    deptSubtitle:
+      "Inspect any department to view its service scope, policy rules, and dedicated queue.",
+    deptAllLink: "Open Full Directory",
+    aboutTag: "About Us & Citizen Protection",
+    aboutTitle: "Built for Trust, Privacy & Accountability",
+    aboutDesc:
+      "SamadhanSetu preserves citizen words verbatim, masks personal identity on sensitive cases, never silently deletes flagged reports, and keeps individual Grievance IDs separate.",
+    trust1Title: "Multilingual Access",
+    trust1Desc:
+      "Submit in English, Hindi, or Marathi. Original complaint text is preserved verbatim.",
+    trust2Title: "Privacy & Sensitive Care",
+    trust2Desc:
+      "Sensitive categories automatically hide citizen identity and require human officer review.",
+    trust3Title: "Individual Traceability",
+    trust3Desc:
+      "Every citizen receives an independent Grievance ID and audit timeline, even in incident clusters.",
+    faqTitle: "Frequently Asked Questions",
+    faqSubtitle: "Clear answers for citizens using SamadhanSetu.",
+    bottomPrompt: "Ready to submit a grievance or open your departmental officer workspace?",
+    bottomCitizenCta: "Open Citizen Portal",
+    bottomStaffCta: "Staff / Officer Login",
+    illusPill: "6-Agent Policy-Verified Routing",
+    illusHub: "SAMADHANSETU CIVIC GOVERNANCE HUB",
+    illusCare: "Human-in-the-Loop Oversight",
+  },
+  hi: {
+    heroBadge: "डिजिटल नागरिक प्रशासन • नांदेड़ जिला (डेमो)",
+    heroTitleLead: "आपकी आवाज़। आपके अधिकार।",
+    heroTitleHighlight: "हमारी ज़िम्मेदारी।",
+    heroDesc:
+      "एआई-सक्षम पारदर्शी प्रशासन के माध्यम से जन-शिकायतों के तेज़, सरल और जवाबदेह समाधान का मंच।",
+    ctaSubmit: "शिकायत दर्ज करें",
+    ctaTrack: "शिकायत ट्रैक करें",
+    ctaDepartments: "विभाग देखें",
+    statsHeading: "प्लेटफ़ॉर्म डेटा सारांश",
+    statsNote: "स्थानीय SQLite डेटाबेस से वास्तविक गणना (सिंथेटिक डेमो डेटा)",
+    statTotalDepts: "कुल विभाग",
+    statTotalDeptsSub: "जुड़े नागरिक सेवा विभाग",
+    statTotalComplaints: "दर्ज शिकायतें",
+    statTotalComplaintsSub: "ट्रेसेबल शिकायत आईडी",
+    statResolved: "समाधान / बंद",
+    statResolvedSub: "पूर्ण किए गए मामले",
+    statProcessing: "प्रक्रियाधीन",
+    statProcessingSub: "सक्रिय अधिकारी व एआई समीक्षा",
+    howTag: "4-चरणीय पारदर्शी प्रक्रिया",
+    howTitle: "समाधानसेतु कैसे काम करता है",
+    howSubtitle: "बहुभाषी शिकायत दर्ज करने से लेकर सत्यापित समाधान तक हर चरण ट्रेस करने योग्य है।",
+    howHelpLink: "नागरिक सहायता मार्गदर्शिका",
+    step1Title: "1. अपनी भाषा में दर्ज करें",
+    step1Desc: "अंग्रेजी, हिंदी या मराठी में लिखें या बोलें और फोटो या पीडीएफ जोड़ें।",
+    step2Title: "2. 6-एजेंट एआई जांच",
+    step2Desc: "इनटेक, नीति गेट, केस मेमोरी, घटना समूह और SLA जोखिम एजेंट मामले को संरचित करते हैं।",
+    step3Title: "3. समीक्षा व पुष्टि",
+    step3Desc: "अंतिम सबमिशन से पहले सुझाई गई श्रेणी और विभाग की जांच व संपादन करें।",
+    step4Title: "4. ट्रैक व समाधान",
+    step4Desc: "हर चरण की स्थिति देखें, प्रश्न का उत्तर दें या आवश्यकता होने पर पुनः समीक्षा मांगें।",
+    aiSectionTag: "एजेंटिक एआई पाइपलाइन",
+    aiSectionTitle: "अनिवार्य मानव निगरानी के साथ स्मार्ट सहायता",
+    aiSectionDesc:
+      "छह विशेष एजेंट शिकायतों को संरचित करते हैं और क्लस्टर पहचानते हैं—जबकि संवेदनशील व विवादित मामले हमेशा मानव अधिकारियों को भेजे जाते हैं।",
+    deptTag: "विभाग-वार प्रबंधन",
+    deptTitle: "जुड़े हुए जिला विभाग",
+    deptSubtitle: "सेवा क्षेत्र, नीति नियम और कतार देखने के लिए कोई भी विभाग चुनें।",
+    deptAllLink: "पूरी निर्देशिका खोलें",
+    aboutTag: "हमारे बारे में व डेटा सुरक्षा",
+    aboutTitle: "विश्वास, गोपनीयता और जवाबदेही के लिए निर्मित",
+    aboutDesc:
+      "समाधानसेतु आपकी मूल शिकायत को सुरक्षित रखता है, संवेदनशील मामलों में पहचान छुपाता है और किसी भी रिपोर्ट को चुपचाप हटाता नहीं है।",
+    trust1Title: "बहुभाषी सुविधा",
+    trust1Desc: "अंग्रेजी, हिंदी या मराठी में शिकायत दर्ज करें। मूल विवरण ज्यों का त्यों रहता है।",
+    trust2Title: "गोपनीयता व संवेदनशील सुरक्षा",
+    trust2Desc: "संवेदनशील श्रेणियां पहचान स्वतः गोपनीय रखती हैं और मानव समीक्षा अनिवार्य करती हैं।",
+    trust3Title: "व्यक्तिगत ट्रैकिंग",
+    trust3Desc: "घटना समूह में भी प्रत्येक नागरिक को अलग शिकायत आईडी और ऑडिट समयरेखा मिलती है।",
+    faqTitle: "अक्सर पूछे जाने वाले प्रश्न",
+    faqSubtitle: "समाधानसेतु उपयोगकर्ताओं के लिए स्पष्ट उत्तर।",
+    bottomPrompt: "क्या आप शिकायत दर्ज करना चाहते हैं या अधिकारी कार्यक्षेत्र खोलना चाहते हैं?",
+    bottomCitizenCta: "नागरिक पोर्टल खोलें",
+    bottomStaffCta: "स्टाफ / अधिकारी लॉगिन",
+    illusPill: "6-एजेंट नीति-सत्यापित रूटिंग",
+    illusHub: "समाधानसेतु नागरिक प्रशासन केंद्र",
+    illusCare: "मानव-सत्यापित निगरानी",
+  },
+  mr: {
+    heroBadge: "डिजिटल नागरी प्रशासन • नांदेड जिल्हा (डेमो)",
+    heroTitleLead: "तुमचा आवाज. तुमचे हक्क.",
+    heroTitleHighlight: "आमची जबाबदारी.",
+    heroDesc:
+      "एआय-सक्षम पारदर्शक प्रशासनाद्वारे नागरी तक्रारी जलद, सोप्या आणि विश्वासार्हपणे सोडवण्याचे व्यासपीठ.",
+    ctaSubmit: "तक्रार नोंदवा",
+    ctaTrack: "तक्रार ट्रॅक करा",
+    ctaDepartments: "विभाग पहा",
+    statsHeading: "प्लॅटफॉर्म डेटा सारांश",
+    statsNote: "स्थानिक SQLite डेटाबेसमधून प्रत्यक्ष आकडेवारी (सिंथेटिक डेमो डेटा)",
+    statTotalDepts: "एकूण विभाग",
+    statTotalDeptsSub: "जोडलेले नागरी सेवा विभाग",
+    statTotalComplaints: "नोंदवलेल्या तक्रारी",
+    statTotalComplaintsSub: "स्वतंत्र तक्रार आयडी",
+    statResolved: "निराकरण झालेले",
+    statResolvedSub: "पूर्ण झालेली प्रकरणे",
+    statProcessing: "प्रक्रियेतील",
+    statProcessingSub: "अधिकारी व एआय तपासणी",
+    howTag: "4-टप्प्यांची पारदर्शक कार्यपद्धती",
+    howTitle: "समाधानसेतू कसे कार्य करते",
+    howSubtitle: "बहुभाषिक नोंदणीपासून पडताळलेल्या निराकरणापर्यंत प्रत्येक टप्पा पारदर्शक आहे.",
+    howHelpLink: "नागरिक मदत मार्गदर्शक",
+    step1Title: "1. तुमच्या भाषेत नोंदवा",
+    step1Desc: "इंग्रजी, हिंदी किंवा मराठीत लिहा किंवा बोला आणि फोटो किंवा पीडीएफ जोडा.",
+    step2Title: "2. 6-एजंट एआय तपासणी",
+    step2Desc: "इनटेक, पॉलिसी गेट, केस मेमरी, घटना गट आणि SLA रिस्क एजंट तक्रार संरचित करतात.",
+    step3Title: "3. पडताळणी व पुष्टी",
+    step3Desc: "अंतिम नोंदणीपूर्वी सुचवलेली श्रेणी आणि विभाग तपासा व आवश्यक असल्यास बदला.",
+    step4Title: "4. ट्रॅक व निराकरण",
+    step4Desc: "थेट प्रगती पहा, माहिती विनंतीला उत्तर द्या किंवा निर्णयावर पुनर्विचार मागवा.",
+    aiSectionTag: "एजेंटिक एआय पाइपलाइन",
+    aiSectionTitle: "अनिवार्य मानवी देखरेखीसह स्मार्ट सहाय्य",
+    aiSectionDesc:
+      "सहा विशेष एजंट तक्रारी संरचित करतात आणि गट ओळखतात—मात्र संवेदनशील व वादग्रस्त प्रकरणे नेहमी मानवी अधिकाऱ्यांकडे जातात.",
+    deptTag: "विभागनिहाय व्यवस्थापन",
+    deptTitle: "जोडलेले जिल्हा विभाग",
+    deptSubtitle: "सेवा क्षेत्र, धोरण नियम आणि थेट रांग पाहण्यासाठी कोणताही विभाग निवडा.",
+    deptAllLink: "पूर्ण निर्देशिका उघडा",
+    aboutTag: "आमच्याबद्दल व डेटा संरक्षण",
+    aboutTitle: "विश्वास, गोपनीयता आणि उत्तरदायित्वासाठी निर्मित",
+    aboutDesc:
+      "समाधानसेतू तुमचा मूळ मजकूर जतन करते, संवेदनशील प्रकरणांत ओळख लपवते आणि कोणतीही तक्रार परस्पर हटवत नाही.",
+    trust1Title: "बहुभाषिक सुविधा",
+    trust1Desc: "इंग्रजी, हिंदी किंवा मराठीत तक्रार नोंदवा. मूळ मजकूर जसाच्या तसा राहतो.",
+    trust2Title: "गोपनीयता व संवेदनशील काळजी",
+    trust2Desc: "संवेदनशील श्रेणींमध्ये ओळख आपोआप गोपनीय ठेवली जाते आणि मानवी तपासणी अनिवार्य असते.",
+    trust3Title: "स्वतंत्र ट्रॅकिंग",
+    trust3Desc: "घटना गटातही प्रत्येक नागरिकाला स्वतंत्र तक्रार आयडी आणि ऑडिट टाइमलाइन मिळते.",
+    faqTitle: "वारंवार विचारले जाणारे प्रश्न",
+    faqSubtitle: "समाधानसेतू वापरणाऱ्या नागरिकांसाठी स्पष्ट उत्तरे.",
+    bottomPrompt: "तक्रार नोंदवायची आहे किंवा विभागीय अधिकारी कार्यक्षेत्र उघडायचे आहे का?",
+    bottomCitizenCta: "नागरिक पोर्टल उघडा",
+    bottomStaffCta: "स्टाफ / अधिकारी लॉगिन",
+    illusPill: "6-एजंट धोरण-पडताळलेले वाटप",
+    illusHub: "समाधानसेतू नागरी प्रशासन केंद्र",
+    illusCare: "मानवी-पडताळलेली देखरेख",
+  },
+};

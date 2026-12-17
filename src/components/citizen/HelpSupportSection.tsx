@@ -101,88 +101,85 @@ export function HelpSupportSection({
 
   return (
     <div className="space-y-6 animate-fade-slide-up">
-      {/* Header Card */}
-      <section className="bg-white rounded-2xl border border-[#cde4d8] p-6 shadow-sm space-y-5">
+      <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#102a1e] flex items-center gap-2">
-              <HelpCircle className="w-5 h-5 text-[#143d2b]" aria-hidden="true" />
+            <h2 className="text-lg sm:text-xl font-bold text-[#172033] flex items-center gap-2">
+              <HelpCircle className="w-5 h-5 text-[#2563EB]" aria-hidden="true" />
               <span>{t.helpSectionTitle}</span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#527061] mt-1">{t.helpSectionSubtitle}</p>
+            <p className="text-xs sm:text-sm text-[#64748B] mt-1">{t.helpSectionSubtitle}</p>
           </div>
           <button
             type="button"
             onClick={onSwitchToTrack}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
             <span>Open Track Complaint</span>
           </button>
         </div>
 
-        {/* Core How-To Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-white border border-[#cde4d8] flex items-center justify-center text-[#143d2b]">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
+            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#2563EB]">
               <Search className="w-4 h-4" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-sm text-[#143d2b]">1. Track by Grievance ID</h3>
-            <p className="text-xs text-[#2f4f3f] leading-relaxed">
-              Enter your <span className="font-mono font-semibold">GRV-XXXXX</span> reference ID to inspect live milestones, AI routing rationale, and department actions.
+            <h3 className="font-bold text-sm text-[#172033]">1. Track by Grievance ID</h3>
+            <p className="text-xs text-[#64748B] leading-relaxed">
+              Enter your <span className="font-mono font-semibold text-[#142B4A]">GRV-XXXXX</span> reference ID to inspect live milestones, AI routing rationale, and department actions.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-white border border-[#cde4d8] flex items-center justify-center text-[#143d2b]">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
+            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#0D9488]">
               <Clock className="w-4 h-4" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-sm text-[#143d2b]">2. Official Demo SLA Policy</h3>
-            <p className="text-xs text-[#2f4f3f] leading-relaxed">
+            <h3 className="font-bold text-sm text-[#172033]">2. Official Demo SLA Policy</h3>
+            <p className="text-xs text-[#64748B] leading-relaxed">
               {slaSummary
                 ? `Configured across ${categories.length} categories with ${slaSummary.min}–${slaSummary.max} day SLA targets (${slaSummary.sensitiveCount} sensitive categories require human review).`
                 : "Configured SLA timelines vary by category and urgency in the district Category Master."}
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-white border border-[#cde4d8] flex items-center justify-center text-[#143d2b]">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
+            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-amber-600">
               <AlertTriangle className="w-4 h-4" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-sm text-[#143d2b]">3. Delayed or Unresolved Cases</h3>
-            <p className="text-xs text-[#2f4f3f] leading-relaxed">
+            <h3 className="font-bold text-sm text-[#172033]">3. Delayed or Unresolved Cases</h3>
+            <p className="text-xs text-[#64748B] leading-relaxed">
               Reply promptly to any open officer information requests, or use Dispute / Request Reopen on resolved complaints to escalate to a Category Grievance Officer.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Status Meanings + SLA Table */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-[#cde4d8] p-6 shadow-sm space-y-4">
-          <h3 className="text-base font-bold text-[#102a1e]">Meaning of Complaint Statuses</h3>
+        <section className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+          <h3 className="text-base font-bold text-[#172033]">Meaning of Complaint Statuses</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {statusGuide.map((item) => (
               <div
                 key={item.status}
-                className="rounded-xl bg-[#f8fcfa] border border-[#e0efe7] p-3.5 space-y-1.5"
+                className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-1.5"
               >
                 <StatusBadge status={item.status} />
-                <p className="text-xs text-[#2f4f3f] leading-relaxed">{item.desc}</p>
+                <p className="text-xs text-[#64748B] leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-white rounded-2xl border border-[#cde4d8] p-6 shadow-sm space-y-4">
+        <section className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-[#102a1e] flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#143d2b]" aria-hidden="true" />
+            <h3 className="text-base font-bold text-[#172033] flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
               <span>Departments &amp; Sample SLAs</span>
             </h3>
             <Link
               href="/departments"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#143d2b] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:underline"
             >
               <span>All 20</span>
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -190,19 +187,19 @@ export function HelpSupportSection({
           </div>
 
           {slaSummary && (
-            <div className="divide-y divide-[#eef6f1] border border-[#cde4d8] rounded-xl overflow-hidden text-xs">
+            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
               {slaSummary.sampleCategories.map((cat) => (
                 <div
                   key={cat.category_id}
-                  className="px-3.5 py-2.5 bg-[#f8fcfa] flex items-center justify-between gap-3"
+                  className="px-3.5 py-2.5 bg-[#F8FAFC] flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#102a1e] truncate">{cat.subcategory}</div>
-                    <div className="text-[11px] text-[#527061] truncate">
+                    <div className="font-semibold text-[#172033] truncate">{cat.subcategory}</div>
+                    <div className="text-[11px] text-[#64748B] truncate">
                       {cat.responsible_department}
                     </div>
                   </div>
-                  <span className="font-bold text-[#143d2b] bg-white px-2 py-0.5 rounded border border-[#cde4d8] shrink-0">
+                  <span className="font-bold text-[#142B4A] bg-white px-2 py-0.5 rounded border border-slate-200 shrink-0 tabular-nums">
                     {cat.sla_days}d SLA
                   </span>
                 </div>
@@ -210,11 +207,11 @@ export function HelpSupportSection({
             </div>
           )}
 
-          <div className="rounded-xl bg-[#e8f5ee] border border-[#cde4d8] p-3.5 text-xs text-[#143d2b] flex items-start gap-2">
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5 text-xs text-[#142B4A] flex items-start gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#2563EB]" aria-hidden="true" />
             <span>
               Explore all 20 Nanded district departments, service scopes, and synthetic demo contact channels in the{" "}
-              <Link href="/departments" className="font-bold underline">
+              <Link href="/departments" className="font-bold text-[#2563EB] underline">
                 Department Directory
               </Link>
               .
@@ -223,10 +220,9 @@ export function HelpSupportSection({
         </section>
       </div>
 
-      {/* Expandable FAQ Accordion */}
-      <section className="bg-white rounded-2xl border border-[#cde4d8] p-6 shadow-sm space-y-4">
-        <h3 className="text-base font-bold text-[#102a1e]">Frequently Asked Questions</h3>
-        <div className="divide-y divide-[#e8f5ee] border border-[#cde4d8] rounded-xl overflow-hidden">
+      <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+        <h3 className="text-base font-bold text-[#172033]">Frequently Asked Questions</h3>
+        <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
           {faqs.map((faq, idx) => {
             const isOpen = openFaq === idx;
             return (
@@ -235,17 +231,17 @@ export function HelpSupportSection({
                   type="button"
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-[#f4f9f6] transition-colors cursor-pointer"
+                  className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
                 >
-                  <span className="text-xs sm:text-sm font-bold text-[#102a1e]">{faq.q}</span>
+                  <span className="text-xs sm:text-sm font-bold text-[#172033]">{faq.q}</span>
                   {isOpen ? (
-                    <ChevronUp className="w-4 h-4 text-[#143d2b] shrink-0" aria-hidden="true" />
+                    <ChevronUp className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-[#527061] shrink-0" aria-hidden="true" />
+                    <ChevronDown className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
                   )}
                 </button>
                 {isOpen && (
-                  <div className="px-4 pb-4 text-xs sm:text-sm text-[#2f4f3f] leading-relaxed bg-[#f8fcfa] border-t border-[#eef6f1] pt-3 animate-fade-slide-up">
+                  <div className="px-4 pb-4 text-xs sm:text-sm text-[#64748B] leading-relaxed bg-[#F8FAFC] border-t border-slate-100 pt-3 animate-fade-slide-up">
                     {faq.a}
                   </div>
                 )}
@@ -257,4 +253,3 @@ export function HelpSupportSection({
     </div>
   );
 }
-

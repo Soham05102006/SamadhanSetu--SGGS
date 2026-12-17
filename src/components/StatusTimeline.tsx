@@ -42,7 +42,10 @@ export function StatusTimeline({
   const steps = [labels.submitted, labels.review, labels.action, labels.resolved];
 
   return (
-    <div className="bg-white rounded-xl border border-[#cde4d8] p-3.5" aria-label="Complaint progress timeline">
+    <div
+      className="bg-white rounded-xl border border-slate-200 p-3.5"
+      aria-label="Complaint progress timeline"
+    >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {steps.map((label, idx) => {
           const done = idx <= stage;
@@ -50,18 +53,21 @@ export function StatusTimeline({
           return (
             <div
               key={label}
-              className={`flex items-center gap-2 rounded-lg px-2.5 py-2 border text-xs ${
+              className={`flex items-center gap-2 rounded-lg px-2.5 py-2 border text-xs transition-colors ${
                 current
-                  ? "bg-[#e8f5ee] border-[#143d2b] text-[#143d2b] font-bold"
+                  ? "bg-blue-50 border-[#2563EB] text-[#142B4A] font-semibold"
                   : done
-                    ? "bg-[#f4f9f6] border-[#cde4d8] text-[#143d2b] font-medium"
-                    : "bg-white border-[#e8f5ee] text-[#527061]"
+                    ? "bg-teal-50/70 border-teal-200 text-[#0D9488] font-medium"
+                    : "bg-slate-50 border-slate-200 text-slate-500"
               }`}
             >
               {done ? (
-                <CheckCircle2 className="w-4 h-4 text-[#143d2b] shrink-0" />
+                <CheckCircle2
+                  className={`w-4 h-4 shrink-0 ${current ? "text-[#2563EB]" : "text-[#0D9488]"}`}
+                  aria-hidden="true"
+                />
               ) : (
-                <Circle className="w-4 h-4 text-[#a3d1ba] shrink-0" />
+                <Circle className="w-4 h-4 text-slate-300 shrink-0" aria-hidden="true" />
               )}
               <span className="truncate">{label}</span>
             </div>
@@ -71,4 +77,3 @@ export function StatusTimeline({
     </div>
   );
 }
-

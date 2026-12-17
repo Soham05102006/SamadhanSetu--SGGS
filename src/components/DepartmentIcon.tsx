@@ -123,9 +123,9 @@ export function getDepartmentTheme(id: string): {
       };
     default:
       return {
-        topBar: "bg-[#143d2b]",
-        iconBox: "bg-[#e8f5ee] border-[#cde4d8] text-[#143d2b]",
-        sectorTag: "bg-[#e8f5ee] text-[#143d2b] border-[#cde4d8]",
+        topBar: "bg-[#142B4A]",
+        iconBox: "bg-blue-50 border-blue-200 text-[#142B4A]",
+        sectorTag: "bg-blue-50 text-[#142B4A] border-blue-200",
         sectorLabel: "Civic Infrastructure",
       };
   }

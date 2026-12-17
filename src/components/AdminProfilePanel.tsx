@@ -90,7 +90,7 @@ export function AdminProfilePanel({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-xl border border-[#cde4d8] p-6 text-sm text-[#527061]">
+      <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 text-sm text-[#64748B]">
         Loading Admin profile...
       </div>
     );
@@ -108,26 +108,26 @@ export function AdminProfilePanel({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <form
         onSubmit={handleSave}
-        className="lg:col-span-7 bg-white rounded-xl border border-[#cde4d8] p-5 space-y-4"
+        className="lg:col-span-7 bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4"
       >
-        <div className="flex items-center justify-between border-b border-[#e8f5ee] pb-3">
+        <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#102a1e] flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-[#143d2b]" />
+            <h2 className="text-[15px] font-semibold text-[#172033] flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-[#142B4A]" />
               Editable Profile &amp; Preferences
             </h2>
-            <p className="text-xs text-[#527061] mt-0.5">
+            <p className="text-xs text-[#64748B] mt-0.5">
               Changes are validated on the server, persisted in SQLite, and audited.
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-[11px] font-semibold">
+          <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-[11px] font-semibold">
             Synthetic Demo Auth
           </span>
         </div>
 
         <div className="space-y-3">
           <div>
-            <label htmlFor="admin-profile-name" className="block text-xs font-semibold text-[#102a1e] mb-1">
+            <label htmlFor="admin-profile-name" className="block text-xs font-semibold text-[#172033] mb-1">
               Display Name
             </label>
             <input
@@ -138,19 +138,19 @@ export function AdminProfilePanel({
               maxLength={80}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="h-9 w-full rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-3 text-[13px] text-[#102a1e]"
+              className="h-9 w-full rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172033]"
             />
           </div>
 
           <div>
-            <label htmlFor="admin-profile-lang" className="block text-xs font-semibold text-[#102a1e] mb-1">
+            <label htmlFor="admin-profile-lang" className="block text-xs font-semibold text-[#172033] mb-1">
               Preferred Portal Language
             </label>
             <select
               id="admin-profile-lang"
               value={preferredLang}
               onChange={(e) => setPreferredLang(e.target.value as LangCode)}
-              className="h-9 w-full sm:w-64 rounded-[10px] border border-[#cde4d8] bg-[#f4f9f6] px-3 text-[13px] text-[#102a1e]"
+              className="h-9 w-full sm:w-64 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172033]"
             >
               <option value="en">English (en)</option>
               <option value="hi">हिन्दी / Hindi (hi)</option>
@@ -176,7 +176,7 @@ export function AdminProfilePanel({
           <button
             type="submit"
             disabled={saving}
-            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-[10px] bg-[#143d2b] hover:bg-[#1b4d36] text-white text-xs font-semibold disabled:opacity-50 transition"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-[10px] bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-50 transition"
           >
             <Save className="w-3.5 h-3.5" />
             {saving ? "Saving..." : "Save Profile"}
@@ -184,39 +184,39 @@ export function AdminProfilePanel({
         </div>
       </form>
 
-      <div className="lg:col-span-5 bg-white rounded-xl border border-[#cde4d8] p-5 space-y-4">
-        <div className="flex items-center gap-2 text-[15px] font-semibold text-[#102a1e] border-b border-[#e8f5ee] pb-3">
-          <Lock className="w-4 h-4 text-[#143d2b]" />
+      <div className="lg:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+        <div className="flex items-center gap-2 text-[15px] font-semibold text-[#172033] border-b border-[#F1F5F9] pb-3">
+          <Lock className="w-4 h-4 text-[#142B4A]" />
           Read-Only Account &amp; Session Details
         </div>
 
         <dl className="space-y-2.5 text-xs">
           <div className="flex justify-between gap-2">
-            <dt className="text-[#527061]">Account ID</dt>
-            <dd className="font-semibold text-[#102a1e] tabular-nums">{profile.user_id}</dd>
+            <dt className="text-[#64748B]">Account ID</dt>
+            <dd className="font-semibold text-[#172033] tabular-nums">{profile.user_id}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-[#527061]">Role</dt>
-            <dd className="font-semibold text-[#143d2b]">{profile.role}</dd>
+            <dt className="text-[#64748B]">Role</dt>
+            <dd className="font-semibold text-[#142B4A]">{profile.role}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-[#527061]">Demo Email</dt>
-            <dd className="font-medium text-[#102a1e]">{profile.email_demo}</dd>
+            <dt className="text-[#64748B]">Demo Email</dt>
+            <dd className="font-medium text-[#172033]">{profile.email_demo}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-[#527061]">Session Mode</dt>
-            <dd className="font-medium text-[#102a1e]">Hackathon Demo Auth</dd>
+            <dt className="text-[#64748B]">Session Mode</dt>
+            <dd className="font-medium text-[#172033]">Hackathon Demo Auth</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-[#527061]">Created</dt>
-            <dd className="text-[#527061] tabular-nums">
+            <dt className="text-[#64748B]">Created</dt>
+            <dd className="text-[#64748B] tabular-nums">
               {new Date(profile.created_at).toLocaleDateString()}
             </dd>
           </div>
         </dl>
 
-        <div className="rounded-[10px] bg-[#f4f9f6] border border-[#cde4d8] p-3 text-[11px] text-[#2f4f3f] flex items-start gap-2">
-          <Info className="w-4 h-4 text-[#143d2b] shrink-0 mt-0.5" />
+        <div className="rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-[11px] text-[#334155] flex items-start gap-2">
+          <Info className="w-4 h-4 text-[#142B4A] shrink-0 mt-0.5" />
           <div>
             <strong>Why are password &amp; alert channels read-only?</strong> SamadhanSetu uses synthetic demo authentication without production SSO, passwords, or outbound email/SMS gateways.
           </div>

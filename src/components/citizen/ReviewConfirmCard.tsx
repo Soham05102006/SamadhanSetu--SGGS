@@ -65,27 +65,25 @@ export function ReviewConfirmCard({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-[#a3d1ba] shadow-md overflow-hidden animate-fade-slide-up">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#143d2b] to-[#1e573e] px-5 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-3">
+    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden animate-fade-slide-up">
+      <div className="bg-[#142B4A] px-5 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-emerald-200" aria-hidden="true" />
+          <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center">
+            <Sparkles className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-bold leading-tight">{t.reviewTitle}</h2>
-            <p className="text-[11px] text-emerald-100/85">
-              Verify category, department, priority, and location before final submission.
+            <p className="text-[11px] text-slate-300">
+              Step 5: Verify category, department, priority, and location before final submission.
             </p>
           </div>
         </div>
-        <span className="text-xs font-bold px-3 py-1 rounded-full bg-white text-[#143d2b] shadow-xs">
+        <span className="text-xs font-semibold px-3 py-1 rounded-md bg-white text-[#142B4A]">
           AI Confidence: {Math.round(preview.confidence * 100)}%
         </span>
       </div>
 
-      <div className="p-5 sm:p-6 space-y-5 bg-[#f7fbf9]">
-        {/* Policy Flags */}
+      <div className="p-5 sm:p-6 space-y-5 bg-[#F8FAFC]">
         {preview.policyFlags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {preview.policyFlags.map((flag) => (
@@ -94,24 +92,22 @@ export function ReviewConfirmCard({
           </div>
         )}
 
-        {/* Sensitive / Identity Protection Notice */}
         {(preview.category.sensitive || preview.category.identity_hiding) && (
-          <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-3.5 text-sm text-emerald-950 flex items-start gap-2.5">
-            <EyeOff className="w-5 h-5 shrink-0 mt-0.5 text-emerald-800" aria-hidden="true" />
+          <div className="bg-teal-50 border border-teal-200 rounded-xl p-3.5 text-sm text-teal-950 flex items-start gap-2.5">
+            <EyeOff className="w-5 h-5 shrink-0 mt-0.5 text-[#0D9488]" aria-hidden="true" />
             <div>
               <div className="font-bold text-xs sm:text-sm">
                 Sensitive Case &amp; Identity Protection Active
               </div>
-              <div className="text-xs mt-0.5 text-emerald-900">
+              <div className="text-xs mt-0.5 text-teal-900">
                 Your name and contact details are automatically hidden from general queues, and this grievance requires mandatory human officer review (never auto-closed).
               </div>
             </div>
           </div>
         )}
 
-        {/* Suspected Spam Warning */}
         {preview.suspectedSpam && (
-          <div className="bg-rose-50 border border-rose-300 rounded-xl p-3.5 text-sm text-rose-900 flex items-start gap-2.5">
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-sm text-rose-900 flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <div className="font-bold">Flagged for Officer Verification</div>
@@ -120,9 +116,8 @@ export function ReviewConfirmCard({
           </div>
         )}
 
-        {/* Missing Information Warning */}
         {preview.followUpQuestions.length > 0 && (
-          <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 text-sm text-amber-950 space-y-2">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-950 space-y-2">
             <div className="font-bold flex items-center gap-1.5 text-xs sm:text-sm">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               {t.missingInfoTitle}
@@ -136,37 +131,34 @@ export function ReviewConfirmCard({
           </div>
         )}
 
-        {/* Main Structured Summary Card */}
-        <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 sm:p-5 space-y-4 shadow-xs">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#527061]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
               {t.aiSummaryHeading}
             </div>
-            <p className="text-sm text-[#102a1e] font-medium mt-1.5 leading-relaxed">
+            <p className="text-sm text-[#172033] font-medium mt-1.5 leading-relaxed">
               {preview.aiSummary}
             </p>
           </div>
 
-          {/* Original Complaint Snippet */}
-          <div className="rounded-xl bg-[#f4f9f6] border border-[#e0efe7] px-3.5 py-2.5">
-            <div className="text-[11px] font-semibold text-[#527061] mb-1">
+          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5">
+            <div className="text-[11px] font-semibold text-[#64748B] mb-1">
               Your Original Complaint Text (Preserved Verbatim)
             </div>
-            <p className="text-xs text-[#102a1e] whitespace-pre-wrap">{complaintText}</p>
+            <p className="text-xs text-[#172033] whitespace-pre-wrap">{complaintText}</p>
           </div>
 
-          {/* Editable Category & Read-Only Triage Fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-            <div className="rounded-xl bg-[#f8fcfa] border border-[#cde4d8] p-3">
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="review-category-select"
-                  className="text-[11px] font-semibold text-[#527061]"
+                  className="text-[11px] font-semibold text-[#64748B]"
                 >
                   {t.categoryLabel}
                 </label>
                 {updatingCategory && (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#143d2b]" aria-hidden="true" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" aria-hidden="true" />
                 )}
               </div>
               <select
@@ -174,7 +166,7 @@ export function ReviewConfirmCard({
                 disabled={updatingCategory}
                 value={overrideCategoryId || preview.category.category_id}
                 onChange={(e) => handleCategoryChange(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#cde4d8] bg-white px-2.5 py-2 text-xs font-semibold text-[#102a1e] focus:border-[#143d2b] focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-[#172033] focus:border-[#2563EB] focus:outline-none"
               >
                 {categories.map((c) => (
                   <option key={c.category_id} value={c.category_id}>
@@ -184,46 +176,46 @@ export function ReviewConfirmCard({
               </select>
             </div>
 
-            <div className="rounded-xl bg-[#f8fcfa] border border-[#cde4d8] p-3">
-              <div className="text-[11px] font-semibold text-[#527061] flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3">
+              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
+                <Building2 className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
                 {t.deptLabel}
               </div>
-              <div className="mt-1.5 text-sm font-bold text-[#143d2b]">
+              <div className="mt-1.5 text-sm font-bold text-[#142B4A]">
                 {preview.department.department_name}
               </div>
-              <div className="text-[11px] text-[#527061] mt-0.5">
+              <div className="text-[11px] text-[#64748B] mt-0.5">
                 Dept ID: {preview.department.department_id}
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#f8fcfa] border border-[#cde4d8] p-3">
-              <div className="text-[11px] font-semibold text-[#527061] flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3">
+              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
                 {t.prioritySlaLabel}
               </div>
               <div className="mt-1.5 flex items-center gap-2">
                 <PriorityBadge priority={preview.priority} />
-                <span className="text-xs font-semibold text-[#2f4f3f]">
+                <span className="text-xs font-semibold text-[#334155]">
                   {preview.category.sla_days} day(s) target SLA
                 </span>
               </div>
-              <div className="text-[11px] text-[#527061] mt-1">{preview.priorityRationale}</div>
+              <div className="text-[11px] text-[#64748B] mt-1">{preview.priorityRationale}</div>
             </div>
 
-            <div className="rounded-xl bg-[#f8fcfa] border border-[#cde4d8] p-3">
-              <div className="text-[11px] font-semibold text-[#527061] flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3">
+              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
                 {t.locationLabel}
               </div>
-              <div className="mt-1.5 text-sm font-semibold text-[#102a1e]">
+              <div className="mt-1.5 text-sm font-semibold text-[#172033]">
                 {preview.locality || "Unspecified"}, {preview.taluka || "Unspecified"}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-[#527061]">
+              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-[#64748B]">
                 {citizenName && <span>Citizen: {citizenName}</span>}
                 {citizenContact && <span>Contact: {citizenContact}</span>}
                 {filesCount > 0 && (
-                  <span className="inline-flex items-center gap-1 font-medium text-[#143d2b]">
+                  <span className="inline-flex items-center gap-1 font-medium text-[#142B4A]">
                     <Paperclip className="w-3 h-3" aria-hidden="true" />
                     {filesCount} attachment(s)
                   </span>
@@ -232,14 +224,13 @@ export function ReviewConfirmCard({
             </div>
           </div>
 
-          {/* Evidence & Incident Grouping Info */}
           {(preview.evidence.length > 0 || preview.incidentMatchStatus !== "NONE") && (
-            <div className="border-t border-[#e8f5ee] pt-3 space-y-2 text-xs">
+            <div className="border-t border-slate-100 pt-3 space-y-2 text-xs">
               {preview.incidentMatchStatus !== "NONE" && (
-                <div className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3 flex items-start gap-2">
-                  <GitMerge className="w-4 h-4 text-[#143d2b] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="rounded-lg bg-blue-50/70 border border-blue-200 p-3 flex items-start gap-2">
+                  <GitMerge className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <div className="font-semibold text-[#143d2b]">
+                    <div className="font-semibold text-[#142B4A]">
                       {preview.incidentMatchStatus === "CONFIRMED_GROUP"
                         ? preview.matchedIncident
                           ? `Linked to Incident Cluster ${preview.matchedIncident.incident_id}`
@@ -247,7 +238,7 @@ export function ReviewConfirmCard({
                         : `Possible Incident Match (${preview.possibleMatchGrievanceId})`}
                     </div>
                     {preview.incidentMatchEvidence.length > 0 && (
-                      <div className="text-[11px] text-[#2f4f3f] mt-0.5">
+                      <div className="text-[11px] text-[#334155] mt-0.5">
                         {preview.incidentMatchEvidence[0]}
                       </div>
                     )}
@@ -255,10 +246,10 @@ export function ReviewConfirmCard({
                 </div>
               )}
 
-              <div className="flex items-start gap-2 text-[#527061]">
-                <ShieldCheck className="w-4 h-4 text-[#143d2b] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="flex items-start gap-2 text-[#64748B]">
+                <ShieldCheck className="w-4 h-4 text-[#0D9488] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <span className="font-semibold text-[#2f4f3f]">Policy Note:</span>{" "}
+                  <span className="font-semibold text-[#334155]">Policy Note:</span>{" "}
                   {preview.policyRationale}
                 </div>
               </div>
@@ -275,13 +266,12 @@ export function ReviewConfirmCard({
           </div>
         )}
 
-        {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
             disabled={submitting || updatingCategory}
             onClick={onConfirmSubmit}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#143d2b] to-[#1e573e] hover:from-[#194b35] hover:to-[#24684a] text-white text-sm font-bold shadow-md shadow-emerald-950/15 disabled:opacity-60 transition-all cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm disabled:opacity-60 transition-all cursor-pointer"
           >
             {submitting ? (
               <>
@@ -292,7 +282,7 @@ export function ReviewConfirmCard({
               <>
                 <Send className="w-4 h-4" aria-hidden="true" />
                 <span>{t.confirmBtn}</span>
-                <CheckCircle2 className="w-4 h-4 text-emerald-200" aria-hidden="true" />
+                <CheckCircle2 className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
               </>
             )}
           </button>
@@ -301,7 +291,7 @@ export function ReviewConfirmCard({
             type="button"
             disabled={submitting}
             onClick={onBackEdit}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white border border-[#cde4d8] text-[#143d2b] text-sm font-semibold hover:bg-[#e8f5ee] transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white border border-slate-200 text-[#172033] text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <Edit3 className="w-4 h-4" aria-hidden="true" />
             <span>{t.backEditBtn}</span>
@@ -311,4 +301,3 @@ export function ReviewConfirmCard({
     </div>
   );
 }
-

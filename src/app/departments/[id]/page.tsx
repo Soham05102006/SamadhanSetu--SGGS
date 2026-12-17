@@ -19,7 +19,7 @@ export default async function DepartmentPage({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f9f6]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <PublicNavbar activePath="departments" />
       <Suspense fallback={<div className="flex-1 p-8 text-center text-sm text-[#143d2b]">Loading department workspace...</div>}>
         <DepartmentDetailView data={overview} />

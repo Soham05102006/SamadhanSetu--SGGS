@@ -5,7 +5,7 @@ export default function CitizenPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#f4f9f6] text-sm text-[#143d2b]">
+        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm text-[#142B4A]">
           Loading Citizen Portal...
         </div>
       }
