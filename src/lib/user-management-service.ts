@@ -69,7 +69,15 @@ export function getCitizenOverviewStats(session: SessionContext) {
 
 export function listCitizens(
   session: SessionContext,
-  opts?: { filter?: string; q?: string; page?: number; pageSize?: number }
+  opts?: {
+    filter?: string;
+    verificationStatus?: string;
+    accountStatus?: string;
+    flaggedOnly?: boolean;
+    q?: string;
+    page?: number;
+    pageSize?: number;
+  }
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
@@ -87,6 +95,22 @@ export function listCitizens(
       conds.push("u.verification_status = ?");
       params.push(opts.filter);
     }
+  }
+
+  if (opts?.verificationStatus && opts.verificationStatus !== "ALL") {
+    conds.push("u.verification_status = ?");
+    params.push(opts.verificationStatus);
+  }
+  if (opts?.accountStatus && opts.accountStatus !== "ALL") {
+    if (opts.accountStatus === "Suspended") {
+      conds.push("u.account_status IN ('Suspended', 'Disabled')");
+    } else {
+      conds.push("u.account_status = ?");
+      params.push(opts.accountStatus);
+    }
+  }
+  if (opts?.flaggedOnly) {
+    conds.push("u.is_flagged = 1");
   }
 
   if (opts?.q?.trim()) {

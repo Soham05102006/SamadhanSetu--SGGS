@@ -39,6 +39,8 @@ export async function GET(req: Request) {
     dateTo: searchParams.get("dateTo") ?? undefined,
     humanReviewOnly: searchParams.get("humanReviewOnly") === "true" ? true : undefined,
     search: searchParams.get("search") ?? undefined,
+    overdueOnly: searchParams.get("overdueOnly") === "true" ? true : undefined,
+    sort: (searchParams.get("sort") as "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first" | null) ?? undefined,
     page: Number(searchParams.get("page") ?? 1),
     pageSize: Number(searchParams.get("pageSize") ?? 20),
   });

@@ -148,6 +148,8 @@ export function listGrievances(
     dateTo?: string;
     humanReviewOnly?: boolean;
     search?: string;
+    overdueOnly?: boolean;
+    sort?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
     page?: number;
     pageSize?: number;
   }
@@ -163,7 +165,7 @@ export function listGrievances(
     conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     params.push(...catScope);
   } else if (
-    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
+    (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
   ) {
     conditions.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -234,6 +236,11 @@ export function listGrievances(
     params.push(term, term, term, term);
   }
 
+  if (filters.overdueOnly) {
+    conditions.push(
+      "g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days"
+    );
+  }
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
@@ -243,21 +250,26 @@ export function listGrievances(
     .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
     .get(...params) as { total: number };
 
+  const orderByClause =
+    filters.sort === "newest"
+      ? "g.submission_date DESC, g.grievance_id DESC"
+      : filters.sort === "oldest" || filters.sort === "longest_pending"
+        ? "g.submission_date ASC, g.grievance_id ASC"
+        : filters.sort === "overdue_first"
+          ? "CASE WHEN g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 0 ELSE 1 END, (julianday('now') - julianday(g.submission_date) - g.sla_days) DESC, g.grievance_id DESC"
+          : "CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, g.submission_date DESC, g.grievance_id DESC";
   const rows = db
     .prepare(
       `SELECT g.*, d.department_name
        FROM grievances g
        LEFT JOIN departments d ON g.department_id = d.department_id
        ${whereClause}
-       ORDER BY
-         CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END,
-         g.submission_date DESC,
-         g.grievance_id DESC
+       ORDER BY ${orderByClause}
        LIMIT ? OFFSET ?`
     )
     .all(...params, pageSize, offset) as Record<string, unknown>[];
 
-  const maskIdentity = session.role === String.fromCharCode(67,73,84,73,90,69,78);
+  const maskIdentity = session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78);
   const items = rows.map((r) => mapGrievance(r, maskIdentity));
 
   // KPI stats scoped to role (without status/search filter so KPIs reflect queue health)
@@ -267,7 +279,7 @@ export function listGrievances(
     scopeConds.push(`category_id IN (${catScope.map(() => "?").join(",")})`);
     scopeParams.push(...catScope);
   } else if (
-    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
+    (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
   ) {
     scopeConds.push(`department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -282,6 +294,10 @@ export function listGrievances(
          SUM(CASE WHEN (priority = 'CRITICAL' OR sensitive = 1) AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as critical_sensitive_count,
          SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress') AND is_quarantined = 0 AND sla_days <= 2 THEN 1 ELSE 0 END) as urgent_sla_count,
          SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
+         SUM(CASE WHEN status = 'In Progress' AND is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress_count,
+         SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND julianday('now') - julianday(submission_date) > sla_days THEN 1 ELSE 0 END) as overdue_count,
+         SUM(CASE WHEN status = 'Disputed' AND is_quarantined = 0 THEN 1 ELSE 0 END) as disputed_count,
+         SUM(CASE WHEN status = 'Needs Info' AND is_quarantined = 0 THEN 1 ELSE 0 END) as needs_info_count,
          SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count
        FROM grievances ${scopeWhere}`
     )
@@ -299,6 +315,10 @@ export function listGrievances(
       criticalSensitive: kpi.critical_sensitive_count ?? 0,
       urgentSla: kpi.urgent_sla_count ?? 0,
       quarantined: kpi.quarantined_count ?? 0,
+      inProgress: kpi.in_progress_count ?? 0,
+      overdue: kpi.overdue_count ?? 0,
+      disputed: kpi.disputed_count ?? 0,
+      needsInfo: kpi.needs_info_count ?? 0,
       resolved: kpi.resolved_count ?? 0,
     },
   };
@@ -360,7 +380,7 @@ export function getGrievanceDetail(session: SessionContext, grievanceId: string)
 
   if (!row) return null;
 
-  const grievance = mapGrievance(row, session.role === String.fromCharCode(67,73,84,73,90,69,78));
+  const grievance = mapGrievance(row, session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78));
   if (!canAccessGrievance(session, grievance)) {
     return { forbidden: true as const };
   }
@@ -1507,6 +1527,8 @@ export function listIncidentClusters(
     priority?: string;
     taluka?: string;
     search?: string;
+    overdueOnly?: boolean;
+    sort?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
     page?: number;
     pageSize?: number;
   }
@@ -1530,7 +1552,7 @@ export function listIncidentClusters(
     baseConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     baseParams.push(...catScope);
   } else if (
-    (session.role === String.fromCharCode(68,69,80,84,95,79,70,70,73,67,69,82)) &&
+    (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
   ) {
     baseConds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
@@ -1562,7 +1584,7 @@ export function listIncidentClusters(
   }
 
   const mode = filters.groupingFilter ?? "ALL";
-  const maskIdentity = session.role === String.fromCharCode(67,73,84,73,90,69,78);
+  const maskIdentity = session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78);
   const clusters: IncidentClusterSummary[] = [];
   let total = 0;
 
@@ -1596,12 +1618,12 @@ export function listIncidentClusters(
          LIMIT ? OFFSET ?`
       )
       .all(...baseParams, pageSize, mode === "CONFIRMED_GROUPS" ? offset : 0) as Array<{
-      incident_id: string;
-      member_count: number;
-      min_date: string;
-      max_date: string;
-      langs: string | null;
-    }>;
+        incident_id: string;
+        member_count: number;
+        min_date: string;
+        max_date: string;
+        langs: string | null;
+      }>;
 
     for (const grp of groupRows) {
       const incRow = db
