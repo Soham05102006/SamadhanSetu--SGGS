@@ -19,7 +19,8 @@ import { SmartAiAssistanceCard } from "@/components/citizen/SmartAiAssistanceCar
 import { SubmissionReceiptCard } from "@/components/citizen/SubmissionReceiptCard";
 import { SubmitComplaintForm } from "@/components/citizen/SubmitComplaintForm";
 import { TrackSearchPanel } from "@/components/citizen/TrackSearchPanel";
-import { UI_COPY, type LangCode } from "@/lib/i18n";
+import { UI_COPY } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 import type {
   CategoryRecord,
   DepartmentRecord,
@@ -51,7 +52,7 @@ export function CitizenPortal() {
   const initialTab =
     tabParam === "track" ? "track" : tabParam === "help" ? "help" : "submit";
 
-  const [lang, setLang] = useState<LangCode>("en");
+  const [lang, setLang] = usePortalLang();
   const [activeTab, setActiveTab] = useState<"submit" | "track" | "help">(initialTab);
   const [talukas, setTalukas] = useState<string[]>([]);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);

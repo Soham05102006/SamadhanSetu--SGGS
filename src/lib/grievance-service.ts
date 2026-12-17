@@ -131,6 +131,38 @@ export function listCategories(): CategoryRecord[] {
   }));
 }
 
+/**
+ * Return strictly aggregate public counts for the homepage statistics band.
+ */
+export function getPublicPortalStats(): {
+  totalDepartments: number;
+  totalCategories: number;
+  totalComplaints: number;
+  resolvedComplaints: number;
+  processingComplaints: number;
+} {
+  const db = getDb();
+  const deptRow = db.prepare("SELECT COUNT(*) as cnt FROM departments").get() as { cnt: number };
+  const catRow = db.prepare("SELECT COUNT(*) as cnt FROM categories").get() as { cnt: number };
+  const grvRow = db
+    .prepare(
+      `SELECT
+         COUNT(*) as total,
+         SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved,
+         SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as processing
+       FROM grievances`
+    )
+    .get() as { total: number; resolved: number | null; processing: number | null };
+
+  return {
+    totalDepartments: Number(deptRow?.cnt ?? 0),
+    totalCategories: Number(catRow?.cnt ?? 0),
+    totalComplaints: Number(grvRow?.total ?? 0),
+    resolvedComplaints: Number(grvRow?.resolved ?? 0),
+    processingComplaints: Number(grvRow?.processing ?? 0),
+  };
+}
+
 export function listGrievances(
   session: SessionContext,
   filters: {
