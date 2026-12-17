@@ -121,6 +121,61 @@ export const UI_COPY: Record<
     stepReview: string;
     stepAction: string;
     stepResolved: string;
+    helpCta: string;
+    heroBadge: string;
+    stepBadgePrefix: string;
+    step1Subtitle: string;
+    step2Subtitle: string;
+    step3Subtitle: string;
+    clearTextBtn: string;
+    charCountSuffix: string;
+    minCharsHint: string;
+    liveAiBadge: string;
+    liveAiIdleHint: string;
+    applyLocationHint: string;
+    locationTip: string;
+    namePlaceholder: string;
+    contactPlaceholder: string;
+    contactValidPhone: string;
+    contactValidEmail: string;
+    contactInvalidError: string;
+    uploadHint: string;
+    uploadRestrictions: string;
+    aiCardTitle: string;
+    aiCardSubtitle: string;
+    privacyBullet1Title: string;
+    privacyBullet1Desc: string;
+    privacyBullet2Title: string;
+    privacyBullet2Desc: string;
+    privacyBullet3Title: string;
+    privacyBullet3Desc: string;
+    privacyBullet4Title: string;
+    privacyBullet4Desc: string;
+    copyIdBtn: string;
+    copiedIdBtn: string;
+    traceIdLabel: string;
+    stageFill: string;
+    stageReview: string;
+    stageDone: string;
+    trackSubtitle: string;
+    trackSearchValidationEmpty: string;
+    trackSearchValidationFormat: string;
+    recentSearchesLabel: string;
+    sampleIdsLabel: string;
+    timelineHeading: string;
+    aiInsightsHeading: string;
+    deptInfoHeading: string;
+    fullComplaintHeading: string;
+    printReceiptBtn: string;
+    viewFullComplaintBtn: string;
+    hideFullComplaintBtn: string;
+    myCasesFilterPlaceholder: string;
+    myCasesAllStatuses: string;
+    myCasesSortNewest: string;
+    myCasesSortOldest: string;
+    myCasesFirstCta: string;
+    helpSectionTitle: string;
+    helpSectionSubtitle: string;
   }
 > = {
   en: {
@@ -193,6 +248,61 @@ export const UI_COPY: Record<
     stepReview: "In Review",
     stepAction: "In Progress",
     stepResolved: "Resolved",
+    helpCta: "Help & Guide",
+    heroBadge: "Nanded District • Digital Civic Redressal",
+    stepBadgePrefix: "STEP",
+    step1Subtitle: "Explain what happened, where, and since when. You can type or use voice input in EN, HI, or MR.",
+    step2Subtitle: "Select the taluka and nearest village, ward, or landmark so your case reaches the right office quickly.",
+    step3Subtitle: "Add optional contact details for updates and attach supporting photos or PDF documents.",
+    clearTextBtn: "Clear text",
+    charCountSuffix: "chars",
+    minCharsHint: "Write at least 15 characters for complete AI triage",
+    liveAiBadge: "Live AI Triage Suggestion",
+    liveAiIdleHint: "Start typing your complaint (12+ characters) to see live category, department & priority detection.",
+    applyLocationHint: "Use detected location",
+    locationTip: "Leaving location blank is allowed, but adding Taluka & Landmark helps avoid follow-up delays.",
+    namePlaceholder: "Enter your full name (optional)",
+    contactPlaceholder: "10-digit mobile number or email (optional)",
+    contactValidPhone: "Valid mobile number format",
+    contactValidEmail: "Valid email address format",
+    contactInvalidError: "Please enter a valid 10-digit phone number or email address, or leave blank.",
+    uploadHint: "Drag & drop files here, or click to browse",
+    uploadRestrictions: "JPG, PNG, or PDF only • Max 5 MB per file (up to 5 files)",
+    aiCardTitle: "Smart AI Assistance",
+    aiCardSubtitle: "Real-time policy-backed triage across 20 departments & 30 civic categories.",
+    privacyBullet1Title: "Personal Information Protection",
+    privacyBullet1Desc: "Contact info is optional and never exposed publicly or shared across citizens.",
+    privacyBullet2Title: "Sensitive Complaint Handling",
+    privacyBullet2Desc: "Safety, harassment, child protection & health cases mask identity and enforce human review.",
+    privacyBullet3Title: "Secure Document Submission",
+    privacyBullet3Desc: "Uploaded JPG, PNG, and PDF files are stored per-case with audit metadata.",
+    privacyBullet4Title: "Transparent Citizen Control",
+    privacyBullet4Desc: "You review, edit, and confirm the structured complaint before it is logged.",
+    copyIdBtn: "Copy ID",
+    copiedIdBtn: "Copied!",
+    traceIdLabel: "Trace ID",
+    stageFill: "1. Enter Details",
+    stageReview: "2. AI Review & Confirm",
+    stageDone: "3. Registered",
+    trackSubtitle: "Enter your Grievance ID (e.g. GRV-00001) to view real-time status, AI triage insights, department routing, and audit history.",
+    trackSearchValidationEmpty: "Please enter a Grievance ID to track.",
+    trackSearchValidationFormat: "Enter a valid Grievance ID such as GRV-00001 (letters, numbers, and hyphens only).",
+    recentSearchesLabel: "Recent Searches",
+    sampleIdsLabel: "Synthetic Demo Samples",
+    timelineHeading: "Case Progress Timeline",
+    aiInsightsHeading: "AI Triage Insights",
+    deptInfoHeading: "Assigned Department Details",
+    fullComplaintHeading: "Full Complaint & Evidence",
+    printReceiptBtn: "Print / Save PDF Receipt",
+    viewFullComplaintBtn: "View Full Complaint",
+    hideFullComplaintBtn: "Collapse Full Details",
+    myCasesFilterPlaceholder: "Search by ID, category, or keyword...",
+    myCasesAllStatuses: "All Statuses",
+    myCasesSortNewest: "Newest First",
+    myCasesSortOldest: "Oldest First",
+    myCasesFirstCta: "Submit Your First Complaint",
+    helpSectionTitle: "Help & Citizen Support Guide",
+    helpSectionSubtitle: "Understand tracking IDs, status meanings, official SLA timelines, and department escalation.",
   },
   hi: {
     brand: "समाधानसेतु",
@@ -264,6 +374,61 @@ export const UI_COPY: Record<
     stepReview: "समीक्षा में",
     stepAction: "प्रगति पर",
     stepResolved: "समाधान",
+    helpCta: "सहायता और मार्गदर्शन",
+    heroBadge: "नांदेड़ जिला • डिजिटल जन-शिकायत निवारण",
+    stepBadgePrefix: "चरण",
+    step1Subtitle: "बताएं कि क्या समस्या है, कहाँ है और कब से है। आप अंग्रेजी, हिंदी या मराठी में लिख या बोल सकते हैं।",
+    step2Subtitle: "सही कार्यालय तक शीघ्र पहुँचने के लिए तालुका और गाँव, वार्ड या प्रमुख स्थान चुनें।",
+    step3Subtitle: "वैकल्पिक संपर्क विवरण जोड़ें और प्रमाण के लिए फोटो या पीडीएफ संलग्न करें।",
+    clearTextBtn: "टेक्स्ट साफ़ करें",
+    charCountSuffix: "अक्षर",
+    minCharsHint: "पूर्ण एआई जांच के लिए कम से कम 15 अक्षर लिखें",
+    liveAiBadge: "लाइव एआई जांच सुझाव",
+    liveAiIdleHint: "लाइव श्रेणी, विभाग और प्राथमिकता पहचान देखने के लिए अपनी शिकायत लिखना शुरू करें (12+ अक्षर)।",
+    applyLocationHint: "पहचाना गया स्थान उपयोग करें",
+    locationTip: "स्थान खाली छोड़ सकते हैं, लेकिन तालुका और स्थान जोड़ने से देरी नहीं होती।",
+    namePlaceholder: "अपना पूरा नाम लिखें (वैकल्पिक)",
+    contactPlaceholder: "10-अंकीय मोबाइल नंबर या ईमेल (वैकल्पिक)",
+    contactValidPhone: "मान्य मोबाइल नंबर प्रारूप",
+    contactValidEmail: "मान्य ईमेल प्रारूप",
+    contactInvalidError: "कृपया मान्य 10-अंकीय फ़ोन नंबर या ईमेल दर्ज करें, या इसे खाली छोड़ दें।",
+    uploadHint: "फ़ाइलें यहाँ खींचें और छोड़ें, या चुनने के लिए क्लिक करें",
+    uploadRestrictions: "केवल JPG, PNG, या PDF • अधिकतम 5 MB प्रति फ़ाइल (5 फ़ाइलें तक)",
+    aiCardTitle: "स्मार्ट एआई सहायता",
+    aiCardSubtitle: "20 विभागों और 30 नागरिक श्रेणियों में नीति-आधारित लाइव जांच।",
+    privacyBullet1Title: "व्यक्तिगत जानकारी की सुरक्षा",
+    privacyBullet1Desc: "संपर्क विवरण वैकल्पिक है और किसी अन्य नागरिक के साथ साझा नहीं किया जाता।",
+    privacyBullet2Title: "संवेदनशील शिकायत सुरक्षा",
+    privacyBullet2Desc: "सुरक्षा, उत्पीड़न, बाल संरक्षण व स्वास्थ्य मामलों में पहचान स्वतः गोपनीय रहती है।",
+    privacyBullet3Title: "सुरक्षित दस्तावेज़ अपलोड",
+    privacyBullet3Desc: "अपलोड की गई JPG, PNG व PDF फ़ाइलें ऑडिट मेटाडेटा के साथ सुरक्षित सहेजी जाती हैं।",
+    privacyBullet4Title: "पारदर्शी नागरिक नियंत्रण",
+    privacyBullet4Desc: "दर्ज होने से पहले आप हमेशा एआई वर्गीकरण की समीक्षा व संपादन कर सकते हैं।",
+    copyIdBtn: "आईडी कॉपी करें",
+    copiedIdBtn: "कॉपी हो गया!",
+    traceIdLabel: "ट्रेस आईडी",
+    stageFill: "1. विवरण भरें",
+    stageReview: "2. एआई समीक्षा व पुष्टि",
+    stageDone: "3. दर्ज हो गया",
+    trackSubtitle: "वास्तविक स्थिति, एआई विश्लेषण, विभाग आवंटन और ऑडिट इतिहास देखने के लिए अपनी शिकायत आईडी (जैसे GRV-00001) दर्ज करें।",
+    trackSearchValidationEmpty: "कृपया ट्रैक करने के लिए शिकायत आईडी दर्ज करें।",
+    trackSearchValidationFormat: "कृपया GRV-00001 जैसा मान्य शिकायत आईडी प्रारूप दर्ज करें।",
+    recentSearchesLabel: "हाल की खोजें",
+    sampleIdsLabel: "डेमो नमूना आईडी (सिंथेटिक)",
+    timelineHeading: "शिकायत प्रगति समयरेखा",
+    aiInsightsHeading: "एआई शिकायत अंतर्दृष्टि",
+    deptInfoHeading: "संबंधित विभाग विवरण",
+    fullComplaintHeading: "पूर्ण शिकायत और प्रमाण",
+    printReceiptBtn: "प्रिंट / पीडीएफ रसीद सहेजें",
+    viewFullComplaintBtn: "पूर्ण शिकायत देखें",
+    hideFullComplaintBtn: "विवरण समेटें",
+    myCasesFilterPlaceholder: "आईडी, श्रेणी या शब्द से खोजें...",
+    myCasesAllStatuses: "सभी स्थितियाँ",
+    myCasesSortNewest: "नवीनतम पहले",
+    myCasesSortOldest: "सबसे पुराना पहले",
+    myCasesFirstCta: "अपनी पहली शिकायत दर्ज करें",
+    helpSectionTitle: "सहायता और नागरिक मार्गदर्शन",
+    helpSectionSubtitle: "शिकायत आईडी, स्थिति के अर्थ, समय-सीमा (SLA) और विभाग संपर्क की जानकारी समझें।",
   },
   mr: {
     brand: "समाधानसेतू",
@@ -335,5 +500,60 @@ export const UI_COPY: Record<
     stepReview: "तपासणीत",
     stepAction: "प्रगतीपथावर",
     stepResolved: "निराकरण",
+    helpCta: "मदत व मार्गदर्शन",
+    heroBadge: "नांदेड जिल्हा • डिजिटल तक्रार निवारण पोर्टल",
+    stepBadgePrefix: "पायरी",
+    step1Subtitle: "काय समस्या आहे, कुठे आहे आणि कधीपासून आहे ते स्पष्ट करा. इंग्रजी, हिंदी किंवा मराठीत लिहा किंवा बोला.",
+    step2Subtitle: "योग्य कार्यालयाकडे जलद पोहोचण्यासाठी तालुका आणि गाव, प्रभाग किंवा जवळचे ठिकाण निवडा.",
+    step3Subtitle: "अपडेट्ससाठी पर्यायी संपर्क तपशील द्या आणि पुराव्यासाठी फोटो किंवा पीडीएफ जोडा.",
+    clearTextBtn: "मजकूर पुसा",
+    charCountSuffix: "अक्षरे",
+    minCharsHint: "पूर्ण एआय तपासणीसाठी किमान 15 अक्षरे लिहा",
+    liveAiBadge: "थेट एआय तपासणी सूचना",
+    liveAiIdleHint: "थेट श्रेणी, विभाग आणि प्राधान्य ओळख पाहण्यासाठी तुमची तक्रार लिहिण्यास सुरुवात करा (12+ अक्षरे).",
+    applyLocationHint: "ओळखलेले ठिकाण वापरा",
+    locationTip: "ठिकाण रिकामे ठेवता येते, पण तालुका व ठिकाण दिल्यास पाठपुराव्याचा विलंब टळतो.",
+    namePlaceholder: "तुमचे पूर्ण नाव लिहा (पर्यायी)",
+    contactPlaceholder: "10-अंकी मोबाईल नंबर किंवा ईमेल (पर्यायी)",
+    contactValidPhone: "योग्य मोबाईल नंबर स्वरूप",
+    contactValidEmail: "योग्य ईमेल पत्ता स्वरूप",
+    contactInvalidError: "कृपया वैध 10-अंकी फोन नंबर किंवा ईमेल टाका, किंवा रिकामे ठेवा.",
+    uploadHint: "फाइल्स येथे ड्रॅग आणि ड्रॉप करा, किंवा निवडण्यासाठी क्लिक करा",
+    uploadRestrictions: "फक्त JPG, PNG, किंवा PDF • कमाल 5 MB प्रति फाइल (5 फाइल्सपर्यंत)",
+    aiCardTitle: "स्मार्ट एआय सहाय्य",
+    aiCardSubtitle: "20 विभाग आणि 30 नागरी श्रेणींमध्ये धोरण-आधारित थेट तपासणी.",
+    privacyBullet1Title: "वैयक्तिक माहितीचे संरक्षण",
+    privacyBullet1Desc: "संपर्क तपशील पर्यायी आहेत आणि इतर नागरिकांसोबत कधीही शेअर केले जात नाहीत.",
+    privacyBullet2Title: "संवेदनशील तक्रार हाताळणी",
+    privacyBullet2Desc: "सुरक्षा, छळ, बाल संरक्षण व आरोग्य प्रकरणांत ओळख आपोआप गोपनीय ठेवली जाते.",
+    privacyBullet3Title: "सुरक्षित कागदपत्र सादरीकरण",
+    privacyBullet3Desc: "अपलोड केलेल्या JPG, PNG व PDF फाइल्स ऑडिट मेटाडेटासह स्वतंत्रपणे जतन केल्या जातात.",
+    privacyBullet4Title: "पारदर्शक नागरिक नियंत्रण",
+    privacyBullet4Desc: "अंतिम नोंदणीपूर्वी तुम्ही नेहमी एआय वर्गीकरणाचे पुनरावलोकन आणि बदल करू शकता.",
+    copyIdBtn: "आयडी कॉपी करा",
+    copiedIdBtn: "कॉपी झाले!",
+    traceIdLabel: "ट्रेस आयडी",
+    stageFill: "1. तपशील भरा",
+    stageReview: "2. एआय पडताळणी",
+    stageDone: "3. नोंदणी पूर्ण",
+    trackSubtitle: "रिअल-टाइम स्थिती, एआय विश्लेषण, विभाग वाटप आणि ऑडिट इतिहास पाहण्यासाठी तुमचा तक्रार आयडी (उदा. GRV-00001) टाका.",
+    trackSearchValidationEmpty: "कृपया ट्रॅक करण्यासाठी तक्रार आयडी टाका.",
+    trackSearchValidationFormat: "कृपया GRV-00001 सारखा वैध तक्रार आयडी टाका.",
+    recentSearchesLabel: "अलीकडील शोध",
+    sampleIdsLabel: "डेमो नमुना आयडी (सिंथेटिक)",
+    timelineHeading: "तक्रार प्रगती टाइमलाइन",
+    aiInsightsHeading: "एआय तक्रार अंतर्दृष्टी",
+    deptInfoHeading: "नेमलेला विभाग तपशील",
+    fullComplaintHeading: "संपूर्ण तक्रार आणि पुरावे",
+    printReceiptBtn: "प्रिंट / पीडीएफ पावती जतन करा",
+    viewFullComplaintBtn: "संपूर्ण तक्रार पहा",
+    hideFullComplaintBtn: "तपशील लपवा",
+    myCasesFilterPlaceholder: "आयडी, श्रेणी किंवा शब्दाने शोधा...",
+    myCasesAllStatuses: "सर्व स्थिती",
+    myCasesSortNewest: "नवीनतम प्रथम",
+    myCasesSortOldest: "जुने प्रथम",
+    myCasesFirstCta: "तुमची पहिली तक्रार नोंदवा",
+    helpSectionTitle: "मदत व नागरिक सहाय्य केंद्र",
+    helpSectionSubtitle: "तक्रार आयडी, स्थितीचा अर्थ, SLA कालावधी आणि विभाग संपर्क प्रक्रिया जाणून घ्या.",
   },
 };
