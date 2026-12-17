@@ -12,6 +12,8 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock,
   Copy,
@@ -30,7 +32,11 @@ import {
   X,
 } from "lucide-react";
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
-import { DepartmentIcon, getDepartmentHealthStatus } from "@/components/DepartmentIcon";
+import {
+  DepartmentIcon,
+  getDepartmentHealthStatus,
+  getDepartmentTheme,
+} from "@/components/DepartmentIcon";
 import type {
   CategoryRecord,
   DepartmentRecord,
@@ -288,7 +294,6 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
   const [viewMode, setViewMode] = useState<"simple" | "ai">(initialViewParam);
   const [aiTab, setAiTab] = useState<AiTab>(initialAiTab);
   const [citizenLang, setCitizenLang] = useState<CitizenUiLang>("en");
-  const [deptSearch, setDeptSearch] = useState("");
   const [drawerTicket, setDrawerTicket] = useState<GrievanceRecord | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -336,15 +341,15 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiPreview, setAiPreview] = useState<TriagePreviewResult | null>(null);
 
-  const filteredSidebarDepts = useMemo(() => {
-    const q = deptSearch.trim().toLowerCase();
-    if (!q) return allDepartments;
-    return allDepartments.filter(
-      (d) =>
-        d.department_id.toLowerCase().includes(q) ||
-        d.department_name.toLowerCase().includes(q)
-    );
-  }, [allDepartments, deptSearch]);
+  const currentDeptIdx = useMemo(
+    () => allDepartments.findIndex((d) => d.department_id === department.department_id),
+    [allDepartments, department.department_id]
+  );
+  const prevDept = currentDeptIdx > 0 ? allDepartments[currentDeptIdx - 1] : null;
+  const nextDept =
+    currentDeptIdx >= 0 && currentDeptIdx < allDepartments.length - 1
+      ? allDepartments[currentDeptIdx + 1]
+      : null;
 
   const statuses = useMemo(
     () => Array.from(new Set(grievances.map((g) => g.status))).sort(),
@@ -412,8 +417,12 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
 
   const healthStatus = getDepartmentHealthStatus(
     metrics.highSlaRiskCount,
-    metrics.sensitiveCount > 0
+    metrics.sensitiveCount > 0,
+    metrics.slaCompliancePct
   );
+  const deptTheme = getDepartmentTheme(department.department_id);
+  const resolvedTotalSafe = metrics.resolvedCount || 1;
+  const humanSplitPct = Math.round((metrics.humanResolvedCount / resolvedTotalSafe) * 100);
   const uiCopy = SIMPLE_UI_COPY[citizenLang];
 
   function copyTicketTrackingLink(grievanceId: string) {
@@ -655,16 +664,22 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
           </thead>
           <tbody className="divide-y divide-[#e2efe8]">
             {pagedGrievances.length > 0 ? (
-              pagedGrievances.map((g) => (
-                <tr
-                  key={g.grievance_id}
-                  onClick={() => setDrawerTicket(g)}
-                  className="hover:bg-[#f4f9f6] cursor-pointer transition"
-                >
-                  <td className="py-3 pr-3 whitespace-nowrap">
-                    <div className="font-mono font-bold text-[#143d2b]">{g.grievance_id}</div>
-                    <div className="text-[11px] text-[#527061]">{g.submission_date}</div>
-                  </td>
+              pagedGrievances.map((g) => {
+                const isUrgentRow =
+                  !["Resolved", "Closed"].includes(g.status) &&
+                  (g.priority === "CRITICAL" || g.sla_risk_level === "HIGH");
+                return (
+                  <tr
+                    key={g.grievance_id}
+                    onClick={() => setDrawerTicket(g)}
+                    className={`hover:bg-[#f4f9f6] cursor-pointer transition ${
+                      isUrgentRow ? "border-l-4 border-l-rose-500 bg-rose-50/20" : ""
+                    }`}
+                  >
+                    <td className="py-3 pr-3 pl-2 whitespace-nowrap">
+                      <div className="font-mono font-bold text-[#143d2b]">{g.grievance_id}</div>
+                      <div className="text-[11px] text-[#527061]">{g.submission_date}</div>
+                    </td>
                   <td className="py-3 pr-3 max-w-md">
                     <div className="text-[#102a1e] line-clamp-2">{g.complaint_text}</div>
                     <div className="text-[11px] text-[#527061] mt-0.5">
@@ -711,7 +726,8 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             ) : (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-[#527061]">
@@ -752,90 +768,61 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
   );
 
   return (
-    <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6">
-      {/* Desktop Searchable 20-Department Switcher */}
-      <aside className="hidden lg:block bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm h-fit sticky top-20 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#527061]">
-            20 Departments
-          </span>
-          <Link href="/departments" className="text-xs font-semibold text-[#143d2b] hover:underline">
-            All Cards
-          </Link>
-        </div>
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#527061] absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={deptSearch}
-            onChange={(e) => setDeptSearch(e.target.value)}
-            placeholder="Filter D001–D020..."
-            className="w-full pl-8 pr-2.5 py-1.5 rounded-xl border border-[#cde4d8] bg-[#f4f9f6] text-xs"
-          />
-        </div>
-        <nav className="space-y-1 max-h-[62vh] overflow-y-auto pr-1" aria-label="Department pages">
-          {filteredSidebarDepts.map((d) => {
-            const active = d.department_id === department.department_id;
-            return (
-              <Link
-                key={d.department_id}
-                href={`/departments/${d.department_id}`}
-                className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs transition ${
-                  active
-                    ? "bg-[#143d2b] text-white font-semibold shadow-sm"
-                    : "text-[#2f4f3f] hover:bg-[#e8f5ee] hover:text-[#143d2b]"
-                }`}
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <DepartmentIcon id={d.department_id} className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{d.department_name}</span>
-                </span>
-                <span
-                  className={`font-mono text-[10px] shrink-0 ${
-                    active ? "text-[#cde4d8]" : "text-[#527061]"
-                  }`}
-                >
-                  {d.department_id}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-      </aside>
-
-      {/* Main Department Workspace */}
-      <main className="space-y-5 min-w-0">
-        {/* Top Breadcrumb + Mobile Jump + Mode Toggle */}
+    <>
+      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-5 min-w-0">
+        {/* Top Bar: Back + Clean Department Switcher + Lang & View Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <Link
               href="/departments"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#143d2b] hover:underline"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#dcebe2] text-xs font-semibold text-[#143d2b] hover:bg-[#eef6f1] transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              All 20 Departments
+              All 20
             </Link>
 
-            <select
-              aria-label="Jump to department"
-              value={department.department_id}
-              onChange={(e) => {
-                router.push(`/departments/${e.target.value}`);
-              }}
-              className="lg:hidden rounded-xl border border-[#cde4d8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#102a1e]"
-            >
-              {allDepartments.map((d) => (
-                <option key={d.department_id} value={d.department_id}>
-                  {d.department_id} — {d.department_name}
-                </option>
-              ))}
-            </select>
+            <div className="inline-flex items-center rounded-xl border border-[#dcebe2] bg-white shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+              <Link
+                href={prevDept ? `/departments/${prevDept.department_id}` : "#"}
+                aria-disabled={!prevDept}
+                title={prevDept ? `${prevDept.department_id} — ${prevDept.department_name}` : "First department"}
+                className={`p-1.5 border-r border-[#edf4f0] transition ${
+                  prevDept ? "text-[#143d2b] hover:bg-[#eef6f1]" : "text-[#a4b8ad] pointer-events-none"
+                }`}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Link>
+              <select
+                aria-label="Switch department"
+                value={department.department_id}
+                onChange={(e) => {
+                  router.push(`/departments/${e.target.value}`);
+                }}
+                className="bg-transparent px-2.5 py-1.5 text-xs font-semibold text-[#102a1e] focus:outline-none max-w-[230px] sm:max-w-[300px]"
+              >
+                {allDepartments.map((d) => (
+                  <option key={d.department_id} value={d.department_id}>
+                    {d.department_id} — {d.department_name}
+                  </option>
+                ))}
+              </select>
+              <Link
+                href={nextDept ? `/departments/${nextDept.department_id}` : "#"}
+                aria-disabled={!nextDept}
+                title={nextDept ? `${nextDept.department_id} — ${nextDept.department_name}` : "Last department"}
+                className={`p-1.5 border-l border-[#edf4f0] transition ${
+                  nextDept ? "text-[#143d2b] hover:bg-[#eef6f1]" : "text-[#a4b8ad] pointer-events-none"
+                }`}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {viewMode === "simple" && (
               <div
-                className="inline-flex rounded-xl bg-white p-1 border border-[#cde4d8] shadow-sm"
+                className="inline-flex rounded-xl bg-white p-1 border border-[#dcebe2] shadow-[0_1px_2px_rgba(16,42,30,0.03)]"
                 role="group"
                 aria-label="Citizen view language"
               >
@@ -863,7 +850,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             )}
 
             <div
-              className="inline-flex rounded-xl bg-white p-1 border border-[#cde4d8] shadow-sm"
+              className="inline-flex rounded-xl bg-white p-1 border border-[#dcebe2] shadow-[0_1px_2px_rgba(16,42,30,0.03)]"
               role="group"
               aria-label="Page view mode"
             >
@@ -894,29 +881,28 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
           </div>
         </div>
 
-        {/* Executive Hero Department Card */}
-        <section className="bg-white rounded-2xl border border-[#cde4d8] p-6 shadow-sm space-y-4">
+        {/* Clean Executive Hero Department Card */}
+        <section className="bg-white rounded-2xl border border-[#dcebe2] p-5 sm:p-6 shadow-[0_1px_3px_rgba(16,42,30,0.04)] space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-4 max-w-2xl">
-              <div className="w-12 h-12 rounded-2xl bg-[#e8f5ee] border border-[#cde4d8] text-[#143d2b] flex items-center justify-center shrink-0">
+              <div
+                className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${deptTheme.iconBox}`}
+              >
                 <DepartmentIcon id={department.department_id} className="w-6 h-6" />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#143d2b] text-white font-mono">
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[#f4f9f6] text-[#143d2b] border border-[#dcebe2] font-mono">
                     {department.department_id}
                   </span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${healthStatus.cls}`}>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${healthStatus.cls}`}>
                     {healthStatus.label}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200">
-                    {metrics.sensitiveAutoClosedCount} Sensitive Auto-Closed
                   </span>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-[#102a1e] tracking-tight">
                   {department.department_name}
                 </h1>
-                <p className="text-sm text-[#2f4f3f]">{department.service_scope}</p>
+                <p className="text-sm text-[#4a6658]">{department.service_scope}</p>
               </div>
             </div>
 
@@ -930,7 +916,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               </Link>
               <Link
                 href={`/staff?dept=${department.department_id}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#e8f5ee] hover:bg-[#d8ede1] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold transition"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold transition"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Staff Workbench
@@ -938,70 +924,78 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#e2efe8] text-xs text-[#2f4f3f]">
-            <span className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] border border-[#cde4d8]">
-              Webhook: <code className="font-semibold">{department.mock_webhook_id}</code>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-3 border-t border-[#edf4f0] text-xs text-[#4a6658] tabular-nums">
+            <span>
+              Coverage: <strong className="text-[#102a1e]">{department.jurisdiction_type} (16 Talukas)</strong>
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] border border-[#cde4d8]">
-              Demo Email: <code className="font-semibold">{department.contact_email_demo}</code>
+            <span>
+              Covered Services: <strong className="text-[#102a1e]">{categories.length}</strong>
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] border border-[#cde4d8]">
-              Coverage: {department.jurisdiction_type} (16 Nanded Talukas)
+            <span>
+              SLA Met: <strong className="text-[#143d2b]">{metrics.slaCompliancePct}%</strong>
             </span>
+            {metrics.sensitiveCount > 0 && (
+              <span className="text-purple-800 font-semibold">
+                • {metrics.sensitiveCount} Sensitive (100% Human Review)
+              </span>
+            )}
           </div>
         </section>
 
         {/* SIMPLE VIEW (CLEAN CITIZEN MODE) */}
         {viewMode === "simple" && (
           <>
-            <section className="bg-[#e8f5ee] rounded-2xl border border-[#cde4d8] p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-bold text-sm text-[#102a1e]">{uiCopy.guideTitle}</h2>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("ai")}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#143d2b] underline"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {uiCopy.switchToAi}
-                </button>
+            {/* Compact 1-Row Quick Guide Strip */}
+            <section className="rounded-xl bg-[#eef6f1] border border-[#d6e8dd] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[#2f4f3f]">
+                <span className="font-bold text-[#143d2b]">{uiCopy.step1Title}</span>
+                <span className="hidden sm:inline text-[#8fb39f]">•</span>
+                <span className="font-bold text-[#143d2b]">{uiCopy.step2Title}</span>
+                <span className="hidden sm:inline text-[#8fb39f]">•</span>
+                <span className="font-bold text-[#143d2b]">{uiCopy.step3Title}</span>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                <div className="bg-white rounded-xl border border-[#cde4d8] p-3.5">
-                  <div className="font-bold text-[#143d2b]">{uiCopy.step1Title}</div>
-                  <p className="text-[#2f4f3f] mt-1">{uiCopy.step1Desc}</p>
-                </div>
-                <div className="bg-white rounded-xl border border-[#cde4d8] p-3.5">
-                  <div className="font-bold text-[#143d2b]">{uiCopy.step2Title}</div>
-                  <p className="text-[#2f4f3f] mt-1">{uiCopy.step2Desc}</p>
-                </div>
-                <div className="bg-white rounded-xl border border-[#cde4d8] p-3.5">
-                  <div className="font-bold text-[#143d2b]">{uiCopy.step3Title}</div>
-                  <p className="text-[#2f4f3f] mt-1">{uiCopy.step3Desc}</p>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode("ai")}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#143d2b] hover:underline"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {uiCopy.switchToAi}
+              </button>
             </section>
 
-            <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">{uiCopy.totalCases}</div>
+            <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-[#143d2b]" />
+                  {uiCopy.totalCases}
+                </div>
                 <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.total}</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">{uiCopy.openQueue}</div>
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  {uiCopy.openQueue}
+                </div>
                 <div className="text-2xl font-bold text-amber-700 mt-1">{metrics.openCount}</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">{uiCopy.resolvedClosed}</div>
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                  {uiCopy.resolvedClosed}
+                </div>
                 <div className="text-2xl font-bold text-emerald-700 mt-1">{metrics.resolvedCount}</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">{uiCopy.avgTurnaround}</div>
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-sky-600" />
+                  {uiCopy.avgTurnaround}
+                </div>
                 <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.avgResolutionDays}d</div>
               </div>
             </section>
 
-            <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
+            <section className="bg-white rounded-2xl border border-[#dcebe2] p-5 shadow-[0_1px_3px_rgba(16,42,30,0.04)] space-y-3">
               <h2 className="font-bold text-base text-[#102a1e]">
                 {uiCopy.servicesHeading} — {department.department_name}
               </h2>
@@ -1010,15 +1004,18 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                   {categories.map((c) => (
                     <div
                       key={c.category_id}
-                      className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3.5 flex flex-col justify-between gap-2.5"
+                      className="rounded-xl bg-[#f7faf8] border border-[#dcebe2] hover:border-[#143d2b]/50 hover:shadow-sm transition p-3.5 flex flex-col justify-between gap-2.5"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-[#102a1e]">{c.subcategory}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#cde4d8] font-semibold text-[#143d2b] shrink-0">
+                          <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-[#dcebe2] text-[#143d2b]">
+                            {c.category_id}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800 shrink-0 tabular-nums">
                             {c.sla_days}d SLA
                           </span>
                         </div>
+                        <div className="font-bold text-sm text-[#102a1e]">{c.subcategory}</div>
                         <div className="text-[#527061]">{c.category}</div>
                         {c.sensitive && (
                           <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
@@ -1029,7 +1026,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                       </div>
                       <Link
                         href={`/citizen?tab=submit&dept=${department.department_id}&category=${c.category_id}`}
-                        className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-[#143d2b] hover:bg-[#1b4d36] text-white font-semibold transition text-center"
+                        className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-[#e8f5ee] hover:bg-[#143d2b] text-[#143d2b] hover:text-white font-semibold transition text-center"
                       >
                         {uiCopy.fileForCategory}
                       </Link>
@@ -1064,36 +1061,60 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
         {viewMode === "ai" && (
           <>
             {/* 6 Executive KPIs */}
-            <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">Total Cases</div>
+            <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 tabular-nums">
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-[#143d2b]" />
+                  Total Cases
+                </div>
                 <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.total}</div>
                 <div className="text-[11px] text-[#527061]">Active + History</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">Open Queue</div>
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  Open Queue
+                </div>
                 <div className="text-2xl font-bold text-amber-700 mt-1">{metrics.openCount}</div>
                 <div className="text-[11px] text-[#527061]">Awaiting action</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">Resolved / Closed</div>
-                <div className="text-2xl font-bold text-emerald-700 mt-1">{metrics.resolvedCount}</div>
-                <div className="text-[11px] text-[#527061]">
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)] space-y-1.5">
+                <div>
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                    Resolved / Closed
+                  </div>
+                  <div className="text-2xl font-bold text-emerald-700 mt-1">{metrics.resolvedCount}</div>
+                </div>
+                <div className="h-1.5 rounded-full bg-[#e8f5ee] overflow-hidden flex">
+                  <div className="bg-emerald-600" style={{ width: `${humanSplitPct}%` }} />
+                  <div className="bg-sky-500" style={{ width: `${100 - humanSplitPct}%` }} />
+                </div>
+                <div className="text-[10px] text-[#527061]">
                   Human: {metrics.humanResolvedCount} • AI: {metrics.aiAutoClosedCount}
                 </div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">Avg Turnaround</div>
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-sky-600" />
+                  Avg Turnaround
+                </div>
                 <div className="text-2xl font-bold text-[#102a1e] mt-1">{metrics.avgResolutionDays}d</div>
                 <div className="text-[11px] text-[#527061]">SLA Met: {metrics.slaCompliancePct}%</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">High SLA Risk</div>
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  High SLA Risk
+                </div>
                 <div className="text-2xl font-bold text-rose-700 mt-1">{metrics.highSlaRiskCount}</div>
                 <div className="text-[11px] text-[#527061]">Early-warning alerts</div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#cde4d8] p-4 shadow-sm">
-                <div className="text-[11px] font-semibold text-[#527061]">Sensitive Cases</div>
+              <div className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#527061]">
+                  <span className="w-2 h-2 rounded-full bg-purple-500" />
+                  Sensitive Cases
+                </div>
                 <div className="text-2xl font-bold text-purple-800 mt-1">{metrics.sensitiveCount}</div>
                 <div className="text-[11px] text-[#527061]">100% Human Review</div>
               </div>
@@ -1239,24 +1260,27 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                           .map((tName) => talukaGrid.find((c) => c.taluka === tName))
                           .filter((c): c is NonNullable<typeof c> => Boolean(c));
                         const zoneOpen = zoneCells.reduce((sum, c) => sum + c.openCount, 0);
+                        const zoneTotal = zoneCells.reduce((sum, c) => sum + c.total, 0);
                         return (
                           <div key={belt.zone} className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px] font-bold text-[#527061] uppercase tracking-wide">
+                            <div className="flex items-center justify-between text-[11px] font-bold text-[#527061] uppercase tracking-wide tabular-nums">
                               <span>{belt.zone}</span>
-                              <span>{zoneOpen} open</span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#f4f9f6] border border-[#cde4d8] text-[#143d2b] text-[10px]">
+                                {zoneOpen} open / {zoneTotal} total
+                              </span>
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                               {zoneCells.map((cell) => {
                                 const ratio = cell.total / maxTalukaTotal;
                                 const isSelected = talukaFilter === cell.taluka;
                                 const heatCls = isSelected
-                                  ? "bg-[#143d2b] text-white border-[#143d2b]"
+                                  ? "bg-[#143d2b] text-white border-[#143d2b] shadow-sm"
                                   : cell.highRiskCount > 0 || ratio >= 0.7
-                                    ? "bg-rose-50 border-rose-300 text-rose-950 hover:border-rose-500"
+                                    ? "bg-rose-50 border-rose-300 text-rose-950 hover:border-rose-500 hover:shadow-sm"
                                     : ratio >= 0.4
-                                      ? "bg-amber-50 border-amber-300 text-amber-950 hover:border-amber-500"
+                                      ? "bg-amber-50 border-amber-300 text-amber-950 hover:border-amber-500 hover:shadow-sm"
                                       : cell.total > 0
-                                        ? "bg-[#e8f5ee] border-[#b6dbc7] text-[#102a1e] hover:border-[#143d2b]"
+                                        ? "bg-[#e8f5ee] border-[#b6dbc7] text-[#102a1e] hover:border-[#143d2b] hover:shadow-sm"
                                         : "bg-[#f8fbf9] border-[#e2efe8] text-[#527061]";
                                 return (
                                   <button
@@ -1267,7 +1291,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                                       setPage(1);
                                       setAiTab("queue");
                                     }}
-                                    className={`rounded-xl border p-2 text-left transition ${heatCls}`}
+                                    className={`rounded-xl border p-2 text-left transition tabular-nums ${heatCls}`}
                                   >
                                     <div className="flex items-center justify-between gap-1">
                                       <span className="text-xs font-bold truncate">{cell.taluka}</span>
@@ -1550,6 +1574,15 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             {/* TAB 4: POLICY & ACTIVITY */}
             {aiTab === "policy" && (
               <div className="space-y-5">
+                <section className="bg-white rounded-2xl border border-[#dcebe2] p-4 shadow-[0_1px_2px_rgba(16,42,30,0.03)] flex flex-wrap items-center gap-3 text-xs text-[#2f4f3f]">
+                  <span className="font-bold text-[#102a1e]">Routing Channel:</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] border border-[#dcebe2]">
+                    Webhook: <code className="font-semibold">{department.mock_webhook_id}</code>
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] border border-[#dcebe2]">
+                    Demo Email: <code className="font-semibold">{department.contact_email_demo}</code>
+                  </span>
+                </section>
                 <section className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="font-bold text-base text-[#102a1e] flex items-center gap-2">
@@ -1685,142 +1718,276 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
       </main>
 
       {/* Slide-Over Case Quick-Preview Drawer */}
-      {drawerTicket && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0b1f16]/40 backdrop-blur-[1px] flex justify-end"
-          onClick={() => setDrawerTicket(null)}
-        >
-          <aside
-            className="w-full max-w-md bg-white h-full shadow-2xl border-l border-[#cde4d8] p-6 overflow-y-auto space-y-5"
-            onClick={(e) => e.stopPropagation()}
+      {drawerTicket && (() => {
+        const ticketWorkOrders = workOrders.filter(
+          (wo) => wo.grievance_id === drawerTicket.grievance_id
+        );
+        const ticketNotifications = notifications.filter(
+          (ntf) => ntf.grievance_id === drawerTicket.grievance_id
+        );
+        const stage = getTimelineStage(drawerTicket.status);
+        const stepLabels = ["Submitted", "Review", "In Progress", "Resolved"];
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-[#0b1f16]/40 backdrop-blur-[1px] flex justify-end"
+            onClick={() => setDrawerTicket(null)}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-xs font-mono font-bold text-[#143d2b]">
-                  {drawerTicket.grievance_id}
+            <aside
+              className="w-full max-w-lg bg-white h-full shadow-2xl border-l border-[#dcebe2] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Sticky Drawer Header */}
+              <div className="px-5 py-4 border-b border-[#edf4f0] flex items-start justify-between gap-3 shrink-0 bg-white">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-mono font-bold text-[#143d2b]">
+                      {drawerTicket.grievance_id}
+                    </span>
+                    <StatusBadge status={drawerTicket.status} />
+                    <PriorityBadge priority={drawerTicket.priority} />
+                  </div>
+                  <h3 className="text-base font-bold text-[#102a1e] mt-1">
+                    {drawerTicket.subcategory}
+                  </h3>
+                  <div className="text-xs text-[#527061]">
+                    {drawerTicket.broad_location_taluka} • {drawerTicket.broad_location_locality}
+                  </div>
                 </div>
-                <h3 className="text-lg font-bold text-[#102a1e] mt-0.5">
-                  {drawerTicket.subcategory}
-                </h3>
-                <div className="text-xs text-[#527061]">
-                  {drawerTicket.broad_location_taluka} • {drawerTicket.broad_location_locality}
+                <button
+                  type="button"
+                  onClick={() => setDrawerTicket(null)}
+                  className="p-1.5 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#102a1e] shrink-0"
+                  aria-label="Close drawer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Drawer Body */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {(drawerTicket.sensitive || drawerTicket.identity_hiding) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {drawerTicket.sensitive && (
+                      <PolicyFlagBadge flag="SENSITIVE_MANDATORY_HUMAN_REVIEW" />
+                    )}
+                    {drawerTicket.identity_hiding && (
+                      <PolicyFlagBadge flag="IDENTITY_PROTECTED" />
+                    )}
+                  </div>
+                )}
+
+                {/* Aligned 4-Step Progress Stepper */}
+                <div className="rounded-xl bg-[#f7faf8] border border-[#dcebe2] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#527061]">
+                      Case Progress
+                    </span>
+                    <span className="text-[11px] font-bold text-[#143d2b] tabular-nums">
+                      Stage {stage} / 4
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-1">
+                    {stepLabels.map((step, idx) => {
+                      const reached = idx + 1 <= stage;
+                      return (
+                        <React.Fragment key={step}>
+                          <div className="flex flex-col items-center gap-1 min-w-0 shrink-0 w-16 text-center">
+                            <span
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border ${
+                                reached
+                                  ? "bg-[#143d2b] text-white border-[#143d2b]"
+                                  : "bg-white text-[#527061] border-[#cde4d8]"
+                              }`}
+                            >
+                              {reached ? <Check className="w-3 h-3" /> : idx + 1}
+                            </span>
+                            <span
+                              className={`text-[10px] font-semibold whitespace-nowrap ${
+                                reached ? "text-[#102a1e]" : "text-[#527061]"
+                              }`}
+                            >
+                              {step}
+                            </span>
+                          </div>
+                          {idx < 3 && (
+                            <div
+                              className={`h-0.5 flex-1 mt-3 rounded-full ${
+                                idx + 1 < stage ? "bg-[#143d2b]" : "bg-[#cde4d8]"
+                              }`}
+                            />
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawerTicket(null)}
-                className="p-1.5 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#102a1e]"
-                aria-label="Close drawer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            <div className="flex flex-wrap gap-2">
-              <StatusBadge status={drawerTicket.status} />
-              <PriorityBadge priority={drawerTicket.priority} />
-              {drawerTicket.sensitive && (
-                <PolicyFlagBadge flag="SENSITIVE_MANDATORY_HUMAN_REVIEW" />
-              )}
-              {drawerTicket.identity_hiding && (
-                <PolicyFlagBadge flag="IDENTITY_PROTECTED" />
-              )}
-            </div>
+                {/* Complaint & Resolution Text Data */}
+                <div className="rounded-xl border border-[#dcebe2] overflow-hidden text-xs">
+                  <div className="bg-[#f7faf8] px-3.5 py-2 border-b border-[#edf4f0] font-bold text-[#102a1e]">
+                    Complaint &amp; AI Summary
+                  </div>
+                  <div className="p-3.5 space-y-2.5 bg-white">
+                    <p className="text-[#102a1e] leading-relaxed">{drawerTicket.complaint_text}</p>
+                    {drawerTicket.ai_summary && (
+                      <div className="pt-2 border-t border-[#edf4f0] text-[11px] text-[#4a6658]">
+                        <span className="font-semibold text-[#143d2b]">AI Summary:</span>{" "}
+                        {drawerTicket.ai_summary}
+                      </div>
+                    )}
+                    {drawerTicket.resolution_text && (
+                      <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-emerald-950">
+                        <div className="font-bold text-[11px] mb-0.5">Resolution Note</div>
+                        {drawerTicket.resolution_text}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-            {/* 4-Step Progress Bar */}
-            <div className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3.5 space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#527061]">
-                Case Progress
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-semibold">
-                {["Submitted", "Review", "In Progress", "Resolved"].map((step, idx) => {
-                  const stage = getTimelineStage(drawerTicket.status);
-                  const reached = idx + 1 <= stage;
-                  return (
-                    <div
-                      key={step}
-                      className={`py-1.5 px-1 rounded-lg border ${
-                        reached
-                          ? "bg-[#143d2b] text-white border-[#143d2b]"
-                          : "bg-white text-[#527061] border-[#cde4d8]"
-                      }`}
-                    >
-                      {step}
+                {/* Structured Case & Work Data Table */}
+                <div className="rounded-xl border border-[#dcebe2] overflow-hidden text-xs tabular-nums">
+                  <div className="bg-[#f7faf8] px-3.5 py-2 border-b border-[#edf4f0] font-bold text-[#102a1e] flex items-center justify-between">
+                    <span>Case &amp; Work Data</span>
+                    <span className="font-mono text-[10px] text-[#527061]">
+                      {drawerTicket.category_id} • {drawerTicket.language.toUpperCase()}
+                    </span>
+                  </div>
+                  <dl className="divide-y divide-[#edf4f0] bg-white">
+                    <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
+                      <dt className="text-[#527061]">Submitted / Closed</dt>
+                      <dd className="font-semibold text-[#102a1e] text-right">
+                        {drawerTicket.submission_date} → {drawerTicket.resolution_date || "Open"}
+                      </dd>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                    <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
+                      <dt className="text-[#527061]">Target SLA &amp; Risk</dt>
+                      <dd className="font-semibold text-[#102a1e] text-right">
+                        {drawerTicket.sla_days} day(s) • {drawerTicket.sla_risk_level} (
+                        {Math.round(drawerTicket.sla_risk_score * 100)}%)
+                      </dd>
+                    </div>
+                    <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
+                      <dt className="text-[#527061]">Routing &amp; Team</dt>
+                      <dd className="font-semibold text-[#102a1e] text-right">
+                        {drawerTicket.assigned_team || drawerTicket.routing_mode}
+                      </dd>
+                    </div>
+                    <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
+                      <dt className="text-[#527061]">Resolution Actor</dt>
+                      <dd className="font-semibold text-[#102a1e] text-right">
+                        {drawerTicket.resolution_actor}
+                        {drawerTicket.ai_auto_closed ? " (AI Auto-Closed)" : ""}
+                      </dd>
+                    </div>
+                    <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
+                      <dt className="text-[#527061]">AI Confidence</dt>
+                      <dd className="font-semibold text-[#143d2b] text-right">
+                        {Math.round(drawerTicket.ai_confidence * 100)}% ({drawerTicket.completeness_status})
+                      </dd>
+                    </div>
+                    <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
+                      <dt className="text-[#527061]">Cluster Link</dt>
+                      <dd className="font-semibold text-[#102a1e] text-right">
+                        {drawerTicket.incident_id
+                          ? `${drawerTicket.incident_id} (${drawerTicket.incident_match_status})`
+                          : "Standalone"}
+                      </dd>
+                    </div>
+                    <div className="grid grid-cols-[130px_1fr] px-3.5 py-2 gap-2">
+                      <dt className="text-[#527061]">Citizen Feedback</dt>
+                      <dd
+                        className={`font-semibold text-right ${
+                          drawerTicket.citizen_feedback === "Not satisfied"
+                            ? "text-rose-700"
+                            : drawerTicket.citizen_feedback === "Satisfied"
+                              ? "text-emerald-700"
+                              : "text-[#102a1e]"
+                        }`}
+                      >
+                        {drawerTicket.citizen_feedback}
+                        {drawerTicket.reopen_count > 0 ? ` • Reopened ${drawerTicket.reopen_count}x` : ""}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
 
-            <div className="space-y-1.5">
-              <div className="text-xs font-bold text-[#102a1e]">Complaint Statement</div>
-              <p className="text-xs text-[#2f4f3f] bg-[#f4f9f6] border border-[#cde4d8] rounded-xl p-3 leading-relaxed">
-                {drawerTicket.complaint_text}
-              </p>
-            </div>
+                {/* Linked Work Orders & Dispatch Activity */}
+                {(ticketWorkOrders.length > 0 || ticketNotifications.length > 0 || drawerTicket.sla_risk_factors.length > 0) && (
+                  <div className="rounded-xl border border-[#dcebe2] overflow-hidden text-xs">
+                    <div className="bg-[#f7faf8] px-3.5 py-2 border-b border-[#edf4f0] font-bold text-[#102a1e]">
+                      Work Queue &amp; Risk Signals
+                    </div>
+                    <div className="p-3.5 space-y-2 bg-white">
+                      {drawerTicket.sla_risk_factors.length > 0 && (
+                        <div className="text-[11px] text-[#4a6658]">
+                          <span className="font-semibold text-[#102a1e]">SLA Factors:</span>{" "}
+                          {drawerTicket.sla_risk_factors.join(", ")}
+                        </div>
+                      )}
+                      {ticketWorkOrders.map((wo) => (
+                        <div key={wo.work_order_id} className="rounded-lg bg-[#f7faf8] border border-[#dcebe2] p-2">
+                          <div className="flex justify-between font-mono text-[11px] font-bold text-[#143d2b]">
+                            <span>{wo.work_order_id}</span>
+                            <span>{wo.status}</span>
+                          </div>
+                          <div className="text-[#102a1e] mt-0.5">{wo.title}</div>
+                        </div>
+                      ))}
+                      {ticketNotifications.map((ntf) => (
+                        <div key={ntf.notification_id} className="rounded-lg bg-[#f7faf8] border border-[#dcebe2] p-2">
+                          <div className="flex justify-between text-[11px] text-[#527061]">
+                            <span className="font-mono font-bold text-[#143d2b]">{ntf.notification_id}</span>
+                            <span>{ntf.channel}</span>
+                          </div>
+                          <div className="text-[#102a1e] mt-0.5">{ntf.message}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3">
-                <div className="text-[11px] text-[#527061]">Submitted</div>
-                <div className="font-semibold text-[#102a1e]">{drawerTicket.submission_date}</div>
+              {/* Sticky Action Footer */}
+              <div className="p-4 border-t border-[#edf4f0] bg-white shrink-0 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => copyTicketTrackingLink(drawerTicket.grievance_id)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold"
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedLink ? "Link Copied" : "Copy Track Link"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Print Brief
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href={`/citizen?tab=track&id=${drawerTicket.grievance_id}`}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#e8f5ee] hover:bg-[#d8ede1] text-[#143d2b] border border-[#dcebe2] text-xs font-semibold"
+                  >
+                    Citizen Tracker
+                  </Link>
+                  <Link
+                    href={`/staff?dept=${department.department_id}&id=${drawerTicket.grievance_id}`}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-white text-xs font-semibold"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Staff Workbench
+                  </Link>
+                </div>
               </div>
-              <div className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3">
-                <div className="text-[11px] text-[#527061]">Target SLA</div>
-                <div className="font-semibold text-[#102a1e]">{drawerTicket.sla_days} day(s)</div>
-              </div>
-              <div className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3">
-                <div className="text-[11px] text-[#527061]">Resolution Actor</div>
-                <div className="font-semibold text-[#102a1e]">{drawerTicket.resolution_actor}</div>
-              </div>
-              <div className="rounded-xl bg-[#f4f9f6] border border-[#cde4d8] p-3">
-                <div className="text-[11px] text-[#527061]">Citizen Feedback</div>
-                <div className="font-semibold text-[#102a1e]">{drawerTicket.citizen_feedback}</div>
-              </div>
-            </div>
-
-            {drawerTicket.resolution_text && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950">
-                <div className="font-bold mb-1">Resolution Note</div>
-                {drawerTicket.resolution_text}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-2 pt-2 border-t border-[#e2efe8]">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => copyTicketTrackingLink(drawerTicket.grievance_id)}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold"
-                >
-                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedLink ? "Link Copied" : "Copy Track Link"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  Print Brief
-                </button>
-              </div>
-              <Link
-                href={`/citizen?tab=track&id=${drawerTicket.grievance_id}`}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#e8f5ee] hover:bg-[#d8ede1] text-[#143d2b] border border-[#cde4d8] text-xs font-semibold"
-              >
-                Open in Citizen Tracker
-              </Link>
-              <Link
-                href={`/staff?dept=${department.department_id}&id=${drawerTicket.grievance_id}`}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#143d2b] hover:bg-[#1b4d36] text-white text-xs font-semibold"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Work on Case in Staff Workbench
-              </Link>
-            </div>
-          </aside>
-        </div>
-      )}
-    </div>
+            </aside>
+          </div>
+        );
+      })()}
+    </>
   );
 }
