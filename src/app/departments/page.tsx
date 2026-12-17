@@ -10,7 +10,7 @@ export default function DepartmentsDirectoryPage() {
   const summaries = listDepartmentSummaries();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f9f6]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <PublicNavbar activePath="departments" />
       <DepartmentDirectoryView summaries={summaries} />
       <PublicFooter />

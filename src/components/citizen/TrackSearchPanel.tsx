@@ -104,21 +104,18 @@ export function TrackSearchPanel({
   return (
     <section
       aria-label={t.trackTitle}
-      className="bg-white rounded-2xl border border-[#cde4d8] p-5 sm:p-7 shadow-sm space-y-5 no-print"
+      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5 no-print"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold text-[#102a1e]">{t.trackTitle}</h2>
-          <p className="text-xs sm:text-sm text-[#527061] mt-1">{t.trackSubtitle}</p>
-        </div>
+      <div>
+        <h2 className="text-lg sm:text-xl font-bold text-[#172033]">{t.trackTitle}</h2>
+        <p className="text-xs sm:text-sm text-[#64748B] mt-1">{t.trackSubtitle}</p>
       </div>
 
-      {/* Search Form + Autocomplete Suggestions */}
       <form onSubmit={handleSubmit} className="relative" noValidate>
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search
-              className="w-5 h-5 text-[#527061] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-5 h-5 text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -133,10 +130,10 @@ export function TrackSearchPanel({
               placeholder={t.trackPlaceholder}
               aria-label={t.trackTitle}
               aria-invalid={Boolean(validationError || trackError)}
-              className={`w-full rounded-2xl border pl-12 pr-10 py-3.5 text-sm sm:text-base font-medium text-[#102a1e] placeholder:text-[#739182] transition-all focus:bg-white focus:ring-4 focus:outline-none ${
+              className={`w-full rounded-xl border pl-12 pr-10 py-3.5 text-sm sm:text-base font-medium text-[#172033] placeholder:text-slate-400 transition-all focus:bg-white focus:ring-4 focus:outline-none ${
                 validationError || trackError
                   ? "border-rose-400 bg-rose-50/40 focus:border-rose-600 focus:ring-rose-500/10"
-                  : "border-[#cde4d8] bg-[#f8fcfa] focus:border-[#143d2b] focus:ring-emerald-600/10"
+                  : "border-slate-200 bg-[#F8FAFC] focus:border-[#2563EB] focus:ring-[#2563EB]/10"
               }`}
             />
             {trackId && (
@@ -147,23 +144,22 @@ export function TrackSearchPanel({
                   setValidationError(null);
                 }}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#527061] hover:text-[#102a1e] hover:bg-[#e8f5ee] transition-colors cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
 
-            {/* Suggestions Dropdown */}
             {focused && suggestions.length > 0 && (
               <div
                 role="listbox"
                 aria-label="Complaint ID suggestions"
-                className="absolute left-0 right-0 top-full mt-2 z-30 rounded-2xl bg-white border border-[#cde4d8] shadow-lg overflow-hidden animate-fade-slide-up"
+                className="absolute left-0 right-0 top-full mt-2 z-30 rounded-xl bg-white border border-slate-200 shadow-lg overflow-hidden animate-fade-slide-up"
               >
-                <div className="px-3.5 py-2 bg-[#f4f9f6] border-b border-[#e0efe7] text-[11px] font-semibold uppercase tracking-wider text-[#527061]">
+                <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   Suggestions
                 </div>
-                <div className="divide-y divide-[#eef6f1] max-h-60 overflow-y-auto">
+                <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
                   {suggestions.map((s) => (
                     <button
                       key={s.id}
@@ -174,13 +170,13 @@ export function TrackSearchPanel({
                         setFocused(false);
                         onLookup(s.id);
                       }}
-                      className="w-full px-4 py-2.5 text-left hover:bg-[#f4f9f6] flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                      className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-3 transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <span className="font-mono font-bold text-xs text-[#143d2b]">{s.id}</span>
-                        <span className="ml-2 text-xs text-[#527061] truncate">{s.label}</span>
+                        <span className="font-mono font-bold text-xs text-[#142B4A]">{s.id}</span>
+                        <span className="ml-2 text-xs text-[#64748B] truncate">{s.label}</span>
                       </div>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e8f5ee] text-[#143d2b] shrink-0">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-[#2563EB] shrink-0">
                         {s.source}
                       </span>
                     </button>
@@ -193,7 +189,7 @@ export function TrackSearchPanel({
           <button
             type="submit"
             disabled={tracking}
-            className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#143d2b] to-[#1e573e] hover:from-[#194b35] hover:to-[#24684a] text-white text-sm font-bold shadow-md shadow-emerald-950/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shrink-0"
+            className="px-7 py-3.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-2xs transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shrink-0"
           >
             {tracking ? (
               <>
@@ -210,7 +206,6 @@ export function TrackSearchPanel({
         </div>
       </form>
 
-      {/* Validation or Not-Found Alert */}
       {(validationError || trackError) && (
         <div
           role="alert"
@@ -228,11 +223,10 @@ export function TrackSearchPanel({
         </div>
       )}
 
-      {/* Recent Searches & Sample IDs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-[#eef6f1] text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-[#527061] font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 text-[#64748B] font-semibold">
+            <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
             {t.sampleIdsLabel}:
           </span>
           {SAMPLE_IDS.map((item) => (
@@ -243,10 +237,10 @@ export function TrackSearchPanel({
                 setValidationError(null);
                 onLookup(item.id);
               }}
-              className={`px-2.5 py-1 rounded-lg font-mono font-semibold border transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md font-mono font-semibold border transition-all cursor-pointer ${
                 trackId === item.id
-                  ? "bg-[#143d2b] text-white border-[#143d2b]"
-                  : "bg-[#e8f5ee] text-[#143d2b] border-[#cde4d8] hover:bg-[#d7ede1]"
+                  ? "bg-[#142B4A] text-white border-[#142B4A]"
+                  : "bg-blue-50 text-[#142B4A] border-blue-200 hover:bg-blue-100"
               }`}
             >
               {item.id}
@@ -256,7 +250,7 @@ export function TrackSearchPanel({
 
         {recentIds.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[#527061] font-semibold">
+            <span className="inline-flex items-center gap-1 text-[#64748B] font-semibold">
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
               {t.recentSearchesLabel}:
             </span>
@@ -268,7 +262,7 @@ export function TrackSearchPanel({
                   setValidationError(null);
                   onLookup(rid);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#f4f9f6] hover:bg-[#e8f5ee] text-[#102a1e] font-mono font-semibold border border-[#cde4d8] transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#172033] font-mono font-semibold border border-slate-200 transition-colors cursor-pointer"
               >
                 {rid}
               </button>
@@ -276,7 +270,7 @@ export function TrackSearchPanel({
             <button
               type="button"
               onClick={onClearRecent}
-              className="text-[11px] text-[#527061] hover:text-rose-700 underline cursor-pointer"
+              className="text-[11px] text-[#64748B] hover:text-rose-700 underline cursor-pointer"
             >
               Clear
             </button>
@@ -286,4 +280,3 @@ export function TrackSearchPanel({
     </section>
   );
 }
-

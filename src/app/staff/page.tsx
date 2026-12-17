@@ -432,11 +432,11 @@ export default function StaffPortalPage() {
       onSwitchAccount={switchAccount}
     >
       {/* Collapsed Demo Tools (Staff/Demo Contexts Only) */}
-      <div className="bg-white rounded-2xl border border-[#cde4d8] px-4 py-2.5 shadow-sm">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] px-4 py-2.5 shadow-sm">
         <button
           type="button"
           onClick={() => setShowDemoTools((v) => !v)}
-          className="w-full flex items-center justify-between text-xs font-semibold text-[#143d2b]"
+          className="w-full flex items-center justify-between text-xs font-semibold text-[#142B4A]"
         >
           <span className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
@@ -445,12 +445,12 @@ export default function StaffPortalPage() {
           {showDemoTools ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </button>
         {showDemoTools && (
-          <div className="mt-3 pt-2.5 border-t border-[#e8f5ee] flex flex-wrap gap-2">
+          <div className="mt-3 pt-2.5 border-t border-[#F1F5F9] flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busyAction}
               onClick={() => launchDemoScenario("ROUTINE_AUTO")}
-              className="px-3 py-1.5 rounded-lg bg-[#143d2b] text-white text-xs font-semibold hover:bg-[#1b4d36] disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-50"
             >
               1. Routine Auto-Action (C009)
             </button>
@@ -564,25 +564,25 @@ export default function StaffPortalPage() {
 
       {navView === "directory" && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-          <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm">
-            <h2 className="font-bold text-base text-[#143d2b] mb-3">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+            <h2 className="font-bold text-base text-[#142B4A] mb-3">
               Department Directory ({departments.length} Departments — Synthetic Demo)
             </h2>
             <div className="space-y-2">
               {departments.map((d) => (
-                <div key={d.department_id} className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs flex items-start justify-between gap-3">
+                <div key={d.department_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-bold text-[#102a1e]">
+                    <div className="font-bold text-[#172033]">
                       {d.department_id} • {d.department_name}
                     </div>
-                    <div className="text-[#2f4f3f] mt-0.5">{d.service_scope}</div>
-                    <div className="text-[#527061] mt-1">
+                    <div className="text-[#334155] mt-0.5">{d.service_scope}</div>
+                    <div className="text-[#64748B] mt-1">
                       Demo Channel: {d.contact_email_demo} | {d.mock_webhook_id}
                     </div>
                   </div>
                   <Link
                     href={`/departments/${d.department_id}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#143d2b] hover:bg-[#1b4d36] text-white font-semibold shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold shrink-0"
                   >
                     Open Page
                     <ExternalLink className="w-3 h-3" />
@@ -592,20 +592,20 @@ export default function StaffPortalPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#cde4d8] p-5 shadow-sm">
-            <h2 className="font-bold text-base text-[#143d2b] mb-3">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+            <h2 className="font-bold text-base text-[#142B4A] mb-3">
               Category Master ({categories.length} Categories — Source of Truth)
             </h2>
             <div className="space-y-2">
               {categories.map((c) => (
-                <div key={c.category_id} className="p-3 rounded-xl bg-[#f4f9f6] border border-[#cde4d8] text-xs">
+                <div key={c.category_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#102a1e]">
+                    <span className="font-bold text-[#172033]">
                       {c.category_id} • {c.subcategory}
                     </span>
                     <PriorityBadge priority={c.default_priority} />
                   </div>
-                  <div className="text-[#2f4f3f] mt-0.5">
+                  <div className="text-[#334155] mt-0.5">
                     {c.category} → {c.responsible_department_id} ({c.responsible_department}) • SLA {c.sla_days}d
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1.5">

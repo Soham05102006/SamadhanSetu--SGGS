@@ -11,7 +11,7 @@ export interface StaffNavItem {
 export const STAFF_NAV_ITEMS: StaffNavItem[] = [
   {
     id: "dashboard",
-    label: "Dashboard",
+    label: "Overview",
     roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
   {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -73,7 +73,7 @@ export function CitizenPortal() {
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
-  // Live AI preview (debounced real-time /api/triage/preview while typing)
+  // Live AI preview
   const [livePreview, setLivePreview] = useState<TriagePreviewResult | null>(null);
   const [analyzingLive, setAnalyzingLive] = useState(false);
 
@@ -106,7 +106,6 @@ export function CitizenPortal() {
   } | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  // Toast notification state
   const [toast, setToast] = useState<{
     type: "success" | "info" | "error";
     message: string;
@@ -140,6 +139,18 @@ export function CitizenPortal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabParam, idParam]);
 
+  async function loadMyHistory(targetPage = 1) {
+    setLoadingHistory(true);
+    try {
+      const res = await fetch(`/api/grievances/my?page=${targetPage}&pageSize=50`);
+      if (res.ok) {
+        setMyHistory(await res.json());
+      }
+    } finally {
+      setLoadingHistory(false);
+    }
+  }
+
   useEffect(() => {
     fetch("/api/meta")
       .then((r) => r.json())
@@ -149,6 +160,8 @@ export function CitizenPortal() {
         setDepartments(data.departments ?? []);
       })
       .catch(() => {});
+
+    loadMyHistory(1);
 
     try {
       const saved = window.localStorage.getItem(RECENT_STORAGE_KEY);
@@ -171,7 +184,12 @@ export function CitizenPortal() {
     }
   }, []);
 
-  // Debounced live AI triage while typing on the submit form
+  useEffect(() => {
+    if (activeTab === "track") {
+      loadMyHistory(1);
+    }
+  }, [activeTab]);
+
   useEffect(() => {
     if (activeTab !== "submit" || preview || submittedReceipt) return;
     if (complaintText.trim().length < 12) {
@@ -201,7 +219,7 @@ export function CitizenPortal() {
           setLivePreview(data);
         }
       } catch {
-        // Ignore aborted or transient background requests
+        // Ignore aborted background requests
       } finally {
         if (!controller.signal.aborted) {
           setAnalyzingLive(false);
@@ -215,23 +233,13 @@ export function CitizenPortal() {
     };
   }, [complaintText, lang, taluka, locality, overrideCategoryId, activeTab, preview, submittedReceipt]);
 
-  async function loadMyHistory(targetPage = 1) {
-    setLoadingHistory(true);
-    try {
-      const res = await fetch(`/api/grievances/my?page=${targetPage}&pageSize=50`);
-      if (res.ok) {
-        setMyHistory(await res.json());
-      }
-    } finally {
-      setLoadingHistory(false);
-    }
-  }
-
-  useEffect(() => {
-    if (activeTab === "track") {
-      loadMyHistory(1);
-    }
-  }, [activeTab]);
+  const citizenStats = useMemo(() => {
+    const items = myHistory?.items ?? [];
+    const total = myHistory?.total ?? items.length;
+    const resolved = items.filter((g) => ["Resolved", "Closed"].includes(g.status)).length;
+    const pending = Math.max(0, items.length - resolved);
+    return { total, pending, resolved };
+  }, [myHistory]);
 
   function saveRecentSearch(cleanId: string) {
     setRecentIds((prev) => {
@@ -398,6 +406,7 @@ export function CitizenPortal() {
         setCitizenContact("");
         setFiles([]);
         setOverrideCategoryId("");
+        loadMyHistory(1);
       }
     } catch {
       setSubmitError("Network error while submitting grievance.");
@@ -495,14 +504,13 @@ export function CitizenPortal() {
   const submitStage: 1 | 2 | 3 = submittedReceipt ? 3 : preview ? 2 : 1;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f4f9f6]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172033]">
       <PublicNavbar activePath={activeTab} lang={lang} onChangeLang={setLang} />
 
-      <div className="bg-[#e8f5ee] border-b border-[#cde4d8] text-[#143d2b] text-xs py-2 px-4 text-center font-medium no-print">
+      <div className="bg-slate-100 border-b border-slate-200 text-[#334155] text-xs py-2 px-4 text-center font-medium no-print">
         {t.demoBanner}
       </div>
 
-      {/* Floating Toast Notification */}
       {toast && (
         <div
           role="status"
@@ -510,20 +518,20 @@ export function CitizenPortal() {
           className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100%-2.5rem)] sm:w-auto no-print animate-fade-slide-up"
         >
           <div
-            className={`rounded-2xl border px-4 py-3 shadow-lg flex items-center gap-3 text-xs sm:text-sm font-semibold ${
+            className={`rounded-xl border px-4 py-3 shadow-lg flex items-center gap-3 text-xs sm:text-sm font-semibold ${
               toast.type === "success"
-                ? "bg-[#143d2b] text-white border-emerald-700"
+                ? "bg-[#142B4A] text-white border-slate-700"
                 : toast.type === "error"
-                  ? "bg-rose-900 text-white border-rose-700"
-                  : "bg-white text-[#102a1e] border-[#a3d1ba]"
+                  ? "bg-rose-700 text-white border-rose-600"
+                  : "bg-white text-[#172033] border-slate-200"
             }`}
           >
             {toast.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 text-[#0D9488] shrink-0" aria-hidden="true" />
             ) : toast.type === "error" ? (
-              <AlertCircle className="w-4 h-4 text-rose-200 shrink-0" aria-hidden="true" />
+              <AlertCircle className="w-4 h-4 text-rose-100 shrink-0" aria-hidden="true" />
             ) : (
-              <Info className="w-4 h-4 text-[#143d2b] shrink-0" aria-hidden="true" />
+              <Info className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
             )}
             <span className="flex-1">{toast.message}</span>
             <button
@@ -543,8 +551,7 @@ export function CitizenPortal() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         submitStage={submitStage}
-        departmentCount={departments.length || 20}
-        categoryCount={categories.length || 30}
+        citizenStats={citizenStats}
       />
 
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1">
@@ -574,6 +581,9 @@ export function CitizenPortal() {
                   lang={lang}
                   onChangeLang={setLang}
                   talukas={talukas}
+                  categories={categories}
+                  overrideCategoryId={overrideCategoryId}
+                  onChangeOverrideCategoryId={setOverrideCategoryId}
                   complaintText={complaintText}
                   onChangeComplaintText={setComplaintText}
                   taluka={taluka}

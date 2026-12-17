@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SamadhanSetu | Agentic Grievance Redressal",
+  title: "SamadhanSetu | Agentic AI-Powered Grievance Redressal",
   description:
-    "SamadhanSetu citizen grievance submission, tracking, and role-based staff redressal portal (HackFusion Demo).",
+    "SamadhanSetu citizen grievance submission, transparent AI triage, tracking, and role-based governance portal.",
 };
 
 export default function RootLayout({
@@ -14,10 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#f4f9f6] text-[#102a1e] antialiased">
+      <body className="min-h-screen bg-[#F8FAFC] text-[#172033] antialiased selection:bg-[#2563EB]/15 selection:text-[#142B4A]">
         {children}
       </body>
     </html>
   );
 }
-
