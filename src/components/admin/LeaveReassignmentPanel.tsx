@@ -14,6 +14,7 @@ import {
 import AnimatedList from "@/components/AnimatedList";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { useOfficerTheme } from "@/components/officer/OfficerThemeContext";
 import { EmptyStateCard } from "@/components/ui/DesignSystem";
 import type { EligibleReplacementSuggestion } from "@/lib/leave-service";
 import type { ComplaintReassignmentRecord, OfficerLeaveRequestRecord } from "@/lib/types";
@@ -43,6 +44,7 @@ const DEFAULT_LEAVE_TYPES = ["Annual", "Medical", "Emergency", "Training", "Offi
 export function LeaveReassignmentPanel() {
   const router = useRouter();
   const { session, accounts, departments, showToast } = useAdminContext();
+  const { theme } = useOfficerTheme();
   const isAdmin = session?.role === "ADMIN";
 
   const [tab, setTab] = useState<"leave" | "reassign" | "history">("leave");
@@ -652,7 +654,7 @@ export function LeaveReassignmentPanel() {
                   selectOnHover={false}
                   enableArrowNavigation={true}
                   animation="pop"
-                  theme="light"
+                  theme={theme === "dark" ? "dark" : "light"}
                   frame={false}
                   width={1200}
                   maxHeight={540}
@@ -660,23 +662,38 @@ export function LeaveReassignmentPanel() {
                   gap={8}
                   stagger={0.05}
                   fadeSize={32}
-                  accentColor="#2563EB"
+                  accentColor={theme === "dark" ? "#3B82F6" : "#2563EB"}
                   className="w-full"
                   style={
-                    {
-                      "--al-width": "100%",
-                      "--al-tile": "#ffffff",
-                      "--al-tile-edge": "#e2e8f0",
-                      "--al-tile-highlight": "rgba(255, 255, 255, 1)",
-                      "--al-tile-shadow": "0 1px 2px rgba(15, 23, 42, 0.04)",
-                      "--al-ink": "#172033",
-                      "--al-muted": "#64748b",
-                      "--al-well": "#f1f5f9",
-                      "--al-thumb": "rgba(20, 43, 74, 0.22)",
-                      "--al-hover": "brightness(0.985)",
-                      "--al-press": "brightness(0.97)",
-                      "--al-active": "none",
-                    } as React.CSSProperties
+                    theme === "dark"
+                      ? ({
+                          "--al-width": "100%",
+                          "--al-tile": "#111c31",
+                          "--al-tile-edge": "#24344e",
+                          "--al-tile-highlight": "rgba(255, 255, 255, 0.04)",
+                          "--al-tile-shadow": "0 2px 6px rgba(2, 6, 23, 0.45)",
+                          "--al-ink": "#f1f5f9",
+                          "--al-muted": "#94a3b8",
+                          "--al-well": "#1c2c46",
+                          "--al-thumb": "rgba(148, 163, 184, 0.3)",
+                          "--al-hover": "brightness(1.08)",
+                          "--al-press": "brightness(0.95)",
+                          "--al-active": "none",
+                        } as React.CSSProperties)
+                      : ({
+                          "--al-width": "100%",
+                          "--al-tile": "#ffffff",
+                          "--al-tile-edge": "#e2e8f0",
+                          "--al-tile-highlight": "rgba(255, 255, 255, 1)",
+                          "--al-tile-shadow": "0 1px 2px rgba(15, 23, 42, 0.04)",
+                          "--al-ink": "#172033",
+                          "--al-muted": "#64748b",
+                          "--al-well": "#f1f5f9",
+                          "--al-thumb": "rgba(20, 43, 74, 0.22)",
+                          "--al-hover": "brightness(0.985)",
+                          "--al-press": "brightness(0.97)",
+                          "--al-active": "none",
+                        } as React.CSSProperties)
                   }
                   renderItem={(item: LeaveAnimatedItem, _index: number, isSelected: boolean) => {
                     const l = item.leave;

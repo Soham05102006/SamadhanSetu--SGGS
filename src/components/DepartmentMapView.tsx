@@ -1,10 +1,29 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Layers, Lock, MapPin, ShieldAlert } from "lucide-react";
-import { PriorityBadge, StatusBadge } from "@/components/Badges";
-import type { TalukaMapSummary } from "@/lib/map-service";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Layers,
+  MapPin,
+  ShieldAlert,
+  SlidersHorizontal,
+} from "lucide-react";
 import type { CategoryRecord, DepartmentRecord, SessionContext } from "@/lib/types";
+import type { MapSummaryTotals, TalukaMapCase, TalukaMapSummary } from "@/lib/map-service";
+import { useOfficerTheme } from "@/components/officer/OfficerThemeContext";
+
+const LeafletSlaMap = dynamic(() => import("@/components/LeafletSlaMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[430px] rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 flex items-center justify-center text-xs text-[#64748B] dark:text-slate-400">
+      Loading interactive geographical map...
+    </div>
+  ),
+});
 
 interface DepartmentMapViewProps {
   session: SessionContext;
@@ -13,32 +32,43 @@ interface DepartmentMapViewProps {
   onOpenCase: (grievanceId: string) => void;
 }
 
-const NANDED_TALUKA_ZONES: Array<{ zone: string; talukas: string[] }> = [
-  { zone: "Northern & Tribal Belt", talukas: ["Kinwat", "Mahur", "Himayatnagar", "Hadgaon"] },
-  { zone: "Central & Godavari Corridor", talukas: ["Ardhapur", "Nanded", "Mudkhed", "Bhokar", "Umri"] },
-  { zone: "Western & Southern Talukas", talukas: ["Loha", "Kandhar", "Naigaon", "Dharmabad", "Biloli", "Mukhed", "Degloor"] },
+const NANDED_TALUKA_ZONES = [
+  {
+    zone: "NORTHERN & TRIBAL BELT",
+    talukas: ["Kinwat", "Mahur", "Himayatnagar", "Hadgaon"],
+  },
+  {
+    zone: "CENTRAL & GODAVARI CORRIDOR",
+    talukas: ["Ardhapur", "Nanded", "Mudkhed", "Bhokar", "Umri"],
+  },
+  {
+    zone: "WESTERN & SOUTHERN TALUKAS",
+    talukas: ["Loha", "Kandhar", "Naigaon", "Dharmabad", "Biloli", "Mukhed", "Degloor"],
+  },
 ];
 
-const TALUKA_2D_COORDS: Record<string, { x: number; y: number }> = {
-  Mahur: { x: 265, y: 42 },
-  Kinwat: { x: 375, y: 55 },
-  Himayatnagar: { x: 300, y: 98 },
-  Hadgaon: { x: 185, y: 105 },
-  Ardhapur: { x: 145, y: 168 },
-  Nanded: { x: 195, y: 195 },
-  Mudkhed: { x: 255, y: 175 },
-  Bhokar: { x: 335, y: 155 },
-  Umri: { x: 305, y: 215 },
-  Loha: { x: 110, y: 245 },
-  Kandhar: { x: 155, y: 295 },
-  Naigaon: { x: 245, y: 265 },
-  Dharmabad: { x: 370, y: 255 },
-  Biloli: { x: 330, y: 310 },
-  Mukhed: { x: 190, y: 345 },
-  Degloor: { x: 295, y: 360 },
+const SLA_BADGE_CLASSES: Record<string, string> = {
+  BREACHED: "bg-red-100 text-red-800 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800",
+  APPROACHING:
+    "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800",
+  MODERATE:
+    "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+  ON_TRACK:
+    "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800",
+  RESOLVED:
+    "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
 };
 
-
+const EMPTY_SUMMARY: MapSummaryTotals = {
+  total: 0,
+  breached: 0,
+  approaching: 0,
+  moderate: 0,
+  onTrack: 0,
+  resolved: 0,
+  critical: 0,
+  unmappedCount: 0,
+};
 
 export function DepartmentMapView({
   session,
@@ -46,10 +76,19 @@ export function DepartmentMapView({
   categories,
   onOpenCase,
 }: DepartmentMapViewProps) {
-  const [deptFilter, setDeptFilter] = useState("ALL");
+  const { theme } = useOfficerTheme();
+  const isDark = theme === "dark";
+
+  const [deptFilter, setDeptFilter] = useState(
+    session.role === "DEPT_OFFICER" && session.departmentIds?.length === 1
+      ? session.departmentIds[0]
+      : "ALL"
+  );
   const [catFilter, setCatFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [slaRiskFilter, setSlaRiskFilter] = useState("ALL");
+  const [slaStateFilter, setSlaStateFilter] = useState("ALL");
+  const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [talukaFilter, setTalukaFilter] = useState("ALL");
   const [confirmedOnly, setConfirmedOnly] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -57,71 +96,246 @@ export function DepartmentMapView({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [precisionNotice, setPrecisionNotice] = useState("");
+  const [summary, setSummary] = useState<MapSummaryTotals>(EMPTY_SUMMARY);
   const [talukas, setTalukas] = useState<TalukaMapSummary[]>([]);
-  const [selectedTaluka, setSelectedTaluka] = useState<string>("Nanded");
+  const [mapMarkers, setMapMarkers] = useState<TalukaMapCase[]>([]);
+  const [markersTruncated, setMarkersTruncated] = useState(false);
+  const [totalMappedCases, setTotalMappedCases] = useState(0);
+  const [selectedTaluka, setSelectedTaluka] = useState<string | null>(null);
 
   const loadMapData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (session.role === "ADMIN" && deptFilter !== "ALL") params.set("departmentId", deptFilter);
-      if (catFilter !== "ALL") params.set("categoryId", catFilter);
-      if (statusFilter !== "ALL") params.set("status", statusFilter);
-      if (slaRiskFilter !== "ALL") params.set("slaRisk", slaRiskFilter);
-      if (confirmedOnly) params.set("confirmedIncidentsOnly", "true");
-      if (dateFrom) params.set("dateFrom", dateFrom);
-      if (dateTo) params.set("dateTo", dateTo);
+    const params = new URLSearchParams();
+    if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
+    if (catFilter !== "ALL") params.set("categoryId", catFilter);
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (slaStateFilter !== "ALL") params.set("slaState", slaStateFilter);
+    if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+    if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
+    if (confirmedOnly) params.set("confirmedIncidentsOnly", "true");
+    if (dateFrom) params.set("dateFrom", dateFrom);
+    if (dateTo) params.set("dateTo", dateTo);
 
-      const res = await fetch(`/api/staff/map?${params.toString()}`);
-      const data = await res.json();
+    try {
+      const res = await fetch(`/api/staff/map?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const json = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Failed to load department map.");
-      } else {
-        setPrecisionNotice(data.precisionNotice ?? "");
-        const list: TalukaMapSummary[] = data.talukas ?? [];
-        setTalukas(list);
-        if (list.length > 0 && !list.some((t) => t.taluka === selectedTaluka)) {
-          setSelectedTaluka(list[0].taluka);
-        }
+        setError(json.error || "Failed to load map data");
+        return;
       }
+      setPrecisionNotice(json.precisionNotice || "");
+      setSummary(json.summary || EMPTY_SUMMARY);
+      const nextTalukas: TalukaMapSummary[] = json.talukas || [];
+      setTalukas(nextTalukas);
+      setMapMarkers(json.mapMarkers || []);
+      setMarkersTruncated(Boolean(json.markersTruncated));
+      setTotalMappedCases(Number(json.totalMappedCases || 0));
+
+      setSelectedTaluka((prev) => {
+        if (talukaFilter !== "ALL") return talukaFilter;
+        if (prev && nextTalukas.some((t) => t.taluka === prev)) return prev;
+        return null;
+      });
     } catch {
-      setError("Network error while loading department map.");
+      setError("Network error loading regional SLA map.");
     } finally {
       setLoading(false);
     }
-  }, [session.role, deptFilter, catFilter, statusFilter, slaRiskFilter, confirmedOnly, dateFrom, dateTo, selectedTaluka]);
+  }, [
+    deptFilter,
+    catFilter,
+    statusFilter,
+    slaStateFilter,
+    priorityFilter,
+    talukaFilter,
+    confirmedOnly,
+    dateFrom,
+    dateTo,
+  ]);
 
   useEffect(() => {
-    loadMapData();
+    void loadMapData();
   }, [loadMapData]);
 
-  const byName = new Map(talukas.map((t) => [t.taluka, t]));
-  const activeSummary = byName.get(selectedTaluka) ?? talukas[0] ?? null;
+  const talukaLookup = useMemo(() => {
+    const map = new Map<string, TalukaMapSummary>();
+    for (const t of talukas) map.set(t.taluka, t);
+    return map;
+  }, [talukas]);
+
+  const activeTaluka = useMemo(() => {
+    if (selectedTaluka) {
+      return talukaLookup.get(selectedTaluka) || talukas[0] || null;
+    }
+    return talukas[0] || null;
+  }, [selectedTaluka, talukaLookup, talukas]);
+
+  const hasActiveFilters =
+    (session.role !== "DEPT_OFFICER" && deptFilter !== "ALL") ||
+    catFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    slaStateFilter !== "ALL" ||
+    priorityFilter !== "ALL" ||
+    talukaFilter !== "ALL" ||
+    confirmedOnly ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
+
+  function resetAllFilters() {
+    if (session.role !== "DEPT_OFFICER" || session.departmentIds?.length !== 1) {
+      setDeptFilter("ALL");
+    }
+    setCatFilter("ALL");
+    setStatusFilter("ALL");
+    setSlaStateFilter("ALL");
+    setPriorityFilter("ALL");
+    setTalukaFilter("ALL");
+    setConfirmedOnly(false);
+    setDateFrom("");
+    setDateTo("");
+    setSelectedTaluka(null);
+  }
+
+  function handleTalukaSelect(talukaName: string | null) {
+    setSelectedTaluka(talukaName);
+  }
 
   return (
     <div className="space-y-4">
-      {/* Honesty & Precision Banner */}
-      <div className="bg-[#F1F5F9] rounded-2xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#142B4A]">
-        <div className="flex items-start gap-2">
-          <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
+      {/* Honesty / Precision & Privacy Notice */}
+      <div className="rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/70 px-4 py-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5 text-xs text-[#334155] dark:text-slate-300">
+          <MapPin className="w-4 h-4 text-[#1E40AF] dark:text-blue-400 shrink-0 mt-0.5" />
           <div>
-            <strong>{precisionNotice || "Approximate Taluka-Level Schematic View"}</strong>
-            <div className="text-[#334155] mt-0.5">
-              Scoped strictly to your authorized {session.role === "ADMIN" ? "Admin" : session.role === "CATEGORY_OFFICER" ? "Category" : "Department"} permissions. Sensitive cases mask exact locality and citizen identity.
-            </div>
+            <p className="font-semibold text-[#0F172A] dark:text-slate-100">
+              {precisionNotice ||
+                "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in the database."}
+            </p>
+            <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
+              Scoped strictly to your authorized {session.role.replace("_", " ")} permissions. Sensitive cases mask exact locality and citizen identity.
+              {summary.unmappedCount > 0 && (
+                <span className="ml-1 font-medium text-amber-700 dark:text-amber-300">
+                  ({summary.unmappedCount} records with Unspecified taluka are excluded from map pins and shown in the summary table.)
+                </span>
+              )}
+            </p>
           </div>
+        </div>
+        {/* Regional Drill-Down Breadcrumb */}
+        <div className="flex items-center gap-1.5 text-xs font-medium text-[#475569] dark:text-slate-300">
+          <span>Maharashtra</span>
+          <span>/</span>
+          <button
+            type="button"
+            onClick={() => {
+              setTalukaFilter("ALL");
+              setSelectedTaluka(null);
+            }}
+            className={`hover:underline ${
+              !selectedTaluka
+                ? "font-bold text-[#1E40AF] dark:text-blue-400"
+                : "text-[#475569] dark:text-slate-300"
+            }`}
+          >
+            Nanded District
+          </button>
+          {selectedTaluka && (
+            <>
+              <span>/</span>
+              <span className="font-bold text-[#0F172A] dark:text-slate-100">{selectedTaluka}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTalukaFilter("ALL");
+                  setSelectedTaluka(null);
+                }}
+                className="ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-800 text-[11px] hover:bg-[#F1F5F9] dark:hover:bg-slate-700"
+              >
+                <ArrowLeft className="w-3 h-3" /> District
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* SLA Risk & Critical Incident Analytics Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-xs">
+          <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Total Grievances</p>
+          <p className="text-xl font-bold text-[#0F172A] dark:text-slate-100 mt-0.5">{summary.total}</p>
+        </div>
+        <div className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 p-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold text-red-700 dark:text-red-300">SLA Breached</p>
+            <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+          </div>
+          <p className="text-xl font-bold text-red-700 dark:text-red-300 mt-0.5">{summary.breached}</p>
+        </div>
+        <div className="rounded-xl border border-orange-200 dark:border-orange-900/60 bg-orange-50/70 dark:bg-orange-950/30 p-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold text-orange-700 dark:text-orange-300">Approaching SLA</p>
+            <Clock className="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" />
+          </div>
+          <p className="text-xl font-bold text-orange-700 dark:text-orange-300 mt-0.5">{summary.approaching}</p>
+        </div>
+        <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 p-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">Active & On Track</p>
+            <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+          </div>
+          <p className="text-xl font-bold text-blue-700 dark:text-blue-300 mt-0.5">
+            {summary.onTrack + summary.moderate}
+          </p>
+        </div>
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">Resolved</p>
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">{summary.resolved}</p>
+        </div>
+        <div className="rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/70 dark:bg-purple-950/30 p-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold text-purple-700 dark:text-purple-300">Critical Priority</p>
+            <ShieldAlert className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+          </div>
+          <p className="text-xl font-bold text-purple-700 dark:text-purple-300 mt-0.5">{summary.critical}</p>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center gap-2.5 text-xs">
-        {session.role === "ADMIN" && (
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-3.5 flex flex-wrap items-center gap-2.5 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[#475569] dark:text-slate-300 mr-1">
+          <SlidersHorizontal className="w-3.5 h-3.5" /> Filters
+        </span>
+
+        <select
+          aria-label="Map taluka filter"
+          value={talukaFilter}
+          onChange={(e) => {
+            const val = e.target.value;
+            setTalukaFilter(val);
+            setSelectedTaluka(val === "ALL" ? null : val);
+          }}
+          className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
+        >
+          <option value="ALL">All Talukas (Nanded District)</option>
+          {NANDED_TALUKA_ZONES.flatMap((z) => z.talukas).map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+
+        {session.role !== "DEPT_OFFICER" && (
           <select
             aria-label="Map department filter"
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
-            className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 max-w-[200px]"
+            className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5 max-w-[200px]"
           >
             <option value="ALL">All Departments</option>
             {departments.map((d) => (
@@ -136,7 +350,7 @@ export function DepartmentMapView({
           aria-label="Map category filter"
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 max-w-[200px]"
+          className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5 max-w-[200px]"
         >
           <option value="ALL">All Categories</option>
           {categories.map((c) => (
@@ -147,10 +361,37 @@ export function DepartmentMapView({
         </select>
 
         <select
+          aria-label="Map priority filter"
+          value={priorityFilter}
+          onChange={(e) => setPriorityFilter(e.target.value)}
+          className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
+        >
+          <option value="ALL">All Priorities</option>
+          <option value="CRITICAL">Critical</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+        </select>
+
+        <select
+          aria-label="Map SLA status filter"
+          value={slaStateFilter}
+          onChange={(e) => setSlaStateFilter(e.target.value)}
+          className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
+        >
+          <option value="ALL">All SLA States</option>
+          <option value="BREACHED">SLA Breached</option>
+          <option value="APPROACHING">Approaching Deadline</option>
+          <option value="MODERATE">Moderate Risk</option>
+          <option value="ON_TRACK">Active & On Track</option>
+          <option value="RESOLVED">Resolved</option>
+        </select>
+
+        <select
           aria-label="Map status filter"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5"
+          className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
         >
           <option value="ALL">All Statuses</option>
           <option value="Submitted">Submitted</option>
@@ -162,19 +403,7 @@ export function DepartmentMapView({
           <option value="Closed">Closed</option>
         </select>
 
-        <select
-          aria-label="Map SLA risk filter"
-          value={slaRiskFilter}
-          onChange={(e) => setSlaRiskFilter(e.target.value)}
-          className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5"
-        >
-          <option value="ALL">All SLA Risks</option>
-          <option value="HIGH">HIGH SLA Risk</option>
-          <option value="MEDIUM">MEDIUM SLA Risk</option>
-          <option value="LOW">LOW SLA Risk</option>
-        </select>
-
-        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
+        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 cursor-pointer">
           <input
             type="checkbox"
             checked={confirmedOnly}
@@ -188,120 +417,136 @@ export function DepartmentMapView({
           aria-label="Date from"
           value={dateFrom}
           onChange={(e) => setDateFrom(e.target.value)}
-          className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5"
+          className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
         />
         <input
           type="date"
           aria-label="Date to"
           value={dateTo}
           onChange={(e) => setDateTo(e.target.value)}
-          className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5"
+          className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
         />
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] dark:border-slate-600 text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 font-semibold"
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900">
-          {error}
+        <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadMapData()}
+            className="px-3 py-1 rounded-lg bg-rose-700 text-white hover:bg-rose-800"
+          >
+            Retry
+          </button>
         </div>
       )}
 
       {loading ? (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-sm text-[#64748B]">
-          Loading taluka geography...
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-8 text-center text-sm text-[#64748B] dark:text-slate-400">
+          Loading geographical SLA incident map...
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Schematic Nanded District Taluka Map */}
-          <div className="xl:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#142B4A]">Nanded District Taluka 2D Map &amp; Markers</h2>
-            </div>
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <svg
-                viewBox="0 0 460 400"
-                className="w-full h-64 sm:h-72 select-none"
-                role="img"
-                aria-label="2D schematic regional complaint marker map of Nanded district talukas"
-              >
-                <rect x="12" y="12" width="436" height="376" rx="16" fill="#F0FDFA" stroke="#CBD5E1" strokeWidth="1.5" />
-                <path d="M 40 205 Q 195 180 390 240" fill="none" stroke="#38BDF8" strokeWidth="4" strokeOpacity="0.45" />
-                <text x="26" y="34" fontSize="10" fontWeight="700" fill="#142B4A" opacity="0.75">
-                  NANDED DISTRICT — 2D TALUKA DISTRIBUTION (APPROX. SCHEMATIC)
-                </text>
-                {Object.entries(TALUKA_2D_COORDS).map(([tk, pos]) => {
-                  const info = byName.get(tk);
-                  const total = info?.total ?? 0;
-                  const open = info?.openCount ?? 0;
-                  const highRisk = info?.highSlaRisk ?? 0;
-                  const isSel = selectedTaluka === tk;
-                  const r = Math.min(22, Math.max(11, 10 + Math.round(Math.sqrt(total) * 1.4)));
-                  const fill = isSel
-                    ? "#142B4A"
-                    : highRisk > 0
-                      ? "#DC2626"
-                      : open > 0
-                        ? "#2563EB"
-                        : "#94A3B8";
-                  return (
-                    <g key={tk} onClick={() => setSelectedTaluka(tk)} style={{ cursor: "pointer" }}>
-                      {isSel && <circle cx={pos.x} cy={pos.y} r={r + 5} fill="none" stroke="#2563EB" strokeWidth="2.5" />}
-                      <circle cx={pos.x} cy={pos.y} r={r} fill={fill} fillOpacity={isSel ? 1 : 0.88} stroke="#FFFFFF" strokeWidth="2" />
-                      <text x={pos.x} y={pos.y + 3.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#FFFFFF">
-                        {total}
-                      </text>
-                      <text x={pos.x} y={pos.y + r + 11} textAnchor="middle" fontSize="9.5" fontWeight={isSel ? "700" : "600"} fill="#172033">
-                        {tk}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-              <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#64748B] pt-2 border-t border-slate-200 mt-2">
-                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#142B4A]" /> Selected Taluka</span>
-                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" /> High SLA Risk</span>
-                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> Active Open Cases</span>
-                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#94A3B8]" /> Zero Matching</span>
+          {/* Interactive Geographical Map + Zone Drill-Down */}
+          <div className="xl:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                  SLA Risk &amp; Critical Incident Geographical Map
+                </h2>
+                <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                  Showing {mapMarkers.length}
+                  {markersTruncated ? ` of ${totalMappedCases} prioritized` : ""} incident pins across{" "}
+                  {talukas.filter((t) => t.approximateLat !== null).length} mapped talukas. Click a cluster to zoom/spiderfy or click a pin for incident details.
+                </p>
               </div>
             </div>
 
+            <LeafletSlaMap
+              markers={mapMarkers}
+              talukas={talukas}
+              selectedTaluka={selectedTaluka}
+              onSelectTaluka={handleTalukaSelect}
+              onOpenCase={onOpenCase}
+              isDark={isDark}
+            />
 
-            <div className="space-y-3">
-              {NANDED_TALUKA_ZONES.map((z) => (
-                <div key={z.zone} className="space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">{z.zone}</div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {z.talukas.map((tk) => {
-                      const info = byName.get(tk);
-                      const isSelected = selectedTaluka === tk;
-                      const open = info?.openCount ?? 0;
-                      const highRisk = info?.highSlaRisk ?? 0;
+            {/* SLA Legend */}
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#475569] dark:text-slate-300 pt-1">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
+                SLA Breached
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#EA580C]" />
+                Approaching Deadline
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#CA8A04]" />
+                Moderate Risk
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" />
+                Active &amp; On Track
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A]" />
+                Resolved
+              </span>
+            </div>
+
+            {/* Taluka Zone Cards */}
+            <div className="space-y-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-700">
+              {NANDED_TALUKA_ZONES.map((zone) => (
+                <div key={zone.zone} className="space-y-2">
+                  <p className="text-[11px] font-bold tracking-wide text-[#64748B] dark:text-slate-400">
+                    {zone.zone}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {zone.talukas.map((talukaName) => {
+                      const info = talukaLookup.get(talukaName);
+                      const isSelected = activeTaluka?.taluka === talukaName;
                       return (
                         <button
-                          key={tk}
+                          key={talukaName}
                           type="button"
-                          onClick={() => setSelectedTaluka(tk)}
-                          className={`text-left p-3 rounded-xl border transition ${isSelected
-                            ? "bg-[#142B4A] text-white border-[#142B4A]"
-                            : open > 0
-                              ? "bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E2E8F0] text-[#172033]"
-                              : "bg-white border-[#F1F5F9] text-[#64748B]"
-                            }`}
+                          onClick={() => handleTalukaSelect(talukaName)}
+                          className={`text-left rounded-xl border p-3 transition ${
+                            isSelected
+                              ? "border-[#1E40AF] bg-[#0F172A] text-white shadow-sm dark:border-blue-500 dark:bg-blue-950"
+                              : "border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/70 hover:border-[#94A3B8] dark:hover:border-slate-500 text-[#0F172A] dark:text-slate-100"
+                          }`}
                         >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-xs font-bold truncate">{tk}</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold">{talukaName}</span>
                             <span
-                              className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${isSelected
-                                ? "bg-[#2563EB] text-white"
-                                : open > 0
-                                  ? "bg-[#F1F5F9] text-[#142B4A]"
-                                  : "bg-slate-100 text-slate-600"
-                                }`}
+                              className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                                isSelected
+                                  ? "bg-[#1D4ED8] text-white"
+                                  : "bg-white dark:bg-slate-900 border border-[#CBD5E1] dark:border-slate-600 text-[#0F172A] dark:text-slate-100"
+                              }`}
                             >
-                              {info?.total ?? 0}
+                              {info?.total || 0}
                             </span>
                           </div>
-                          <div className={`text-[11px] mt-1 ${isSelected ? "text-[#E2E8F0]" : "text-[#64748B]"}`}>
-                            Open: {open} {highRisk > 0 ? `• ${highRisk} high risk` : ""}
+                          <div
+                            className={`mt-1.5 text-[11px] ${
+                              isSelected ? "text-[#CBD5E1]" : "text-[#64748B] dark:text-slate-400"
+                            }`}
+                          >
+                            Open: {info?.open || 0}
+                            {info && info.breached > 0 ? ` · ${info.breached} breached` : ""}
+                            {info && info.approaching > 0 ? ` · ${info.approaching} at risk` : ""}
                           </div>
                         </button>
                       );
@@ -313,79 +558,116 @@ export function DepartmentMapView({
           </div>
 
           {/* Selected Taluka Detail Panel */}
-          <div className="xl:col-span-5 xl:sticky xl:top-4 bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
-            {!activeSummary ? (
-              <div className="p-6 text-center text-xs text-[#334155]">
-                No complaints match the selected map filters.
-              </div>
+          <div className="xl:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-sm space-y-4">
+            {!activeTaluka ? (
+              <p className="text-xs text-[#64748B] dark:text-slate-400 py-8 text-center">
+                No matching cases for the selected filters.
+              </p>
             ) : (
               <>
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="text-xs font-bold text-[#142B4A]">Selected Taluka</div>
-                    <h3 className="text-lg font-bold text-[#172033]">{activeSummary.taluka}</h3>
+                    <p className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+                      Selected Taluka
+                    </p>
+                    <h3 className="text-lg font-bold text-[#0F172A] dark:text-slate-100">
+                      {activeTaluka.taluka}
+                    </h3>
                   </div>
                   <div className="text-right text-xs">
-                    <div className="font-bold text-[#142B4A]">{activeSummary.total} total</div>
-                    <div className="text-[#334155]">{activeSummary.openCount} open</div>
+                    <p className="font-bold text-[#0F172A] dark:text-slate-100">
+                      {activeTaluka.total} total
+                    </p>
+                    <p className="text-[#64748B] dark:text-slate-400">{activeTaluka.open} open</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div className="bg-white rounded-xl p-2.5 border border-[#E2E8F0]">
-                    <div className="text-[11px] text-[#64748B]">High SLA Risk</div>
-                    <div className="text-base font-bold text-rose-800">{activeSummary.highSlaRisk}</div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 p-2.5">
+                    <p className="text-[11px] text-red-700 dark:text-red-300">SLA Breached</p>
+                    <p className="text-base font-bold text-red-700 dark:text-red-300">
+                      {activeTaluka.breached}
+                    </p>
                   </div>
-                  <div className="bg-white rounded-xl p-2.5 border border-[#E2E8F0]">
-                    <div className="text-[11px] text-[#64748B]">Incidents</div>
-                    <div className="text-base font-bold text-amber-800">{activeSummary.incidentCount}</div>
+                  <div className="rounded-xl border border-orange-200 dark:border-orange-900/60 bg-orange-50/70 dark:bg-orange-950/30 p-2.5">
+                    <p className="text-[11px] text-orange-700 dark:text-orange-300">Approaching</p>
+                    <p className="text-base font-bold text-orange-700 dark:text-orange-300">
+                      {activeTaluka.approaching}
+                    </p>
                   </div>
-                  <div className="bg-white rounded-xl p-2.5 border border-[#E2E8F0]">
-                    <div className="text-[11px] text-[#64748B]">Sensitive</div>
-                    <div className="text-base font-bold text-purple-900">{activeSummary.sensitiveCount}</div>
+                  <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/70 p-2.5">
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400">Incidents / Sens.</p>
+                    <p className="text-base font-bold text-[#0F172A] dark:text-slate-100">
+                      {activeTaluka.incidents} / {activeTaluka.sensitiveCount}
+                    </p>
                   </div>
                 </div>
 
-                {activeSummary.topCategories.length > 0 && (
-                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 space-y-1.5 text-xs">
-                    <div className="font-bold text-[#142B4A]">Top Categories in {activeSummary.taluka}</div>
-                    {activeSummary.topCategories.map((c) => (
-                      <div key={c.category_id} className="flex justify-between text-[#334155]">
-                        <span>{c.category_id} • {c.subcategory}</span>
-                        <span className="font-bold text-[#142B4A]">{c.count}</span>
+                <div>
+                  <p className="text-xs font-bold text-[#0F172A] dark:text-slate-100 mb-2">
+                    Top Categories in {activeTaluka.taluka}
+                  </p>
+                  <div className="space-y-1.5">
+                    {activeTaluka.topCategories.map((tc) => (
+                      <div
+                        key={tc.category_id}
+                        className="flex items-center justify-between text-xs py-1 border-b border-[#F1F5F9] dark:border-slate-800"
+                      >
+                        <span className="text-[#334155] dark:text-slate-300">
+                          {tc.category_id} · {tc.subcategory}
+                        </span>
+                        <span className="font-bold text-[#0F172A] dark:text-slate-100">
+                          {tc.count}
+                        </span>
                       </div>
                     ))}
                   </div>
-                )}
+                </div>
 
-                <div className="space-y-2">
-                  <div className="text-xs font-bold text-[#142B4A]">Authorized Cases (Privacy-Safe)</div>
-                  {activeSummary.cases.map((c) => (
-                    <button
-                      key={c.grievance_id}
-                      type="button"
-                      onClick={() => onOpenCase(c.grievance_id)}
-                      className="w-full text-left bg-white rounded-xl border border-[#E2E8F0] p-3 hover:border-[#142B4A] transition space-y-1 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-bold text-[#142B4A] flex items-center gap-1">
-                          {c.grievance_id}
-                          {(c.sensitive || c.identity_hiding) && <Lock className="w-3 h-3 text-rose-700" />}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <PriorityBadge priority={c.priority} />
-                          <StatusBadge status={c.status} />
+                <div>
+                  <p className="text-xs font-bold text-[#0F172A] dark:text-slate-100 mb-2">
+                    Authorized Cases (Privacy-Safe)
+                  </p>
+                  <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                    {activeTaluka.cases.map((c) => (
+                      <div
+                        key={c.grievance_id}
+                        className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC]/60 dark:bg-slate-800/60 p-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-mono text-xs font-bold text-[#0F172A] dark:text-slate-100">
+                              {c.grievance_id}
+                            </p>
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                SLA_BADGE_CLASSES[c.sla_state] || SLA_BADGE_CLASSES.ON_TRACK
+                              }`}
+                            >
+                              {c.sla_state === "BREACHED"
+                                ? `${c.overdue_days}d overdue`
+                                : c.sla_state === "APPROACHING"
+                                  ? `${Math.max(0, c.remaining_days)}d left`
+                                  : c.sla_state}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#334155] dark:text-slate-300 truncate mt-0.5">
+                            {c.subcategory} · {c.department_name}
+                          </p>
+                          <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
+                            {c.locality} · Officer: {c.assigned_officer_name}
+                          </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenCase(c.grievance_id)}
+                          className="shrink-0 text-xs font-semibold text-[#1E40AF] dark:text-blue-400 hover:underline"
+                        >
+                          Open &rarr;
+                        </button>
                       </div>
-                      <div className="font-semibold text-[#172033]">{c.subcategory}</div>
-                      <div className="flex items-center justify-between text-[11px] text-[#64748B]">
-                        <span>{c.locality}</span>
-                        <span className="inline-flex items-center gap-1 text-[#142B4A] font-semibold">
-                          Open <ArrowRight className="w-3 h-3" />
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </>
             )}
@@ -393,42 +675,50 @@ export function DepartmentMapView({
         </div>
       )}
 
-      {/* Accessible Equivalent Table */}
-      {talukas.length > 0 && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm space-y-2">
-          <div className="text-xs font-bold text-[#142B4A] flex items-center gap-1.5">
-            <Layers className="w-4 h-4" />
-            Accessible Taluka Summary Table
-          </div>
-          <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
-                <tr>
-                  <th className="p-2.5">Taluka</th>
-                  <th className="p-2.5">Total</th>
-                  <th className="p-2.5">Open</th>
-                  <th className="p-2.5">High SLA Risk</th>
-                  <th className="p-2.5">Incidents</th>
-                  <th className="p-2.5">Sensitive</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {talukas.map((t) => (
-                  <tr key={t.taluka} className="hover:bg-[#F8FAFC]">
-                    <td className="p-2.5 font-semibold text-[#142B4A]">{t.taluka}</td>
-                    <td className="p-2.5">{t.total}</td>
-                    <td className="p-2.5">{t.openCount}</td>
-                    <td className="p-2.5 text-rose-800 font-semibold">{t.highSlaRisk}</td>
-                    <td className="p-2.5">{t.incidentCount}</td>
-                    <td className="p-2.5">{t.sensitiveCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {/* Accessible Taluka Summary Table */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 shadow-sm overflow-x-auto">
+        <h3 className="text-xs font-bold text-[#0F172A] dark:text-slate-100 mb-3">
+          Accessible Taluka SLA Summary Table
+        </h3>
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-[#E2E8F0] dark:border-slate-700 text-[#64748B] dark:text-slate-400">
+              <th className="py-2 pr-4">Taluka</th>
+              <th className="py-2 pr-4">Total</th>
+              <th className="py-2 pr-4">Open</th>
+              <th className="py-2 pr-4">SLA Breached</th>
+              <th className="py-2 pr-4">Approaching</th>
+              <th className="py-2 pr-4">Resolved</th>
+              <th className="py-2 pr-4">Incidents</th>
+              <th className="py-2">Sensitive</th>
+            </tr>
+          </thead>
+          <tbody>
+            {talukas.map((t) => (
+              <tr
+                key={t.taluka}
+                onClick={() => handleTalukaSelect(t.taluka)}
+                className="border-b border-[#F1F5F9] dark:border-slate-800 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/70 cursor-pointer text-[#0F172A] dark:text-slate-200"
+              >
+                <td className="py-2 pr-4 font-semibold">{t.taluka}</td>
+                <td className="py-2 pr-4">{t.total}</td>
+                <td className="py-2 pr-4">{t.open}</td>
+                <td className="py-2 pr-4 text-red-700 dark:text-red-400 font-semibold">
+                  {t.breached}
+                </td>
+                <td className="py-2 pr-4 text-orange-700 dark:text-orange-400 font-semibold">
+                  {t.approaching}
+                </td>
+                <td className="py-2 pr-4 text-emerald-700 dark:text-emerald-400 font-semibold">
+                  {t.resolved}
+                </td>
+                <td className="py-2 pr-4">{t.incidents}</td>
+                <td className="py-2">{t.sensitiveCount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
-

@@ -21,7 +21,6 @@ import {
   Map as MapIcon,
   Menu,
   MessageSquare,
-  Search,
   Settings,
   ShieldAlert,
   UserCheck,
@@ -29,13 +28,13 @@ import {
   X,
 } from "lucide-react";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { OfficerNavbar } from "@/components/officer/OfficerNavbar";
 import {
   canRoleAccessAdminNav,
   getAdminNavForRole,
   resolveActiveAdminNav,
   type AdminNavItem,
 } from "@/lib/admin-navigation";
-import type { LangCode } from "@/lib/i18n";
 
 function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
   const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#5EEAD4]"}`;
@@ -115,7 +114,7 @@ export function AdminAccessDenied({
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { booting, session, badgeCounts, lang, setLang } = useAdminContext();
+  const { booting, session, badgeCounts } = useAdminContext();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -242,7 +241,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (booting) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm font-medium text-[#142B4A]">
+      <div className="officer-portal min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm font-medium text-[#142B4A]">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-[#142B4A] text-white flex items-center justify-center font-bold text-xs border border-[#2563EB]">
             SS
@@ -255,7 +254,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (!session || session.role === "CITIZEN") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
+      <div className="officer-portal min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
         <AdminAccessDenied
           requiredRole="Super Admin (or Authorized Staff)"
           message="Citizens cannot access the Samadhan Setu Super Admin Command Center. Sign in with an Admin or authorized staff demo account."
@@ -272,9 +271,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const firstPermittedHref = allowedNav[0]?.href ?? "/staff";
 
   const renderSidebarBody = (isCompact: boolean, isMobile = false) => (
-    <div className="flex flex-col h-full bg-[#142B4A] text-white select-none">
+    <div className="officer-sidebar flex flex-col h-full bg-[#142B4A] text-white select-none">
       {/* Sticky / Fixed Sidebar Header */}
-      <div className="px-3.5 py-4 border-b border-slate-700/70 shrink-0 flex items-center justify-between gap-2 bg-[#0B192C]">
+      <div className="officer-sidebar-header px-3.5 py-4 border-b border-slate-700/70 shrink-0 flex items-center justify-between gap-2 bg-[#0B192C]">
         <Link
           href={session.role === "ADMIN" ? "/admin" : firstPermittedHref}
           className="flex items-center gap-2.5 min-w-0 group"
@@ -402,7 +401,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Sidebar Bottom Session Footer */}
-      <div className="p-3 border-t border-slate-800 bg-[#0B192C] shrink-0 space-y-2.5">
+      <div className="officer-sidebar-footer p-3 border-t border-slate-800 bg-[#0B192C] shrink-0 space-y-2.5">
         {!isCompact && (
           <div className="min-w-0 px-1">
             <div className="text-xs font-semibold text-white truncate">{session.actorName}</div>
@@ -434,10 +433,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
+    <div className="officer-portal min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
       {/* Desktop Fixed Collapsible Sidebar */}
       <aside
-        className={`hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-[#142B4A] border-r border-slate-800 transition-all duration-150 ${
+        className={`officer-sidebar hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-[#142B4A] border-r border-slate-800 transition-all duration-150 ${
           collapsed ? "lg:w-[76px]" : "lg:w-72"
         }`}
       >
@@ -445,7 +444,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile / Tablet Top Sticky Header */}
-      <div className="lg:hidden bg-[#0B192C] text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
+      <div className="officer-sidebar-header lg:hidden h-14 bg-[#0B192C] text-white px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-[#2563EB] border border-blue-400/40 flex items-center justify-center font-extrabold text-xs text-white shrink-0">
             SS
@@ -475,7 +474,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMobileOpen(false)}
           />
           <aside
-            className="relative z-10 w-72 max-w-[85vw] h-full bg-[#142B4A] shadow-2xl flex flex-col"
+            className="officer-sidebar relative z-10 w-72 max-w-[85vw] h-full bg-[#142B4A] shadow-2xl flex flex-col"
             aria-label="Mobile Super Admin Navigation"
           >
             {renderSidebarBody(false, true)}
@@ -489,73 +488,80 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           collapsed ? "lg:pl-[76px]" : "lg:pl-72"
         }`}
       >
-        {/* Top Command Header */}
-        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-[#64748B]">
-              Super Admin Command Center /{" "}
-              <span className="text-[#142B4A] font-semibold">{activeItem.label}</span>
-              {pendingHref && pendingHref !== pathname && (
-                <span className="ml-2 inline-flex items-center gap-1 text-[#2563EB] font-semibold">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Loading view...
-                </span>
-              )}
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#172033] leading-tight mt-0.5">
-              {activeItem.label}
-            </h1>
-            <p className="text-xs text-[#64748B] mt-0.5">{activeItem.description}</p>
-          </div>
+        {/* Unified Officer Command Header (English-Only + Theme Toggle + Search + Alerts + Profile) */}
+        <OfficerNavbar
+          portalLabel="Super Admin Command Center"
+          title={activeItem.label}
+          subtitle={activeItem.description}
+          isLoadingRoute={Boolean(pendingHref && pendingHref !== pathname)}
+          session={session}
+          roleLabel={session.role === "ADMIN" ? "Super Admin" : session.role.replace(/_/g, " ")}
+          search={
+            session.role === "ADMIN"
+              ? {
+                  value: globalSearch,
+                  onChange: setGlobalSearch,
+                  onSubmit: runGlobalSearch,
+                  onClear: () => {
+                    setGlobalSearch("");
+                    setSearchResults(null);
+                  },
+                  placeholder: "Search ID, officer, locality...",
+                  ariaLabel: "Global admin search",
+                  busy: searchBusy,
+                }
+              : undefined
+          }
+          alertCount={(badgeCounts?.overdueComplaints ?? 0) + (badgeCounts?.quarantinedComplaints ?? 0)}
+          alertTitle="Command Center Alerts"
+          alerts={[
+            {
+              id: "open",
+              label: "Active Open Complaints",
+              count: badgeCounts?.openComplaints ?? 0,
+              tone: "blue",
+              href: "/admin/complaints",
+            },
+            {
+              id: "overdue",
+              label: "Overdue SLA Breaches",
+              count: badgeCounts?.overdueComplaints ?? 0,
+              tone: "rose",
+              href: "/admin/complaints?overdueOnly=true",
+            },
+            {
+              id: "quarantine",
+              label: "Quarantined / Held Items",
+              count: badgeCounts?.quarantinedComplaints ?? 0,
+              tone: "amber",
+              href: "/admin/complaints?humanReviewOnly=true",
+            },
+            {
+              id: "requests",
+              label: "Pending Requests Inbox",
+              tone: "teal",
+              href: "/admin/requests",
+            },
+          ]}
+          profileLinks={[
+            ...(session.role === "ADMIN"
+              ? [
+                  {
+                    label: "Profile & System Settings",
+                    href: "/admin/audit-settings",
+                    icon: "settings" as const,
+                  },
+                ]
+              : []),
+            {
+              label: "Open Staff Workbench",
+              href: "/staff",
+              icon: "external" as const,
+            },
+          ]}
+        />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {session.role === "ADMIN" && (
-              <form onSubmit={runGlobalSearch} className="flex items-center gap-1.5">
-                <div className="relative flex items-center">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
-                  <input
-                    type="text"
-                    aria-label="Global admin search"
-                    value={globalSearch}
-                    onChange={(e) => setGlobalSearch(e.target.value)}
-                    placeholder="Search ID, officer, locality..."
-                    className="h-9 pl-9 pr-3 rounded-[10px] border border-slate-200 bg-[#F8FAFC] text-[13px] text-[#172033] placeholder:text-[#64748B] w-44 sm:w-56"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={searchBusy}
-                  className="h-9 px-3.5 rounded-[10px] bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-60 transition cursor-pointer inline-flex items-center gap-1.5"
-                >
-                  {searchBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Go
-                </button>
-              </form>
-            )}
-
-            <div
-              className="h-9 inline-flex items-center rounded-[10px] bg-[#F8FAFC] p-1 border border-slate-200"
-              role="group"
-              aria-label="Portal language"
-            >
-              {(["en", "hi", "mr"] as LangCode[]).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLang(code)}
-                  className={`h-7 px-2.5 rounded-[7px] text-xs font-semibold transition cursor-pointer ${
-                    lang === code
-                      ? "bg-[#142B4A] text-white"
-                      : "text-[#334155] hover:bg-slate-200/60"
-                  }`}
-                >
-                  {code === "en" ? "EN" : code === "hi" ? "हिन्दी" : "मराठी"}
-                </button>
-              ))}
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
           {searchError && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
               <span>{searchError}</span>

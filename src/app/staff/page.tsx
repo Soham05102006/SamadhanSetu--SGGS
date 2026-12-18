@@ -68,6 +68,7 @@ export default function StaffPortalPage() {
     "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES"
   >("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [navbarSearch, setNavbarSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
 
@@ -431,23 +432,106 @@ export default function StaffPortalPage() {
   const pageTitle =
     navView === "dashboard"
       ? "Role Dashboard"
-      : navView === "map" ? "Department Map" : navView === "quarantine"
-        ? "Flagged / Spam Review"
-        : navView === "directory"
-          ? "Department & Category Guide"
-          : navView === "admin"
-            ? "Admin Console"
-            : "Complaint Queue";
+      : navView === "map"
+        ? "Department Map"
+        : navView === "comms"
+          ? "Requests & Communications"
+          : navView === "quarantine"
+            ? "Flagged / Spam Review"
+            : navView === "directory"
+              ? "Department & Category Guide"
+              : navView === "admin"
+                ? "Admin Console"
+                : "Complaint Queue";
+
+  const pageSubtitle =
+    navView === "dashboard"
+      ? `Operational overview and priority workload for ${session.actorName}.`
+      : navView === "map"
+        ? "Regional 2D distribution and taluka hotspots across assigned departments."
+        : navView === "comms"
+          ? "Manage internal departmental requests, clarifications, and announcements."
+          : navView === "quarantine"
+            ? "Inspect suspected spam holds and enforce human verification decisions."
+            : navView === "directory"
+              ? "Reference SLA policies, escalation rules, and department scopes."
+              : navView === "admin"
+                ? "Administrative system health, assignments, and evaluation quality."
+                : "Review, filter, triage, and resolve citizen complaints in your authorized scope.";
+
+  function handleNavbarSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const term = navbarSearch.trim();
+    setSearchQuery(term);
+    if (/^GRV-/i.test(term)) {
+      setSelectedId(term.toUpperCase());
+    }
+    setPage(1);
+    setNavView("queue");
+  }
 
   return (
     <AppShell
       title={pageTitle}
-      subtitle={`Signed in as ${session.actorName}`}
+      subtitle={pageSubtitle}
       session={session}
       accounts={accounts}
       activeNav={navView}
       quarantinedCount={queueData?.kpi.quarantined}
       loading={booting}
+      search={{
+        value: navbarSearch,
+        onChange: setNavbarSearch,
+        onSubmit: handleNavbarSearchSubmit,
+        onClear: () => {
+          setNavbarSearch("");
+          setSearchQuery("");
+        },
+        placeholder: "Search Grievance ID, locality...",
+        ariaLabel: "Search complaints in officer queue",
+      }}
+      alertCount={(queueData?.kpi.urgentSla ?? 0) + (queueData?.kpi.quarantined ?? 0)}
+      alerts={[
+        {
+          id: "staff-open",
+          label: "Open Complaints in Scope",
+          count: queueData?.kpi.open ?? 0,
+          tone: "blue",
+          onClick: () => {
+            setStatusFilter("ALL");
+            setSlaRiskFilter("ALL");
+            setPage(1);
+            setNavView("queue");
+          },
+        },
+        {
+          id: "staff-sla",
+          label: "Urgent SLA Risk Cases",
+          count: queueData?.kpi.urgentSla ?? 0,
+          tone: "rose",
+          onClick: () => {
+            setSlaRiskFilter("HIGH");
+            setPage(1);
+            setNavView("queue");
+          },
+        },
+        {
+          id: "staff-quarantine",
+          label: "Flagged / Quarantine Holds",
+          count: queueData?.kpi.quarantined ?? 0,
+          tone: "amber",
+          onClick: () => {
+            setPage(1);
+            setNavView("quarantine");
+          },
+        },
+        {
+          id: "staff-comms",
+          label: "Requests & Communications",
+          tone: "teal",
+          onClick: () => setNavView("comms"),
+        },
+      ]}
       onSelectNav={(nav) => {
         setNavView(nav);
         if (nav === "queue" || nav === "quarantine") setPage(1);

@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, X } from "lucide-react";
+import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
 import type { LangCode } from "@/lib/i18n";
 import type {
   CategoryRecord,
@@ -131,62 +132,64 @@ export function AdminProvider({
   }, [initialData, refreshMeta]);
 
   return (
-    <AdminContext.Provider
-      value={{
-        booting,
-        session,
-        setSession,
-        accounts,
-        setAccounts,
-        departments,
-        categories,
-        talukas,
-        badgeCounts,
-        lang,
-        setLang,
-        refreshMeta,
-        refreshBadgeCounts,
-        showToast,
-      }}
-    >
-      {children}
+    <OfficerThemeProvider>
+      <AdminContext.Provider
+        value={{
+          booting,
+          session,
+          setSession,
+          accounts,
+          setAccounts,
+          departments,
+          categories,
+          talukas,
+          badgeCounts,
+          lang,
+          setLang,
+          refreshMeta,
+          refreshBadgeCounts,
+          showToast,
+        }}
+      >
+        {children}
 
-      {/* Global Toast Notification Stack */}
-      {toasts.length > 0 && (
-        <div
-          className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
-          role="region"
-          aria-label="Notifications"
-          aria-live="polite"
-        >
-          {toasts.map((t) => (
-            <div
-              key={t.id}
-              className={`pointer-events-auto rounded-xl border px-3.5 py-2.5 shadow-lg text-xs font-medium flex items-start gap-2.5 animate-fade-slide-up ${
-                t.type === "ok"
-                  ? "bg-[#142B4A] border-[#2563EB] text-white"
-                  : "bg-rose-950 border-rose-700 text-rose-50"
-              }`}
-            >
-              {t.type === "ok" ? (
-                <CheckCircle2 className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
-              )}
-              <span className="flex-1 leading-relaxed">{t.text}</span>
-              <button
-                type="button"
-                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-                aria-label="Dismiss notification"
-                className="text-white/70 hover:text-white shrink-0"
+        {/* Global Toast Notification Stack */}
+        {toasts.length > 0 && (
+          <div
+            className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+            role="region"
+            aria-label="Notifications"
+            aria-live="polite"
+          >
+            {toasts.map((t) => (
+              <div
+                key={t.id}
+                className={`pointer-events-auto rounded-xl border px-3.5 py-2.5 shadow-lg text-xs font-medium flex items-start gap-2.5 animate-fade-slide-up ${
+                  t.type === "ok"
+                    ? "bg-[#142B4A] border-[#2563EB] text-white"
+                    : "bg-rose-950 border-rose-700 text-rose-50"
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </AdminContext.Provider>
+                {t.type === "ok" ? (
+                  <CheckCircle2 className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                )}
+                <span className="flex-1 leading-relaxed">{t.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+                  aria-label="Dismiss notification"
+                  className="text-white/70 hover:text-white shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </AdminContext.Provider>
+    </OfficerThemeProvider>
   );
 }
 

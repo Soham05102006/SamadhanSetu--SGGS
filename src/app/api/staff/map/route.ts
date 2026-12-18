@@ -1,24 +1,33 @@
-import { NextResponse } from "next/server";
-import { getSessionContext } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
+import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDepartmentMapData } from "@/lib/map-service";
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   const session = await getSessionContext();
-  const { searchParams } = new URL(req.url);
-
-  const res = getDepartmentMapData(session, {
-    departmentId: searchParams.get("departmentId") ?? undefined,
-    categoryId: searchParams.get("categoryId") ?? undefined,
-    status: searchParams.get("status") ?? undefined,
-    slaRisk: searchParams.get("slaRisk") ?? undefined,
-    confirmedIncidentsOnly: searchParams.get("confirmedIncidentsOnly") === "true",
-    dateFrom: searchParams.get("dateFrom") ?? undefined,
-    dateTo: searchParams.get("dateTo") ?? undefined,
-  });
-
-  if (!res.ok) {
-    return NextResponse.json({ error: res.error }, { status: res.httpStatus });
+  if (!isStaffRole(session.role)) {
+    return NextResponse.json({ error: "Forbidden: staff access required" }, { status: 403 });
   }
-  return NextResponse.json(res);
-}
 
+  const sp = req.nextUrl.searchParams;
+  try {
+    const data = getDepartmentMapData(session, {
+      departmentId: sp.get("departmentId") || "ALL",
+      categoryId: sp.get("categoryId") || "ALL",
+      status: sp.get("status") || "ALL",
+      slaRisk: sp.get("slaRisk") || "ALL",
+      slaState: sp.get("slaState") || "ALL",
+      priority: sp.get("priority") || "ALL",
+      taluka: sp.get("taluka") || "ALL",
+      confirmedIncidentsOnly: sp.get("confirmedIncidentsOnly") === "true",
+      dateFrom: sp.get("dateFrom") || undefined,
+      dateTo: sp.get("dateTo") || undefined,
+    });
+    return NextResponse.json(data);
+  } catch (err) {
+    if (err instanceof Error && err.message === "FORBIDDEN_MAP_ACCESS") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    console.error("Map data error:", err);
+    return NextResponse.json({ error: "Failed to load map data" }, { status: 500 });
+  }
+}
