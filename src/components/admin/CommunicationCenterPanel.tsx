@@ -219,7 +219,7 @@ export function CommunicationCenterPanel() {
     return (
       <div className="space-y-5">
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
-          <h1 className="text-xl font-bold text-[#142B4A]">Communication &amp; Announcements</h1>
+          <h1 className="text-xl font-bold text-[#142B49]">Communication &amp; Announcements</h1>
           <p className="text-xs text-[#64748B] mt-1">
             View portal messages, system announcements, and manage your personal notification preferences.
           </p>
@@ -227,7 +227,7 @@ export function CommunicationCenterPanel() {
 
         {data?.recipients && data.recipients.length > 0 && (
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-[#142B4A]">My Notification Channel Preferences</h2>
+            <h2 className="text-sm font-bold text-[#142B49]">My Notification Channel Preferences</h2>
             {data.recipients.map((u) => (
               <div key={u.user_id} className="flex flex-wrap items-center gap-4 text-xs">
                 {(
@@ -263,7 +263,7 @@ export function CommunicationCenterPanel() {
     <div className="space-y-5">
       <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[#142B49] flex items-center gap-2">
             <MessageSquare className="w-5 h-5 text-[#2563EB]" />
             Centralized Communication Management
           </h1>
@@ -274,7 +274,7 @@ export function CommunicationCenterPanel() {
         <button
           type="button"
           onClick={() => void loadData()}
-          className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer"
+          className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B49] cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -294,7 +294,7 @@ export function CommunicationCenterPanel() {
               className="bg-white rounded-xl border border-[#E2E8F0] p-4 shadow-sm flex flex-col justify-between gap-2"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#142B4A]">{item.label}</span>
+                <span className="text-xs font-bold text-[#142B49]">{item.label}</span>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                     item.configured
@@ -312,7 +312,7 @@ export function CommunicationCenterPanel() {
       )}
 
       {data && (
-        <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#142B4A]">
+        <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#142B49]">
           <div className="flex items-center gap-2">
             <Info className="w-4 h-4 shrink-0 text-[#0D9488]" />
             <span>
@@ -354,8 +354,8 @@ export function CommunicationCenterPanel() {
             onClick={() => setTab(id)}
             className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
               tab === id
-                ? "bg-[#142B4A] text-white"
-                : "bg-white text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                ? "bg-[#142B49] text-white"
+                : "bg-white text-[#142B49] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
             }`}
           >
             <Icon className="w-3.5 h-3.5" />
@@ -371,7 +371,7 @@ export function CommunicationCenterPanel() {
         >
           <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
             <div>
-              <h2 className="text-sm font-bold text-[#142B4A]">Compose Dispatch</h2>
+              <h2 className="text-sm font-bold text-[#142B49]">Compose Dispatch</h2>
               <p className="text-xs text-[#64748B]">
                 Target citizens, grievance officers, department officers, or publish a system announcement.
               </p>
@@ -387,7 +387,7 @@ export function CommunicationCenterPanel() {
                   setAudienceType(e.target.value as typeof audienceType);
                   setRecipientUserId("");
                 }}
-                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#172033]"
+                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#172B4D]"
               >
                 <option value="ANNOUNCEMENT">System Announcement (All Staff)</option>
                 <option value="CITIZEN">Citizen Notification</option>
@@ -402,7 +402,7 @@ export function CommunicationCenterPanel() {
               <select
                 value={recipientUserId}
                 onChange={(e) => setRecipientUserId(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#172033]"
+                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#172B4D]"
               >
                 <option value="">All active matching accounts ({filteredRecipients.length})</option>
                 {filteredRecipients.map((u) => (
@@ -418,7 +418,7 @@ export function CommunicationCenterPanel() {
               <select
                 value={channel}
                 onChange={(e) => setChannel(e.target.value as typeof channel)}
-                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#172033]"
+                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#172B4D]"
               >
                 <option value="PORTAL_INBOX">Portal Inbox (SQLite)</option>
                 <option value="EMAIL">Email (SMTP Gateway)</option>
@@ -451,7 +451,7 @@ export function CommunicationCenterPanel() {
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="e.g., SLA Escalation Protocol Reminder / Complaint Update"
-                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] text-[#172033]"
+                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] text-[#172B4D]"
               />
             </label>
             <label className="space-y-1">
@@ -461,7 +461,7 @@ export function CommunicationCenterPanel() {
                 value={relatedGrievanceId}
                 onChange={(e) => setRelatedGrievanceId(e.target.value)}
                 placeholder="e.g., GRV-2026-0001"
-                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] text-[#172033]"
+                className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] text-[#172B4D]"
               />
             </label>
           </div>
@@ -474,7 +474,7 @@ export function CommunicationCenterPanel() {
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Write official communication or citizen notification text..."
-              className="w-full p-3 rounded-lg border border-[#CBD5E1] text-[#172033]"
+              className="w-full p-3 rounded-lg border border-[#CBD5E1] text-[#172B4D]"
             />
           </label>
 
@@ -482,7 +482,7 @@ export function CommunicationCenterPanel() {
             <button
               type="submit"
               disabled={sending}
-              className="h-9 inline-flex items-center gap-2 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {sending ? "Recording Dispatch..." : "Send Notification"}
@@ -551,19 +551,19 @@ export function CommunicationCenterPanel() {
                         <div className="font-mono text-[10px]">{d.dispatch_id}</div>
                       </td>
                       <td className="p-3">
-                        <div className="font-semibold text-[#142B4A]">{d.recipient_label}</div>
+                        <div className="font-semibold text-[#142B49]">{d.recipient_label}</div>
                         <div className="text-[11px] text-[#64748B]">
                           {d.audience_type}
                           {d.related_grievance_id ? ` • ${d.related_grievance_id}` : ""}
                         </div>
                       </td>
                       <td className="p-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B4A] font-semibold">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B49] font-semibold">
                           {d.channel}
                         </span>
                       </td>
                       <td className="p-3 max-w-md">
-                        <div className="font-semibold text-[#142B4A]">{d.subject}</div>
+                        <div className="font-semibold text-[#142B49]">{d.subject}</div>
                         <div className="text-[#475569] line-clamp-2 mt-0.5">{d.body}</div>
                       </td>
                       <td className="p-3">
@@ -588,7 +588,7 @@ export function CommunicationCenterPanel() {
 
       {tab === "announcements" && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
-          <h2 className="text-sm font-bold text-[#142B4A]">Published System Announcements</h2>
+          <h2 className="text-sm font-bold text-[#142B49]">Published System Announcements</h2>
           {(data?.announcements.length ?? 0) === 0 ? (
             <EmptyStateCard
               icon={Bell}
@@ -600,7 +600,7 @@ export function CommunicationCenterPanel() {
               {data?.announcements.map((a) => (
                 <div key={String(a.comm_id)} className="p-4 space-y-1 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-[#142B4A]">{String(a.subject)}</span>
+                    <span className="font-bold text-[#142B49]">{String(a.subject)}</span>
                     <span className="text-[11px] text-[#64748B]">
                       {new Date(String(a.created_at)).toLocaleString("en-IN")} • {String(a.sender_name)}
                     </span>
@@ -616,7 +616,7 @@ export function CommunicationCenterPanel() {
       {tab === "preferences" && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
           <div>
-            <h2 className="text-sm font-bold text-[#142B4A]">User &amp; Officer Notification Preferences</h2>
+            <h2 className="text-sm font-bold text-[#142B49]">User &amp; Officer Notification Preferences</h2>
             <p className="text-xs text-[#64748B]">
               Dispatches respect recipient opt-out choices before delivery. Toggle switches below update SQLite preferences live.
             </p>
@@ -638,7 +638,7 @@ export function CommunicationCenterPanel() {
                 {data?.recipients.map((u) => (
                   <tr key={u.user_id} className="hover:bg-[#F8FAFC]">
                     <td className="p-3">
-                      <div className="font-semibold text-[#142B4A]">{u.full_name}</div>
+                      <div className="font-semibold text-[#142B49]">{u.full_name}</div>
                       <div className="font-mono text-[10px] text-[#64748B]">{u.user_id}</div>
                     </td>
                     <td className="p-3 text-[#475569]">{u.role}</td>

@@ -853,3 +853,208 @@ export const HOME_COPY: Record<
     illusCare: "मानवी-पडताळलेली देखरेख",
   },
 };
+
+export const PROFILE_COPY: Record<
+  LangCode,
+  {
+    pageTitle: string;
+    pageSubtitle: string;
+    overviewDesc: string;
+    uploadPhoto: string;
+    changePhoto: string;
+    removePhoto: string;
+    savePhoto: string;
+    cancelPhoto: string;
+    photoHint: string;
+    deptLabel: string;
+    empCodeLabel: string;
+    positionLabel: string;
+    memberSinceLabel: string;
+    personalTitle: string;
+    personalSubtitle: string;
+    firstName: string;
+    lastName: string;
+    emailAddress: string;
+    phoneNumber: string;
+    preferredLang: string;
+    saveChanges: string;
+    savingChanges: string;
+    readOnlyNote: string;
+    passwordTitle: string;
+    passwordSubtitle: string;
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+    updatePassword: string;
+    updatingPassword: string;
+    firstTimePasswordHint: string;
+    strengthLabel: string;
+    sessionsTitle: string;
+    sessionsSubtitle: string;
+    currentSessionBadge: string;
+    signOutOthers: string;
+    revokeSession: string;
+    noOtherSessions: string;
+    securitySummaryTitle: string;
+    lastLoginLabel: string;
+    lastPasswordLabel: string;
+    accountStatusLabel: string;
+    twoFactorLabel: string;
+    permissionsLabel: string;
+    readOnlySupervisoryNotice: string;
+  }
+> = {
+  en: {
+    pageTitle: "My Profile",
+    pageSubtitle: "Manage your account details and security.",
+    overviewDesc:
+      "Authorized civic governance account. Role, department assignment, and privileges are managed centrally.",
+    uploadPhoto: "Upload Photo",
+    changePhoto: "Change Photo",
+    removePhoto: "Remove",
+    savePhoto: "Save Photo",
+    cancelPhoto: "Cancel",
+    photoHint: "JPG, PNG, or WebP up to 2 MB.",
+    deptLabel: "Department",
+    empCodeLabel: "Employee / Staff Code",
+    positionLabel: "Position",
+    memberSinceLabel: "Member Since",
+    personalTitle: "Personal Information",
+    personalSubtitle: "Update your contact details and portal language preferences.",
+    firstName: "First Name",
+    lastName: "Last Name",
+    emailAddress: "Email Address",
+    phoneNumber: "Phone Number",
+    preferredLang: "Preferred Language",
+    saveChanges: "Save Changes",
+    savingChanges: "Saving Changes...",
+    readOnlyNote:
+      "Role, staff code, department assignment, and approval status are administratively controlled and read-only.",
+    passwordTitle: "Password & Security",
+    passwordSubtitle: "Protect your internal portal access with a strong password.",
+    currentPassword: "Current Password",
+    newPassword: "New Password",
+    confirmPassword: "Confirm New Password",
+    updatePassword: "Update Password",
+    updatingPassword: "Updating Password...",
+    firstTimePasswordHint:
+      "No password is set on this demo account yet. Leave Current Password blank or enter an admin reset code to set your initial password.",
+    strengthLabel: "Password Strength",
+    sessionsTitle: "Active Sessions",
+    sessionsSubtitle: "Review browsers and devices currently signed in to your account.",
+    currentSessionBadge: "Current Session",
+    signOutOthers: "Sign out all other sessions",
+    revokeSession: "Revoke",
+    noOtherSessions: "Only your current session is active.",
+    securitySummaryTitle: "Account Security Overview",
+    lastLoginLabel: "Last Successful Login",
+    lastPasswordLabel: "Last Password Change",
+    accountStatusLabel: "Account Status",
+    twoFactorLabel: "Two-Factor Authentication",
+    permissionsLabel: "Assigned Operational Permissions",
+    readOnlySupervisoryNotice:
+      "Supervisory Mode (Read-Only): Profile editing, avatar changes, password updates, and session revocation are disabled while inspecting another officer's workspace.",
+  },
+  hi: {
+    pageTitle: "मेरी प्रोफ़ाइल",
+    pageSubtitle: "अपने खाते का विवरण और सुरक्षा सेटिंग्स प्रबंधित करें।",
+    overviewDesc:
+      "अधिकृत नागरिक प्रशासन खाता। भूमिका, विभाग आवंटन और विशेषाधिकार केंद्रीय रूप से प्रबंधित होते हैं।",
+    uploadPhoto: "फ़ोटो अपलोड करें",
+    changePhoto: "फ़ोटो बदलें",
+    removePhoto: "हटाएं",
+    savePhoto: "फ़ोटो सहेजें",
+    cancelPhoto: "रद्द करें",
+    photoHint: "JPG, PNG या WebP (अधिकतम 2 MB)।",
+    deptLabel: "विभाग",
+    empCodeLabel: "कर्मचारी / स्टाफ कोड",
+    positionLabel: "पद",
+    memberSinceLabel: "सदस्यता तिथि",
+    personalTitle: "व्यक्तिगत जानकारी",
+    personalSubtitle: "अपना संपर्क विवरण और पोर्टल भाषा प्राथमिकता अपडेट करें।",
+    firstName: "पहला नाम",
+    lastName: "उपनाम",
+    emailAddress: "ईमेल पता",
+    phoneNumber: "फ़ोन नंबर",
+    preferredLang: "पसंदीदा भाषा",
+    saveChanges: "परिवर्तन सहेजें",
+    savingChanges: "सहेजा जा रहा है...",
+    readOnlyNote:
+      "भूमिका, स्टाफ कोड, विभाग आवंटन और खाता स्थिति प्रशासनिक रूप से नियंत्रित हैं और केवल पढ़ने योग्य हैं।",
+    passwordTitle: "पासवर्ड और सुरक्षा",
+    passwordSubtitle: "मज़बूत पासवर्ड से अपने आंतरिक पोर्टल की सुरक्षा बढ़ाएं।",
+    currentPassword: "वर्तमान पासवर्ड",
+    newPassword: "नया पासवर्ड",
+    confirmPassword: "नए पासवर्ड की पुष्टि करें",
+    updatePassword: "पासवर्ड अपडेट करें",
+    updatingPassword: "अपडेट हो रहा है...",
+    firstTimePasswordHint:
+      "इस डेमो खाते पर अभी कोई पासवर्ड सेट नहीं है। प्रारंभिक पासवर्ड सेट करने के लिए वर्तमान पासवर्ड खाली छोड़ें।",
+    strengthLabel: "पासवर्ड क्षमता",
+    sessionsTitle: "सक्रिय सत्र",
+    sessionsSubtitle: "आपके खाते से लॉग इन किए गए ब्राउज़र और डिवाइस की समीक्षा करें।",
+    currentSessionBadge: "वर्तमान सत्र",
+    signOutOthers: "अन्य सभी सत्र बंद करें",
+    revokeSession: "निरस्त करें",
+    noOtherSessions: "केवल आपका वर्तमान सत्र ही सक्रिय है।",
+    securitySummaryTitle: "खाता सुरक्षा सारांश",
+    lastLoginLabel: "अंतिम सफल लॉगिन",
+    lastPasswordLabel: "अंतिम पासवर्ड परिवर्तन",
+    accountStatusLabel: "खाता स्थिति",
+    twoFactorLabel: "द्वि-चरणीय प्रमाणीकरण",
+    permissionsLabel: "सौंपे गए परिचालन अधिकार",
+    readOnlySupervisoryNotice:
+      "पर्यवेक्षी मोड (केवल पढ़ने के लिए): किसी अन्य अधिकारी के कार्यक्षेत्र को देखते समय प्रोफ़ाइल संपादन और पासवर्ड बदलाव अक्षम हैं।",
+  },
+  mr: {
+    pageTitle: "माझी प्रोफाइल",
+    pageSubtitle: "तुमच्या खात्याचा तपशील आणि सुरक्षा व्यवस्थापित करा.",
+    overviewDesc:
+      "अधिकृत नागरी प्रशासन खाते. भूमिका, विभाग वाटप आणि अधिकार केंद्रीय स्तरावरून नियंत्रित केले जातात.",
+    uploadPhoto: "फोटो अपलोड करा",
+    changePhoto: "फोटो बदला",
+    removePhoto: "काढा",
+    savePhoto: "फोटो जतन करा",
+    cancelPhoto: "रद्द करा",
+    photoHint: "JPG, PNG किंवा WebP (कमाल 2 MB).",
+    deptLabel: "विभाग",
+    empCodeLabel: "कर्मचारी / स्टाफ कोड",
+    positionLabel: "पद",
+    memberSinceLabel: "सदस्यत्व दिनांक",
+    personalTitle: "वैयक्तिक माहिती",
+    personalSubtitle: "तुमचा संपर्क तपशील आणि पोर्टल भाषेची निवड अद्यतनित करा.",
+    firstName: "पहिले नाव",
+    lastName: "आडनाव",
+    emailAddress: "ईमेल पत्ता",
+    phoneNumber: "फोन नंबर",
+    preferredLang: "प्राधान्य भाषा",
+    saveChanges: "बदल जतन करा",
+    savingChanges: "जतन केले जात आहे...",
+    readOnlyNote:
+      "भूमिका, स्टाफ कोड, विभाग वाटप आणि खाते स्थिती प्रशासकीय नियंत्रणाखाली असून केवळ पाहण्यायोग्य आहेत.",
+    passwordTitle: "पासवर्ड आणि सुरक्षा",
+    passwordSubtitle: "मजबूत पासवर्ड वापरून तुमच्या अंतर्गत पोर्टल प्रवेशाचे संरक्षण करा.",
+    currentPassword: "सध्याचा पासवर्ड",
+    newPassword: "नवीन पासवर्ड",
+    confirmPassword: "नवीन पासवर्डची पुष्टी करा",
+    updatePassword: "पासवर्ड अद्यतनित करा",
+    updatingPassword: "अद्यतनित होत आहे...",
+    firstTimePasswordHint:
+      "या डेमो खात्यावर अद्याप पासवर्ड सेट केलेला नाही. प्रारंभिक पासवर्ड सेट करण्यासाठी सध्याचा पासवर्ड रिकामा सोडा.",
+    strengthLabel: "पासवर्ड मजबुती",
+    sessionsTitle: "सक्रिय सत्रे",
+    sessionsSubtitle: "तुमच्या खात्यावर साइन इन असलेले ब्राउझर आणि डिव्हाइस तपासा.",
+    currentSessionBadge: "सध्याचे सत्र",
+    signOutOthers: "इतर सर्व सत्रे बंद करा",
+    revokeSession: "रद्द करा",
+    noOtherSessions: "फक्त तुमचे सध्याचे सत्र सक्रिय आहे.",
+    securitySummaryTitle: "खाते सुरक्षा सारांश",
+    lastLoginLabel: "शेवटचे यशस्वी लॉगिन",
+    lastPasswordLabel: "शेवटचा पासवर्ड बदल",
+    accountStatusLabel: "खाते स्थिती",
+    twoFactorLabel: "द्वि-स्तरीय पडताळणी",
+    permissionsLabel: "दिलेले कार्यरत अधिकार",
+    readOnlySupervisoryNotice:
+      "पर्यवेक्षी मोड (केवळ वाचन): इतर अधिकाऱ्याचे कार्यक्षेत्र पाहताना प्रोफाइल संपादन व पासवर्ड बदल अक्षम केले आहेत.",
+  },
+};

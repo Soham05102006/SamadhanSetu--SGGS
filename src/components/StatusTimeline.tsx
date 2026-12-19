@@ -43,7 +43,7 @@ export function StatusTimeline({
 
   return (
     <div
-      className="bg-white rounded-xl border border-slate-200 p-3.5"
+      className="bg-white rounded-xl border border-[#E2E8F0] p-3.5"
       aria-label="Complaint progress timeline"
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -55,10 +55,10 @@ export function StatusTimeline({
               key={label}
               className={`flex items-center gap-2 rounded-lg px-2.5 py-2 border text-xs transition-colors ${
                 current
-                  ? "bg-blue-50 border-[#2563EB] text-[#142B4A] font-semibold"
+                  ? "bg-blue-50 border-[#2563EB] text-[#142B49] font-semibold"
                   : done
                     ? "bg-teal-50/70 border-teal-200 text-[#0D9488] font-medium"
-                    : "bg-slate-50 border-slate-200 text-slate-500"
+                    : "bg-slate-50 border-[#E2E8F0] text-slate-500"
               }`}
             >
               {done ? (

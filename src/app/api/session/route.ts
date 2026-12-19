@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { getSessionContext, resolveAccountSession, ROLE_LABELS } from "@/lib/auth";
+import {
+  createUserSessionRecord,
+  getSessionContext,
+  resolveAccountSession,
+  ROLE_LABELS,
+} from "@/lib/auth";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import type { SessionContext, UserRole } from "@/lib/types";
 
@@ -129,6 +134,10 @@ export async function POST(req: Request) {
       getDb()
         .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
         .run(new Date().toISOString(), nextSession.userId);
+
+      const ua = req.headers.get("user-agent") ?? "";
+      const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Local Session";
+      nextSession.sessionId = createUserSessionRecord(nextSession.userId, ua, forwardedFor);
     } catch {
       // ignore non-critical login timestamp error
     }
@@ -138,7 +147,7 @@ export async function POST(req: Request) {
       session: nextSession,
       action: "SESSION_LOGIN_SWITCH",
       reason: `Authenticated demo session switched to ${nextSession.actorName} (${nextSession.role})`,
-      details: { role: nextSession.role },
+      details: { role: nextSession.role, sessionId: nextSession.sessionId ?? null },
     });
   }
 

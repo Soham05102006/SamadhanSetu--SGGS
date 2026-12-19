@@ -30,6 +30,7 @@ export const REQUEST_STATUSES = [
 
 export interface SessionContext {
   userId?: string | null;
+  sessionId?: string | null;
   role: UserRole;
   actorName: string;
   departmentId?: string | null;
@@ -361,4 +362,45 @@ export interface RolePermissionRecord {
   locked: boolean;
   description: string;
   updated_at: string;
+}
+
+export interface StaffProfileSessionRecord {
+  session_id: string;
+  browser_label: string;
+  device_label: string;
+  ip_hint: string;
+  status: "ACTIVE" | "REVOKED";
+  created_at: string;
+  last_active_at: string;
+  is_current: boolean;
+}
+
+export interface StaffProfileData {
+  user_id: string;
+  email_demo: string;
+  full_name: string;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  role: Exclude<UserRole, "CITIZEN">;
+  role_label: string;
+  designation: string;
+  department_label: string;
+  department_ids: string[];
+  department_names: string[];
+  category_ids: string[];
+  assigned_region: string | null;
+  account_status: string;
+  is_active: boolean;
+  preferred_language: "en" | "hi" | "mr";
+  avatar_url: string | null;
+  has_password_set: boolean;
+  must_change_password: boolean;
+  two_factor_enabled: boolean;
+  last_login_at: string | null;
+  password_updated_at: string | null;
+  created_at: string;
+  permissions: OfficerPermissions;
+  read_only_supervisory: boolean;
+  auth_mode: string;
 }

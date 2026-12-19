@@ -266,8 +266,8 @@ export function CommsPortalPanel({
             onClick={() => setTab("requests")}
             className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] text-xs font-semibold ${
               tab === "requests"
-                ? "bg-[#142B4A] text-white"
-                : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0]"
+                ? "bg-[#142B49] text-white"
+                : "bg-[#F8FAFC] text-[#142B49] border border-[#E2E8F0]"
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5" />
@@ -278,8 +278,8 @@ export function CommsPortalPanel({
             onClick={() => setTab("communications")}
             className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] text-xs font-semibold ${
               tab === "communications"
-                ? "bg-[#142B4A] text-white"
-                : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0]"
+                ? "bg-[#142B49] text-white"
+                : "bg-[#F8FAFC] text-[#142B49] border border-[#E2E8F0]"
             }`}
           >
             <Mail className="w-3.5 h-3.5" />
@@ -292,7 +292,7 @@ export function CommsPortalPanel({
             type="button"
             disabled={session.isSupervisory && session.readOnly}
             onClick={() => setShowNewReq((v) => !v)}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#142B4A] text-white text-xs font-semibold disabled:opacity-40"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#142B49] text-white text-xs font-semibold disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
             New Request
@@ -302,7 +302,7 @@ export function CommsPortalPanel({
             type="button"
             disabled={session.isSupervisory && session.readOnly}
             onClick={() => setShowNewComm((v) => !v)}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#142B4A] text-white text-xs font-semibold disabled:opacity-40"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#142B49] text-white text-xs font-semibold disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
             Compose Message
@@ -324,7 +324,7 @@ export function CommsPortalPanel({
 
       {tab === "requests" && showNewReq && (
         <form onSubmit={handleCreateRequest} className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
-          <div className="font-semibold text-sm text-[#172033]">Send Cross-Role Request</div>
+          <div className="font-semibold text-sm text-[#172B4D]">Send Cross-Role Request</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <input
               type="text"
@@ -433,7 +433,7 @@ export function CommsPortalPanel({
             className="w-full rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3"
           />
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="h-9 px-4 rounded-[10px] bg-[#142B4A] text-white font-semibold">
+            <button type="submit" disabled={busy} className="h-9 px-4 rounded-[10px] bg-[#142B49] text-white font-semibold">
               Send Request
             </button>
             <button type="button" onClick={() => setShowNewReq(false)} className="h-9 px-3 rounded-[10px] border border-[#E2E8F0]">
@@ -445,7 +445,7 @@ export function CommsPortalPanel({
 
       {tab === "communications" && showNewComm && (
         <form onSubmit={handleSendComm} className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
-          <div className="font-semibold text-sm text-[#172033]">Send Official Communication</div>
+          <div className="font-semibold text-sm text-[#172B4D]">Send Official Communication</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <select
               aria-label="Communication type"
@@ -488,7 +488,7 @@ export function CommsPortalPanel({
             className="w-full rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3"
           />
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="h-9 px-4 rounded-[10px] bg-[#142B4A] text-white font-semibold">
+            <button type="submit" disabled={busy} className="h-9 px-4 rounded-[10px] bg-[#142B49] text-white font-semibold">
               Send Message
             </button>
             <button type="button" onClick={() => setShowNewComm(false)} className="h-9 px-3 rounded-[10px] border border-[#E2E8F0]">
@@ -509,7 +509,7 @@ export function CommsPortalPanel({
                     type="button"
                     onClick={() => setReqBox(b)}
                     className={`h-7 px-2.5 rounded-lg font-semibold capitalize ${
-                      reqBox === b ? "bg-[#142B4A] text-white" : "bg-white border border-[#E2E8F0] text-[#142B4A]"
+                      reqBox === b ? "bg-[#142B49] text-white" : "bg-white border border-[#E2E8F0] text-[#142B49]"
                     }`}
                   >
                     {b}
@@ -549,14 +549,14 @@ export function CommsPortalPanel({
                     className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#142B4A]">
+                      <div className="font-semibold text-[#142B49]">
                         {String(r.request_id)} • {String(r.subject)}
                       </div>
                       <div className="text-[11px] text-[#64748B]">
                         From {String(r.sender_name)} → {String(r.recipient_name)} • {String(r.category)}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] font-semibold text-[11px]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] font-semibold text-[11px]">
                       {String(r.status)}
                     </span>
                   </button>
@@ -569,7 +569,7 @@ export function CommsPortalPanel({
             <div className="xl:col-span-6 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
               <div className="flex items-start justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
                 <div>
-                  <div className="font-bold text-sm text-[#172033]">
+                  <div className="font-bold text-sm text-[#172B4D]">
                     {String(selectedReq.request.request_id)} — {String(selectedReq.request.subject)}
                   </div>
                   <div className="text-[11px] text-[#64748B]">
@@ -585,10 +585,10 @@ export function CommsPortalPanel({
               <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                 {selectedReq.messages.map((m) => (
                   <div key={String(m.message_id)} className="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <div className="font-semibold text-[#142B4A]">
+                    <div className="font-semibold text-[#142B49]">
                       {String(m.sender_name)} ({String(m.sender_role)})
                     </div>
-                    <div className="text-[#172033] mt-0.5">{String(m.body)}</div>
+                    <div className="text-[#172B4D] mt-0.5">{String(m.body)}</div>
                     <div className="text-[10px] text-[#64748B] mt-0.5">
                       {new Date(String(m.created_at)).toLocaleString()}
                     </div>
@@ -610,7 +610,7 @@ export function CommsPortalPanel({
                       type="button"
                       disabled={busy || !replyText.trim()}
                       onClick={() => handleReplyOrStatus()}
-                      className="h-8 px-3 rounded-lg bg-[#142B4A] text-white font-semibold disabled:opacity-40 inline-flex items-center gap-1"
+                      className="h-8 px-3 rounded-lg bg-[#142B49] text-white font-semibold disabled:opacity-40 inline-flex items-center gap-1"
                     >
                       <Send className="w-3 h-3" />
                       Reply
@@ -623,7 +623,7 @@ export function CommsPortalPanel({
                         type="button"
                         disabled={busy}
                         onClick={() => handleReplyOrStatus(st)}
-                        className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] font-semibold"
+                        className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] font-semibold"
                       >
                         Mark {st}
                       </button>
@@ -645,7 +645,7 @@ export function CommsPortalPanel({
                     type="button"
                     onClick={() => setCommBox(b)}
                     className={`h-7 px-2.5 rounded-lg font-semibold capitalize ${
-                      commBox === b ? "bg-[#142B4A] text-white" : "bg-white border border-[#E2E8F0] text-[#142B4A]"
+                      commBox === b ? "bg-[#142B49] text-white" : "bg-white border border-[#E2E8F0] text-[#142B49]"
                     }`}
                   >
                     {b}
@@ -675,7 +675,7 @@ export function CommsPortalPanel({
                     className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#142B4A] flex items-center gap-1.5">
+                      <div className="font-semibold text-[#142B49] flex items-center gap-1.5">
                         {!c.is_read && <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />}
                         <span className="truncate">{String(c.subject)}</span>
                       </div>
@@ -696,7 +696,7 @@ export function CommsPortalPanel({
             <div className="xl:col-span-6 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
               <div className="flex items-start justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
                 <div>
-                  <div className="font-bold text-sm text-[#172033]">{String(selectedComm.subject)}</div>
+                  <div className="font-bold text-sm text-[#172B4D]">{String(selectedComm.subject)}</div>
                   <div className="text-[11px] text-[#64748B]">
                     From {String(selectedComm.sender_name)} • {new Date(String(selectedComm.created_at)).toLocaleString()}
                   </div>
@@ -705,12 +705,12 @@ export function CommsPortalPanel({
                   Close
                 </button>
               </div>
-              <p className="text-[#172033] leading-relaxed whitespace-pre-wrap">{String(selectedComm.body)}</p>
+              <p className="text-[#172B4D] leading-relaxed whitespace-pre-wrap">{String(selectedComm.body)}</p>
               <div className="flex gap-2 pt-2 border-t border-[#F1F5F9]">
                 <button
                   type="button"
                   onClick={() => updateCommFlag(String(selectedComm.comm_id), { is_read: true })}
-                  className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] font-semibold inline-flex items-center gap-1"
+                  className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B49] font-semibold inline-flex items-center gap-1"
                 >
                   <CheckCircle2 className="w-3 h-3" />
                   Mark Read
@@ -721,7 +721,7 @@ export function CommsPortalPanel({
                     updateCommFlag(String(selectedComm.comm_id), { is_archived: true });
                     setSelectedComm(null);
                   }}
-                  className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B4A] font-semibold inline-flex items-center gap-1"
+                  className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B49] font-semibold inline-flex items-center gap-1"
                 >
                   <Archive className="w-3 h-3" />
                   Archive

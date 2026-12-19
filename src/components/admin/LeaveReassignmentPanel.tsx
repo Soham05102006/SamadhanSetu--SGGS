@@ -394,18 +394,18 @@ export function LeaveReassignmentPanel() {
             Active absences • {summary.rejected} rejected
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="text-[11px] font-semibold uppercase text-[#142B4A]">Pending Reassignments</div>
-          <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+          <div className="text-[11px] font-semibold uppercase text-[#142B49]">Pending Reassignments</div>
+          <div className="text-2xl font-bold text-[#142B49] mt-1 tabular-nums">
             {pendingLeaveCases.length + pendingReassignmentRequests.length}
           </div>
           <div className="text-[11px] text-[#64748B] mt-0.5">
             {pendingLeaveCases.length} on-leave cases • {pendingReassignmentRequests.length} requests
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
           <div className="text-[11px] font-semibold uppercase text-[#64748B]">Reassignment History</div>
-          <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{reassignmentHistory.length}</div>
+          <div className="text-2xl font-bold text-[#172B4D] mt-1 tabular-nums">{reassignmentHistory.length}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">
             Audited transfers • {summary.total} leave records
           </div>
@@ -413,14 +413,14 @@ export function LeaveReassignmentPanel() {
       </div>
 
       {/* Navigation Tabs & Filters Toolbar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
+      <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={() => setTab("leave")}
               className={`h-8 px-3.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
-                tab === "leave" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+                tab === "leave" ? "bg-[#142B49] text-white" : "text-[#334155] hover:bg-slate-100"
               }`}
             >
               Leave Requests ({summary.total})
@@ -430,7 +430,7 @@ export function LeaveReassignmentPanel() {
                 type="button"
                 onClick={() => setTab("reassign")}
                 className={`h-8 px-3.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
-                  tab === "reassign" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+                  tab === "reassign" ? "bg-[#142B49] text-white" : "text-[#334155] hover:bg-slate-100"
                 }`}
               >
                 Reassign Complaints ({pendingLeaveCases.length + pendingReassignmentRequests.length})
@@ -440,7 +440,7 @@ export function LeaveReassignmentPanel() {
               type="button"
               onClick={() => setTab("history")}
               className={`h-8 px-3.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
-                tab === "history" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+                tab === "history" ? "bg-[#142B49] text-white" : "text-[#334155] hover:bg-slate-100"
               }`}
             >
               Reassignment History ({reassignmentHistory.length})
@@ -452,7 +452,7 @@ export function LeaveReassignmentPanel() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-[#334155] hover:bg-slate-100 cursor-pointer"
+                className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] hover:bg-slate-100 cursor-pointer"
               >
                 Reset Filters
               </button>
@@ -461,7 +461,7 @@ export function LeaveReassignmentPanel() {
               type="button"
               disabled={loading}
               onClick={loadData}
-              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#172033] hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#172B4D] hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
             </button>
@@ -478,7 +478,7 @@ export function LeaveReassignmentPanel() {
                 aria-label="Filter leave status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-8 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 text-xs text-[#172033]"
+                className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172B4D]"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Pending">Pending ({summary.pending})</option>
@@ -496,7 +496,7 @@ export function LeaveReassignmentPanel() {
                   aria-label="Filter leave officer"
                   value={officerFilter}
                   onChange={(e) => setOfficerFilter(e.target.value)}
-                  className="h-8 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 text-xs text-[#172033]"
+                  className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172B4D]"
                 >
                   <option value="ALL">All Officers</option>
                   {staffOfficers.map((o) => (
@@ -517,7 +517,7 @@ export function LeaveReassignmentPanel() {
                   aria-label="Filter leave department"
                   value={deptFilter}
                   onChange={(e) => setDeptFilter(e.target.value)}
-                  className="h-8 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 text-xs text-[#172033]"
+                  className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172B4D]"
                 >
                   <option value="ALL">All Departments</option>
                   {departments.map((d) => (
@@ -537,7 +537,7 @@ export function LeaveReassignmentPanel() {
                 aria-label="Filter leave type"
                 value={leaveTypeFilter}
                 onChange={(e) => setLeaveTypeFilter(e.target.value)}
-                className="h-8 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 text-xs text-[#172033]"
+                className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172B4D]"
               >
                 <option value="ALL">All Leave Types</option>
                 {availableLeaveTypes.map((lt) => (
@@ -557,7 +557,7 @@ export function LeaveReassignmentPanel() {
                 aria-label="Filter leave start date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="h-8 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2 text-xs text-[#172033]"
+                className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172B4D]"
               />
             </div>
 
@@ -570,7 +570,7 @@ export function LeaveReassignmentPanel() {
                 aria-label="Filter leave end date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="h-8 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2 text-xs text-[#172033]"
+                className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172B4D]"
               />
             </div>
           </div>
@@ -601,13 +601,13 @@ export function LeaveReassignmentPanel() {
           </div>
         ) : loading && leaveRequests.length === 0 ? (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start animate-pulse">
-            <div className="xl:col-span-7 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="xl:col-span-7 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
               <div className="h-5 w-48 rounded bg-slate-200" />
               {[1, 2, 3, 4].map((n) => (
                 <div key={n} className="h-20 rounded-xl bg-slate-100" />
               ))}
             </div>
-            <div className="xl:col-span-5 bg-white rounded-xl border border-slate-200 p-5 h-80 space-y-3">
+            <div className="xl:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-5 h-80 space-y-3">
               <div className="h-5 w-44 rounded bg-slate-200" />
               <div className="h-20 rounded-xl bg-slate-100" />
               <div className="h-10 rounded-lg bg-slate-100" />
@@ -628,22 +628,22 @@ export function LeaveReassignmentPanel() {
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             {/* AnimatedList Leave Queue */}
-            <div className="xl:col-span-7 min-w-0 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="xl:col-span-7 min-w-0 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div>
-                  <h2 className="text-sm font-bold text-[#142B4A]">
+                  <h2 className="text-sm font-bold text-[#142B49]">
                     Officer Leave Requests ({leaveRequests.length})
                   </h2>
                   <p className="text-[11px] text-[#64748B]">
                     Select a request to view details, assign eligible backup officers, or approve/reject leave.
                   </p>
                 </div>
-                <span className="text-[11px] font-medium text-[#64748B] bg-[#F8FAFC] border border-slate-200 px-2 py-0.5 rounded-md">
+                <span className="text-[11px] font-medium text-[#64748B] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-md">
                   Arrow keys + Enter supported
                 </span>
               </div>
 
-              <div className="w-full min-w-0 rounded-xl bg-[#F8FAFC] border border-slate-200/80 p-1.5">
+              <div className="w-full min-w-0 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]/80 p-1.5">
                 <AnimatedList
                   key={`al-${statusFilter}-${officerFilter}-${deptFilter}-${leaveTypeFilter}-${dateFrom}-${dateTo}-${leaveRequests.length}`}
                   items={animatedItems}
@@ -669,8 +669,8 @@ export function LeaveReassignmentPanel() {
                       "--al-tile-edge": "#e2e8f0",
                       "--al-tile-highlight": "rgba(255, 255, 255, 1)",
                       "--al-tile-shadow": "0 1px 2px rgba(15, 23, 42, 0.04)",
-                      "--al-ink": "#172033",
-                      "--al-muted": "#64748b",
+                      "--al-ink": "#172B4D",
+                      "--al-muted": "#64748B",
                       "--al-well": "#f1f5f9",
                       "--al-thumb": "rgba(20, 43, 74, 0.22)",
                       "--al-hover": "brightness(0.985)",
@@ -695,7 +695,7 @@ export function LeaveReassignmentPanel() {
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className={`text-sm font-bold leading-snug ${
-                                  isSelected ? "text-[#142B4A]" : "text-[#172033]"
+                                  isSelected ? "text-[#142B49]" : "text-[#172B4D]"
                                 }`}
                               >
                                 {item.title}
@@ -711,7 +711,7 @@ export function LeaveReassignmentPanel() {
                             </div>
 
                             <div className="text-xs text-[#334155] leading-relaxed break-words">
-                              <span className="font-medium text-[#142B4A]">{item.deptLabel}</span>
+                              <span className="font-medium text-[#142B49]">{item.deptLabel}</span>
                               <span className="mx-1.5 text-slate-400">•</span>
                               <span className="tabular-nums font-medium">
                                 {l.start_date} to {l.end_date}
@@ -725,7 +725,7 @@ export function LeaveReassignmentPanel() {
                         </div>
 
                         <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1.5 shrink-0 pl-12 sm:pl-0">
-                          <span className="text-[11px] font-mono font-semibold text-[#142B4A]">
+                          <span className="text-[11px] font-mono font-semibold text-[#142B49]">
                             {l.leave_id}
                           </span>
                           <span className="text-[11px] text-[#64748B] tabular-nums">
@@ -747,7 +747,7 @@ export function LeaveReassignmentPanel() {
             {/* Leave Request Details & Administrative Actions Inspector */}
             <div
               ref={detailPanelRef}
-              className="xl:col-span-5 bg-white rounded-xl border border-slate-200 p-5 space-y-4 text-xs"
+              className="xl:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4 text-xs"
             >
               {!reviewingLeave ? (
                 <div className="py-12 text-center text-[#64748B]">
@@ -760,7 +760,7 @@ export function LeaveReassignmentPanel() {
                       <div className="text-[11px] font-mono font-bold text-[#2563EB]">
                         {reviewingLeave.leave_id}
                       </div>
-                      <h3 className="text-base font-bold text-[#172033] mt-0.5 break-words">
+                      <h3 className="text-base font-bold text-[#172B4D] mt-0.5 break-words">
                         {reviewingLeave.officer_name}
                       </h3>
                       <p className="text-[11px] text-[#64748B] mt-0.5">
@@ -783,20 +783,20 @@ export function LeaveReassignmentPanel() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl p-3">
+                  <div className="grid grid-cols-2 gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3">
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Leave Type</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">{reviewingLeave.leave_type}</div>
+                      <div className="font-semibold text-[#172B4D] mt-0.5">{reviewingLeave.leave_type}</div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Submitted Date</div>
-                      <div className="font-semibold text-[#172033] mt-0.5 tabular-nums">
+                      <div className="font-semibold text-[#172B4D] mt-0.5 tabular-nums">
                         {reviewingLeave.created_at.slice(0, 10)}
                       </div>
                     </div>
                     <div className="col-span-2">
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Requested Dates</div>
-                      <div className="font-semibold text-[#142B4A] mt-0.5 tabular-nums">
+                      <div className="font-semibold text-[#142B49] mt-0.5 tabular-nums">
                         {reviewingLeave.start_date} to {reviewingLeave.end_date}
                       </div>
                     </div>
@@ -811,8 +811,8 @@ export function LeaveReassignmentPanel() {
                       </div>
                     )}
                     {reviewingLeave.reviewed_by_name && (
-                      <div className="col-span-2 pt-1.5 border-t border-slate-200 text-[11px] text-[#64748B]">
-                        Reviewed by <strong className="text-[#172033]">{reviewingLeave.reviewed_by_name}</strong>
+                      <div className="col-span-2 pt-1.5 border-t border-[#E2E8F0] text-[11px] text-[#64748B]">
+                        Reviewed by <strong className="text-[#172B4D]">{reviewingLeave.reviewed_by_name}</strong>
                         {reviewingLeave.reviewed_at
                           ? ` on ${new Date(reviewingLeave.reviewed_at).toLocaleString()}`
                           : ""}
@@ -820,7 +820,7 @@ export function LeaveReassignmentPanel() {
                     )}
                   </div>
 
-                  <div className="p-3 rounded-xl bg-white border border-slate-200 text-[#334155]">
+                  <div className="p-3 rounded-xl bg-white border border-[#E2E8F0] text-[#334155]">
                     <div className="text-[10px] font-semibold uppercase text-[#64748B] mb-1">
                       Officer Reason & Handover Note
                     </div>
@@ -830,7 +830,7 @@ export function LeaveReassignmentPanel() {
                   {isAdmin && reviewingLeave.status !== "Rejected" && (
                     <div className="space-y-3 pt-1">
                       <div className="space-y-1.5">
-                        <label className="block font-bold text-[#142B4A]">
+                        <label className="block font-bold text-[#142B49]">
                           Backup / Replacement Officer (Ranked by Scope &amp; Lowest Pending Load)
                         </label>
                         {loadingSuggestions ? (
@@ -840,7 +840,7 @@ export function LeaveReassignmentPanel() {
                             aria-label="Replacement officer"
                             value={selectedReplacement}
                             onChange={(e) => setSelectedReplacement(e.target.value)}
-                            className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 text-xs text-[#172033]"
+                            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172B4D]"
                           >
                             <option value="">No replacement assigned yet</option>
                             {suggestions.map((s) => (
@@ -865,7 +865,7 @@ export function LeaveReassignmentPanel() {
                       </label>
 
                       <div>
-                        <label className="block font-semibold text-[#172033] mb-1">
+                        <label className="block font-semibold text-[#172B4D] mb-1">
                           Administrative Remarks
                         </label>
                         <input
@@ -874,7 +874,7 @@ export function LeaveReassignmentPanel() {
                           value={adminRemarks}
                           onChange={(e) => setAdminRemarks(e.target.value)}
                           placeholder="Add remarks (saved in database and audit log)..."
-                          className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 text-xs text-[#172033]"
+                          className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172B4D]"
                         />
                       </div>
 
@@ -892,7 +892,7 @@ export function LeaveReassignmentPanel() {
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecision("Approved")}
-                            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-50 cursor-pointer"
+                            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-50 cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" /> Approve Leave
                           </button>
@@ -903,7 +903,7 @@ export function LeaveReassignmentPanel() {
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecision("Approved")}
-                            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-50 cursor-pointer"
+                            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-50 cursor-pointer"
                           >
                             <UserCheck className="w-3.5 h-3.5" /> Update Backup Officer
                           </button>
@@ -931,8 +931,8 @@ export function LeaveReassignmentPanel() {
       {tab === "reassign" && isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-[#142B4A]">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-bold text-[#142B49]">
                 Open Complaints Assigned to Officers on Leave ({pendingLeaveCases.length})
               </div>
               {pendingLeaveCases.length === 0 ? (
@@ -958,7 +958,7 @@ export function LeaveReassignmentPanel() {
                             className="mt-0.5"
                           />
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#142B4A]">
+                            <div className="font-semibold text-[#142B49]">
                               {gid} • {String(c.subcategory)}
                             </div>
                             <div className="text-[11px] text-[#64748B]">
@@ -978,8 +978,8 @@ export function LeaveReassignmentPanel() {
               )}
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-[#172033]">
+            <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-bold text-[#172B4D]">
                 Pending Officer Reassignment Requests ({pendingReassignmentRequests.length})
               </div>
               {pendingReassignmentRequests.length === 0 ? (
@@ -991,7 +991,7 @@ export function LeaveReassignmentPanel() {
                   {pendingReassignmentRequests.map((r) => (
                     <div key={String(r.request_id)} className="px-4 py-3 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="font-semibold text-[#142B4A]">
+                        <div className="font-semibold text-[#142B49]">
                           {String(r.request_id)} • {String(r.subject)}
                         </div>
                         <div className="text-[11px] text-[#64748B]">
@@ -1007,7 +1007,7 @@ export function LeaveReassignmentPanel() {
                           }
                           setReassignReason(`Fulfilling request ${String(r.request_id)}`);
                         }}
-                        className="h-7 px-2.5 rounded-lg bg-blue-50 text-[#142B4A] border border-blue-200 font-semibold shrink-0 cursor-pointer"
+                        className="h-7 px-2.5 rounded-lg bg-blue-50 text-[#142B49] border border-blue-200 font-semibold shrink-0 cursor-pointer"
                       >
                         Load Into Form
                       </button>
@@ -1018,8 +1018,8 @@ export function LeaveReassignmentPanel() {
             </div>
           </div>
 
-          <form onSubmit={handleReassignSubmit} className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
-            <div className="font-bold text-sm text-[#142B4A] flex items-center gap-1.5">
+          <form onSubmit={handleReassignSubmit} className="lg:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
+            <div className="font-bold text-sm text-[#142B49] flex items-center gap-1.5">
               <ArrowRightLeft className="w-4 h-4" />
               Execute Complaint Reassignment
             </div>
@@ -1032,7 +1032,7 @@ export function LeaveReassignmentPanel() {
                 value={manualGrievanceId}
                 onChange={(e) => setManualGrievanceId(e.target.value)}
                 placeholder="e.g. GRV-00001, GRV-00002"
-                className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
               />
             </div>
             <div>
@@ -1040,7 +1040,7 @@ export function LeaveReassignmentPanel() {
               <select
                 value={targetOfficerId || staffOfficers[0]?.user_id || ""}
                 onChange={(e) => setTargetOfficerId(e.target.value)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5"
+                className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
               >
                 {staffOfficers.map((o) => (
                   <option key={o.user_id} value={o.user_id}>
@@ -1054,7 +1054,7 @@ export function LeaveReassignmentPanel() {
               <select
                 value={targetDeptId}
                 onChange={(e) => setTargetDeptId(e.target.value)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5"
+                className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
               >
                 <option value="">Keep existing department</option>
                 {departments.map((d) => (
@@ -1072,13 +1072,13 @@ export function LeaveReassignmentPanel() {
                 value={reassignReason}
                 onChange={(e) => setReassignReason(e.target.value)}
                 placeholder="Document reason for reassignment (recorded in audit log)..."
-                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] p-2.5"
+                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
               />
             </div>
             <button
               type="submit"
               disabled={busy}
-              className="w-full h-9 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-50 cursor-pointer"
+              className="w-full h-9 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-50 cursor-pointer"
             >
               {busy ? "Reassigning..." : "Confirm Reassignment"}
             </button>
@@ -1095,10 +1095,10 @@ export function LeaveReassignmentPanel() {
             description="Every complaint reassignment made via leave approval, officer transfer, or complaint workbench appears in this audit history."
           />
         ) : (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200">
+                <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">ID</th>
                     <th className="px-4 py-2.5 font-semibold">Grievance</th>
@@ -1111,7 +1111,7 @@ export function LeaveReassignmentPanel() {
                 <tbody className="divide-y divide-slate-100">
                   {reassignmentHistory.map((r) => (
                     <tr key={r.reassignment_id} className="hover:bg-slate-50">
-                      <td className="px-4 py-2.5 font-semibold text-[#142B4A] tabular-nums">{r.reassignment_id}</td>
+                      <td className="px-4 py-2.5 font-semibold text-[#142B49] tabular-nums">{r.reassignment_id}</td>
                       <td className="px-4 py-2.5">
                         <button
                           type="button"
@@ -1125,7 +1125,7 @@ export function LeaveReassignmentPanel() {
                         {r.from_user_name || r.from_user_id || "Unassigned"}{" "}
                         {r.from_department_id ? `(${r.from_department_id})` : ""}
                       </td>
-                      <td className="px-4 py-2.5 font-semibold text-[#172033]">
+                      <td className="px-4 py-2.5 font-semibold text-[#172B4D]">
                         {r.to_user_name} {r.to_department_id ? `(${r.to_department_id})` : ""}
                       </td>
                       <td className="px-4 py-2.5 text-[#334155] max-w-xs">{r.reason}</td>

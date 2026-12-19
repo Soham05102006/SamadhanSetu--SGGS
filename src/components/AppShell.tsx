@@ -18,8 +18,10 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserCheck,
+  UserCircle2,
   X,
 } from "lucide-react";
+import { ProfileNavAvatar } from "@/components/profile/ProfileNavAvatar";
 import { getAllowedNavForRole, type StaffNavSection } from "@/lib/navigation";
 import type { SessionContext, UserAccountRecord } from "@/lib/types";
 
@@ -43,22 +45,25 @@ const ROLE_LABELS: Record<string, string> = {
   ADMIN: "Admin",
 };
 
-function NavIcon({ id }: { id: StaffNavSection }) {
+function NavIcon({ id, active }: { id: StaffNavSection; active: boolean }) {
+  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#5EEAD4]"}`;
   switch (id) {
     case "dashboard":
-      return <LayoutDashboard className="w-4 h-4 shrink-0" />;
+      return <LayoutDashboard className={cls} />;
     case "queue":
-      return <ClipboardList className="w-4 h-4 shrink-0" />;
+      return <ClipboardList className={cls} />;
     case "map":
-      return <MapPin className="w-4 h-4 shrink-0" />;
+      return <MapPin className={cls} />;
     case "comms":
-      return <Mail className="w-4 h-4 shrink-0" />;
+      return <Mail className={cls} />;
     case "quarantine":
-      return <AlertTriangle className="w-4 h-4 shrink-0" />;
+      return <AlertTriangle className={cls} />;
     case "directory":
-      return <Layers className="w-4 h-4 shrink-0" />;
+      return <Layers className={cls} />;
     case "admin":
-      return <ShieldAlert className="w-4 h-4 shrink-0" />;
+      return <ShieldAlert className={cls} />;
+    case "profile":
+      return <UserCircle2 className={cls} />;
   }
 }
 
@@ -82,18 +87,22 @@ export function AppShell({
     <div className="flex flex-col justify-between h-full">
       <div className="p-4 space-y-5 overflow-y-auto flex-1">
         <div className="flex items-center justify-between gap-2">
-          <Link href="/" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 relative">
+          <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
+            <div className="w-9 h-9 rounded-xl bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 relative shadow-xs">
               <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
               <ShieldCheck
-                className="w-2.5 h-2.5 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#142B4A] rounded-full"
+                className="w-2.5 h-2.5 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#0F213A] rounded-full"
                 aria-hidden="true"
               />
             </div>
             {!isCompact && (
               <div className="min-w-0">
-                <div className="font-bold text-sm leading-tight text-white truncate">SamadhanSetu</div>
-                <div className="text-[11px] text-slate-300 truncate">Staff Workbench</div>
+                <div className="font-bold text-sm leading-tight text-white truncate">
+                  SamadhanSetu
+                </div>
+                <div className="text-[11px] font-medium text-[#5EEAD4] truncate">
+                  Staff Workbench
+                </div>
               </div>
             )}
           </Link>
@@ -112,7 +121,7 @@ export function AppShell({
 
         {/* Quick Demo Account Switcher */}
         {!isCompact && (
-          <div className="bg-[#0B192C] rounded-xl p-3 border border-slate-700/70 space-y-2">
+          <div className="bg-[#0F213A] rounded-xl p-3 border border-white/10 space-y-2">
             <label
               htmlFor="shell-demo-account"
               className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5"
@@ -127,7 +136,7 @@ export function AppShell({
                 onSwitchAccount(e.target.value);
                 onItemClick?.();
               }}
-              className="w-full rounded-lg bg-[#142B4A] border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#2563EB]"
+              className="w-full rounded-lg bg-[#142B49] border border-white/15 px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#2563EB]"
             >
               {accounts
                 .filter((a) => a.role !== "CITIZEN")
@@ -147,6 +156,30 @@ export function AppShell({
         <nav className="space-y-1" aria-label="Staff navigation">
           {allowedNav.map((item) => {
             const active = activeNav === item.id;
+            const classes = `w-full flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              active
+                ? "bg-[#2563EB] text-white shadow-xs ring-1 ring-blue-400/40"
+                : "text-slate-200 hover:bg-white/10 hover:text-white"
+            }`;
+
+            if (item.id === "profile") {
+              return (
+                <Link
+                  key={item.id}
+                  href="/profile"
+                  title={isCompact ? item.label : undefined}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => onItemClick?.()}
+                  className={classes}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <NavIcon id={item.id} active={active} />
+                    {!isCompact && <span className="truncate">{item.label}</span>}
+                  </span>
+                </Link>
+              );
+            }
+
             return (
               <button
                 key={item.id}
@@ -156,14 +189,10 @@ export function AppShell({
                   onSelectNav(item.id);
                   onItemClick?.();
                 }}
-                className={`w-full flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  active
-                    ? "bg-[#2563EB] text-white shadow-xs"
-                    : "text-slate-200 hover:bg-white/10 hover:text-white"
-                }`}
+                className={classes}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <NavIcon id={item.id} />
+                  <NavIcon id={item.id} active={active} />
                   {!isCompact && <span className="truncate">{item.label}</span>}
                 </span>
                 {!isCompact && item.id === "quarantine" && typeof quarantinedCount === "number" && (
@@ -177,13 +206,13 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="p-3.5 border-t border-slate-800 space-y-2 shrink-0 bg-[#0B192C]">
+      <div className="p-3.5 border-t border-white/10 space-y-2 shrink-0 bg-[#0F213A]">
         {!isCompact ? (
           <>
             {session.role === "ADMIN" && (
               <Link
                 href="/admin"
-                className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-xs font-bold text-[#142B4A] transition"
+                className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#142B49] transition"
               >
                 Admin Command Center
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -191,21 +220,21 @@ export function AppShell({
             )}
             <Link
               href="/login"
-              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-slate-700 transition"
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#142B49] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-white/10 transition"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 text-[#5EEAD4]" />
               Switch Account / Logout
             </Link>
             <div className="grid grid-cols-2 gap-1.5">
               <Link
                 href="/departments"
-                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-200 border border-slate-800 transition"
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-200 border border-white/10 transition"
               >
                 Departments
               </Link>
               <Link
                 href="/citizen"
-                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#0D9488]/20 hover:bg-[#0D9488]/30 text-[11px] font-semibold text-teal-200 border border-teal-500/30 transition"
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#0D9488]/20 hover:bg-[#0D9488]/30 text-[11px] font-semibold text-teal-200 border border-[#0D9488]/35 transition"
               >
                 Citizen View
               </Link>
@@ -215,7 +244,7 @@ export function AppShell({
           <Link
             href="/login"
             title="Switch Account / Logout"
-            className="flex items-center justify-center w-full py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-slate-200"
+            className="flex items-center justify-center w-full py-2 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-slate-200"
           >
             <LogOut className="w-4 h-4" />
           </Link>
@@ -227,22 +256,22 @@ export function AppShell({
   if (session.role === "CITIZEN") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
-        <div className="max-w-md w-full bg-white rounded-xl border border-slate-200 p-6 shadow-sm text-center space-y-4">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm text-center space-y-4">
           <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
-          <h1 className="text-lg font-bold text-[#172033]">Staff Sign-In Required</h1>
+          <h1 className="text-lg font-bold text-[#172B4D]">Staff Sign-In Required</h1>
           <p className="text-sm text-[#64748B]">
             You are currently signed in as a Citizen. Please select a Department Officer, Category Grievance Officer, or Admin demo account to access the Staff Workbench.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-1">
             <Link
               href="/login"
-              className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+              className="px-4 py-2 rounded-xl bg-[#142B49] text-white text-xs font-semibold hover:bg-[#2563EB] transition"
             >
               Go to Demo Sign-In
             </Link>
             <Link
               href="/citizen"
-              className="px-4 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[#142B4A] text-xs font-semibold"
+              className="px-4 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B49] text-xs font-semibold"
             >
               Return to Citizen Portal
             </Link>
@@ -253,10 +282,10 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172B4D]">
       {/* Desktop Left Sidebar */}
       <aside
-        className={`hidden lg:block bg-[#142B4A] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-slate-800 transition-all duration-200 ${
+        className={`hidden lg:block bg-[#142B49] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-[#0F213A] transition-all duration-200 ${
           collapsed ? "lg:w-20" : "lg:w-68"
         }`}
       >
@@ -264,14 +293,14 @@ export function AppShell({
       </aside>
 
       {/* Mobile Header + Drawer */}
-      <div className="lg:hidden bg-[#142B4A] text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
+      <div className="lg:hidden bg-[#142B49] text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-[#0F213A]">
         <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center">
+          <div className="w-8 h-8 rounded-xl bg-[#2563EB] flex items-center justify-center">
             <Landmark className="w-4 h-4 text-white" />
           </div>
           <div>
             <div className="font-bold text-sm leading-tight">SamadhanSetu</div>
-            <div className="text-[11px] text-slate-300">
+            <div className="text-[11px] text-[#5EEAD4]">
               {ROLE_LABELS[session.role] ?? session.role}
             </div>
           </div>
@@ -281,14 +310,14 @@ export function AppShell({
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
           aria-label={mobileMenuOpen ? "Close staff menu" : "Open staff menu"}
-          className="p-2 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63]"
+          className="p-2 rounded-xl bg-[#0F213A] hover:bg-[#1D3B63]"
         >
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
 
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#142B4A] text-white border-b border-slate-800">
+        <div className="lg:hidden bg-[#142B49] text-white border-b border-[#0F213A]">
           {renderSidebarBody(() => setMobileMenuOpen(false), false)}
         </div>
       )}
@@ -315,7 +344,7 @@ export function AppShell({
                 });
                 window.location.href = "/admin";
               }}
-              className="h-8 px-3 rounded-lg bg-[#142B4A] text-white font-semibold hover:bg-[#1D3B63] cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-[#142B49] text-white font-semibold hover:bg-[#2563EB] cursor-pointer"
             >
               Return to Admin
             </button>
@@ -323,40 +352,51 @@ export function AppShell({
         )}
 
         {/* Top Bar */}
-        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <header className="bg-white border-b border-[#E2E8F0] px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-[11px] font-medium text-[#64748B]">
-              Staff Portal / <span className="text-[#142B4A] font-semibold">{title}</span>
+              Staff Portal / <span className="text-[#142B49] font-semibold">{title}</span>
             </div>
-            <h1 className="text-lg sm:text-xl font-bold text-[#172033] leading-tight">{title}</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-[#142B49] leading-tight">{title}</h1>
             {subtitle && <p className="text-xs text-[#64748B] mt-0.5">{subtitle}</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-2.5 py-1 rounded-md bg-blue-50 text-[#142B4A] border border-blue-200 font-semibold">
+            <span className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[#142B49] border border-blue-200/80 font-semibold">
               {ROLE_LABELS[session.role] ?? session.role}
             </span>
             {session.departmentIds && session.departmentIds.length > 0 && (
-              <span className="px-2.5 py-1 rounded-md bg-slate-100 text-[#334155] border border-slate-200 font-mono">
+              <span className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] text-[#334155] border border-[#E2E8F0] font-mono">
                 Dept: {session.departmentIds.join(", ")}
               </span>
             )}
             {session.categoryIds && session.categoryIds.length > 0 && (
-              <span className="px-2.5 py-1 rounded-md bg-teal-50 text-[#0D9488] border border-teal-200 font-semibold">
+              <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] text-[#0D9488] border border-[#0D9488]/25 font-semibold">
                 Categories: {session.categoryIds.length}
               </span>
             )}
             <Link
-              href="/login"
-              className="px-3 py-1 rounded-lg border border-slate-200 bg-white text-[#142B4A] font-semibold hover:bg-slate-50 transition-colors"
+              href="/profile"
+              aria-label="Open My Profile"
+              title="My Profile"
+              className={`rounded-full inline-flex items-center justify-center shrink-0 transition-all ring-2 ${
+                activeNav === "profile"
+                  ? "ring-[#2563EB]"
+                  : "ring-[#E2E8F0] hover:ring-[#2563EB]/60"
+              }`}
             >
-              Switch Role
+              <ProfileNavAvatar
+                userId={session.userId}
+                name={session.actorName}
+                alt={`${session.actorName} profile picture`}
+                className="w-8 h-8"
+              />
             </Link>
           </div>
         </header>
 
         <main className="flex-1 p-4 sm:p-6 space-y-5">
           {loading ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-sm text-[#64748B]">
               Loading workspace...
             </div>
           ) : (

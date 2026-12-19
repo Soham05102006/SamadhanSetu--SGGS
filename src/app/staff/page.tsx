@@ -8,16 +8,16 @@ import type { AdminAnalyticsData } from "@/components/AdminConsole";
 
 const AdminConsole = dynamic(
   () => import("@/components/AdminConsole").then((m) => m.AdminConsole),
-  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-[#E2E8F0] animate-pulse" /> }
 );
 const DepartmentMapView = dynamic(
   () => import("@/components/DepartmentMapView").then((m) => m.DepartmentMapView),
-  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-[#E2E8F0] animate-pulse" /> }
 );
 import { AppShell } from "@/components/AppShell";
 const CommsPortalPanel = dynamic(
   () => import("@/components/CommsPortalPanel").then((m) => m.CommsPortalPanel),
-  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-[#E2E8F0] animate-pulse" /> }
 );
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
 import { RoleDashboard } from "@/components/RoleDashboards";
@@ -107,6 +107,15 @@ export default function StaffPortalPage() {
     const urlParams = new URLSearchParams(window.location.search);
     const deptParam = urlParams.get("dept")?.toUpperCase() || "";
     const idParam = urlParams.get("id")?.toUpperCase() || "";
+    const viewParam = urlParams.get("view") as StaffNavSection | null;
+    if (
+      viewParam &&
+      ["dashboard", "queue", "map", "comms", "quarantine", "directory", "admin"].includes(
+        viewParam
+      )
+    ) {
+      setNavView(viewParam);
+    }
 
     Promise.all([
       fetch("/api/meta").then((r) => r.json()),
@@ -459,7 +468,7 @@ export default function StaffPortalPage() {
         <button
           type="button"
           onClick={() => setShowDemoTools((v) => !v)}
-          className="w-full flex items-center justify-between text-xs font-semibold text-[#142B4A]"
+          className="w-full flex items-center justify-between text-xs font-semibold text-[#142B49]"
         >
           <span className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
@@ -473,7 +482,7 @@ export default function StaffPortalPage() {
               type="button"
               disabled={busyAction}
               onClick={() => launchDemoScenario("ROUTINE_AUTO")}
-              className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-50"
             >
               1. Routine Auto-Action (C009)
             </button>
@@ -588,14 +597,14 @@ export default function StaffPortalPage() {
       {navView === "directory" && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
-            <h2 className="font-bold text-base text-[#142B4A] mb-3">
+            <h2 className="font-bold text-base text-[#142B49] mb-3">
               Department Directory ({departments.length} Departments — Synthetic Demo)
             </h2>
             <div className="space-y-2">
               {departments.map((d) => (
                 <div key={d.department_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-bold text-[#172033]">
+                    <div className="font-bold text-[#172B4D]">
                       {d.department_id} • {d.department_name}
                     </div>
                     <div className="text-[#334155] mt-0.5">{d.service_scope}</div>
@@ -605,7 +614,7 @@ export default function StaffPortalPage() {
                   </div>
                   <Link
                     href={`/departments/${d.department_id}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold shrink-0"
                   >
                     Open Page
                     <ExternalLink className="w-3 h-3" />
@@ -616,14 +625,14 @@ export default function StaffPortalPage() {
           </div>
 
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
-            <h2 className="font-bold text-base text-[#142B4A] mb-3">
+            <h2 className="font-bold text-base text-[#142B49] mb-3">
               Category Master ({categories.length} Categories — Source of Truth)
             </h2>
             <div className="space-y-2">
               {categories.map((c) => (
                 <div key={c.category_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#172033]">
+                    <span className="font-bold text-[#172B4D]">
                       {c.category_id} • {c.subcategory}
                     </span>
                     <PriorityBadge priority={c.default_priority} />

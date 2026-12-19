@@ -14,7 +14,8 @@ export type AdminNavId =
   | "requests"
   | "reports"
   | "ai-monitoring"
-  | "audit-settings";
+  | "audit-settings"
+  | "profile";
 
 export interface AdminNavItem {
   id: AdminNavId;
@@ -36,7 +37,8 @@ export interface AdminNavItem {
     | "Inbox"
     | "FileText"
     | "Bot"
-    | "Settings";
+    | "Settings"
+    | "UserCircle";
   roles: UserRole[];
   hasComplaintBadge?: boolean;
 }
@@ -169,6 +171,15 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: "Settings",
     roles: ["ADMIN"],
   },
+  {
+    id: "profile",
+    href: "/profile",
+    label: "My Profile",
+    shortLabel: "My Profile",
+    description: "Manage your account details, profile picture, password, and active sessions.",
+    icon: "UserCircle",
+    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+  },
 ];
 
 export function getAdminNavForRole(role: UserRole): AdminNavItem[] {
@@ -179,6 +190,9 @@ export function resolveActiveAdminNav(pathname: string): AdminNavItem {
   const clean = pathname.replace(/\/+$/, "") || "/admin";
   if (clean === "/admin" || clean === "/admin/overview") {
     return ADMIN_NAV_ITEMS[0];
+  }
+  if (clean === "/profile") {
+    return ADMIN_NAV_ITEMS.find((item) => item.id === "profile") ?? ADMIN_NAV_ITEMS[0];
   }
   const match = ADMIN_NAV_ITEMS.find((item) => item.href !== "/admin" && clean.startsWith(item.href));
   return match ?? ADMIN_NAV_ITEMS[0];

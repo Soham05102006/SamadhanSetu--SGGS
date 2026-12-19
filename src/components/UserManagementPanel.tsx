@@ -74,7 +74,7 @@ function VerificationBadge({ status }: { status: string }) {
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-        styles[status] ?? "bg-slate-50 text-slate-800 border-slate-200"
+        styles[status] ?? "bg-slate-50 text-slate-800 border-[#E2E8F0]"
       }`}
     >
       {status}
@@ -84,14 +84,14 @@ function VerificationBadge({ status }: { status: string }) {
 
 function AccountBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
-    Active: "bg-[#F1F5F9] text-[#142B4A] border-[#E2E8F0]",
+    Active: "bg-[#F1F5F9] text-[#142B49] border-[#E2E8F0]",
     Suspended: "bg-rose-50 text-rose-900 border-rose-200",
     Disabled: "bg-slate-200 text-slate-900 border-slate-300",
   };
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-        styles[status] ?? "bg-slate-100 text-slate-800 border-slate-200"
+        styles[status] ?? "bg-slate-100 text-slate-800 border-[#E2E8F0]"
       }`}
     >
       {status}
@@ -312,11 +312,11 @@ export function UserManagementPanel({
       <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-[#172033] flex items-center gap-2">
-              <Users className="w-5 h-5 text-[#142B4A]" />
+            <h2 className="text-lg font-bold text-[#172B4D] flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#142B49]" />
               Citizen User Management
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
               {stats?.totalCitizens ?? 0} Registered Citizens
             </span>
           </div>
@@ -336,7 +336,7 @@ export function UserManagementPanel({
             type="button"
             disabled={loading}
             onClick={loadList}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold transition disabled:opacity-50"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold transition disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -352,12 +352,12 @@ export function UserManagementPanel({
             onClick={clearFilters}
             className={`text-left rounded-xl border p-3.5 transition ${
               !hasActiveFilters
-                ? "bg-[#F1F5F9]/60 border-[#142B4A] ring-1 ring-[#142B4A]"
-                : "bg-white border-[#E2E8F0] hover:border-[#142B4A]"
+                ? "bg-[#F1F5F9]/60 border-[#142B49] ring-1 ring-[#142B49]"
+                : "bg-white border-[#E2E8F0] hover:border-[#142B49]"
             }`}
           >
             <div className="text-[11px] font-semibold text-[#64748B]">Total Citizens</div>
-            <div className="text-xl font-bold text-[#172033] mt-1 tabular-nums">{stats.totalCitizens}</div>
+            <div className="text-xl font-bold text-[#172B4D] mt-1 tabular-nums">{stats.totalCitizens}</div>
             <div className="text-[11px] text-[#64748B] mt-0.5">All citizen rows</div>
           </button>
 
@@ -430,12 +430,12 @@ export function UserManagementPanel({
             }}
             className={`text-left rounded-xl border p-3.5 transition ${
               accountFilter === "Active"
-                ? "bg-[#F1F5F9] border-[#142B4A] ring-1 ring-[#142B4A]"
-                : "bg-white border-[#E2E8F0] hover:border-[#142B4A]"
+                ? "bg-[#F1F5F9] border-[#142B49] ring-1 ring-[#142B49]"
+                : "bg-white border-[#E2E8F0] hover:border-[#142B49]"
             }`}
           >
-            <div className="text-[11px] font-semibold text-[#142B4A]">Active Accounts</div>
-            <div className="text-xl font-bold text-[#142B4A] mt-1 tabular-nums">{stats.activeCitizens}</div>
+            <div className="text-[11px] font-semibold text-[#142B49]">Active Accounts</div>
+            <div className="text-xl font-bold text-[#142B49] mt-1 tabular-nums">{stats.activeCitizens}</div>
             <div className="text-[11px] text-[#64748B] mt-0.5">In good standing</div>
           </button>
 
@@ -471,7 +471,7 @@ export function UserManagementPanel({
               value={qInput}
               onChange={(e) => setQInput(e.target.value)}
               placeholder="Search name, USR-CITIZEN-..., email..."
-              className="h-9 w-full pl-9 pr-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-[13px] text-[#172033] placeholder:text-[#64748B]"
+              className="h-9 w-full pl-9 pr-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-[13px] text-[#172B4D] placeholder:text-[#64748B]"
             />
           </div>
 
@@ -482,7 +482,7 @@ export function UserManagementPanel({
               setVerificationFilter(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+            className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
           >
             <option value="ALL">All Verification States</option>
             <option value="Verified">Verified</option>
@@ -498,7 +498,7 @@ export function UserManagementPanel({
               setAccountFilter(e.target.value);
               setPage(1);
             }}
-            className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+            className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
           >
             <option value="ALL">All Account States</option>
             <option value="Active">Active</option>
@@ -514,7 +514,7 @@ export function UserManagementPanel({
             className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border text-xs font-semibold transition ${
               flaggedOnly
                 ? "bg-rose-50 border-rose-300 text-rose-900"
-                : "bg-[#F8FAFC] border-[#E2E8F0] text-[#142B4A] hover:bg-[#F1F5F9]"
+                : "bg-[#F8FAFC] border-[#E2E8F0] text-[#142B49] hover:bg-[#F1F5F9]"
             }`}
           >
             <Flag className="w-3.5 h-3.5" />
@@ -525,7 +525,7 @@ export function UserManagementPanel({
             <button
               type="button"
               onClick={clearFilters}
-              className="h-9 px-3 rounded-[10px] text-xs font-semibold text-[#64748B] hover:text-[#172033] hover:bg-[#F8FAFC] transition"
+              className="h-9 px-3 rounded-[10px] text-xs font-semibold text-[#64748B] hover:text-[#172B4D] hover:bg-[#F8FAFC] transition"
             >
               Clear filters
             </button>
@@ -540,8 +540,8 @@ export function UserManagementPanel({
       {/* C. Citizen Directory (Desktop Table + Mobile Cards) */}
       <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
         <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-          <span className="text-sm font-semibold text-[#172033] flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-[#142B4A]" />
+          <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-[#142B49]" />
             Citizen Directory
           </span>
           <span className="text-[11px] text-[#64748B]">Synthetic demo accounts • Mobile masked</span>
@@ -566,11 +566,11 @@ export function UserManagementPanel({
                 <tr key={c.user_id} className="hover:bg-[#F8FAFC] transition">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[#142B4A] font-bold text-[11px] flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[#142B49] font-bold text-[11px] flex items-center justify-center shrink-0">
                         {getInitials(c.full_name)}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-semibold text-[#172033] flex items-center gap-1.5">
+                        <div className="font-semibold text-[#172B4D] flex items-center gap-1.5">
                           <span className="truncate">{c.full_name}</span>
                           {c.is_flagged && (
                             <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-semibold shrink-0">
@@ -583,7 +583,7 @@ export function UserManagementPanel({
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="text-[#172033] truncate max-w-[200px]">{c.email_demo}</div>
+                    <div className="text-[#172B4D] truncate max-w-[200px]">{c.email_demo}</div>
                     <div className="text-[11px] text-[#64748B] tabular-nums">{c.mobile_masked}</div>
                   </td>
                   <td className="px-4 py-3">
@@ -593,7 +593,7 @@ export function UserManagementPanel({
                     <AccountBadge status={c.account_status} />
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
-                    <span className="font-semibold text-[#172033]">{c.total_complaints}</span>
+                    <span className="font-semibold text-[#172B4D]">{c.total_complaints}</span>
                     {c.flagged_complaints > 0 && (
                       <span className="block text-[11px] text-rose-700">{c.flagged_complaints} quarantined</span>
                     )}
@@ -606,7 +606,7 @@ export function UserManagementPanel({
                       type="button"
                       disabled={loadingDetail}
                       onClick={() => openProfile(c.user_id)}
-                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B4A] border border-[#E2E8F0] font-semibold transition"
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B49] border border-[#E2E8F0] font-semibold transition"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       View Profile
@@ -631,11 +631,11 @@ export function UserManagementPanel({
             <div key={c.user_id} className="p-4 space-y-2.5 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[#142B4A] font-bold text-[11px] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[#142B49] font-bold text-[11px] flex items-center justify-center shrink-0">
                     {getInitials(c.full_name)}
                   </div>
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#172033] truncate">{c.full_name}</div>
+                    <div className="font-semibold text-[#172B4D] truncate">{c.full_name}</div>
                     <div className="text-[11px] text-[#64748B]">{c.user_id} • {c.mobile_masked}</div>
                   </div>
                 </div>
@@ -656,7 +656,7 @@ export function UserManagementPanel({
                 type="button"
                 disabled={loadingDetail}
                 onClick={() => openProfile(c.user_id)}
-                className="w-full h-9 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B4A] border border-[#E2E8F0] font-semibold inline-flex items-center justify-center gap-1.5"
+                className="w-full h-9 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B49] border border-[#E2E8F0] font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <Eye className="w-3.5 h-3.5" />
                 View Profile
@@ -683,7 +683,7 @@ export function UserManagementPanel({
               aria-label="Previous citizen page"
               disabled={loading || page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold hover:bg-[#F1F5F9] disabled:opacity-40"
+              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] font-semibold hover:bg-[#F1F5F9] disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
               Previous
@@ -693,7 +693,7 @@ export function UserManagementPanel({
               aria-label="Next citizen page"
               disabled={loading || page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold hover:bg-[#F1F5F9] disabled:opacity-40"
+              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] font-semibold hover:bg-[#F1F5F9] disabled:opacity-40"
             >
               Next
               <ChevronRight className="w-4 h-4" />
@@ -705,7 +705,7 @@ export function UserManagementPanel({
       {/* E. Slide-Over Citizen Profile Drawer */}
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-[#0B192C]/40 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex justify-end bg-[#0F213A]/40 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
           aria-label={`Citizen profile for ${selected.citizen.full_name}`}
@@ -714,12 +714,12 @@ export function UserManagementPanel({
             {/* Drawer Header */}
             <div className="sticky top-0 z-10 bg-white border-b border-[#E2E8F0] px-5 py-4 flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-full bg-[#142B4A] text-white font-bold text-sm flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[#142B49] text-white font-bold text-sm flex items-center justify-center shrink-0">
                   {getInitials(selected.citizen.full_name)}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-bold text-[#172033] truncate">
+                    <h3 className="text-base font-bold text-[#172B4D] truncate">
                       {selected.citizen.full_name}
                     </h3>
                     <VerificationBadge status={selected.citizen.verification_status} />
@@ -734,7 +734,7 @@ export function UserManagementPanel({
                 type="button"
                 aria-label="Close citizen profile"
                 onClick={() => setSelected(null)}
-                className="p-2 rounded-lg border border-[#E2E8F0] text-[#64748B] hover:text-[#172033] hover:bg-[#F8FAFC]"
+                className="p-2 rounded-lg border border-[#E2E8F0] text-[#64748B] hover:text-[#172B4D] hover:bg-[#F8FAFC]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -755,25 +755,25 @@ export function UserManagementPanel({
 
               {/* 1. Personal Information */}
               <section className="rounded-xl border border-[#E2E8F0] p-4 space-y-3">
-                <div className="text-sm font-semibold text-[#172033]">Personal &amp; Account Information</div>
+                <div className="text-sm font-semibold text-[#172B4D]">Personal &amp; Account Information</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div>
                     <div className="text-[11px] text-[#64748B]">User ID</div>
-                    <div className="font-semibold text-[#172033] font-mono mt-0.5">{selected.citizen.user_id}</div>
+                    <div className="font-semibold text-[#172B4D] font-mono mt-0.5">{selected.citizen.user_id}</div>
                   </div>
                   <div>
                     <div className="text-[11px] text-[#64748B]">Masked Mobile</div>
-                    <div className="font-semibold text-[#172033] tabular-nums mt-0.5">{selected.citizen.mobile_masked}</div>
+                    <div className="font-semibold text-[#172B4D] tabular-nums mt-0.5">{selected.citizen.mobile_masked}</div>
                   </div>
                   <div>
                     <div className="text-[11px] text-[#64748B]">Registered</div>
-                    <div className="font-semibold text-[#172033] mt-0.5">
+                    <div className="font-semibold text-[#172B4D] mt-0.5">
                       {new Date(selected.citizen.created_at).toLocaleDateString()}
                     </div>
                   </div>
                   <div>
                     <div className="text-[11px] text-[#64748B]">Last Login</div>
-                    <div className="font-semibold text-[#172033] mt-0.5">
+                    <div className="font-semibold text-[#172B4D] mt-0.5">
                       {selected.citizen.last_login_at
                         ? new Date(selected.citizen.last_login_at).toLocaleString()
                         : "Not recorded (Demo)"}
@@ -793,11 +793,11 @@ export function UserManagementPanel({
 
               {/* 2. Complaint Overview */}
               <section className="space-y-2">
-                <div className="text-sm font-semibold text-[#172033]">Complaint Overview</div>
+                <div className="text-sm font-semibold text-[#172B4D]">Complaint Overview</div>
                 <div className="grid grid-cols-5 gap-2 text-center">
                   <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                     <div className="text-[10px] text-[#64748B]">Total</div>
-                    <div className="font-bold text-base text-[#172033] tabular-nums">{selected.complaintStats.total}</div>
+                    <div className="font-bold text-base text-[#172B4D] tabular-nums">{selected.complaintStats.total}</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                     <div className="text-[10px] text-[#64748B]">Resolved</div>
@@ -805,7 +805,7 @@ export function UserManagementPanel({
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                     <div className="text-[10px] text-[#64748B]">Pending</div>
-                    <div className="font-bold text-base text-[#142B4A] tabular-nums">{selected.complaintStats.pending}</div>
+                    <div className="font-bold text-base text-[#142B49] tabular-nums">{selected.complaintStats.pending}</div>
                   </div>
                   <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                     <div className="text-[10px] text-[#64748B]">Disputed</div>
@@ -820,8 +820,8 @@ export function UserManagementPanel({
 
               {/* Verification & Account Moderation Controls */}
               <section className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
-                <div className="text-sm font-semibold text-[#172033] flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#142B4A]" />
+                <div className="text-sm font-semibold text-[#172B4D] flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#142B49]" />
                   Verification &amp; Account Moderation
                 </div>
                 <div>
@@ -897,7 +897,7 @@ export function UserManagementPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => runModeration("WARN")}
-                    className="h-8 px-3 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0] font-semibold"
+                    className="h-8 px-3 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#142B49] border border-[#E2E8F0] font-semibold"
                   >
                     Issue Warning
                   </button>
@@ -924,7 +924,7 @@ export function UserManagementPanel({
                           onConfirm: () => runModeration("REINSTATE"),
                         })
                       }
-                      className="h-8 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold inline-flex items-center gap-1"
+                      className="h-8 px-3 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold inline-flex items-center gap-1"
                     >
                       <ShieldAlert className="w-3.5 h-3.5" />
                       Reinstate Account
@@ -1005,8 +1005,8 @@ export function UserManagementPanel({
                     onClick={() => setDrawerTab("complaints")}
                     className={`h-8 px-3 rounded-lg font-semibold transition ${
                       drawerTab === "complaints"
-                        ? "bg-[#142B4A] text-white"
-                        : "bg-[#F8FAFC] text-[#142B4A] hover:bg-[#F1F5F9]"
+                        ? "bg-[#142B49] text-white"
+                        : "bg-[#F8FAFC] text-[#142B49] hover:bg-[#F1F5F9]"
                     }`}
                   >
                     Complaint History ({selected.complaints.length})
@@ -1016,8 +1016,8 @@ export function UserManagementPanel({
                     onClick={() => setDrawerTab("verification")}
                     className={`h-8 px-3 rounded-lg font-semibold transition ${
                       drawerTab === "verification"
-                        ? "bg-[#142B4A] text-white"
-                        : "bg-[#F8FAFC] text-[#142B4A] hover:bg-[#F1F5F9]"
+                        ? "bg-[#142B49] text-white"
+                        : "bg-[#F8FAFC] text-[#142B49] hover:bg-[#F1F5F9]"
                     }`}
                   >
                     Verification History ({selected.verifications.length})
@@ -1027,8 +1027,8 @@ export function UserManagementPanel({
                     onClick={() => setDrawerTab("moderation")}
                     className={`h-8 px-3 rounded-lg font-semibold transition ${
                       drawerTab === "moderation"
-                        ? "bg-[#142B4A] text-white"
-                        : "bg-[#F8FAFC] text-[#142B4A] hover:bg-[#F1F5F9]"
+                        ? "bg-[#142B49] text-white"
+                        : "bg-[#F8FAFC] text-[#142B49] hover:bg-[#F1F5F9]"
                     }`}
                   >
                     Moderation History ({selected.suspensions.length + selected.flags.length})
@@ -1045,10 +1045,10 @@ export function UserManagementPanel({
                       {selected.complaints.map((g) => (
                         <div key={String(g.grievance_id)} className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-[#F8FAFC]">
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#142B4A]">
+                            <div className="font-semibold text-[#142B49]">
                               {String(g.grievance_id)} • {String(g.department_id)} • {String(g.submission_date)}
                             </div>
-                            <div className="text-[#172033] truncate">{String(g.subcategory)}</div>
+                            <div className="text-[#172B4D] truncate">{String(g.subcategory)}</div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <PriorityBadge priority={String(g.priority)} />
@@ -1060,7 +1060,7 @@ export function UserManagementPanel({
                                 setSelected(null);
                                 onOpenCase(gid);
                               }}
-                              className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] font-semibold hover:bg-[#E2E8F0]"
+                              className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B49] font-semibold hover:bg-[#E2E8F0]"
                             >
                               Open
                             </button>
@@ -1081,7 +1081,7 @@ export function UserManagementPanel({
                       {selected.verifications.map((v) => (
                         <div key={String(v.verification_id)} className="px-3.5 py-2.5 space-y-0.5">
                           <div className="flex items-center justify-between gap-2">
-                            <strong className="text-[#142B4A]">{String(v.decision)}</strong>
+                            <strong className="text-[#142B49]">{String(v.decision)}</strong>
                             <span className="text-[11px] text-[#64748B] tabular-nums">
                               {new Date(String(v.created_at)).toLocaleString()}
                             </span>

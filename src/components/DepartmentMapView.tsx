@@ -102,7 +102,7 @@ export function DepartmentMapView({
   return (
     <div className="space-y-4">
       {/* Honesty & Precision Banner */}
-      <div className="bg-[#F1F5F9] rounded-2xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#142B4A]">
+      <div className="bg-[#F1F5F9] rounded-2xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#142B49]">
         <div className="flex items-start gap-2">
           <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
@@ -214,7 +214,7 @@ export function DepartmentMapView({
           {/* Schematic Nanded District Taluka Map */}
           <div className="xl:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#142B4A]">Nanded District Taluka 2D Map &amp; Markers</h2>
+              <h2 className="text-sm font-bold text-[#142B49]">Nanded District Taluka 2D Map &amp; Markers</h2>
             </div>
             <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
               <svg
@@ -225,7 +225,7 @@ export function DepartmentMapView({
               >
                 <rect x="12" y="12" width="436" height="376" rx="16" fill="#F0FDFA" stroke="#CBD5E1" strokeWidth="1.5" />
                 <path d="M 40 205 Q 195 180 390 240" fill="none" stroke="#38BDF8" strokeWidth="4" strokeOpacity="0.45" />
-                <text x="26" y="34" fontSize="10" fontWeight="700" fill="#142B4A" opacity="0.75">
+                <text x="26" y="34" fontSize="10" fontWeight="700" fill="#142B49" opacity="0.75">
                   NANDED DISTRICT — 2D TALUKA DISTRIBUTION (APPROX. SCHEMATIC)
                 </text>
                 {Object.entries(TALUKA_2D_COORDS).map(([tk, pos]) => {
@@ -236,7 +236,7 @@ export function DepartmentMapView({
                   const isSel = selectedTaluka === tk;
                   const r = Math.min(22, Math.max(11, 10 + Math.round(Math.sqrt(total) * 1.4)));
                   const fill = isSel
-                    ? "#142B4A"
+                    ? "#142B49"
                     : highRisk > 0
                       ? "#DC2626"
                       : open > 0
@@ -249,15 +249,15 @@ export function DepartmentMapView({
                       <text x={pos.x} y={pos.y + 3.5} textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#FFFFFF">
                         {total}
                       </text>
-                      <text x={pos.x} y={pos.y + r + 11} textAnchor="middle" fontSize="9.5" fontWeight={isSel ? "700" : "600"} fill="#172033">
+                      <text x={pos.x} y={pos.y + r + 11} textAnchor="middle" fontSize="9.5" fontWeight={isSel ? "700" : "600"} fill="#172B4D">
                         {tk}
                       </text>
                     </g>
                   );
                 })}
               </svg>
-              <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#64748B] pt-2 border-t border-slate-200 mt-2">
-                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#142B4A]" /> Selected Taluka</span>
+              <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#64748B] pt-2 border-t border-[#E2E8F0] mt-2">
+                <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#142B49]" /> Selected Taluka</span>
                 <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" /> High SLA Risk</span>
                 <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]" /> Active Open Cases</span>
                 <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#94A3B8]" /> Zero Matching</span>
@@ -281,9 +281,9 @@ export function DepartmentMapView({
                           type="button"
                           onClick={() => setSelectedTaluka(tk)}
                           className={`text-left p-3 rounded-xl border transition ${isSelected
-                            ? "bg-[#142B4A] text-white border-[#142B4A]"
+                            ? "bg-[#142B49] text-white border-[#142B49]"
                             : open > 0
-                              ? "bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E2E8F0] text-[#172033]"
+                              ? "bg-[#F8FAFC] hover:bg-[#F1F5F9] border-[#E2E8F0] text-[#172B4D]"
                               : "bg-white border-[#F1F5F9] text-[#64748B]"
                             }`}
                         >
@@ -293,7 +293,7 @@ export function DepartmentMapView({
                               className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${isSelected
                                 ? "bg-[#2563EB] text-white"
                                 : open > 0
-                                  ? "bg-[#F1F5F9] text-[#142B4A]"
+                                  ? "bg-[#F1F5F9] text-[#142B49]"
                                   : "bg-slate-100 text-slate-600"
                                 }`}
                             >
@@ -322,11 +322,11 @@ export function DepartmentMapView({
               <>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-bold text-[#142B4A]">Selected Taluka</div>
-                    <h3 className="text-lg font-bold text-[#172033]">{activeSummary.taluka}</h3>
+                    <div className="text-xs font-bold text-[#142B49]">Selected Taluka</div>
+                    <h3 className="text-lg font-bold text-[#172B4D]">{activeSummary.taluka}</h3>
                   </div>
                   <div className="text-right text-xs">
-                    <div className="font-bold text-[#142B4A]">{activeSummary.total} total</div>
+                    <div className="font-bold text-[#142B49]">{activeSummary.total} total</div>
                     <div className="text-[#334155]">{activeSummary.openCount} open</div>
                   </div>
                 </div>
@@ -348,27 +348,27 @@ export function DepartmentMapView({
 
                 {activeSummary.topCategories.length > 0 && (
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 space-y-1.5 text-xs">
-                    <div className="font-bold text-[#142B4A]">Top Categories in {activeSummary.taluka}</div>
+                    <div className="font-bold text-[#142B49]">Top Categories in {activeSummary.taluka}</div>
                     {activeSummary.topCategories.map((c) => (
                       <div key={c.category_id} className="flex justify-between text-[#334155]">
                         <span>{c.category_id} • {c.subcategory}</span>
-                        <span className="font-bold text-[#142B4A]">{c.count}</span>
+                        <span className="font-bold text-[#142B49]">{c.count}</span>
                       </div>
                     ))}
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <div className="text-xs font-bold text-[#142B4A]">Authorized Cases (Privacy-Safe)</div>
+                  <div className="text-xs font-bold text-[#142B49]">Authorized Cases (Privacy-Safe)</div>
                   {activeSummary.cases.map((c) => (
                     <button
                       key={c.grievance_id}
                       type="button"
                       onClick={() => onOpenCase(c.grievance_id)}
-                      className="w-full text-left bg-white rounded-xl border border-[#E2E8F0] p-3 hover:border-[#142B4A] transition space-y-1 text-xs"
+                      className="w-full text-left bg-white rounded-xl border border-[#E2E8F0] p-3 hover:border-[#142B49] transition space-y-1 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-bold text-[#142B4A] flex items-center gap-1">
+                        <span className="font-bold text-[#142B49] flex items-center gap-1">
                           {c.grievance_id}
                           {(c.sensitive || c.identity_hiding) && <Lock className="w-3 h-3 text-rose-700" />}
                         </span>
@@ -377,10 +377,10 @@ export function DepartmentMapView({
                           <StatusBadge status={c.status} />
                         </div>
                       </div>
-                      <div className="font-semibold text-[#172033]">{c.subcategory}</div>
+                      <div className="font-semibold text-[#172B4D]">{c.subcategory}</div>
                       <div className="flex items-center justify-between text-[11px] text-[#64748B]">
                         <span>{c.locality}</span>
-                        <span className="inline-flex items-center gap-1 text-[#142B4A] font-semibold">
+                        <span className="inline-flex items-center gap-1 text-[#142B49] font-semibold">
                           Open <ArrowRight className="w-3 h-3" />
                         </span>
                       </div>
@@ -396,7 +396,7 @@ export function DepartmentMapView({
       {/* Accessible Equivalent Table */}
       {talukas.length > 0 && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm space-y-2">
-          <div className="text-xs font-bold text-[#142B4A] flex items-center gap-1.5">
+          <div className="text-xs font-bold text-[#142B49] flex items-center gap-1.5">
             <Layers className="w-4 h-4" />
             Accessible Taluka Summary Table
           </div>
@@ -415,7 +415,7 @@ export function DepartmentMapView({
               <tbody className="divide-y divide-[#F1F5F9]">
                 {talukas.map((t) => (
                   <tr key={t.taluka} className="hover:bg-[#F8FAFC]">
-                    <td className="p-2.5 font-semibold text-[#142B4A]">{t.taluka}</td>
+                    <td className="p-2.5 font-semibold text-[#142B49]">{t.taluka}</td>
                     <td className="p-2.5">{t.total}</td>
                     <td className="p-2.5">{t.openCount}</td>
                     <td className="p-2.5 text-rose-800 font-semibold">{t.highSlaRisk}</td>

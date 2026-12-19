@@ -317,20 +317,20 @@ export function StaffWorkbench({
               type="button"
 
               onClick={() => onChangeFilters({ statusFilter: "ALL", priorityFilter: "ALL", slaRiskFilter: "ALL", overdueOnly: false, page: 1 })}
-              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B4A]/40 transition"
+              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B49]/40 transition"
             >
               <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Total Complaints</div>
-              <div className="mt-1 text-2xl font-bold text-[#172033] tabular-nums">{queueData.kpi.total}</div>
+              <div className="mt-1 text-2xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.total}</div>
               <div className="mt-0.5 text-[11px] text-[#64748B]">All scoped records</div>
             </button>
 
             <button
               type="button"
               onClick={() => onChangeFilters({ statusFilter: "ALL", slaRiskFilter: "ALL", page: 1 })}
-              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B4A]/40 transition"
+              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B49]/40 transition"
             >
               <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-800">Pending / Open</div>
-              <div className="mt-1 text-2xl font-bold text-[#172033] tabular-nums">{queueData.kpi.open}</div>
+              <div className="mt-1 text-2xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.open}</div>
               <div className="mt-0.5 text-[11px] text-[#64748B]">Awaiting resolution</div>
             </button>
 
@@ -455,7 +455,7 @@ export function StaffWorkbench({
           {/* Compact Filter Bar + More Filters Disclosure */}
           <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#142B4A] mr-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#142B49] mr-1">
                 <Filter className="w-4 h-4" />
                 <span>Filters</span>
               </div>
@@ -465,13 +465,13 @@ export function StaffWorkbench({
                 value={searchQuery}
                 onChange={(e) => onChangeFilters({ searchQuery: e.target.value, page: 1 })}
                 placeholder="Search ID, text, locality..."
-                className="h-9 flex-1 min-w-[200px] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172033] placeholder:text-[#64748B]"
+                className="h-9 flex-1 min-w-[200px] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172B4D] placeholder:text-[#64748B]"
               />
               <select
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => onChangeFilters({ statusFilter: e.target.value, page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Submitted">Submitted</option>
@@ -489,7 +489,7 @@ export function StaffWorkbench({
                 aria-label="Filter by priority"
                 value={priorityFilter}
                 onChange={(e) => onChangeFilters({ priorityFilter: e.target.value, page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="CRITICAL">CRITICAL</option>
@@ -501,7 +501,7 @@ export function StaffWorkbench({
                 aria-label="Filter by SLA risk"
                 value={slaRiskFilter}
                 onChange={(e) => onChangeFilters({ slaRiskFilter: e.target.value, page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
               >
                 <option value="ALL">All SLA Risks</option>
                 <option value="HIGH">HIGH SLA Risk</option>
@@ -521,7 +521,7 @@ export function StaffWorkbench({
                     page: 1,
                   })
                 }
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F1F5F9] px-2.5 text-[13px] font-semibold text-[#142B4A]"
+                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F1F5F9] px-2.5 text-[13px] font-semibold text-[#142B49]"
               >
                 <option value="ALL">All Complaints</option>
                 <option value="INDIVIDUAL">Individual Complaints</option>
@@ -532,7 +532,7 @@ export function StaffWorkbench({
                 aria-label="Page size"
                 value={pageSize}
                 onChange={(e) => onChangeFilters({ pageSize: Number(e.target.value), page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
               >
                 <option value={15}>15 / page</option>
                 <option value={25}>25 / page</option>
@@ -552,7 +552,7 @@ export function StaffWorkbench({
                     page: 1,
                   })
                 }
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
               >
                 <option value="priority_desc">Sort: Priority</option>
                 <option value="newest">Sort: Newest First</option>
@@ -565,7 +565,7 @@ export function StaffWorkbench({
                 onClick={() => onChangeFilters({ overdueOnly: !overdueOnly, page: 1 })}
                 className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border text-xs font-semibold transition ${overdueOnly
                     ? "bg-orange-50 border-orange-300 text-orange-900"
-                    : "bg-[#F8FAFC] border-[#E2E8F0] text-[#142B4A] hover:bg-[#F1F5F9]"
+                    : "bg-[#F8FAFC] border-[#E2E8F0] text-[#142B49] hover:bg-[#F1F5F9]"
                   }`}
               >
                 Overdue Only
@@ -575,7 +575,7 @@ export function StaffWorkbench({
                   type="button"
                   onClick={() => setViewMode("card")}
                   aria-label="Card view"
-                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "card" ? "bg-[#142B4A] text-white" : "text-[#64748B] hover:text-[#172033]"
+                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "card" ? "bg-[#142B49] text-white" : "text-[#64748B] hover:text-[#172B4D]"
                     }`}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -585,7 +585,7 @@ export function StaffWorkbench({
                   type="button"
                   onClick={() => setViewMode("list")}
                   aria-label="List view"
-                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "list" ? "bg-[#142B4A] text-white" : "text-[#64748B] hover:text-[#172033]"
+                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "list" ? "bg-[#142B49] text-white" : "text-[#64748B] hover:text-[#172B4D]"
                     }`}
                 >
                   <List className="w-3.5 h-3.5" />
@@ -595,7 +595,7 @@ export function StaffWorkbench({
               <button
                 type="button"
                 onClick={() => setShowMoreFilters((v) => !v)}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9] transition"
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B49] hover:bg-[#F1F5F9] transition"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 More
@@ -620,7 +620,7 @@ export function StaffWorkbench({
                       page: 1,
                     })
                   }
-                  className="h-9 px-3 rounded-[10px] text-xs font-semibold text-[#64748B] hover:text-[#172033] hover:bg-[#F8FAFC] transition"
+                  className="h-9 px-3 rounded-[10px] text-xs font-semibold text-[#64748B] hover:text-[#172B4D] hover:bg-[#F8FAFC] transition"
                 >
                   Reset
                 </button>
@@ -633,7 +633,7 @@ export function StaffWorkbench({
                   aria-label="Filter by department"
                   value={deptFilter}
                   onChange={(e) => onChangeFilters({ deptFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033] max-w-[210px]"
+                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D] max-w-[210px]"
                 >
                   <option value="ALL">All Departments</option>
                   {departments.map((d) => (
@@ -646,7 +646,7 @@ export function StaffWorkbench({
                   aria-label="Filter by category"
                   value={catFilter}
                   onChange={(e) => onChangeFilters({ catFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033] max-w-[210px]"
+                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D] max-w-[210px]"
                 >
                   <option value="ALL">All Categories</option>
                   {categories.map((c) => (
@@ -659,7 +659,7 @@ export function StaffWorkbench({
                   aria-label="Filter by taluka"
                   value={talukaFilter}
                   onChange={(e) => onChangeFilters({ talukaFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
                 >
                   <option value="ALL">All Talukas</option>
                   {talukas.map((tk) => (
@@ -672,7 +672,7 @@ export function StaffWorkbench({
                   aria-label="Filter by language"
                   value={languageFilter}
                   onChange={(e) => onChangeFilters({ languageFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
+                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
                 >
                   <option value="ALL">All Languages</option>
                   <option value="en">English (en)</option>
@@ -686,7 +686,7 @@ export function StaffWorkbench({
           {mode === "queue" && (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES") ? (
             <div className="space-y-4">
               <div className="bg-[#F1F5F9] rounded-2xl border border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="text-[#142B4A]">
+                <div className="text-[#142B49]">
                   <strong>
                     {groupingFilter === "POSSIBLE_MATCHES"
                       ? "Possible Matches Awaiting Human Review"
@@ -697,7 +697,7 @@ export function StaffWorkbench({
                 <button
                   type="button"
                   onClick={() => onChangeFilters({ groupingFilter: "INDIVIDUAL", page: 1 })}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-[#142B4A] font-semibold hover:bg-[#F8FAFC]"
+                  className="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-[#142B49] font-semibold hover:bg-[#F8FAFC]"
                 >
                   Switch to Individual Complaints
                 </button>
@@ -708,10 +708,10 @@ export function StaffWorkbench({
                 <aside className="w-full lg:w-[350px] xl:w-[370px] shrink-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden lg:sticky lg:top-4">
                   <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#142B4A] flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-[#142B49] flex items-center gap-1.5">
                         <Layers className="w-4 h-4" />
                         Incident Groups
-                        <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-[11px] font-semibold tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-[11px] font-semibold tabular-nums">
                           {clusterData?.total ?? 0}
                         </span>
                       </span>
@@ -724,8 +724,8 @@ export function StaffWorkbench({
                         onClick={() => onChangeFilters({ groupingFilter: "CONFIRMED_GROUPS", page: 1 })}
                         className={`flex-1 h-7 rounded-lg text-[11px] font-semibold transition border ${
                           groupingFilter === "CONFIRMED_GROUPS"
-                            ? "bg-[#142B4A] text-white border-[#142B4A]"
-                            : "bg-white text-[#142B4A] border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                            ? "bg-[#142B49] text-white border-[#142B49]"
+                            : "bg-white text-[#142B49] border-[#E2E8F0] hover:bg-[#F1F5F9]"
                         }`}
                       >
                         Confirmed
@@ -736,7 +736,7 @@ export function StaffWorkbench({
                         className={`flex-1 h-7 rounded-lg text-[11px] font-semibold transition border ${
                           groupingFilter === "POSSIBLE_MATCHES"
                             ? "bg-amber-700 text-white border-amber-700"
-                            : "bg-white text-[#142B4A] border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                            : "bg-white text-[#142B49] border-[#E2E8F0] hover:bg-[#F1F5F9]"
                         }`}
                       >
                         Candidates
@@ -745,7 +745,7 @@ export function StaffWorkbench({
                         aria-label="Sort incident clusters"
                         value={clusterSort}
                         onChange={(e) => setClusterSort(e.target.value as "recent" | "reports_desc" | "oldest")}
-                        className="h-7 rounded-lg border border-[#E2E8F0] bg-white px-2 text-[11px] text-[#172033]"
+                        className="h-7 rounded-lg border border-[#E2E8F0] bg-white px-2 text-[11px] text-[#172B4D]"
                       >
                         <option value="recent">Recent</option>
                         <option value="reports_desc">Most Reports</option>
@@ -772,12 +772,12 @@ export function StaffWorkbench({
                           onClick={() => onSelectClusterKey?.(cl.clusterKey)}
                           className={`w-full text-left p-3.5 transition hover:bg-[#F8FAFC] ${
                             active
-                              ? "bg-[#F1F5F9]/80 border-l-4 border-l-[#142B4A]"
+                              ? "bg-[#F1F5F9]/80 border-l-4 border-l-[#142B49]"
                               : "border-l-4 border-l-transparent"
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="text-xs font-bold text-[#142B4A] tabular-nums">
+                            <span className="text-xs font-bold text-[#142B49] tabular-nums">
                               {cl.incidentId ?? "Possible Match"}
                             </span>
                             <div className="flex items-center gap-1">
@@ -793,14 +793,14 @@ export function StaffWorkbench({
                               </span>
                             </div>
                           </div>
-                          <div className="text-xs font-semibold text-[#172033] mt-1.5 line-clamp-2">
+                          <div className="text-xs font-semibold text-[#172B4D] mt-1.5 line-clamp-2">
                             {cl.title}
                           </div>
                           <div className="text-[11px] text-[#64748B] mt-1 truncate">
                             {primaryCat} • {cl.locality}, {cl.taluka}
                           </div>
                           <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
-                            <span className="font-semibold text-[#142B4A] tabular-nums">
+                            <span className="font-semibold text-[#142B49] tabular-nums">
                               {cl.reportCount} linked reports
                             </span>
                             <span className="tabular-nums truncate">
@@ -884,10 +884,10 @@ export function StaffWorkbench({
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
               <div className="xl:col-span-5 xl:sticky xl:top-4 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
                 <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-                  <span className="text-sm font-semibold text-[#172033] flex items-center gap-2">
-                    <ClipboardList className="w-4 h-4 text-[#142B4A]" />
+                  <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-2">
+                    <ClipboardList className="w-4 h-4 text-[#142B49]" />
                     {mode === "quarantine" ? "Quarantined Queue" : "Complaint Queue"}
-                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] text-xs font-semibold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] text-xs font-semibold tabular-nums">
                       {queueData?.total ?? 0}
                     </span>
                   </span>
@@ -897,7 +897,7 @@ export function StaffWorkbench({
                 {session.role === "ADMIN" && onBulkAction && queueData && queueData.items.length > 0 && (
                   <div className="px-3.5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <label className="inline-flex items-center gap-2 font-semibold text-[#142B4A] cursor-pointer">
+                      <label className="inline-flex items-center gap-2 font-semibold text-[#142B49] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={
@@ -911,7 +911,7 @@ export function StaffWorkbench({
                               setSelectedIds([]);
                             }
                           }}
-                          className="rounded border-[#E2E8F0] text-[#142B4A]"
+                          className="rounded border-[#E2E8F0] text-[#142B49]"
                         />
                         Select page ({selectedIds.length} selected)
                       </label>
@@ -919,7 +919,7 @@ export function StaffWorkbench({
                         <button
                           type="button"
                           onClick={() => setSelectedIds([])}
-                          className="text-[11px] font-semibold text-[#64748B] hover:text-[#172033] underline"
+                          className="text-[11px] font-semibold text-[#64748B] hover:text-[#172B4D] underline"
                         >
                           Clear
                         </button>
@@ -940,7 +940,7 @@ export function StaffWorkbench({
                               | "QUARANTINE_SPAM"
                             )
                           }
-                          className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033]"
+                          className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172B4D]"
                         >
                           <option value="ASSIGN_DEPARTMENT">Assign Department</option>
                           <option value="SET_PRIORITY">Change Priority</option>
@@ -952,7 +952,7 @@ export function StaffWorkbench({
                             aria-label="Bulk target department"
                             value={bulkDeptId}
                             onChange={(e) => setBulkDeptId(e.target.value)}
-                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033] max-w-[170px]"
+                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172B4D] max-w-[170px]"
                           >
                             {departments.map((d) => (
                               <option key={d.department_id} value={d.department_id}>
@@ -968,7 +968,7 @@ export function StaffWorkbench({
                             onChange={(e) =>
                               setBulkPriority(e.target.value as "CRITICAL" | "HIGH" | "MEDIUM" | "LOW")
                             }
-                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033]"
+                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172B4D]"
                           >
                             <option value="CRITICAL">CRITICAL</option>
                             <option value="HIGH">HIGH</option>
@@ -981,13 +981,13 @@ export function StaffWorkbench({
                           value={bulkReason}
                           onChange={(e) => setBulkReason(e.target.value)}
                           placeholder="Mandatory audit reason..."
-                          className="h-8 flex-1 min-w-[140px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#172033]"
+                          className="h-8 flex-1 min-w-[140px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#172B4D]"
                         />
                         <button
                           type="button"
                           disabled={busyAction || !bulkReason.trim()}
                           onClick={() => setBulkConfirmOpen(true)}
-                          className="h-8 px-3 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                          className="h-8 px-3 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                         >
                           Apply ({selectedIds.length})
                         </button>
@@ -1005,7 +1005,7 @@ export function StaffWorkbench({
                     key={item.grievance_id}
                     className={`flex items-start gap-2.5 px-4 ${viewMode === "list" ? "py-2.5" : "py-3.5"} transition hover:bg-[#F8FAFC] ${
                       active
-                        ? "bg-[#F1F5F9]/70 border-l-[3px] border-l-[#142B4A]"
+                        ? "bg-[#F1F5F9]/70 border-l-[3px] border-l-[#142B49]"
                         : "border-l-[3px] border-l-transparent"
                     }`}
                   >
@@ -1021,7 +1021,7 @@ export function StaffWorkbench({
                               : prev.filter((id) => id !== item.grievance_id)
                           );
                         }}
-                        className="mt-1 rounded border-[#E2E8F0] text-[#142B4A] shrink-0"
+                        className="mt-1 rounded border-[#E2E8F0] text-[#142B49] shrink-0"
                       />
                     )}
                     <button
@@ -1031,7 +1031,7 @@ export function StaffWorkbench({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[13px] font-bold text-[#142B4A] tabular-nums">
+                          <span className="text-[13px] font-bold text-[#142B49] tabular-nums">
                             {item.grievance_id}
                           </span>
                           {item.sensitive && (
@@ -1047,7 +1047,7 @@ export function StaffWorkbench({
                       </div>
                       {viewMode === "list" ? (
                         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
-                          <span className="font-medium text-[#172033] truncate max-w-[260px]">
+                          <span className="font-medium text-[#172B4D] truncate max-w-[260px]">
                             {item.subcategory}
                           </span>
                           <span className="truncate">
@@ -1056,7 +1056,7 @@ export function StaffWorkbench({
                         </div>
                       ) : (
                         <>
-                          <div className="text-[13px] font-semibold text-[#172033] mt-1.5 line-clamp-1">
+                          <div className="text-[13px] font-semibold text-[#172B4D] mt-1.5 line-clamp-1">
                             {item.subcategory}
                           </div>
                           <div className="text-xs text-[#64748B] mt-0.5 line-clamp-2 leading-relaxed">
@@ -1094,7 +1094,7 @@ export function StaffWorkbench({
                     aria-label="Previous page"
                     disabled={page <= 1}
                     onClick={() => onChangeFilters({ page: Math.max(1, page - 1) })}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] hover:bg-[#F1F5F9] disabled:opacity-40"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] hover:bg-[#F1F5F9] disabled:opacity-40"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -1103,7 +1103,7 @@ export function StaffWorkbench({
                     aria-label="Next page"
                     disabled={page >= Math.ceil(queueData.total / queueData.pageSize)}
                     onClick={() => onChangeFilters({ page: page + 1 })}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] hover:bg-[#F1F5F9] disabled:opacity-40"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] hover:bg-[#F1F5F9] disabled:opacity-40"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -1127,7 +1127,7 @@ export function StaffWorkbench({
                     <div className="text-xs font-semibold text-[#64748B] tabular-nums">
                       {detail.grievance.grievance_id} • {detail.grievance.data_origin}
                     </div>
-                    <h2 className="text-base font-bold text-[#172033] mt-0.5">
+                    <h2 className="text-base font-bold text-[#172B4D] mt-0.5">
                       {detail.grievance.category} — {detail.grievance.subcategory}
                     </h2>
                   </div>
@@ -1142,41 +1142,41 @@ export function StaffWorkbench({
                 </div>
 
                 <div className="px-5 py-4 space-y-4">
-                  <div className="border-l-[3px] border-[#142B4A] bg-[#F8FAFC] rounded-r-[10px] px-4 py-3">
+                  <div className="border-l-[3px] border-[#142B49] bg-[#F8FAFC] rounded-r-[10px] px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-[#142B4A] uppercase tracking-wide">
+                      <span className="text-[11px] font-bold text-[#142B49] uppercase tracking-wide">
                         Original Citizen Complaint ({LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language})
                       </span>
                       <span className="text-[11px] font-semibold text-[#64748B] tabular-nums">
                         AI Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
                       </span>
                     </div>
-                    <p className="text-[13px] sm:text-sm text-[#172033] mt-1.5 leading-relaxed">
+                    <p className="text-[13px] sm:text-sm text-[#172B4D] mt-1.5 leading-relaxed">
                       {detail.grievance.complaint_text}
                     </p>
                   </div>
 
                   <div className="text-[13px] text-[#334155] leading-relaxed">
-                    <span className="font-semibold text-[#172033]">AI Summary (Staff): </span>
+                    <span className="font-semibold text-[#172B4D]">AI Summary (Staff): </span>
                     {detail.grievance.ai_summary}
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-[#F1F5F9] text-xs">
                     <div>
                       <div className="text-[11px] text-[#64748B]">Department</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">
+                      <div className="font-semibold text-[#172B4D] mt-0.5">
                         {detail.grievance.department_id} • {detail.grievance.department_name}
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] text-[#64748B]">Location</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">
+                      <div className="font-semibold text-[#172B4D] mt-0.5">
                         {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] text-[#64748B]">SLA Deadline / Incident</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">
+                      <div className="font-semibold text-[#172B4D] mt-0.5">
                         {detail.grievance.sla_days}d (Due {detail.grievance.sla_due_date ?? detail.grievance.submission_date}) • {detail.incident?.incident_id ?? "Standalone"}
                       </div>
                       {(detail.grievance.assigned_officer_name || detail.grievance.assigned_team) && (
@@ -1189,7 +1189,7 @@ export function StaffWorkbench({
                     </div>
                     <div>
                       <div className="text-[11px] text-[#64748B]">Citizen Identity</div>
-                      <div className="font-semibold text-[#172033] mt-0.5 flex items-center gap-1">
+                      <div className="font-semibold text-[#172B4D] mt-0.5 flex items-center gap-1">
                         {detail.grievance.identity_hiding && <Lock className="w-3.5 h-3.5 text-rose-700" />}
                         {detail.grievance.citizen_name || "Citizen"}
                       </div>
@@ -1207,7 +1207,7 @@ export function StaffWorkbench({
 
                 {detail.attachments.length > 0 && (
                   <div className="px-5 py-3.5 border-t border-[#F1F5F9]">
-                    <div className="text-xs font-semibold text-[#142B4A] mb-2">
+                    <div className="text-xs font-semibold text-[#142B49] mb-2">
                       Attachments ({detail.attachments.length})
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -1217,7 +1217,7 @@ export function StaffWorkbench({
                           href={`/api/attachments/${att.attachment_id}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9]"
+                          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#142B49] hover:bg-[#F1F5F9]"
                         >
                           <FileText className="w-3.5 h-3.5" />
                           {att.original_name} ({Math.round(att.size_bytes / 1024)} KB)
@@ -1230,8 +1230,8 @@ export function StaffWorkbench({
                 {/* Grouped Role-Based Actions */}
                 <div className="px-5 py-4 border-t border-[#F1F5F9] bg-[#F8FAFC] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-[#172033] flex items-center gap-1.5">
-                      <ShieldAlert className="w-4 h-4 text-[#142B4A]" />
+                    <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-1.5">
+                      <ShieldAlert className="w-4 h-4 text-[#142B49]" />
                       Staff Actions ({ROLE_LABELS[session.role] ?? session.role})
                     </span>
                     <span className="text-[11px] text-[#64748B]">Enforced on Server</span>
@@ -1243,7 +1243,7 @@ export function StaffWorkbench({
                     value={actionNote}
                     onChange={(e) => setActionNote(e.target.value)}
                     placeholder="Optional officer note / resolution summary..."
-                    className="h-9 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-[13px] text-[#172033] placeholder:text-[#64748B]"
+                    className="h-9 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-[13px] text-[#172B4D] placeholder:text-[#64748B]"
                   />
 
                   {/* Review */}
@@ -1255,7 +1255,7 @@ export function StaffWorkbench({
                           type="button"
                           disabled={busyAction}
                           onClick={() => onRunAction("OPERATOR_REVIEW")}
-                          className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
+                          className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
                         >
                           Mark Intake Reviewed
                         </button>
@@ -1275,7 +1275,7 @@ export function StaffWorkbench({
                           type="button"
                           disabled={busyAction}
                           onClick={() => onRunAction("ACCEPT_CASE")}
-                          className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+                          className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
                         >
                           Accept Case
                         </button>
@@ -1336,7 +1336,7 @@ export function StaffWorkbench({
                               type="button"
                               disabled={busyAction}
                               onClick={() => onRunAction("FORWARD_TO_OFFICER")}
-                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B4A]"
+                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B49]"
                             >
                               Forward to Dept Officer
                             </button>
@@ -1363,7 +1363,7 @@ export function StaffWorkbench({
                                     targetDepartmentId: targetDept,
                                   })
                                 }
-                                className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+                                className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
                               >
                                 Escalate to Grievance Officer
                               </button>
@@ -1396,7 +1396,7 @@ export function StaffWorkbench({
                                     note: actionNote || undefined,
                                   })
                                 }
-                                className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                                className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                               >
                                 Assign / Reassign Officer
                               </button>
@@ -1407,7 +1407,7 @@ export function StaffWorkbench({
                               type="button"
                               disabled={busyAction}
                               onClick={() => onRunAction("DIRECT_DEPT_OFFICER")}
-                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B4A]"
+                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B49]"
                             >
                               Direct Dept Officer to Act
                             </button>
@@ -1447,7 +1447,7 @@ export function StaffWorkbench({
                                   note: actionNote || undefined,
                                 })
                               }
-                              className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                              className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                             >
                               Update Status
                             </button>
@@ -1457,7 +1457,7 @@ export function StaffWorkbench({
                               type="button"
                               disabled={busyAction}
                               onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
-                              className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
+                              className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
                             >
                               Create Mock Work Order (Demo)
                             </button>
@@ -1588,8 +1588,8 @@ export function StaffWorkbench({
                 {/* Incident Grouping */}
       <div className="px-5 py-4 border-t border-[#F1F5F9] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-[#172033] flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-[#142B4A]" />
+          <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-1.5">
+            <Layers className="w-4 h-4 text-[#142B49]" />
             Incident Grouping &amp; Cross-Language Linking
           </span>
           {detail.incident ? (
@@ -1637,7 +1637,7 @@ export function StaffWorkbench({
                     className="w-full text-left px-3 py-2 bg-white hover:bg-[#F8FAFC] flex items-center justify-between gap-3 text-xs transition"
                   >
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="font-semibold text-[#142B4A] tabular-nums shrink-0">
+                      <span className="font-semibold text-[#142B49] tabular-nums shrink-0">
                         {mem.grievance_id}
                       </span>
                       <span className="px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[10px] font-semibold uppercase text-[#64748B] shrink-0">
@@ -1647,7 +1647,7 @@ export function StaffWorkbench({
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <StatusBadge status={mem.status} />
-                      <span className="text-[11px] font-semibold text-[#142B4A] hidden sm:inline">View</span>
+                      <span className="text-[11px] font-semibold text-[#142B49] hidden sm:inline">View</span>
                     </div>
                   </button>
                 ))}
@@ -1664,7 +1664,7 @@ export function StaffWorkbench({
                       type="button"
                       disabled={safeIncPage <= 1}
                       onClick={() => setIncidentPage((p) => Math.max(1, p - 1))}
-                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold disabled:opacity-40"
+                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B49] font-semibold disabled:opacity-40"
                     >
                       Prev
                     </button>
@@ -1672,7 +1672,7 @@ export function StaffWorkbench({
                       type="button"
                       disabled={safeIncPage >= totalIncPages}
                       onClick={() => setIncidentPage((p) => Math.min(totalIncPages, p + 1))}
-                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold disabled:opacity-40"
+                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B49] font-semibold disabled:opacity-40"
                     >
                       Next
                     </button>
@@ -1689,10 +1689,10 @@ export function StaffWorkbench({
         <button
           type="button"
           onClick={() => setShowAiTechDetails((v) => !v)}
-          className="w-full flex items-center justify-between text-sm font-semibold text-[#172033] hover:text-[#142B4A]"
+          className="w-full flex items-center justify-between text-sm font-semibold text-[#172B4D] hover:text-[#142B49]"
         >
           <span className="flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-[#142B4A]" />
+            <Sparkles className="w-4 h-4 text-[#142B49]" />
             Technical details ({detail.agentRuns.length} agent steps • SLA {detail.grievance.sla_risk_level})
           </span>
           {showAiTechDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1702,7 +1702,7 @@ export function StaffWorkbench({
           <div className="pt-3 border-t border-[#F1F5F9] space-y-4">
             <div className="rounded-[10px] border border-[#E2E8F0] p-3.5 space-y-2 bg-[#F8FAFC]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#142B4A] flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-[#142B49] flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 text-amber-700" />
                   SLA Delay Risk Estimate (Not a Verified Fact)
                 </span>
@@ -1722,7 +1722,7 @@ export function StaffWorkbench({
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#142B4A]">
+                <span className="text-xs font-semibold text-[#142B49]">
                   Agentic AI Triage Workflow ({detail.agentRuns.length} steps)
                 </span>
                 <div className="flex items-center gap-2">
@@ -1731,7 +1731,7 @@ export function StaffWorkbench({
                       href={detail.traceInfo.externalUrl || detail.traceInfo.localUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-[#142B4A] border border-slate-200 text-[11px] font-semibold hover:bg-slate-200"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-[#142B49] border border-[#E2E8F0] text-[11px] font-semibold hover:bg-slate-200"
                     >
                       Trace: {detail.traceInfo.traceId}
                       <ExternalLink className="w-3 h-3" />
@@ -1741,7 +1741,7 @@ export function StaffWorkbench({
                     type="button"
                     disabled={busyAction}
                     onClick={onRerunAgents}
-                    className="px-2.5 py-1 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-[11px] font-semibold disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-[11px] font-semibold disabled:opacity-50"
                   >
                     {detail.agentRuns.length > 0 ? "Re-run 6 Agents" : "Run 6-Agent Pipeline"}
                   </button>
@@ -1757,7 +1757,7 @@ export function StaffWorkbench({
 
             {(detail.workOrders.length > 0 || detail.notifications.length > 0) && (
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#142B4A]">Mock Backend Actions (Synthetic Demo)</div>
+                <div className="text-xs font-semibold text-[#142B49]">Mock Backend Actions (Synthetic Demo)</div>
                 {detail.workOrders.map((wo) => (
                   <div key={wo.work_order_id} className="text-xs p-2 rounded-[10px] bg-[#F1F5F9] border border-[#E2E8F0]">
                     <strong>{wo.work_order_id}</strong> • {wo.title} ({wo.status})
@@ -1773,7 +1773,7 @@ export function StaffWorkbench({
 
             {detail.similarCases.length > 0 && (
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#142B4A] flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-[#142B49] flex items-center gap-1.5">
                   <Building2 className="w-4 h-4" />
                   Case Memory (RAG Supporting Evidence)
                 </div>
@@ -1799,14 +1799,14 @@ export function StaffWorkbench({
       {/* Readable Audit Timeline */}
       <div className="px-5 py-4 border-t border-[#F1F5F9]">
         <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="text-sm font-semibold text-[#172033]">
+          <div className="text-sm font-semibold text-[#172B4D]">
             Audit Timeline ({detail.auditEvents.length})
           </div>
           {detail.auditEvents.length > 5 && (
             <button
               type="button"
               onClick={() => setShowAllAudit((v) => !v)}
-              className="text-xs font-semibold text-[#142B4A] hover:underline"
+              className="text-xs font-semibold text-[#142B49] hover:underline"
             >
               {showAllAudit ? "Show recent 5" : `Show all ${detail.auditEvents.length}`}
             </button>
@@ -1814,8 +1814,8 @@ export function StaffWorkbench({
         </div>
         <div className="space-y-2.5">
           {(showAllAudit ? detail.auditEvents : detail.auditEvents.slice(0, 5)).map((ev) => (
-            <div key={ev.event_id} className="text-xs border-l-2 border-[#142B4A] pl-3 py-0.5">
-              <div className="font-semibold text-[#172033]">
+            <div key={ev.event_id} className="text-xs border-l-2 border-[#142B49] pl-3 py-0.5">
+              <div className="font-semibold text-[#172B4D]">
                 {ev.action} • {ev.actor_name} ({ev.actor_role})
               </div>
               <div className="text-[#334155] mt-0.5">{ev.explanation}</div>
@@ -1850,7 +1850,7 @@ export function StaffWorkbench({
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-[#142B4A] tabular-nums">
+                  <span className="text-sm font-bold text-[#142B49] tabular-nums">
                     {detail?.grievance.grievance_id ?? selectedId ?? "Loading..."}
                   </span>
                   {detail && <PriorityBadge priority={detail.grievance.priority} />}
@@ -1866,7 +1866,7 @@ export function StaffWorkbench({
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close complaint drawer"
-                className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172033] shrink-0"
+                className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172B4D] shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1893,25 +1893,25 @@ export function StaffWorkbench({
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-3.5">
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Department</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">
+                      <div className="font-semibold text-[#172B4D] mt-0.5">
                         {detail.grievance.department_name || detail.grievance.department_id}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Location</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">
+                      <div className="font-semibold text-[#172B4D] mt-0.5">
                         {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Submitted</div>
-                      <div className="font-semibold text-[#172033] mt-0.5 tabular-nums">
+                      <div className="font-semibold text-[#172B4D] mt-0.5 tabular-nums">
                         {detail.grievance.submission_date} ({detail.grievance.sla_days}d SLA)
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Citizen</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">
+                      <div className="font-semibold text-[#172B4D] mt-0.5">
                         {detail.grievance.identity_hiding
                           ? "Identity Protected"
                           : detail.grievance.citizen_name || "Citizen"}
@@ -1919,26 +1919,26 @@ export function StaffWorkbench({
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">SLA Risk</div>
-                      <div className="font-semibold text-[#172033] mt-0.5">{detail.grievance.sla_risk_level}</div>
+                      <div className="font-semibold text-[#172B4D] mt-0.5">{detail.grievance.sla_risk_level}</div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Incident</div>
-                      <div className="font-semibold text-[#142B4A] mt-0.5">
+                      <div className="font-semibold text-[#142B49] mt-0.5">
                         {detail.grievance.incident_id ?? "Unlinked"}
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="font-bold text-[#142B4A]">Citizen Complaint Text</div>
-                    <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-white text-[#172033] leading-relaxed">
+                    <div className="font-bold text-[#142B49]">Citizen Complaint Text</div>
+                    <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-white text-[#172B4D] leading-relaxed">
                       {detail.grievance.complaint_text}
                     </div>
                   </div>
 
                   {detail.grievance.ai_summary && (
                     <div className="space-y-1.5">
-                      <div className="font-bold text-[#142B4A]">AI Triage Summary</div>
+                      <div className="font-bold text-[#142B49]">AI Triage Summary</div>
                       <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]">
                         {detail.grievance.ai_summary}
                       </div>
@@ -1947,20 +1947,20 @@ export function StaffWorkbench({
 
                   {/* Workflow Actions */}
                   <div className="space-y-2.5 pt-2 border-t border-[#F1F5F9]">
-                    <div className="font-bold text-[#142B4A]">Administrative Actions</div>
+                    <div className="font-bold text-[#142B49]">Administrative Actions</div>
                     <input
                       type="text"
                       value={actionNote}
                       onChange={(e) => setActionNote(e.target.value)}
                       placeholder="Optional note / resolution summary..."
-                      className="w-full h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172033]"
+                      className="w-full h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172B4D]"
                     />
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         disabled={busyAction}
                         onClick={() => onRunAction("ACCEPT_CASE", { note: actionNote || "Accepted from Incident Groups drawer" })}
-                        className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                        className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                       >
                         Move to In Progress
                       </button>
@@ -1972,7 +1972,7 @@ export function StaffWorkbench({
                             question: actionNote || "Please share landmark or photo verification.",
                           })
                         }
-                        className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold hover:bg-[#F8FAFC] disabled:opacity-40"
+                        className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] font-semibold hover:bg-[#F8FAFC] disabled:opacity-40"
                       >
                         Request Info
                       </button>
@@ -2005,7 +2005,7 @@ export function StaffWorkbench({
 
                   {/* Recent Audit Trail */}
                   <div className="space-y-2 pt-2 border-t border-[#F1F5F9]">
-                    <div className="font-bold text-[#142B4A]">
+                    <div className="font-bold text-[#142B49]">
                       Recent Audit Events ({detail.auditEvents.length})
                     </div>
                     <div className="space-y-1.5">
@@ -2015,7 +2015,7 @@ export function StaffWorkbench({
                           className="p-2.5 rounded-lg border border-[#F1F5F9] bg-[#F8FAFC] flex items-start justify-between gap-2"
                         >
                           <div>
-                            <div className="font-semibold text-[#172033]">
+                            <div className="font-semibold text-[#172B4D]">
                               {ev.action} ({ev.actor_role})
                             </div>
                             <div className="text-[11px] text-[#64748B]">{ev.explanation}</div>
@@ -2041,7 +2041,7 @@ export function StaffWorkbench({
                     onSelectId(detail.grievance.grievance_id);
                     onChangeFilters({ groupingFilter: "ALL", page: 1 });
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9]"
+                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B49] hover:bg-[#F1F5F9]"
                 >
                   Open in Full Queue
                 </button>
@@ -2051,7 +2051,7 @@ export function StaffWorkbench({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="px-4 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+                className="px-4 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
               >
                 Close
               </button>

@@ -378,6 +378,36 @@ function createSchema(db: DatabaseSync) {
   if (!userCols.some((c) => c.name === "flag_reason")) {
     db.exec("ALTER TABLE users ADD COLUMN flag_reason TEXT");
   }
+  if (!userCols.some((c) => c.name === "avatar_path")) {
+    db.exec("ALTER TABLE users ADD COLUMN avatar_path TEXT");
+  }
+  if (!userCols.some((c) => c.name === "password_hash")) {
+    db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT");
+  }
+  if (!userCols.some((c) => c.name === "password_updated_at")) {
+    db.exec("ALTER TABLE users ADD COLUMN password_updated_at TEXT");
+  }
+  if (!userCols.some((c) => c.name === "first_name")) {
+    db.exec("ALTER TABLE users ADD COLUMN first_name TEXT");
+  }
+  if (!userCols.some((c) => c.name === "last_name")) {
+    db.exec("ALTER TABLE users ADD COLUMN last_name TEXT");
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      session_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      user_agent TEXT NOT NULL DEFAULT '',
+      browser_label TEXT NOT NULL DEFAULT 'Web Browser',
+      device_label TEXT NOT NULL DEFAULT 'Desktop / Web',
+      ip_hint TEXT NOT NULL DEFAULT 'Local Session',
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      created_at TEXT NOT NULL,
+      last_active_at TEXT NOT NULL,
+      revoked_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id, status, last_active_at DESC);
+  `);
   db.exec("CREATE INDEX IF NOT EXISTS idx_users_citizen_mod ON users(role, account_status, verification_status);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_req_recipient ON internal_requests(recipient_user_id, status);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_req_sender ON internal_requests(sender_user_id, status);");

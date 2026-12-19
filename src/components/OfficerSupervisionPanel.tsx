@@ -199,14 +199,14 @@ export function OfficerSupervisionPanel({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
             <div className="text-[11px] font-semibold uppercase text-[#64748B]">Assigned Scope</div>
-            <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{o.assignedCount}</div>
+            <div className="text-2xl font-bold text-[#172B4D] mt-1 tabular-nums">{o.assignedCount}</div>
             <div className="text-[11px] text-[#64748B] mt-0.5">
               {o.departmentIds.length > 0 ? o.departmentIds.join(", ") : o.categoryIds.join(", ") || "Unassigned"}
             </div>
           </div>
           <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
             <div className="text-[11px] font-semibold uppercase text-sky-800">Pending</div>
-            <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{o.pendingCount}</div>
+            <div className="text-2xl font-bold text-[#172B4D] mt-1 tabular-nums">{o.pendingCount}</div>
             <div className="text-[11px] text-[#64748B] mt-0.5">Active workload</div>
           </div>
           <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
@@ -224,7 +224,7 @@ export function OfficerSupervisionPanel({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-8 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-[#172033]">
+              <h3 className="text-sm font-semibold text-[#172B4D]">
                 Officer Scoped Queue ({supervised.cases.length} shown)
               </h3>
               <span className="text-[11px] text-[#64748B]">Sensitive localities masked</span>
@@ -236,12 +236,12 @@ export function OfficerSupervisionPanel({
                 supervised.cases.map((c) => (
                   <div key={c.grievance_id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-[#F8FAFC]">
                     <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-1.5 font-semibold text-[#142B4A]">
+                      <div className="flex items-center gap-1.5 font-semibold text-[#142B49]">
                         <span>{c.grievance_id}</span>
                         {(c.sensitive || c.identity_hiding) && <Lock className="w-3 h-3 text-rose-700" />}
                         <span className="text-[#64748B] font-normal">• {c.department_id} • {c.submission_date}</span>
                       </div>
-                      <div className="text-[#172033] font-medium truncate">{c.subcategory}</div>
+                      <div className="text-[#172B4D] font-medium truncate">{c.subcategory}</div>
                       <div className="text-[11px] text-[#64748B]">{c.locality}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -250,7 +250,7 @@ export function OfficerSupervisionPanel({
                       <button
                         type="button"
                         onClick={() => onOpenCase(c.grievance_id)}
-                        className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] font-semibold hover:bg-[#E2E8F0]"
+                        className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B49] font-semibold hover:bg-[#E2E8F0]"
                       >
                         Inspect
                       </button>
@@ -263,7 +263,7 @@ export function OfficerSupervisionPanel({
 
           <div className="lg:col-span-4 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0]">
-              <h3 className="text-sm font-semibold text-[#172033]">Recent Officer Activity</h3>
+              <h3 className="text-sm font-semibold text-[#172B4D]">Recent Officer Activity</h3>
             </div>
             <div className="divide-y divide-[#F1F5F9] text-xs">
               {supervised.recentActivity.length === 0 ? (
@@ -271,7 +271,7 @@ export function OfficerSupervisionPanel({
               ) : (
                 supervised.recentActivity.map((ev) => (
                   <div key={ev.event_id} className="px-4 py-3 space-y-0.5">
-                    <div className="font-semibold text-[#142B4A]">
+                    <div className="font-semibold text-[#142B49]">
                       {ev.grievance_id} • {ev.action}
                     </div>
                     <div className="text-[#334155] line-clamp-2">{ev.explanation}</div>
@@ -329,7 +329,7 @@ export function OfficerSupervisionPanel({
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
           >
             <Plus className="w-3.5 h-3.5" />
             New Officer
@@ -351,7 +351,7 @@ export function OfficerSupervisionPanel({
 
       {showCreate && (
         <form onSubmit={handleCreateOfficer} className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
-          <div className="font-semibold text-sm text-[#172033]">Create Officer Account (Demo)</div>
+          <div className="font-semibold text-sm text-[#172B4D]">Create Officer Account (Demo)</div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input
               type="text"
@@ -394,7 +394,7 @@ export function OfficerSupervisionPanel({
             />
           </div>
           <div className="flex gap-2">
-            <button type="submit" className="h-8 px-3.5 rounded-lg bg-[#142B4A] text-white font-semibold">
+            <button type="submit" className="h-8 px-3.5 rounded-lg bg-[#142B49] text-white font-semibold">
               Create Account
             </button>
             <button type="button" onClick={() => setShowCreate(false)} className="h-8 px-3 rounded-lg border border-[#E2E8F0]">
@@ -406,8 +406,8 @@ export function OfficerSupervisionPanel({
 
       <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
         <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-          <span className="text-sm font-semibold text-[#172033] flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-[#142B4A]" />
+          <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-[#142B49]" />
             Officer Supervision &amp; Workload Distribution
           </span>
           <span className="text-[11px] text-[#64748B]">Read-only inspection · Audited</span>
@@ -430,13 +430,13 @@ export function OfficerSupervisionPanel({
               {officers.map((o) => (
                 <tr key={o.user_id} className="hover:bg-[#F8FAFC]">
                   <td className="px-4 py-3">
-                    <div className="font-semibold text-[#172033]">{o.full_name}</div>
+                    <div className="font-semibold text-[#172B4D]">{o.full_name}</div>
                     <div className="text-[11px] text-[#64748B]">
                       {o.user_id} • {o.is_active ? "Active" : "Legacy / Inactive"}
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-[#142B4A]">{o.role}</div>
+                    <div className="font-medium text-[#142B49]">{o.role}</div>
                     <div className="text-[11px] text-[#64748B] max-w-xs truncate">
                       {o.departmentIds.length > 0
                         ? `Depts: ${o.departmentIds.join(", ")}`
@@ -455,7 +455,7 @@ export function OfficerSupervisionPanel({
                         type="button"
                         disabled={loadingDetail || !o.is_active}
                         onClick={() => openActualPortal(o.user_id)}
-                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-40"
+                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold disabled:opacity-40"
                         title="Open actual officer portal in Read-Only Admin Supervisory Mode"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -465,7 +465,7 @@ export function OfficerSupervisionPanel({
                         type="button"
                         disabled={loadingDetail}
                         onClick={() => openSupervisoryView(o.user_id)}
-                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B4A] border border-[#E2E8F0] font-semibold"
+                        className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B49] border border-[#E2E8F0] font-semibold"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Summary

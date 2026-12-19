@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Building2,
@@ -34,10 +34,18 @@ const LANG_OPTIONS: Array<{ code: LangCode; label: string; shortLabel: string }>
 
 export function PublicNavbar({ activePath = "home", lang, onChangeLang }: PublicNavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [portalLang, setPortalLang] = usePortalLang();
 
   const currentLang = lang ?? portalLang;
   const navT = NAV_COPY[currentLang];
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   function handleSelectLang(code: LangCode) {
     setPortalLang(code);
@@ -55,32 +63,34 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
   ] as const;
 
   return (
-    <header className="sticky top-0 z-40 bg-[#142B4A]/95 backdrop-blur-md text-white border-b border-slate-700/60 shadow-sm no-print">
+    <header
+      className={`sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] transition-shadow duration-200 no-print ${
+        scrolled ? "shadow-[0_4px_16px_-6px_rgba(20,43,73,0.08)]" : ""
+      }`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand Logo */}
         <Link
           href="/"
-          className="group flex items-center gap-3 shrink-0 rounded-xl py-1 pr-2 transition-opacity hover:opacity-95"
+          className="group flex items-center gap-2.5 shrink-0 rounded-lg py-1 pr-1.5 transition-opacity hover:opacity-90"
         >
-          <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0D9488] p-[1px] shadow-sm transition-transform duration-200 group-hover:scale-[1.03]">
-            <div className="w-full h-full rounded-[11px] bg-[#0B192C] flex items-center justify-center relative overflow-hidden">
-              <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
-              <ShieldCheck
-                className="w-3 h-3 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#0B192C] rounded-full"
-                aria-hidden="true"
-              />
-            </div>
+          <div className="relative w-9 h-9 rounded-lg bg-[#142B49] flex items-center justify-center shrink-0 shadow-xs">
+            <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
+            <ShieldCheck
+              className="w-3 h-3 text-[#0D9488] absolute -bottom-0.5 -right-0.5 bg-white rounded-full p-[1px]"
+              aria-hidden="true"
+            />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="font-bold text-base tracking-tight leading-none text-white">
+              <span className="font-heading font-bold text-[15px] tracking-tight leading-none text-[#142B49]">
                 {navT.brand}
               </span>
-              <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#2563EB]/25 text-blue-200 border border-blue-400/30">
+              <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#F0FDFA] text-[#0D9488] border border-teal-200/80">
                 GovTech
               </span>
             </div>
-            <div className="text-[11px] text-slate-300 hidden sm:block mt-0.5 font-medium">
+            <div className="text-[11px] text-[#64748B] hidden sm:block mt-0.5 font-normal truncate max-w-[200px]">
               {navT.subtitle}
             </div>
           </div>
@@ -96,32 +106,38 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 inline-flex items-center gap-1.5 ${
+                className={`relative h-9 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors duration-150 inline-flex items-center gap-1.5 ${
                   isActive
-                    ? "bg-white text-[#142B4A] shadow-xs"
-                    : "text-slate-200 hover:text-white hover:bg-white/10"
+                    ? "bg-[#F1F5F9] text-[#142B49] font-semibold"
+                    : "text-[#475569] hover:text-[#142B49] hover:bg-[#F8FAFC]"
                 }`}
               >
                 <Icon
                   className={`w-3.5 h-3.5 shrink-0 ${
-                    isActive ? "text-[#2563EB]" : "text-slate-300"
+                    isActive ? "text-[#2563EB]" : "text-[#64748B]"
                   }`}
                   aria-hidden="true"
                 />
                 <span>{item.label}</span>
+                {isActive && (
+                  <span
+                    className="absolute bottom-0 left-2.5 right-2.5 h-[2px] rounded-full bg-[#2563EB]"
+                    aria-hidden="true"
+                  />
+                )}
               </Link>
             );
           })}
         </nav>
 
         {/* Right Controls: Language + Citizen / Staff Login */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <div
-            className="inline-flex items-center rounded-lg bg-[#0B192C] p-0.5 border border-slate-700"
+            className="h-9 inline-flex items-center rounded-lg bg-[#F8FAFC] p-0.5 border border-[#E2E8F0]"
             role="group"
             aria-label="Language selector"
           >
-            <Globe className="w-3.5 h-3.5 text-[#0D9488] ml-1.5 mr-1 hidden sm:block" aria-hidden="true" />
+            <Globe className="w-3.5 h-3.5 text-[#0D9488] ml-2 mr-1 hidden sm:block shrink-0" aria-hidden="true" />
             {LANG_OPTIONS.map((opt) => {
               const selected = currentLang === opt.code;
               return (
@@ -130,10 +146,10 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleSelectLang(opt.code)}
-                  className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  className={`h-7.5 px-2 sm:px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                     selected
-                      ? "bg-white text-[#142B4A] shadow-xs"
-                      : "text-slate-300 hover:text-white hover:bg-white/10"
+                      ? "bg-white text-[#142B49] font-semibold shadow-xs border border-[#E2E8F0]"
+                      : "text-[#64748B] hover:text-[#142B49]"
                   }`}
                 >
                   <span className="sm:hidden">{opt.shortLabel}</span>
@@ -145,25 +161,25 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
 
           <Link
             href="/citizen?tab=submit"
-            className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`hidden md:inline-flex h-9 items-center gap-1.5 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap border ${
               activePath === "submit"
-                ? "bg-[#0D9488] text-white"
-                : "bg-white/10 hover:bg-white/20 text-white border border-white/15"
+                ? "bg-[#0D9488] text-white border-[#0D9488]"
+                : "bg-white hover:bg-[#F8FAFC] text-[#142B49] border-[#E2E8F0] hover:border-[#CBD5E1]"
             }`}
           >
-            <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            <UserCheck className="w-3.5 h-3.5 text-[#0D9488] shrink-0" aria-hidden="true" />
             <span>{navT.citizenLogin}</span>
           </Link>
 
           <Link
             href="/login"
-            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`hidden sm:inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
               activePath === "login"
-                ? "bg-white text-[#142B4A]"
-                : "bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs"
+                ? "bg-[#2563EB] text-white"
+                : "bg-[#142B49] hover:bg-[#1D3B63] text-white"
             }`}
           >
-            <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+            <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{navT.staffLogin}</span>
           </Link>
 
@@ -173,9 +189,9 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
             aria-expanded={menuOpen}
             aria-controls="public-mobile-menu"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="lg:hidden p-2 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63] text-white border border-slate-700 transition-colors cursor-pointer"
+            className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] transition-colors cursor-pointer"
           >
-            {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {menuOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
           </button>
         </div>
       </div>
@@ -185,7 +201,7 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
         <nav
           id="public-mobile-menu"
           aria-label="Mobile navigation"
-          className="lg:hidden bg-[#0B192C] border-t border-slate-800 px-4 py-3 space-y-1.5 animate-fade-slide-up"
+          className="lg:hidden bg-white border-t border-[#E2E8F0] px-4 py-3 space-y-1 shadow-md animate-fade-slide-up"
         >
           {navLinks.map((item) => {
             const isActive = activePath === item.id;
@@ -196,18 +212,21 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => setMenuOpen(false)}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   isActive
-                    ? "bg-white text-[#142B4A]"
-                    : "text-slate-200 hover:bg-[#142B4A]"
+                    ? "bg-[#F1F5F9] text-[#142B49] font-semibold"
+                    : "text-[#172B4D] hover:bg-[#F8FAFC]"
                 }`}
               >
                 <span className="inline-flex items-center gap-2.5">
-                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  <Icon
+                    className={`w-4 h-4 ${isActive ? "text-[#2563EB]" : "text-[#64748B]"}`}
+                    aria-hidden="true"
+                  />
                   <span>{item.label}</span>
                 </span>
                 {isActive && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-50 text-[#2563EB]">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-[#2563EB] text-white">
                     {navT.active}
                   </span>
                 )}
@@ -215,11 +234,11 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
             );
           })}
 
-          <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-2">
+          <div className="pt-2.5 border-t border-[#E2E8F0] grid grid-cols-2 gap-2">
             <Link
               href="/citizen?tab=submit"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#0D9488] text-white text-xs font-semibold"
+              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-lg bg-[#0D9488] text-white text-xs font-semibold"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>{navT.submit}</span>
@@ -227,7 +246,7 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
             <Link
               href="/login"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold"
+              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-lg bg-[#142B49] text-white text-xs font-semibold"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>{navT.staffLogin}</span>
