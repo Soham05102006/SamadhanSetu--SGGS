@@ -154,7 +154,7 @@ export function AuditSettingsPanel() {
     <div className="space-y-5">
       <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[#142B49] flex items-center gap-2">
             <Settings className="w-5 h-5 text-[#2563EB]" />
             Audit Logs &amp; System Settings
           </h1>
@@ -165,7 +165,7 @@ export function AuditSettingsPanel() {
         <button
           type="button"
           onClick={() => (tab === "settings" ? void loadSettings() : void loadLogs())}
-          className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer"
+          className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B49] cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${logsLoading || settingsLoading ? "animate-spin" : ""}`} />
           Refresh
@@ -173,7 +173,7 @@ export function AuditSettingsPanel() {
       </div>
 
       {/* Immutability Notice */}
-      <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 px-4 py-3 text-xs text-[#142B4A] flex items-center gap-2">
+      <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 px-4 py-3 text-xs text-[#142B49] flex items-center gap-2">
         <Lock className="w-4 h-4 shrink-0 text-[#0D9488]" />
         <span>
           <strong>Append-Only Audit Protection:</strong> All case workflow and system audit trails are immutable (`DELETE`, `PATCH`, and `PUT` mutations are enforced as rejected at the API layer with HTTP 405).
@@ -199,8 +199,8 @@ export function AuditSettingsPanel() {
             }}
             className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
               tab === id
-                ? "bg-[#142B4A] text-white"
-                : "bg-white text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                ? "bg-[#142B49] text-white"
+                : "bg-white text-[#142B49] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
             }`}
           >
             <Icon className="w-3.5 h-3.5" />
@@ -320,7 +320,7 @@ export function AuditSettingsPanel() {
                       <td className="p-3 whitespace-nowrap text-[#64748B]">
                         {new Date(String(item.created_at)).toLocaleString("en-IN")}
                       </td>
-                      <td className="p-3 font-mono font-semibold text-[#142B4A]">
+                      <td className="p-3 font-mono font-semibold text-[#142B49]">
                         {tab === "activity" ? (
                           String(item.grievance_id)
                         ) : (
@@ -331,11 +331,11 @@ export function AuditSettingsPanel() {
                         )}
                       </td>
                       <td className="p-3">
-                        <div className="font-semibold text-[#142B4A]">{String(item.actor_name)}</div>
+                        <div className="font-semibold text-[#142B49]">{String(item.actor_name)}</div>
                         <div className="text-[11px] text-[#64748B]">{String(item.actor_role)}</div>
                       </td>
                       <td className="p-3">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B4A] font-semibold">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B49] font-semibold">
                           {String(item.action)}
                         </span>
                       </td>
@@ -387,7 +387,7 @@ export function AuditSettingsPanel() {
               type="button"
               disabled={!hasPendingChanges || savingSettings}
               onClick={() => setConfirmSaveOpen(true)}
-              className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               {savingSettings ? "Saving..." : "Save System Configuration"}
@@ -396,7 +396,7 @@ export function AuditSettingsPanel() {
 
           {/* System Settings */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
-            <h2 className="text-sm font-bold text-[#142B4A]">Platform &amp; Notification Settings</h2>
+            <h2 className="text-sm font-bold text-[#142B49]">Platform &amp; Notification Settings</h2>
             {settingsLoading ? (
               <div className="h-32 rounded-xl bg-slate-100 animate-pulse" />
             ) : (
@@ -414,7 +414,7 @@ export function AuditSettingsPanel() {
                     >
                       <div className="space-y-0.5 max-w-xl">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-[#142B4A]">{s.setting_key}</span>
+                          <span className="font-mono font-bold text-[#142B49]">{s.setting_key}</span>
                           <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-[#475569]">
                             {s.category}
                           </span>
@@ -464,7 +464,7 @@ export function AuditSettingsPanel() {
           {/* Role Permissions Matrix */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
             <div>
-              <h2 className="text-sm font-bold text-[#142B4A]">Role Permissions Policy Matrix</h2>
+              <h2 className="text-sm font-bold text-[#142B49]">Role Permissions Policy Matrix</h2>
               <p className="text-xs text-[#64748B]">
                 Manage configurable permissions per role. Locked safety invariants remain protected server-side.
               </p>
@@ -485,7 +485,7 @@ export function AuditSettingsPanel() {
                     const checked = editedPermissions[key] ?? p.allowed;
                     return (
                       <tr key={key} className="hover:bg-[#F8FAFC]">
-                        <td className="p-3 font-bold text-[#142B4A]">{p.role}</td>
+                        <td className="p-3 font-bold text-[#142B49]">{p.role}</td>
                         <td className="p-3 font-mono text-[#334155]">
                           {p.permission_key}
                           {p.locked && (

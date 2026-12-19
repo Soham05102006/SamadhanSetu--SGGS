@@ -45,38 +45,36 @@ export function CitizenHero({
       icon: Inbox,
       label: "My Total Cases",
       value: citizenStats.total,
-      tone: "text-[#142B4A]",
+      tone: "text-[#142B49]",
+      iconBg: "bg-[#F8FAFC] border-[#E2E8F0]",
     },
     {
       icon: Clock,
       label: "Pending / Open",
       value: citizenStats.pending,
       tone: "text-[#2563EB]",
+      iconBg: "bg-blue-50/70 border-blue-200/80",
     },
     {
       icon: CheckCircle2,
       label: "Resolved",
       value: citizenStats.resolved,
       tone: "text-[#0D9488]",
+      iconBg: "bg-[#F0FDFA] border-teal-200/80",
     },
   ];
 
   return (
-    <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-5 no-print">
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xs">
-        <div
-          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-50/80 blur-3xl"
-          aria-hidden="true"
-        />
-
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-3xl space-y-3.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[#142B4A] text-xs font-semibold">
+    <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-4 no-print">
+      <div className="relative overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(20,43,73,0.04)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-3xl space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B49] text-xs font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
               <span>{t.heroBadge}</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] tracking-tight leading-snug">
+            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[#142B49] tracking-tight leading-snug">
               {t.heroTitle}
             </h1>
 
@@ -84,53 +82,53 @@ export function CitizenHero({
               {t.heroSubtitle}
             </p>
 
-            <div className="pt-1 flex flex-wrap items-center gap-2.5">
+            <div className="pt-1 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => onSelectTab("submit")}
-                className={`px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`h-10 px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer ${
                   activeTab === "submit"
-                    ? "bg-[#142B4A] text-white shadow-xs hover:bg-[#1D3B63]"
-                    : "bg-slate-50 text-[#172033] border border-slate-200 hover:bg-slate-100"
+                    ? "bg-[#142B49] text-white hover:bg-[#1D3B63]"
+                    : "bg-[#F8FAFC] text-[#172B4D] border border-[#E2E8F0] hover:bg-white hover:border-[#CBD5E1]"
                 }`}
               >
-                <FileText className="w-4 h-4" aria-hidden="true" />
-                {t.submitCta}
+                <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.submitCta}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onSelectTab("track")}
-                className={`px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`h-10 px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer ${
                   activeTab === "track"
-                    ? "bg-[#142B4A] text-white shadow-xs hover:bg-[#1D3B63]"
-                    : "bg-slate-50 text-[#172033] border border-slate-200 hover:bg-slate-100"
+                    ? "bg-[#142B49] text-white hover:bg-[#1D3B63]"
+                    : "bg-[#F8FAFC] text-[#172B4D] border border-[#E2E8F0] hover:bg-white hover:border-[#CBD5E1]"
                 }`}
               >
-                <Search className="w-4 h-4" aria-hidden="true" />
-                {t.trackCta}
+                <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.trackCta}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onSelectTab("help")}
-                className={`px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`h-10 px-4 rounded-lg text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer ${
                   activeTab === "help"
-                    ? "bg-[#142B4A] text-white shadow-xs hover:bg-[#1D3B63]"
-                    : "bg-slate-50 text-[#172033] border border-slate-200 hover:bg-slate-100"
+                    ? "bg-[#142B49] text-white hover:bg-[#1D3B63]"
+                    : "bg-[#F8FAFC] text-[#172B4D] border border-[#E2E8F0] hover:bg-white hover:border-[#CBD5E1]"
                 }`}
               >
-                <HelpCircle className="w-4 h-4" aria-hidden="true" />
-                {t.helpCta}
+                <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t.helpCta}</span>
               </button>
             </div>
           </div>
 
           {/* Citizen Dashboard Summary Stats Card */}
-          <div className="shrink-0 w-full lg:w-72 rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 space-y-3">
+          <div className="shrink-0 w-full lg:w-80 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-[#142B4A]">Citizen Dashboard</span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[11px] font-semibold text-[#2563EB]">
+              <span className="font-heading font-semibold text-[#142B49]">Citizen Dashboard</span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200/80 text-[11px] font-medium text-[#2563EB]">
                 <Sparkles className="w-3 h-3" aria-hidden="true" />
                 Session Live
               </span>
@@ -141,10 +139,14 @@ export function CitizenHero({
                 return (
                   <div
                     key={st.label}
-                    className="rounded-lg bg-white border border-slate-200 p-2.5 text-center"
+                    className="rounded-lg bg-white border border-[#E2E8F0] p-2.5 text-center"
                   >
-                    <Icon className={`w-3.5 h-3.5 mx-auto ${st.tone}`} aria-hidden="true" />
-                    <div className={`text-lg font-bold mt-0.5 tabular-nums ${st.tone}`}>
+                    <div
+                      className={`w-7 h-7 mx-auto rounded-md border flex items-center justify-center ${st.iconBg}`}
+                    >
+                      <Icon className={`w-3.5 h-3.5 ${st.tone}`} aria-hidden="true" />
+                    </div>
+                    <div className={`font-heading text-lg font-bold mt-1 tabular-nums ${st.tone}`}>
                       {st.value}
                     </div>
                     <div className="text-[10px] font-medium text-[#64748B] truncate">
@@ -159,7 +161,7 @@ export function CitizenHero({
 
         {/* Workflow Progress Bar (Submit tab) */}
         {activeTab === "submit" && (
-          <div className="relative mt-6 pt-5 border-t border-slate-200">
+          <div className="mt-5 pt-4 border-t border-[#E2E8F0]">
             <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" aria-label="Submission progress">
               {stages.map((s) => {
                 const isDone = submitStage > s.step;
@@ -169,10 +171,10 @@ export function CitizenHero({
                     key={s.step}
                     className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 border text-xs font-semibold transition-colors ${
                       isCurrent
-                        ? "bg-[#142B4A] text-white border-[#142B4A]"
+                        ? "bg-[#142B49] text-white border-[#142B49]"
                         : isDone
-                          ? "bg-teal-50 text-[#0D9488] border-teal-200"
-                          : "bg-[#F8FAFC] text-[#64748B] border-slate-200"
+                          ? "bg-[#F0FDFA] text-[#0D9488] border-teal-200"
+                          : "bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0]"
                     }`}
                   >
                     {isDone ? (
@@ -181,8 +183,8 @@ export function CitizenHero({
                       <span
                         className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
                           isCurrent
-                            ? "bg-white text-[#142B4A]"
-                            : "bg-white text-[#64748B] border border-slate-200"
+                            ? "bg-white text-[#142B49]"
+                            : "bg-white text-[#64748B] border border-[#E2E8F0]"
                         }`}
                       >
                         {s.step}

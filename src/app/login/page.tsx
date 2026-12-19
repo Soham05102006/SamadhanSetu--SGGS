@@ -195,13 +195,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172033]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172B4D]">
       <PublicNavbar activePath="login" />
 
       <main className="relative flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs font-medium text-[#64748B]">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[#142B4A] font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#142B49] font-semibold shadow-[0_1px_2px_rgba(20,43,73,0.04)]">
               <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
               Role-Based Access Gateway
             </span>
@@ -211,7 +211,7 @@ export default function LoginPage() {
 
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#142B49] hover:bg-[#EFF6FF] hover:border-[#2563EB]/35 transition-all"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to Homepage</span>
@@ -221,23 +221,23 @@ export default function LoginPage() {
         {/* Enterprise Welcome Banner */}
         <section
           aria-label="Officer Welcome"
-          className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden"
+          className="bg-white rounded-xl border border-[#E2E8F0] shadow-[0_1px_2px_rgba(20,43,73,0.04)] overflow-hidden"
         >
-          <div className="h-1 bg-[#142B4A] w-full flex">
+          <div className="h-1 bg-[#142B49] w-full flex">
             <div className="h-full w-28 bg-[#2563EB]" aria-hidden="true" />
             <div className="h-full w-16 bg-[#0D9488]" aria-hidden="true" />
           </div>
 
           <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4 max-w-2xl">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#142B4A] text-white flex items-center justify-center shrink-0">
-                <Landmark className="w-6 h-6 sm:w-7 sm:h-7 text-[#0D9488]" aria-hidden="true" />
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#142B49] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <Landmark className="w-6 h-6 sm:w-7 sm:h-7 text-[#5EEAD4]" aria-hidden="true" />
               </div>
               <div className="space-y-1.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
                   SamadhanSetu Administrative Portal
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-bold text-[#142B49] tracking-tight">
                   Welcome Back, Officer
                 </h1>
                 <p className="text-sm text-[#64748B] leading-relaxed">
@@ -246,16 +246,16 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="lg:max-w-sm w-full rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 flex items-start gap-3">
-              <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
-                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+            <div className="lg:max-w-sm w-full rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-[#EFF6FF] border border-blue-200/70 text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
+                <Lock className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="text-xs space-y-1">
-                <div className="font-bold text-[#142B4A] flex items-center gap-1.5">
+                <div className="font-bold text-[#142B49] flex items-center gap-1.5">
                   <span>Synthetic Demo Authentication</span>
                 </div>
                 <p className="text-[#64748B] leading-relaxed">
-                  Select a demo role below to start an authenticated session via <code className="text-[#142B4A]">/api/session</code>. Permissions &amp; department scopes are enforced server-side.
+                  Select a demo role below to start an authenticated session via <code className="text-[#142B49]">/api/session</code>. Permissions &amp; department scopes are enforced server-side.
                 </p>
               </div>
             </div>
@@ -265,7 +265,7 @@ export default function LoginPage() {
         {/* Filter & Search Bar */}
         <section
           aria-label="Filter staff accounts"
-          className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3"
+          className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-[0_2px_10px_-3px_rgba(23,45,73,0.05)] flex flex-col md:flex-row md:items-center justify-between gap-3"
         >
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter by role">
             <button
@@ -273,10 +273,10 @@ export default function LoginPage() {
               role="tab"
               aria-selected={roleFilter === "ALL"}
               onClick={() => setRoleFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 roleFilter === "ALL"
-                  ? "bg-[#142B4A] text-white"
-                  : "bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100 hover:text-[#172033]"
+                  ? "bg-[#142B49] text-white shadow-xs"
+                  : "bg-[#F8FAFC] text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#172B4D]"
               }`}
             >
               All Accounts ({accounts.length})
@@ -292,10 +292,10 @@ export default function LoginPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setRoleFilter(r.role)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-[#142B4A] text-white"
-                      : "bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100 hover:text-[#172033]"
+                      ? "bg-[#142B49] text-white shadow-xs"
+                      : "bg-[#F8FAFC] text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#172B4D]"
                   }`}
                 >
                   {r.label} ({count})
@@ -315,7 +315,7 @@ export default function LoginPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search officer, email, or dept..."
               aria-label="Search accounts"
-              className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-9 pr-3 py-2 text-xs text-[#172033] placeholder:text-slate-400 focus:bg-white focus:border-[#2563EB] focus:outline-none"
+              className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 py-2 text-xs text-[#172B4D] placeholder:text-[#64748B] focus:bg-white focus:border-[#2563EB] focus:outline-none"
             />
           </div>
         </section>
@@ -323,7 +323,7 @@ export default function LoginPage() {
         {error && (
           <div
             role="alert"
-            className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm"
+            className="bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm"
           >
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-5 h-5 text-rose-700 shrink-0" aria-hidden="true" />
@@ -345,26 +345,26 @@ export default function LoginPage() {
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 animate-pulse"
+                className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-4 animate-pulse"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100" />
+                  <div className="w-10 h-10 rounded-xl bg-[#F8FAFC]" />
                   <div className="space-y-2 flex-1">
-                    <div className="h-4 w-32 rounded bg-slate-100" />
-                    <div className="h-3 w-24 rounded bg-slate-50" />
+                    <div className="h-4 w-32 rounded bg-[#F8FAFC]" />
+                    <div className="h-3 w-24 rounded bg-[#F8FAFC]" />
                   </div>
                 </div>
-                <div className="h-14 rounded-lg bg-slate-50" />
-                <div className="h-10 rounded-lg bg-slate-100" />
+                <div className="h-14 rounded-xl bg-[#F8FAFC]" />
+                <div className="h-10 rounded-xl bg-[#F8FAFC]" />
               </div>
             ))}
           </div>
         ) : filteredSections.length === 0 ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-3">
-            <div className="mx-auto w-12 h-12 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-[#142B4A]">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center space-y-3">
+            <div className="mx-auto w-12 h-12 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-center text-[#142B49]">
               <UserCheck className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h2 className="text-base font-bold text-[#172033]">No matching accounts found</h2>
+            <h2 className="text-base font-bold text-[#172B4D]">No matching accounts found</h2>
             <p className="text-xs text-[#64748B] max-w-md mx-auto">
               No synthetic demo accounts matched your current role filter or search query.
             </p>
@@ -374,21 +374,21 @@ export default function LoginPage() {
                 setRoleFilter("ALL");
                 setSearchQuery("");
               }}
-              className="px-4 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#142B49] hover:bg-[#2563EB] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               Reset Filters
             </button>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-7">
             {filteredSections.map((section) => (
               <section key={section.role} aria-label={section.label} className="space-y-3.5">
                 <div className="px-1">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base sm:text-lg font-bold text-[#172033]">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-base sm:text-lg font-bold text-[#142B49]">
                       {section.label}
                     </h2>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#2563EB]">
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-blue-200/70 text-[#2563EB]">
                       {section.badgeLabel}
                     </span>
                   </div>
@@ -413,16 +413,16 @@ export default function LoginPage() {
                     return (
                       <article
                         key={acc.user_id}
-                        className="group bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:shadow-sm hover:border-[#2563EB]/50 transition-all flex flex-col justify-between gap-4"
+                        className="group bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-[0_1px_2px_rgba(20,43,73,0.04)] ss-card-hover flex flex-col justify-between gap-4"
                       >
                         <div className="space-y-3.5">
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-start gap-3 min-w-0">
-                              <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 text-[#142B4A] group-hover:bg-[#142B4A] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
+                              <div className="w-10 h-10 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B49] group-hover:bg-[#142B49] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
                                 <Icon className="w-5 h-5" aria-hidden="true" />
                               </div>
                               <div className="min-w-0">
-                                <h3 className="text-sm sm:text-base font-bold text-[#172033] leading-snug truncate">
+                                <h3 className="text-sm sm:text-base font-bold text-[#172B4D] leading-snug truncate">
                                   {displayName}
                                 </h3>
                                 <p className="text-xs font-medium text-[#2563EB] truncate">
@@ -432,10 +432,10 @@ export default function LoginPage() {
                             </div>
 
                             <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border shrink-0 ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
                                 acc.is_active
-                                  ? "bg-teal-50 text-[#0D9488] border-teal-200"
-                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                                  ? "bg-[#F0FDFA] text-[#0D9488] border-[#0D9488]/25"
+                                  : "bg-slate-100 text-slate-600 border-[#E2E8F0]"
                               }`}
                             >
                               <span
@@ -448,7 +448,7 @@ export default function LoginPage() {
                             </span>
                           </div>
 
-                          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3 space-y-2 text-xs">
+                          <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-2 text-xs">
                             <div className="flex items-center gap-2 text-[#334155] min-w-0">
                               <Mail
                                 className="w-3.5 h-3.5 text-[#64748B] shrink-0"
@@ -460,17 +460,17 @@ export default function LoginPage() {
                             </div>
 
                             {acc.departmentIds.length > 0 && (
-                              <div className="pt-1.5 border-t border-slate-200 space-y-1">
+                              <div className="pt-1.5 border-t border-[#E2E8F0] space-y-1">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-semibold text-[#64748B]">
                                     Department
                                   </span>
-                                  <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-[#142B4A]">
+                                  <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[#142B49]">
                                     {acc.departmentIds.join(", ")}
                                   </span>
                                 </div>
                                 {deptInfo?.department_name && (
-                                  <div className="text-xs font-semibold text-[#172033] truncate">
+                                  <div className="text-xs font-semibold text-[#172B4D] truncate">
                                     {deptInfo.department_name}
                                   </div>
                                 )}
@@ -478,11 +478,11 @@ export default function LoginPage() {
                             )}
 
                             {acc.categoryIds.length > 0 && (
-                              <div className="pt-1.5 border-t border-slate-200">
+                              <div className="pt-1.5 border-t border-[#E2E8F0]">
                                 <div className="text-[11px] font-semibold text-[#64748B] mb-0.5">
                                   Assigned Categories ({acc.categoryIds.length})
                                 </div>
-                                <div className="font-mono text-[11px] text-[#142B4A] line-clamp-2">
+                                <div className="font-mono text-[11px] text-[#142B49] line-clamp-2">
                                   {acc.categoryIds.join(", ")}
                                 </div>
                               </div>
@@ -494,7 +494,7 @@ export default function LoginPage() {
                           type="button"
                           disabled={signingInId !== null}
                           onClick={() => signInAs(acc)}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-55 cursor-pointer"
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#142B49] hover:bg-[#2563EB] text-white text-xs sm:text-sm font-semibold transition-all disabled:opacity-55 cursor-pointer shadow-[0_1px_2px_rgba(20,43,73,0.04)]"
                         >
                           {isSigningThis ? (
                             <>
@@ -517,7 +517,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div className="rounded-xl bg-white border border-slate-200 p-4 flex items-center gap-3 text-xs text-[#64748B]">
+        <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 flex items-center gap-3 text-xs text-[#64748B] shadow-[0_1px_2px_rgba(20,43,73,0.04)]">
           <Info className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
           <span>
             Privacy Notice: Sensitive and identity-protected cases enforce automatic citizen identity masking across staff queues and district maps.

@@ -101,10 +101,10 @@ export function HelpSupportSection({
 
   return (
     <div className="space-y-6 animate-fade-slide-up">
-      <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-5">
+      <section className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#172033] flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-bold text-[#172B4D] flex items-center gap-2">
               <HelpCircle className="w-5 h-5 text-[#2563EB]" aria-hidden="true" />
               <span>{t.helpSectionTitle}</span>
             </h2>
@@ -113,7 +113,7 @@ export function HelpSupportSection({
           <button
             type="button"
             onClick={onSwitchToTrack}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
             <span>Open Track Complaint</span>
@@ -121,21 +121,21 @@ export function HelpSupportSection({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#2563EB]">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+            <div className="w-8 h-8 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center text-[#2563EB]">
               <Search className="w-4 h-4" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-sm text-[#172033]">1. Track by Grievance ID</h3>
+            <h3 className="font-bold text-sm text-[#172B4D]">1. Track by Grievance ID</h3>
             <p className="text-xs text-[#64748B] leading-relaxed">
-              Enter your <span className="font-mono font-semibold text-[#142B4A]">GRV-XXXXX</span> reference ID to inspect live milestones, AI routing rationale, and department actions.
+              Enter your <span className="font-mono font-semibold text-[#142B49]">GRV-XXXXX</span> reference ID to inspect live milestones, AI routing rationale, and department actions.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#0D9488]">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+            <div className="w-8 h-8 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center text-[#0D9488]">
               <Clock className="w-4 h-4" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-sm text-[#172033]">2. Official Demo SLA Policy</h3>
+            <h3 className="font-bold text-sm text-[#172B4D]">2. Official Demo SLA Policy</h3>
             <p className="text-xs text-[#64748B] leading-relaxed">
               {slaSummary
                 ? `Configured across ${categories.length} categories with ${slaSummary.min}–${slaSummary.max} day SLA targets (${slaSummary.sensitiveCount} sensitive categories require human review).`
@@ -143,11 +143,11 @@ export function HelpSupportSection({
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-amber-600">
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+            <div className="w-8 h-8 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center text-amber-600">
               <AlertTriangle className="w-4 h-4" aria-hidden="true" />
             </div>
-            <h3 className="font-bold text-sm text-[#172033]">3. Delayed or Unresolved Cases</h3>
+            <h3 className="font-bold text-sm text-[#172B4D]">3. Delayed or Unresolved Cases</h3>
             <p className="text-xs text-[#64748B] leading-relaxed">
               Reply promptly to any open officer information requests, or use Dispute / Request Reopen on resolved complaints to escalate to a Category Grievance Officer.
             </p>
@@ -156,13 +156,13 @@ export function HelpSupportSection({
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
-          <h3 className="text-base font-bold text-[#172033]">Meaning of Complaint Statuses</h3>
+        <section className="lg:col-span-7 bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-4">
+          <h3 className="text-base font-bold text-[#172B4D]">Meaning of Complaint Statuses</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {statusGuide.map((item) => (
               <div
                 key={item.status}
-                className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-1.5"
+                className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-1.5"
               >
                 <StatusBadge status={item.status} />
                 <p className="text-xs text-[#64748B] leading-relaxed">{item.desc}</p>
@@ -171,9 +171,9 @@ export function HelpSupportSection({
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+        <section className="lg:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-[#172033] flex items-center gap-2">
+            <h3 className="text-base font-bold text-[#172B4D] flex items-center gap-2">
               <Building2 className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
               <span>Departments &amp; Sample SLAs</span>
             </h3>
@@ -187,19 +187,19 @@ export function HelpSupportSection({
           </div>
 
           {slaSummary && (
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+            <div className="divide-y divide-slate-100 border border-[#E2E8F0] rounded-xl overflow-hidden text-xs">
               {slaSummary.sampleCategories.map((cat) => (
                 <div
                   key={cat.category_id}
                   className="px-3.5 py-2.5 bg-[#F8FAFC] flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#172033] truncate">{cat.subcategory}</div>
+                    <div className="font-semibold text-[#172B4D] truncate">{cat.subcategory}</div>
                     <div className="text-[11px] text-[#64748B] truncate">
                       {cat.responsible_department}
                     </div>
                   </div>
-                  <span className="font-bold text-[#142B4A] bg-white px-2 py-0.5 rounded border border-slate-200 shrink-0 tabular-nums">
+                  <span className="font-bold text-[#142B49] bg-white px-2 py-0.5 rounded border border-[#E2E8F0] shrink-0 tabular-nums">
                     {cat.sla_days}d SLA
                   </span>
                 </div>
@@ -207,7 +207,7 @@ export function HelpSupportSection({
             </div>
           )}
 
-          <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5 text-xs text-[#142B4A] flex items-start gap-2">
+          <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5 text-xs text-[#142B49] flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#2563EB]" aria-hidden="true" />
             <span>
               Explore all 20 Nanded district departments, service scopes, and synthetic demo contact channels in the{" "}
@@ -220,9 +220,9 @@ export function HelpSupportSection({
         </section>
       </div>
 
-      <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
-        <h3 className="text-base font-bold text-[#172033]">Frequently Asked Questions</h3>
-        <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+      <section className="bg-white rounded-xl border border-[#E2E8F0] p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-4">
+        <h3 className="text-base font-bold text-[#172B4D]">Frequently Asked Questions</h3>
+        <div className="divide-y divide-slate-200 border border-[#E2E8F0] rounded-xl overflow-hidden">
           {faqs.map((faq, idx) => {
             const isOpen = openFaq === idx;
             return (
@@ -233,7 +233,7 @@ export function HelpSupportSection({
                   aria-expanded={isOpen}
                   className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors cursor-pointer"
                 >
-                  <span className="text-xs sm:text-sm font-bold text-[#172033]">{faq.q}</span>
+                  <span className="text-xs sm:text-sm font-bold text-[#172B4D]">{faq.q}</span>
                   {isOpen ? (
                     <ChevronUp className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
                   ) : (

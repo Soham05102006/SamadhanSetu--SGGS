@@ -536,10 +536,10 @@ export function CitizenPortal({
   const submitStage: 1 | 2 | 3 = submittedReceipt ? 3 : preview ? 2 : 1;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172033]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172B4D]">
       <PublicNavbar activePath={activeTab} lang={lang} onChangeLang={setLang} />
 
-      <div className="bg-slate-100 border-b border-slate-200 text-[#334155] text-xs py-2 px-4 text-center font-medium no-print">
+      <div className="bg-slate-100 border-b border-[#E2E8F0] text-[#334155] text-xs py-2 px-4 text-center font-medium no-print">
         {t.demoBanner}
       </div>
 
@@ -552,10 +552,10 @@ export function CitizenPortal({
           <div
             className={`rounded-xl border px-4 py-3 shadow-lg flex items-center gap-3 text-xs sm:text-sm font-semibold ${
               toast.type === "success"
-                ? "bg-[#142B4A] text-white border-slate-700"
+                ? "bg-[#142B49] text-white border-slate-700"
                 : toast.type === "error"
                   ? "bg-rose-700 text-white border-rose-600"
-                  : "bg-white text-[#172033] border-slate-200"
+                  : "bg-white text-[#172B4D] border-[#E2E8F0]"
             }`}
           >
             {toast.type === "success" ? (

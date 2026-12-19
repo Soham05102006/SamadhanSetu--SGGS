@@ -182,6 +182,55 @@ export function getPublicPortalStats(): {
   });
 }
 
+export interface PublicLatestUpdateItem {
+  grievance_id: string;
+  subcategory: string;
+  department_id: string;
+  department_name: string;
+  taluka: string;
+  status: string;
+  priority: string;
+  submission_date: string;
+  sla_days: number;
+  sensitive: boolean;
+}
+
+/**
+ * Return privacy-safe recent grievance status snapshots for the public homepage.
+ * Excludes quarantined items and omits citizen PII and sensitive localities.
+ */
+export function getPublicLatestUpdates(limit = 5): PublicLatestUpdateItem[] {
+  return getCached(`meta:public_latest:${limit}`, 15_000, () => {
+    const db = getDb();
+    const rows = db
+      .prepare(
+        `SELECT g.grievance_id, g.subcategory, g.department_id,
+                COALESCE(d.department_name, g.department_id) as department_name,
+                g.broad_location_taluka, g.status, g.priority,
+                g.submission_date, g.sla_days, g.sensitive, g.identity_hiding
+         FROM grievances g
+         LEFT JOIN departments d ON d.department_id = g.department_id
+         WHERE g.is_quarantined = 0
+         ORDER BY g.submission_date DESC, g.grievance_id DESC
+         LIMIT ?`
+      )
+      .all(limit) as Array<Record<string, unknown>>;
+
+    return rows.map((r) => ({
+      grievance_id: String(r.grievance_id),
+      subcategory: String(r.subcategory),
+      department_id: String(r.department_id),
+      department_name: String(r.department_name),
+      taluka: String(r.broad_location_taluka),
+      status: String(r.status),
+      priority: String(r.priority),
+      submission_date: String(r.submission_date),
+      sla_days: Number(r.sla_days ?? 7),
+      sensitive: Boolean(r.sensitive) || Boolean(r.identity_hiding),
+    }));
+  });
+}
+
 export function listGrievances(
   session: SessionContext,
   filters: {

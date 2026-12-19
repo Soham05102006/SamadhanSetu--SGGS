@@ -1,6 +1,57 @@
+import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getDb } from "./db";
 import type { OfficerPermissions, SessionContext, UserAccountRecord, UserRole } from "./types";
+
+export function parseUserAgentMeta(ua: string): {
+  browserLabel: string;
+  deviceLabel: string;
+} {
+  const s = ua || "";
+  let browserLabel = "Web Browser";
+  if (/Edg\//i.test(s)) browserLabel = "Microsoft Edge";
+  else if (/OPR\//i.test(s) || /Opera/i.test(s)) browserLabel = "Opera";
+  else if (/Chrome\//i.test(s) && !/Chromium/i.test(s)) browserLabel = "Google Chrome";
+  else if (/Firefox\//i.test(s)) browserLabel = "Mozilla Firefox";
+  else if (/Safari\//i.test(s) && !/Chrome\//i.test(s)) browserLabel = "Apple Safari";
+  else if (/node|undici|PowerShell|curl/i.test(s)) browserLabel = "API / CLI Client";
+
+  let deviceLabel = "Desktop / Web";
+  if (/Android/i.test(s)) deviceLabel = "Android Device";
+  else if (/iPhone|iPad|iPod/i.test(s)) deviceLabel = "Apple iOS";
+  else if (/Windows NT/i.test(s)) deviceLabel = "Windows Desktop";
+  else if (/Macintosh|Mac OS X/i.test(s)) deviceLabel = "macOS Desktop";
+  else if (/Linux/i.test(s)) deviceLabel = "Linux Desktop";
+
+  return { browserLabel, deviceLabel };
+}
+
+export function createUserSessionRecord(
+  userId: string,
+  userAgent: string,
+  ipHint = "Local Session"
+): string {
+  const db = getDb();
+  const sessionId = `SES-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+  const now = new Date().toISOString();
+  const { browserLabel, deviceLabel } = parseUserAgentMeta(userAgent);
+  db.prepare(
+    `INSERT INTO user_sessions (
+      session_id, user_id, user_agent, browser_label, device_label, ip_hint,
+      status, created_at, last_active_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`
+  ).run(
+    sessionId,
+    userId,
+    userAgent.slice(0, 300),
+    browserLabel,
+    deviceLabel,
+    ipHint.slice(0, 64),
+    now,
+    now
+  );
+  return sessionId;
+}
 
 export const DEFAULT_OFFICER_PERMISSIONS: OfficerPermissions = {
   can_resolve_routine: true,
@@ -169,11 +220,35 @@ function normalizeParsedSession(
     const fromDb = resolveAccountSession(parsed.userId);
     if (!fromDb) return null;
 
+    if (parsed.sessionId) {
+      const db = getDb();
+      const sRow = db
+        .prepare(
+          "SELECT session_id, status, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1"
+        )
+        .get(parsed.sessionId, parsed.userId) as
+        | { session_id: string; status: string; last_active_at: string }
+        | undefined;
+      if (sRow) {
+        if (sRow.status !== "ACTIVE") {
+          return null;
+        }
+        const elapsedMs = Date.now() - Date.parse(sRow.last_active_at || "");
+        if (!Number.isFinite(elapsedMs) || elapsedMs > 60_000) {
+          db.prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?").run(
+            new Date().toISOString(),
+            sRow.session_id
+          );
+        }
+      }
+    }
+
     if (fromDb.role === "ADMIN" && parsed.supervisoryTargetUserId) {
       const target = resolveAccountSession(parsed.supervisoryTargetUserId);
       if (target && (target.role === "DEPT_OFFICER" || target.role === "CATEGORY_OFFICER")) {
         return {
           ...target,
+          sessionId: parsed.sessionId ?? null,
           isSupervisory: true,
           supervisoryAdminId: fromDb.userId,
           supervisoryAdminName: fromDb.actorName,
@@ -181,7 +256,10 @@ function normalizeParsedSession(
         };
       }
     }
-    return fromDb;
+    return {
+      ...fromDb,
+      sessionId: parsed.sessionId ?? null,
+    };
   }
   return null;
 }

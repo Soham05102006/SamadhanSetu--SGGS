@@ -221,13 +221,13 @@ export function DepartmentsSlaPanel() {
       />
 
       {/* Tabs + Search + Add */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setTab("departments")}
             className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              tab === "departments" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+              tab === "departments" ? "bg-[#142B49] text-white" : "text-[#334155] hover:bg-slate-100"
             }`}
           >
             <Building2 className="w-3.5 h-3.5" /> Departments ({departments.length})
@@ -236,7 +236,7 @@ export function DepartmentsSlaPanel() {
             type="button"
             onClick={() => setTab("categories")}
             className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              tab === "categories" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+              tab === "categories" ? "bg-[#142B49] text-white" : "text-[#334155] hover:bg-slate-100"
             }`}
           >
             <FolderCog className="w-3.5 h-3.5" /> Categories &amp; SLA ({categories.length})
@@ -245,7 +245,7 @@ export function DepartmentsSlaPanel() {
             type="button"
             onClick={() => setTab("sla")}
             className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              tab === "sla" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+              tab === "sla" ? "bg-[#142B49] text-white" : "text-[#334155] hover:bg-slate-100"
             }`}
           >
             <Clock className="w-3.5 h-3.5" /> Escalation Rules &amp; Breaches
@@ -262,7 +262,7 @@ export function DepartmentsSlaPanel() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search ID, name, scope..."
-                className="h-8 pl-8 pr-3 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs w-48 sm:w-60"
+                className="h-8 pl-8 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs w-48 sm:w-60"
               />
             </div>
           )}
@@ -293,7 +293,7 @@ export function DepartmentsSlaPanel() {
                   },
                 })
               }
-              className="h-8 inline-flex items-center gap-1 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer"
+              className="h-8 inline-flex items-center gap-1 px-3 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add Department
             </button>
@@ -324,7 +324,7 @@ export function DepartmentsSlaPanel() {
                   },
                 })
               }
-              className="h-8 inline-flex items-center gap-1 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer"
+              className="h-8 inline-flex items-center gap-1 px-3 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add Category
             </button>
@@ -335,7 +335,7 @@ export function DepartmentsSlaPanel() {
       {/* Tab 1: Departments */}
       {tab === "departments" && (
         loading ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] p-8 text-center text-sm text-[#64748B]">
             Loading departments...
           </div>
         ) : (
@@ -343,10 +343,10 @@ export function DepartmentsSlaPanel() {
             {filteredDepts.map((d) => {
               const hasRefs = d.grievanceCount > 0 || d.categoryCount > 0 || d.staffCount > 0 || d.incidentCount > 0;
               return (
-                <div key={d.department_id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+                <div key={d.department_id} className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-bold text-sm text-[#142B4A]">
+                      <div className="font-bold text-sm text-[#142B49]">
                         {d.department_id} • {d.department_name}
                       </div>
                       <div className="text-[#334155] mt-0.5">{d.service_scope}</div>
@@ -355,7 +355,7 @@ export function DepartmentsSlaPanel() {
                       <button
                         type="button"
                         onClick={() => setDeptModal({ mode: "edit", data: d })}
-                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-[#142B4A] font-semibold cursor-pointer"
+                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-[#142B49] font-semibold cursor-pointer"
                       >
                         <Pencil className="w-3 h-3" /> Edit
                       </button>
@@ -376,8 +376,8 @@ export function DepartmentsSlaPanel() {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-3 text-[11px] text-[#64748B]">
-                    <span>Assignment Rule: <strong className="text-[#172033]">{d.assignment_rule}</strong></span>
-                    <span>Escalation: <strong className="text-[#172033]">{d.escalation_hours}h</strong></span>
+                    <span>Assignment Rule: <strong className="text-[#172B4D]">{d.assignment_rule}</strong></span>
+                    <span>Escalation: <strong className="text-[#172B4D]">{d.escalation_hours}h</strong></span>
                     <span>Categories: <strong>{d.categoryCount}</strong></span>
                     <span>Open: <strong>{d.openCount}</strong> / {d.grievanceCount}</span>
                   </div>
@@ -402,14 +402,14 @@ export function DepartmentsSlaPanel() {
       {tab === "categories" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           {filteredCats.map((c) => (
-            <div key={c.category_id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+            <div key={c.category_id} className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="font-bold text-[#172033]">
+                  <div className="font-bold text-[#172B4D]">
                     {c.category_id} • {c.subcategory}
                   </div>
                   <div className="text-[#334155]">
-                    {c.category} → <strong className="text-[#142B4A]">{c.responsible_department_id}</strong> • SLA{" "}
+                    {c.category} → <strong className="text-[#142B49]">{c.responsible_department_id}</strong> • SLA{" "}
                     <strong>{c.sla_days}d</strong> • Assignee: {c.default_assignee}
                   </div>
                 </div>
@@ -418,7 +418,7 @@ export function DepartmentsSlaPanel() {
                   <button
                     type="button"
                     onClick={() => setCatModal({ mode: "edit", data: c })}
-                    className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-[#142B4A] font-semibold cursor-pointer"
+                    className="h-7 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-[#142B49] font-semibold cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" /> Edit
                   </button>
@@ -456,18 +456,18 @@ export function DepartmentsSlaPanel() {
       {/* Tab 3: Configurable SLA Escalation Rules & Live Watchlist */}
       {tab === "sla" && (
         <div className="space-y-5">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
             <div>
-              <h3 className="text-sm font-bold text-[#142B4A]">Configurable SLA Escalation Rules (SQLite)</h3>
+              <h3 className="text-sm font-bold text-[#142B49]">Configurable SLA Escalation Rules (SQLite)</h3>
               <p className="text-xs text-[#64748B]">
                 Adjust escalation thresholds, target roles, and notification flags. Changes are persisted and audited.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {slaRules.map((rule) => (
-                <div key={rule.rule_id} className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] space-y-2.5">
+                <div key={rule.rule_id} className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#142B4A]">
+                    <span className="font-bold text-[#142B49]">
                       Level {rule.level_order}: {rule.level_name}
                     </span>
                     <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
@@ -496,7 +496,7 @@ export function DepartmentsSlaPanel() {
                             prev.map((x) => (x.rule_id === rule.rule_id ? { ...x, threshold_pct: val } : x))
                           );
                         }}
-                        className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5"
+                        className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5"
                       />
                     </div>
                     <div>
@@ -510,7 +510,7 @@ export function DepartmentsSlaPanel() {
                             )
                           )
                         }
-                        className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2"
+                        className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-white px-2"
                       >
                         <option value="DEPT_OFFICER">DEPT_OFFICER</option>
                         <option value="CATEGORY_OFFICER">CATEGORY_OFFICER</option>
@@ -524,7 +524,7 @@ export function DepartmentsSlaPanel() {
                       type="button"
                       disabled={busy}
                       onClick={() => saveSlaRule(rule)}
-                      className="h-8 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer"
+                      className="h-8 px-3 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer"
                     >
                       Save Rule
                     </button>
@@ -543,9 +543,9 @@ export function DepartmentsSlaPanel() {
       {/* Department Create/Edit Modal */}
       {deptModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true">
-          <form onSubmit={saveDepartment} className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
+          <form onSubmit={saveDepartment} className="bg-white rounded-2xl border border-[#E2E8F0] max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-base font-bold text-[#172033]">
+              <h3 className="text-base font-bold text-[#172B4D]">
                 {deptModal.mode === "create" ? "Create Department" : `Edit Department ${deptModal.data.department_id}`}
               </h3>
               <button type="button" onClick={() => setDeptModal(null)}>
@@ -561,7 +561,7 @@ export function DepartmentsSlaPanel() {
                   disabled={deptModal.mode === "edit"}
                   value={deptModal.data.department_id}
                   onChange={(e) => setDeptModal({ ...deptModal, data: { ...deptModal.data, department_id: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 disabled:opacity-60"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 disabled:opacity-60"
                 />
               </div>
               <div>
@@ -571,7 +571,7 @@ export function DepartmentsSlaPanel() {
                   required
                   value={deptModal.data.department_name}
                   onChange={(e) => setDeptModal({ ...deptModal, data: { ...deptModal.data, department_name: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -581,7 +581,7 @@ export function DepartmentsSlaPanel() {
                   required
                   value={deptModal.data.service_scope}
                   onChange={(e) => setDeptModal({ ...deptModal, data: { ...deptModal.data, service_scope: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div>
@@ -589,7 +589,7 @@ export function DepartmentsSlaPanel() {
                 <select
                   value={deptModal.data.assignment_rule}
                   onChange={(e) => setDeptModal({ ...deptModal, data: { ...deptModal.data, assignment_rule: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
                 >
                   <option value="LOAD_BALANCED">Load Balanced (Lowest Queue)</option>
                   <option value="TALUKA_MATCH">Taluka Region Match</option>
@@ -610,7 +610,7 @@ export function DepartmentsSlaPanel() {
                       data: { ...deptModal.data, escalation_hours: Number(e.target.value) || 24 },
                     })
                   }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div>
@@ -619,7 +619,7 @@ export function DepartmentsSlaPanel() {
                   type="text"
                   value={deptModal.data.contact_email_demo}
                   onChange={(e) => setDeptModal({ ...deptModal, data: { ...deptModal.data, contact_email_demo: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div>
@@ -628,18 +628,18 @@ export function DepartmentsSlaPanel() {
                   type="text"
                   value={deptModal.data.jurisdiction_mapping}
                   onChange={(e) => setDeptModal({ ...deptModal, data: { ...deptModal.data, jurisdiction_mapping: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" onClick={() => setDeptModal(null)} className="h-9 px-3 rounded-lg border border-slate-200">
+              <button type="button" onClick={() => setDeptModal(null)} className="h-9 px-3 rounded-lg border border-[#E2E8F0]">
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold"
+                className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Save Department
               </button>
@@ -651,9 +651,9 @@ export function DepartmentsSlaPanel() {
       {/* Category Create/Edit Modal */}
       {catModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true">
-          <form onSubmit={saveCategory} className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
+          <form onSubmit={saveCategory} className="bg-white rounded-2xl border border-[#E2E8F0] max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-base font-bold text-[#172033]">
+              <h3 className="text-base font-bold text-[#172B4D]">
                 {catModal.mode === "create" ? "Create Category" : `Edit Category ${catModal.data.category_id}`}
               </h3>
               <button type="button" onClick={() => setCatModal(null)}>
@@ -669,7 +669,7 @@ export function DepartmentsSlaPanel() {
                   disabled={catModal.mode === "edit"}
                   value={catModal.data.category_id}
                   onChange={(e) => setCatModal({ ...catModal, data: { ...catModal.data, category_id: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 disabled:opacity-60"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 disabled:opacity-60"
                 />
               </div>
               <div>
@@ -677,7 +677,7 @@ export function DepartmentsSlaPanel() {
                 <select
                   value={catModal.data.responsible_department_id}
                   onChange={(e) => setCatModal({ ...catModal, data: { ...catModal.data, responsible_department_id: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
                 >
                   {departments.map((d) => (
                     <option key={d.department_id} value={d.department_id}>
@@ -693,7 +693,7 @@ export function DepartmentsSlaPanel() {
                   required
                   value={catModal.data.category}
                   onChange={(e) => setCatModal({ ...catModal, data: { ...catModal.data, category: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div>
@@ -703,7 +703,7 @@ export function DepartmentsSlaPanel() {
                   required
                   value={catModal.data.subcategory}
                   onChange={(e) => setCatModal({ ...catModal, data: { ...catModal.data, subcategory: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div>
@@ -717,7 +717,7 @@ export function DepartmentsSlaPanel() {
                   onChange={(e) =>
                     setCatModal({ ...catModal, data: { ...catModal.data, sla_days: Number(e.target.value) || 5 } })
                   }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div>
@@ -730,7 +730,7 @@ export function DepartmentsSlaPanel() {
                       data: { ...catModal.data, default_priority: e.target.value as PriorityLevel },
                     })
                   }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
                 >
                   <option value="CRITICAL">CRITICAL</option>
                   <option value="HIGH">HIGH</option>
@@ -744,7 +744,7 @@ export function DepartmentsSlaPanel() {
                   type="text"
                   value={catModal.data.default_assignee}
                   onChange={(e) => setCatModal({ ...catModal, data: { ...catModal.data, default_assignee: e.target.value } })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3"
+                  className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3"
                 />
               </div>
               <div className="sm:col-span-2 flex flex-wrap gap-4 pt-1">
@@ -792,13 +792,13 @@ export function DepartmentsSlaPanel() {
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" onClick={() => setCatModal(null)} className="h-9 px-3 rounded-lg border border-slate-200">
+              <button type="button" onClick={() => setCatModal(null)} className="h-9 px-3 rounded-lg border border-[#E2E8F0]">
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold"
+                className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Save Category
               </button>

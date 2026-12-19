@@ -237,7 +237,7 @@ export function AiMonitoringPanel() {
       <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
+            <h1 className="text-xl font-bold text-[#142B49] flex items-center gap-2">
               <Bot className="w-5 h-5 text-[#2563EB]" />
               AI Monitoring &amp; Evaluation Center
             </h1>
@@ -248,7 +248,7 @@ export function AiMonitoringPanel() {
           <button
             type="button"
             onClick={() => void loadData()}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B49] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -259,7 +259,7 @@ export function AiMonitoringPanel() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <div className="p-3.5 rounded-xl border border-teal-200 bg-[#F0FDFA] md:col-span-2 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[#142B4A]">{data.serviceStatus.engineName}</span>
+                <span className="font-bold text-[#142B49]">{data.serviceStatus.engineName}</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-700 text-white">
                   {data.serviceStatus.status}
                 </span>
@@ -268,14 +268,14 @@ export function AiMonitoringPanel() {
             </div>
             <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
               <div className="text-[#64748B]">Executed Runs / Traces</div>
-              <div className="text-lg font-bold text-[#142B4A] mt-0.5">
+              <div className="text-lg font-bold text-[#142B49] mt-0.5">
                 {data.serviceStatus.totalRuns} runs • {data.serviceStatus.totalTraces} traces
               </div>
               <div className="text-[11px] text-[#64748B]">Avg latency: {data.serviceStatus.avgDurationMs} ms</div>
             </div>
             <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
               <div className="text-[#64748B]">Policy Gate &amp; Confidence</div>
-              <div className="text-lg font-bold text-[#142B4A] mt-0.5">
+              <div className="text-lg font-bold text-[#142B49] mt-0.5">
                 {Math.round(data.serviceStatus.avgConfidence * 100)}% avg conf
               </div>
               <div className="text-[11px] text-[#0D9488] font-semibold">
@@ -316,8 +316,8 @@ export function AiMonitoringPanel() {
             onClick={() => setTab(id)}
             className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
               tab === id
-                ? "bg-[#142B4A] text-white"
-                : "bg-white text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                ? "bg-[#142B49] text-white"
+                : "bg-white text-[#142B49] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
             }`}
           >
             <Icon className="w-3.5 h-3.5" />
@@ -329,7 +329,7 @@ export function AiMonitoringPanel() {
       {tab === "overview" && data && (
         <div className="space-y-5">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-[#142B4A]">6-Agent Pipeline Execution Breakdown</h2>
+            <h2 className="text-sm font-bold text-[#142B49]">6-Agent Pipeline Execution Breakdown</h2>
             <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
@@ -347,7 +347,7 @@ export function AiMonitoringPanel() {
                 <tbody className="divide-y divide-[#F1F5F9]">
                   {data.agentPerformance.map((a) => (
                     <tr key={a.agent_name} className="hover:bg-[#F8FAFC]">
-                      <td className="p-3 font-semibold text-[#142B4A]">{a.agent_name}</td>
+                      <td className="p-3 font-semibold text-[#142B49]">{a.agent_name}</td>
                       <td className="p-3">{a.runCount}</td>
                       <td className="p-3">{a.avgDurationMs} ms</td>
                       <td className="p-3 font-semibold">{Math.round(a.avgConfidence * 100)}%</td>
@@ -375,7 +375,7 @@ export function AiMonitoringPanel() {
                 <div key={label} className="space-y-1 text-xs">
                   <div className="flex justify-between">
                     <span className="font-medium text-[#334155]">{label}</span>
-                    <span className="font-bold text-[#142B4A]">{val}</span>
+                    <span className="font-bold text-[#142B49]">{val}</span>
                   </div>
                   <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                     <div
@@ -392,7 +392,7 @@ export function AiMonitoringPanel() {
               {data.classificationStats.routingDistribution.map((r) => (
                 <div key={r.routing_mode} className="flex items-center justify-between text-xs py-1 border-b border-[#F1F5F9] last:border-0">
                   <span className="font-medium text-[#334155]">{r.routing_mode}</span>
-                  <span className="font-bold text-[#142B4A]">{r.count}</span>
+                  <span className="font-bold text-[#142B49]">{r.count}</span>
                 </div>
               ))}
             </div>
@@ -402,7 +402,7 @@ export function AiMonitoringPanel() {
               {data.classificationStats.priorityDistribution.map((p) => (
                 <div key={p.priority} className="flex items-center justify-between text-xs py-1 border-b border-[#F1F5F9] last:border-0">
                   <PriorityBadge priority={p.priority as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"} />
-                  <span className="font-bold text-[#142B4A]">{p.count} complaints</span>
+                  <span className="font-bold text-[#142B49]">{p.count} complaints</span>
                 </div>
               ))}
             </div>
@@ -428,10 +428,10 @@ export function AiMonitoringPanel() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-bold text-sm text-[#142B4A]">{g.grievance_id}</span>
+                    <span className="font-mono font-bold text-sm text-[#142B49]">{g.grievance_id}</span>
                     <StatusBadge status={g.status} />
                     <PriorityBadge priority={g.priority as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"} />
-                    <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B4A] font-semibold">
+                    <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B49] font-semibold">
                       Conf: {Math.round(g.ai_confidence * 100)}% • {g.routing_mode}
                     </span>
                     {g.sensitive && (
@@ -532,7 +532,7 @@ export function AiMonitoringPanel() {
                     type="button"
                     disabled={busyGid === g.grievance_id}
                     onClick={() => void handleHumanOverride(g, "DIRECT_DEPT_OFFICER")}
-                    className="h-8 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer disabled:opacity-60"
+                    className="h-8 px-3 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer disabled:opacity-60"
                   >
                     Direct to Dept Officer
                   </button>
@@ -550,7 +550,7 @@ export function AiMonitoringPanel() {
                     type="button"
                     disabled={busyGid === g.grievance_id}
                     onClick={() => void handleRerunPipeline(g.grievance_id)}
-                    className="h-8 px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#142B4A] font-semibold cursor-pointer disabled:opacity-60"
+                    className="h-8 px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#142B49] font-semibold cursor-pointer disabled:opacity-60"
                   >
                     Re-run 6-Agent AI
                   </button>
@@ -564,13 +564,13 @@ export function AiMonitoringPanel() {
       {tab === "traces" && data && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-bold text-[#142B4A]">Recent Agent Runs &amp; Attention Monitor</h2>
+            <h2 className="text-sm font-bold text-[#142B49]">Recent Agent Runs &amp; Attention Monitor</h2>
             <div className="flex items-center gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setTraceFilter("ALL")}
                 className={`h-8 px-3 rounded-lg font-semibold cursor-pointer ${
-                  traceFilter === "ALL" ? "bg-[#142B4A] text-white" : "bg-[#F8FAFC] border border-[#E2E8F0]"
+                  traceFilter === "ALL" ? "bg-[#142B49] text-white" : "bg-[#F8FAFC] border border-[#E2E8F0]"
                 }`}
               >
                 All Runs ({data.recentRuns.length})
@@ -610,10 +610,10 @@ export function AiMonitoringPanel() {
                   {filteredRuns.map((r) => (
                     <tr key={r.run_id} className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5">
-                        <div className="font-mono font-bold text-[#142B4A]">{r.grievance_id}</div>
+                        <div className="font-mono font-bold text-[#142B49]">{r.grievance_id}</div>
                         <div className="font-mono text-[10px] text-[#64748B]">{r.trace_id}</div>
                       </td>
-                      <td className="p-2.5 font-semibold text-[#142B4A]">
+                      <td className="p-2.5 font-semibold text-[#142B49]">
                         {r.agent_name} (#{r.step_order})
                       </td>
                       <td className="p-2.5">{Math.round(Number(r.confidence) * 100)}%</td>
@@ -648,7 +648,7 @@ export function AiMonitoringPanel() {
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-sm font-bold text-[#142B4A]">
+              <h2 className="text-sm font-bold text-[#142B49]">
                 {data.evalMeta.suiteName} ({data.evalMeta.version})
               </h2>
               <p className="text-xs text-[#64748B] mt-0.5">
@@ -659,7 +659,7 @@ export function AiMonitoringPanel() {
               type="button"
               disabled={evalRunning}
               onClick={() => void handleRunEval()}
-              className="h-9 inline-flex items-center gap-2 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+              className="h-9 inline-flex items-center gap-2 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
             >
               <Play className="w-3.5 h-3.5" />
               {evalRunning ? "Running Benchmark..." : "Run Evaluation Suite"}
@@ -686,7 +686,7 @@ export function AiMonitoringPanel() {
                 </div>
                 <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Passed Cases</div>
-                  <div className="text-xl font-bold text-[#142B4A] mt-0.5">
+                  <div className="text-xl font-bold text-[#142B49] mt-0.5">
                     {data.evalReport.passedCount} / {data.evalReport.totalCases}
                   </div>
                 </div>
@@ -696,7 +696,7 @@ export function AiMonitoringPanel() {
                 </div>
                 <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Run At</div>
-                  <div className="font-semibold text-[#142B4A] mt-1">
+                  <div className="font-semibold text-[#142B49] mt-1">
                     {new Date(data.evalReport.lastRunAt).toLocaleString("en-IN")}
                   </div>
                 </div>
@@ -706,7 +706,7 @@ export function AiMonitoringPanel() {
                 <button
                   type="button"
                   onClick={() => setShowAllEvalCases((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B49] cursor-pointer"
                 >
                   {showAllEvalCases ? "Show Failed Only" : `Show All ${data.evalReport.cases.length} Cases`}
                 </button>
@@ -737,7 +737,7 @@ export function AiMonitoringPanel() {
                       <tbody className="divide-y divide-[#F1F5F9]">
                         {visible.map((c) => (
                           <tr key={c.id} className={c.passed ? "bg-white" : "bg-rose-50/40"}>
-                            <td className="p-2.5 font-semibold text-[#142B4A]">
+                            <td className="p-2.5 font-semibold text-[#142B49]">
                               <div>{c.id}</div>
                               <div className="text-[11px] font-normal text-[#64748B]">
                                 {c.language.toUpperCase()} • {c.passed ? "PASS" : "FAIL"}

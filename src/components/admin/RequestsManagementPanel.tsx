@@ -152,7 +152,7 @@ export function RequestsManagementPanel() {
     <div className="space-y-5">
       <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[#142B49] flex items-center gap-2">
             <Inbox className="w-5 h-5 text-[#2563EB]" />
             Requests Management
           </h1>
@@ -167,8 +167,8 @@ export function RequestsManagementPanel() {
             onClick={() => setSection("officer_requests")}
             className={`h-9 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
               section === "officer_requests"
-                ? "bg-[#142B4A] text-white"
-                : "bg-white border border-[#E2E8F0] text-[#142B4A] hover:bg-[#F8FAFC]"
+                ? "bg-[#142B49] text-white"
+                : "bg-white border border-[#E2E8F0] text-[#142B49] hover:bg-[#F8FAFC]"
             }`}
           >
             Officer &amp; Internal Requests
@@ -179,8 +179,8 @@ export function RequestsManagementPanel() {
               onClick={() => setSection("citizen_requests")}
               className={`h-9 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
                 section === "citizen_requests"
-                  ? "bg-[#142B4A] text-white"
-                  : "bg-white border border-[#E2E8F0] text-[#142B4A] hover:bg-[#F8FAFC]"
+                  ? "bg-[#142B49] text-white"
+                  : "bg-white border border-[#E2E8F0] text-[#142B49] hover:bg-[#F8FAFC]"
               }`}
             >
               Citizen Clarifications &amp; Reopen Requests
@@ -219,7 +219,7 @@ export function RequestsManagementPanel() {
               <button
                 type="button"
                 onClick={() => void loadCitizenRequests()}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#142B4A] cursor-pointer"
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#142B49] cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingCitizen ? "animate-spin" : ""}`} />
                 Refresh
@@ -236,7 +236,7 @@ export function RequestsManagementPanel() {
           {/* Citizen Disputes & Reopen Requests */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#142B4A] flex items-center gap-2">
+              <h2 className="text-sm font-bold text-[#142B49] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
                 Citizen Dispute &amp; Reopen Escalations ({filteredEscalations.length})
               </h2>
@@ -256,7 +256,7 @@ export function RequestsManagementPanel() {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold text-[#142B4A]">{e.grievance_id}</span>
+                        <span className="font-mono font-bold text-[#142B49]">{e.grievance_id}</span>
                         <StatusBadge status={e.status} />
                         <PriorityBadge priority={e.priority as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"} />
                         <span className="text-[#64748B]">
@@ -275,7 +275,7 @@ export function RequestsManagementPanel() {
                       <strong>Category:</strong> {e.subcategory}
                     </div>
                     {e.dispute_reason && (
-                      <div className="p-2.5 rounded-lg bg-white border border-amber-200 text-[#172033]">
+                      <div className="p-2.5 rounded-lg bg-white border border-amber-200 text-[#172B4D]">
                         <span className="font-semibold text-amber-800">Citizen Dispute Reason: </span>
                         {e.dispute_reason}
                       </div>
@@ -294,7 +294,7 @@ export function RequestsManagementPanel() {
                         type="button"
                         disabled={busyGid === e.grievance_id}
                         onClick={() => void handleEscalationDecision(e.grievance_id, "DIRECT_DEPT_OFFICER")}
-                        className="h-8 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer disabled:opacity-60"
+                        className="h-8 px-3 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer disabled:opacity-60"
                       >
                         Escalate to Dept Officer
                       </button>
@@ -307,7 +307,7 @@ export function RequestsManagementPanel() {
 
           {/* Info Clarification Requests */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-[#142B4A] flex items-center gap-2">
+            <h2 className="text-sm font-bold text-[#142B49] flex items-center gap-2">
               <HelpCircle className="w-4 h-4 text-[#2563EB]" />
               Citizen Clarification Info Requests ({filteredInfoRequests.length})
             </h2>
@@ -333,15 +333,15 @@ export function RequestsManagementPanel() {
                     {filteredInfoRequests.map((r) => (
                       <tr key={r.request_id} className="hover:bg-[#F8FAFC]">
                         <td className="p-3">
-                          <div className="font-mono font-bold text-[#142B4A]">{r.grievance_id}</div>
+                          <div className="font-mono font-bold text-[#142B49]">{r.grievance_id}</div>
                           <div className="text-[11px] text-[#64748B]">{r.subcategory}</div>
                         </td>
                         <td className="p-3">
-                          <div className="font-semibold text-[#142B4A]">{r.requested_by_name}</div>
+                          <div className="font-semibold text-[#142B49]">{r.requested_by_name}</div>
                           <div className="text-[11px] text-[#64748B]">{r.requested_by_role}</div>
                         </td>
                         <td className="p-3 max-w-md space-y-1">
-                          <div className="text-[#172033]">{r.question}</div>
+                          <div className="text-[#172B4D]">{r.question}</div>
                           {r.citizen_response && (
                             <div className="p-2 rounded bg-emerald-50 border border-emerald-200 text-emerald-950">
                               <strong>Citizen Reply:</strong> {r.citizen_response}
