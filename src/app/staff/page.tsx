@@ -520,30 +520,34 @@ export default function StaffPortalPage() {
       ? "Role Dashboard"
       : navView === "map"
         ? "Department Map"
-        : navView === "comms"
-          ? "Requests & Communications"
-          : navView === "quarantine"
-            ? "Flagged / Spam Review"
-            : navView === "directory"
-              ? "Department & Category Guide"
-              : navView === "admin"
-                ? "Admin Console"
-                : "Complaint Queue";
+        : navView === "team"
+          ? "Department Staff"
+          : navView === "comms"
+            ? "Requests & Communications"
+            : navView === "quarantine"
+              ? "Flagged / Spam Review"
+              : navView === "directory"
+                ? "Department & Category Guide"
+                : navView === "admin"
+                  ? "Admin Console"
+                  : "Complaint Queue";
 
   const pageSubtitle =
     navView === "dashboard"
       ? `Operational overview and priority workload for ${session.actorName}.`
       : navView === "map"
         ? "Regional 2D distribution and taluka hotspots across assigned departments."
-        : navView === "comms"
-          ? "Manage internal departmental requests, clarifications, and announcements."
-          : navView === "quarantine"
-            ? "Inspect suspected spam holds and enforce human verification decisions."
-            : navView === "directory"
-              ? "Reference SLA policies, escalation rules, and department scopes."
-              : navView === "admin"
-                ? "Administrative system health, assignments, and evaluation quality."
-                : "Review, filter, triage, and resolve citizen complaints in your authorized scope.";
+        : navView === "team"
+          ? "Monitor field staff workload, units, and case progress across your department."
+          : navView === "comms"
+            ? "Manage internal departmental requests, clarifications, and announcements."
+            : navView === "quarantine"
+              ? "Inspect suspected spam holds and enforce human verification decisions."
+              : navView === "directory"
+                ? "Reference SLA policies, escalation rules, and department scopes."
+                : navView === "admin"
+                  ? "Administrative system health, assignments, and evaluation quality."
+                  : "Review, filter, triage, and resolve citizen complaints in your authorized scope.";
 
   const isDeptScoped =
     session.role === "DEPT_OFFICER" && (session.departmentIds?.length ?? 0) > 0;

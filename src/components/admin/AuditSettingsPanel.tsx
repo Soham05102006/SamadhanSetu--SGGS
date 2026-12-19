@@ -176,7 +176,7 @@ export function AuditSettingsPanel() {
       <div className="rounded-lg bg-[#F0FDFA] border border-teal-200 px-4 py-3 text-xs text-[#142B4A] flex items-center gap-2">
         <Lock className="w-4 h-4 shrink-0 text-[#0D9488]" />
         <span>
-          <strong>Append-Only Audit Protection:</strong> All case workflow and system audit trails are immutable (`DELETE`, `PATCH`, and `PUT` mutations are enforced as rejected at the API layer with HTTP 405).
+          <strong>Append-Only Audit Protection:</strong> All case workflow and system audit trails are immutable (<code className="font-mono font-semibold text-[#142B4A]">DELETE</code>, <code className="font-mono font-semibold text-[#142B4A]">PATCH</code>, and <code className="font-mono font-semibold text-[#142B4A]">PUT</code> mutations are enforced as rejected at the API layer with HTTP 405).
         </span>
       </div>
 
