@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { getSeededDemoPassword } from "./demo-credentials";
+import { hashPasswordScrypt } from "./password-utils";
 import { parseCsv } from "./csv";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -1043,6 +1045,51 @@ function ensureCitizenDemoCasesLinked(db: DatabaseSync) {
   }
 }
 
+function ensureAllUserCredentialsSeeded(db: DatabaseSync) {
+  const emailUpgrades: Array<[string, string]> = [
+    ["USR-ADMIN-01", "admin@nanded.samadhansetu.in"],
+    ["USR-CAT-INFRA", "grievance.infra@nanded.samadhansetu.in"],
+    ["USR-CAT-SAFETY", "grievance.safety@nanded.samadhansetu.in"],
+    ["USR-CAT-CIVIC", "grievance.civic@nanded.samadhansetu.in"],
+    ["USR-CITIZEN-01", "aarav.citizen@nanded.samadhansetu.in"],
+    ["USR-CITIZEN-02", "priya.citizen@nanded.samadhansetu.in"],
+    ["USR-CITIZEN-03", "rohan.citizen@nanded.samadhansetu.in"],
+    ["USR-CITIZEN-04", "anita.citizen@nanded.samadhansetu.in"],
+  ];
+
+  const updEmail = db.prepare(
+    "UPDATE users SET email_demo = ? WHERE user_id = ? AND email_demo LIKE '%@example.invalid'"
+  );
+  for (const [uid, newEmail] of emailUpgrades) {
+    updEmail.run(newEmail, uid);
+  }
+
+  const usersWithoutPassword = db
+    .prepare(
+      "SELECT user_id FROM users WHERE is_active = 1 AND (password_hash IS NULL OR TRIM(password_hash) = '')"
+    )
+    .all() as Array<{ user_id: string }>;
+
+  if (usersWithoutPassword.length === 0) return;
+
+  const now = new Date().toISOString();
+  const updPass = db.prepare(
+    "UPDATE users SET password_hash = ?, password_updated_at = COALESCE(password_updated_at, ?) WHERE user_id = ?"
+  );
+
+  db.exec("BEGIN TRANSACTION");
+  try {
+    for (const u of usersWithoutPassword) {
+      const demoPw = getSeededDemoPassword(u.user_id) ?? "Samadhan@2026";
+      updPass.run(hashPasswordScrypt(demoPw), now, u.user_id);
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
 function seedDemoUsersIfEmpty(db: DatabaseSync) {
   // Repeatable, non-destructive migration: convert any legacy DEPT_OPERATOR accounts
   // to DEPT_OFFICER (inactive in UI) while preserving staff_assignments and audit_events.
@@ -1061,6 +1108,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
   ensureDepartmentStaffSeeded(db);
   ensureStaffAssignmentsSeeded(db);
   ensureCitizenDemoCasesLinked(db);
+  ensureAllUserCredentialsSeeded(db);
 
   const cnt = (db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }).cnt;
   const hasSeededCitizen04 = db.prepare("SELECT 1 FROM users WHERE user_id = 'USR-CITIZEN-04' LIMIT 1").get();
@@ -1079,9 +1127,9 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
        is_active, created_at
      ) VALUES (?, ?, ?, 'CITIZEN', ?, ?, ?, ?, ?, ?, 1, ?)`
   );
-  insCitizen.run("USR-CITIZEN-02", "priya.citizen.demo@example.invalid", "Priya Deshmukh (Demo)", "mr", "9800000002", "Pending Verification", "Active", 0, null, nowDemo);
-  insCitizen.run("USR-CITIZEN-03", "rohan.citizen.demo@example.invalid", "Rohan Kulkarni (Demo)", "hi", "9800000003", "Additional Information Required", "Active", 0, null, nowDemo);
-  insCitizen.run("USR-CITIZEN-04", "anita.citizen.demo@example.invalid", "Anita Patil (Demo)", "en", "9800000004", "Pending Verification", "Active", 1, "Repeated duplicate submissions in 24h (Synthetic demo signal)", nowDemo);
+  insCitizen.run("USR-CITIZEN-02", "priya.citizen@nanded.samadhansetu.in", "Priya Deshmukh (Demo)", "mr", "9800000002", "Pending Verification", "Active", 0, null, nowDemo);
+  insCitizen.run("USR-CITIZEN-03", "rohan.citizen@nanded.samadhansetu.in", "Rohan Kulkarni (Demo)", "hi", "9800000003", "Additional Information Required", "Active", 0, null, nowDemo);
+  insCitizen.run("USR-CITIZEN-04", "anita.citizen@nanded.samadhansetu.in", "Anita Patil (Demo)", "en", "9800000004", "Pending Verification", "Active", 1, "Repeated duplicate submissions in 24h (Synthetic demo signal)", nowDemo);
 
   if (cnt > 0) return;
 
@@ -1096,7 +1144,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
   }> = [
     {
       user_id: "USR-CITIZEN-01",
-      email_demo: "citizen.demo@example.invalid",
+      email_demo: "aarav.citizen@nanded.samadhansetu.in",
       full_name: "Aarav Citizen (Demo)",
       role: "CITIZEN",
       depts: [],
@@ -1128,7 +1176,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     },
     {
       user_id: "USR-CAT-INFRA",
-      email_demo: "grievance.infra@example.invalid",
+      email_demo: "grievance.infra@nanded.samadhansetu.in",
       full_name: "Dr. Rajesh Sawant — Infra & Water Grievance Officer (Demo)",
       role: "CATEGORY_OFFICER",
       depts: [],
@@ -1136,7 +1184,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     },
     {
       user_id: "USR-CAT-SAFETY",
-      email_demo: "grievance.safety@example.invalid",
+      email_demo: "grievance.safety@nanded.samadhansetu.in",
       full_name: "Priya Nair — Safety & Sensitive Grievance Officer (Demo)",
       role: "CATEGORY_OFFICER",
       depts: [],
@@ -1144,7 +1192,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     },
     {
       user_id: "USR-CAT-CIVIC",
-      email_demo: "grievance.civic@example.invalid",
+      email_demo: "grievance.civic@nanded.samadhansetu.in",
       full_name: "Suresh Chavan — Civic & Welfare Grievance Officer (Demo)",
       role: "CATEGORY_OFFICER",
       depts: [],
@@ -1155,7 +1203,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     },
     {
       user_id: "USR-ADMIN-01",
-      email_demo: "admin.demo@example.invalid",
+      email_demo: "admin@nanded.samadhansetu.in",
       full_name: "System Administrator (Demo)",
       role: "ADMIN",
       depts: [],

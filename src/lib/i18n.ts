@@ -584,7 +584,7 @@ export const NAV_COPY: Record<
     submit: "Submit Complaint",
     track: "Track Complaint",
     citizenLogin: "Citizen Portal",
-    staffLogin: "Staff Login",
+    staffLogin: "Login",
     active: "Active",
   },
   hi: {
@@ -597,7 +597,7 @@ export const NAV_COPY: Record<
     submit: "शिकायत दर्ज करें",
     track: "शिकायत ट्रैक करें",
     citizenLogin: "नागरिक पोर्टल",
-    staffLogin: "स्टाफ लॉगिन",
+    staffLogin: "लॉगिन",
     active: "सक्रिय",
   },
   mr: {
@@ -610,7 +610,7 @@ export const NAV_COPY: Record<
     submit: "तक्रार नोंदवा",
     track: "तक्रार ट्रॅक करा",
     citizenLogin: "नागरिक पोर्टल",
-    staffLogin: "स्टाफ लॉगिन",
+    staffLogin: "लॉगिन",
     active: "सक्रिय",
   },
 };

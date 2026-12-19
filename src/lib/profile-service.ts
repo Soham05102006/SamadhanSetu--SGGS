@@ -4,6 +4,8 @@ import path from "node:path";
 import { getEffectiveOfficerPermissions, ROLE_LABELS } from "./auth";
 import { getDb, UPLOADS_DIR } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
+import { validatePasswordComplexity } from "./password-rules";
+import { hashPasswordScrypt, verifyPasswordScrypt } from "./password-utils";
 import type {
   SessionContext,
   StaffProfileData,
@@ -458,32 +460,7 @@ export function readStaffAvatarFile(
   return { ok: true, bytes, mime };
 }
 
-function hashPasswordScrypt(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `scrypt$${salt}$${derived}`;
-}
-
-function verifyPasswordScrypt(password: string, storedHash: string): boolean {
-  const parts = storedHash.split("$");
-  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
-  const [, salt, hexDigest] = parts;
-  if (!salt || !hexDigest) return false;
-  const expected = Buffer.from(hexDigest, "hex");
-  const actual = crypto.scryptSync(password, salt, 64);
-  if (expected.length !== actual.length) return false;
-  return crypto.timingSafeEqual(expected, actual);
-}
-
-export function validatePasswordComplexity(password: string): string[] {
-  const issues: string[] = [];
-  if (password.length < 8) issues.push("At least 8 characters");
-  if (!/[A-Z]/.test(password)) issues.push("At least one uppercase letter");
-  if (!/[a-z]/.test(password)) issues.push("At least one lowercase letter");
-  if (!/[0-9]/.test(password)) issues.push("At least one number");
-  if (!/[^A-Za-z0-9]/.test(password)) issues.push("At least one special character");
-  return issues;
-}
+export { validatePasswordComplexity };
 
 export function changeStaffPassword(
   session: SessionContext,

@@ -5,7 +5,9 @@ import {
   resolveAccountSession,
   ROLE_LABELS,
 } from "@/lib/auth";
+import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
+import { verifyPasswordScrypt } from "@/lib/password-utils";
 import type { SessionContext, UserRole } from "@/lib/types";
 
 export async function GET() {
@@ -17,6 +19,9 @@ export async function POST(req: Request) {
   const body = (await req.json()) as Partial<SessionContext> & {
     action?: "START_SUPERVISORY" | "EXIT_SUPERVISORY";
     targetUserId?: string;
+    email?: string;
+    password?: string;
+    portalRole?: "CITIZEN" | "OFFICER" | "ADMIN";
   };
 
   if (body.action === "START_SUPERVISORY") {
@@ -97,7 +102,78 @@ export async function POST(req: Request) {
   }
 
   let nextSession: SessionContext | null = null;
-  if (body.userId) {
+  if (body.email !== undefined || body.password !== undefined) {
+    const identifier = String(body.email ?? "").trim();
+    const password = String(body.password ?? "");
+    if (!identifier || !password) {
+      return NextResponse.json(
+        { error: "Email / User ID and password are required." },
+        { status: 400 }
+      );
+    }
+
+    const db = getDb();
+    const userRow = db
+      .prepare(
+        `SELECT user_id, email_demo, full_name, role, is_active, password_hash
+         FROM users
+         WHERE (LOWER(email_demo) = LOWER(?) OR LOWER(user_id) = LOWER(?))
+         LIMIT 1`
+      )
+      .get(identifier, identifier) as
+      | {
+          user_id: string;
+          email_demo: string;
+          full_name: string;
+          role: UserRole;
+          is_active: number;
+          password_hash?: string | null;
+        }
+      | undefined;
+
+    if (!userRow || !userRow.is_active) {
+      return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    }
+
+    if (body.portalRole === "CITIZEN" && userRow.role !== "CITIZEN") {
+      return NextResponse.json(
+        {
+          error: `This account is a ${ROLE_LABELS[userRow.role] ?? userRow.role}. Please use the ${userRow.role === "ADMIN" ? "Admin Login" : "Officer Login"} tab.`,
+        },
+        { status: 403 }
+      );
+    }
+    if (
+      body.portalRole === "OFFICER" &&
+      userRow.role !== "DEPT_OFFICER" &&
+      userRow.role !== "CATEGORY_OFFICER"
+    ) {
+      return NextResponse.json(
+        {
+          error: `This account is ${ROLE_LABELS[userRow.role] ?? userRow.role}. Please switch to the ${userRow.role === "ADMIN" ? "Admin Login" : "Citizen Login"} tab.`,
+        },
+        { status: 403 }
+      );
+    }
+    if (body.portalRole === "ADMIN" && userRow.role !== "ADMIN") {
+      return NextResponse.json(
+        {
+          error: `Admin Login requires System Administrator credentials (this account is ${ROLE_LABELS[userRow.role] ?? userRow.role}).`,
+        },
+        { status: 403 }
+      );
+    }
+
+    const storedHash = userRow.password_hash ? String(userRow.password_hash) : "";
+    if (!storedHash || !verifyPasswordScrypt(password, storedHash)) {
+      return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    }
+
+    nextSession = resolveAccountSession(userRow.user_id);
+    if (!nextSession) {
+      return NextResponse.json({ error: "Account could not be loaded." }, { status: 404 });
+    }
+  } else if (body.userId) {
     nextSession = resolveAccountSession(body.userId);
     if (!nextSession) {
       return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
@@ -130,7 +206,6 @@ export async function POST(req: Request) {
 
   if (nextSession.userId) {
     try {
-      const { getDb } = await import("@/lib/db");
       getDb()
         .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
         .run(new Date().toISOString(), nextSession.userId);
