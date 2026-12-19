@@ -10,7 +10,7 @@ export function PublicFooter() {
           {/* Brand & Demo Description */}
           <div className="md:col-span-6 space-y-3">
             <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <div className="relative w-9 h-9 rounded-xl bg-[#142B4A] border border-slate-700 flex items-center justify-center">
+              <div className="relative w-9 h-9 rounded-md bg-[#142B4A] border border-slate-700 flex items-center justify-center">
                 <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
                 <ShieldCheck
                   className="w-2.5 h-2.5 text-[#0D9488] absolute bottom-1 right-1 bg-[#142B4A] rounded-full"

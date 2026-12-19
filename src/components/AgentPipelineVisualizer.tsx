@@ -81,7 +81,7 @@ export function AgentPipelineVisualizer({
   );
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
+    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-[#142B4A] text-white flex items-center justify-center">

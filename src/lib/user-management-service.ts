@@ -10,6 +10,31 @@ function maskMobile(raw: unknown): string {
   return `${"*".repeat(s.length - 4)}${s.slice(-4)}`;
 }
 
+function parseCitizenRegion(
+  assignedRegion: unknown,
+  fallbackTaluka: unknown
+): { district: string; taluka: string } {
+  const raw = String(assignedRegion ?? "").trim();
+  const fbTaluka = String(fallbackTaluka ?? "").trim();
+  if (raw.includes("/")) {
+    const [d, t] = raw.split("/").map((s) => s.trim());
+    return {
+      district: d || "Nanded",
+      taluka: t || fbTaluka || "Not specified",
+    };
+  }
+  if (raw) {
+    if (raw.toLowerCase() === "nanded") {
+      return { district: "Nanded", taluka: fbTaluka || "Not specified" };
+    }
+    return { district: "Nanded", taluka: raw };
+  }
+  if (fbTaluka && fbTaluka !== "Unspecified") {
+    return { district: "Nanded", taluka: fbTaluka };
+  }
+  return { district: "Not specified", taluka: "Not specified" };
+}
+
 export function getCitizenOverviewStats(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
@@ -73,8 +98,16 @@ export function listCitizens(
     filter?: string;
     verificationStatus?: string;
     accountStatus?: string;
+    district?: string;
+    taluka?: string;
+    datePreset?: string;
+    dateFrom?: string;
+    dateTo?: string;
     flaggedOnly?: boolean;
     q?: string;
+    sortBy?: string;
+    sortDir?: string;
+    ids?: string[];
     page?: number;
     pageSize?: number;
   }
@@ -87,7 +120,7 @@ export function listCitizens(
   const params: (string | number)[] = [];
 
   if (opts?.filter && opts.filter !== "ALL") {
-    if (opts.filter === "Suspended") {
+    if (opts.filter === "Suspended" || opts.filter === "Blocked") {
       conds.push("u.account_status IN ('Suspended', 'Disabled')");
     } else if (opts.filter === "Flagged") {
       conds.push("u.is_flagged = 1");
@@ -102,8 +135,12 @@ export function listCitizens(
     params.push(opts.verificationStatus);
   }
   if (opts?.accountStatus && opts.accountStatus !== "ALL") {
-    if (opts.accountStatus === "Suspended") {
+    if (opts.accountStatus === "Suspended" || opts.accountStatus === "Blocked") {
       conds.push("u.account_status IN ('Suspended', 'Disabled')");
+    } else if (opts.accountStatus === "Inactive") {
+      conds.push("(u.is_active = 0 OR u.account_status = 'Inactive')");
+    } else if (opts.accountStatus === "Active") {
+      conds.push("u.account_status = 'Active' AND u.is_active = 1");
     } else {
       conds.push("u.account_status = ?");
       params.push(opts.accountStatus);
@@ -112,54 +149,147 @@ export function listCitizens(
   if (opts?.flaggedOnly) {
     conds.push("u.is_flagged = 1");
   }
+  if (opts?.ids && opts.ids.length > 0) {
+    conds.push(`u.user_id IN (${opts.ids.map(() => "?").join(",")})`);
+    params.push(...opts.ids);
+  }
+
+  if (opts?.datePreset && opts.datePreset !== "ALL") {
+    const now = new Date();
+    if (opts.datePreset === "TODAY") {
+      conds.push("substr(u.created_at, 1, 10) = ?");
+      params.push(now.toISOString().slice(0, 10));
+    } else if (opts.datePreset === "LAST_7_DAYS") {
+      const from = new Date(now.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+      conds.push("substr(u.created_at, 1, 10) >= ?");
+      params.push(from);
+    } else if (opts.datePreset === "LAST_30_DAYS") {
+      const from = new Date(now.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+      conds.push("substr(u.created_at, 1, 10) >= ?");
+      params.push(from);
+    }
+  }
+  if (opts?.dateFrom) {
+    conds.push("substr(u.created_at, 1, 10) >= ?");
+    params.push(opts.dateFrom);
+  }
+  if (opts?.dateTo) {
+    conds.push("substr(u.created_at, 1, 10) <= ?");
+    params.push(opts.dateTo);
+  }
 
   if (opts?.q?.trim()) {
-    const term = `%${opts.q.trim()}%`;
-    conds.push("(u.user_id LIKE ? OR u.full_name LIKE ? OR u.email_demo LIKE ?)");
-    params.push(term, term, term);
+    const term = `%${opts.q.trim().toLowerCase()}%`;
+    conds.push(
+      `(LOWER(u.user_id) LIKE ? OR LOWER(u.full_name) LIKE ? OR LOWER(u.email_demo) LIKE ? OR LOWER(COALESCE(u.mobile_demo, '')) LIKE ? OR LOWER(COALESCE(u.assigned_region, '')) LIKE ? OR EXISTS (SELECT 1 FROM grievances gq WHERE gq.citizen_user_id = u.user_id AND LOWER(COALESCE(gq.broad_location_taluka, '')) LIKE ?))`
+    );
+    params.push(term, term, term, term, term, term);
   }
 
   const where = `WHERE ${conds.join(" AND ")}`;
-  const page = Math.max(1, opts?.page ?? 1);
-  const pageSize = Math.min(50, Math.max(1, opts?.pageSize ?? 15));
-  const offset = (page - 1) * pageSize;
 
-  const total = Number(
-    (db.prepare(`SELECT COUNT(*) as cnt FROM users u ${where}`).get(...params) as { cnt: number }).cnt
-  );
-
-  const rows = db
+  const rawRows = db
     .prepare(
-      `SELECT u.user_id, u.full_name, u.email_demo, u.mobile_demo, u.verification_status,
-              u.account_status, u.is_flagged, u.flag_reason, u.is_active, u.last_login_at, u.created_at,
+      `SELECT u.user_id, u.full_name, u.email_demo, u.mobile_demo, u.assigned_region,
+              u.verification_status, u.account_status, u.is_flagged, u.flag_reason,
+              u.is_active, u.last_login_at, u.created_at,
               COUNT(g.grievance_id) as total_complaints,
-              SUM(CASE WHEN g.is_quarantined = 1 THEN 1 ELSE 0 END) as flagged_complaints
+              SUM(CASE WHEN g.is_quarantined = 1 THEN 1 ELSE 0 END) as flagged_complaints,
+              MAX(CASE WHEN g.broad_location_taluka IS NOT NULL AND g.broad_location_taluka != 'Unspecified' THEN g.broad_location_taluka END) as latest_taluka
        FROM users u
        LEFT JOIN grievances g ON u.user_id = g.citizen_user_id
        ${where}
-       GROUP BY u.user_id
-       ORDER BY u.is_flagged DESC, u.created_at DESC
-       LIMIT ? OFFSET ?`
+       GROUP BY u.user_id`
     )
-    .all(...params, pageSize, offset) as Record<string, unknown>[];
+    .all(...params) as Record<string, unknown>[];
 
-  const items = rows.map((r) => ({
-    user_id: String(r.user_id),
-    full_name: String(r.full_name),
-    email_demo: String(r.email_demo),
-    mobile_masked: maskMobile(r.mobile_demo),
-    verification_status: String(r.verification_status ?? "Pending Verification"),
-    account_status: String(r.account_status ?? "Active"),
-    is_flagged: Boolean(r.is_flagged),
-    flag_reason: r.flag_reason ? String(r.flag_reason) : null,
-    is_active: Boolean(r.is_active),
-    last_login_at: r.last_login_at ? String(r.last_login_at) : null,
-    created_at: String(r.created_at),
-    total_complaints: Number(r.total_complaints ?? 0),
-    flagged_complaints: Number(r.flagged_complaints ?? 0),
-  }));
+  const allMapped = rawRows.map((r) => {
+    const region = parseCitizenRegion(r.assigned_region, r.latest_taluka);
+    const isActive = Boolean(r.is_active);
+    const rawStatus = String(r.account_status ?? "Active");
+    const displayStatus =
+      rawStatus === "Suspended" || rawStatus === "Disabled"
+        ? "Blocked"
+        : !isActive
+          ? "Inactive"
+          : "Active";
 
-  return { ok: true as const, items, total, page, pageSize };
+    return {
+      user_id: String(r.user_id),
+      full_name: String(r.full_name),
+      email_demo: String(r.email_demo),
+      mobile_masked: maskMobile(r.mobile_demo),
+      district: region.district,
+      taluka: region.taluka,
+      verification_status: String(r.verification_status ?? "Pending Verification"),
+      account_status: rawStatus,
+      display_status: displayStatus,
+      is_flagged: Boolean(r.is_flagged),
+      flag_reason: r.flag_reason ? String(r.flag_reason) : null,
+      is_active: isActive,
+      last_login_at: r.last_login_at ? String(r.last_login_at) : null,
+      created_at: String(r.created_at),
+      total_complaints: Number(r.total_complaints ?? 0),
+      flagged_complaints: Number(r.flagged_complaints ?? 0),
+    };
+  });
+
+  // Dynamic District -> Taluka options from real DB records
+  const districtSet = new Set<string>();
+  const talukasByDistrict: Record<string, string[]> = {};
+  const addRegionOption = (d: string, t: string) => {
+    if (!d || d === "Not specified") return;
+    districtSet.add(d);
+    if (!talukasByDistrict[d]) talukasByDistrict[d] = [];
+    if (t && t !== "Not specified" && !talukasByDistrict[d].includes(t)) {
+      talukasByDistrict[d].push(t);
+    }
+  };
+  for (const item of allMapped) addRegionOption(item.district, item.taluka);
+  const dbTalukas = db
+    .prepare(
+      "SELECT DISTINCT broad_location_taluka FROM grievances WHERE broad_location_taluka IS NOT NULL AND broad_location_taluka != 'Unspecified' ORDER BY broad_location_taluka ASC"
+    )
+    .all() as Array<{ broad_location_taluka: string }>;
+  for (const t of dbTalukas) addRegionOption("Nanded", t.broad_location_taluka);
+  for (const d of Object.keys(talukasByDistrict)) talukasByDistrict[d].sort();
+
+  const filtered = allMapped.filter((item) => {
+    if (opts?.district && opts.district !== "ALL" && item.district !== opts.district) return false;
+    if (opts?.taluka && opts.taluka !== "ALL" && item.taluka !== opts.taluka) return false;
+    return true;
+  });
+
+  const sortBy = opts?.sortBy ?? "created_at";
+  const sortDir = opts?.sortDir === "asc" ? 1 : -1;
+  filtered.sort((a, b) => {
+    let cmp = 0;
+    if (sortBy === "user_id") cmp = a.user_id.localeCompare(b.user_id);
+    else if (sortBy === "full_name") cmp = a.full_name.localeCompare(b.full_name);
+    else if (sortBy === "email_demo") cmp = a.email_demo.localeCompare(b.email_demo);
+    else if (sortBy === "district") cmp = a.district.localeCompare(b.district);
+    else if (sortBy === "taluka") cmp = a.taluka.localeCompare(b.taluka);
+    else if (sortBy === "account_status") cmp = a.display_status.localeCompare(b.display_status);
+    else if (sortBy === "total_complaints") cmp = a.total_complaints - b.total_complaints;
+    else cmp = a.created_at.localeCompare(b.created_at);
+    return cmp * sortDir;
+  });
+
+  const total = filtered.length;
+  const page = Math.max(1, opts?.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, opts?.pageSize ?? 10));
+  const offset = (page - 1) * pageSize;
+  const items = filtered.slice(offset, offset + pageSize);
+
+  return {
+    ok: true as const,
+    items,
+    total,
+    page,
+    pageSize,
+    districtOptions: Array.from(districtSet).sort(),
+    talukasByDistrict,
+  };
 }
 
 export function getCitizenProfile(session: SessionContext, userId: string) {
@@ -189,13 +319,23 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
 
   const complaints = db
     .prepare(
-      `SELECT grievance_id, subcategory, department_id, status, priority, is_quarantined, submission_date
+      `SELECT grievance_id, subcategory, department_id, status, priority, is_quarantined, submission_date, broad_location_taluka, broad_location_locality, sensitive, identity_hiding
        FROM grievances
        WHERE citizen_user_id = ?
        ORDER BY submission_date DESC
        LIMIT 20`
     )
     .all(userId) as Record<string, unknown>[];
+
+  const latestWithTaluka = complaints.find(
+    (c) => c.broad_location_taluka && String(c.broad_location_taluka) !== "Unspecified"
+  );
+  const region = parseCitizenRegion(u.assigned_region, latestWithTaluka?.broad_location_taluka);
+  const locality = latestWithTaluka
+    ? Boolean(latestWithTaluka.sensitive) || Boolean(latestWithTaluka.identity_hiding)
+      ? "Protected Locality"
+      : String(latestWithTaluka.broad_location_locality ?? "Not specified")
+    : "Not specified";
 
   const verifications = db
     .prepare("SELECT * FROM user_verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
@@ -209,6 +349,15 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
     .prepare("SELECT * FROM user_flags WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
     .all(userId) as Record<string, unknown>[];
 
+  const rawStatus = String(u.account_status ?? "Active");
+  const isActive = Boolean(u.is_active);
+  const displayStatus =
+    rawStatus === "Suspended" || rawStatus === "Disabled"
+      ? "Blocked"
+      : !isActive
+        ? "Inactive"
+        : "Active";
+
   return {
     ok: true as const,
     citizen: {
@@ -216,11 +365,15 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
       full_name: String(u.full_name),
       email_demo: String(u.email_demo),
       mobile_masked: maskMobile(u.mobile_demo),
+      district: region.district,
+      taluka: region.taluka,
+      locality,
       verification_status: String(u.verification_status ?? "Pending Verification"),
-      account_status: String(u.account_status ?? "Active"),
+      account_status: rawStatus,
+      display_status: displayStatus,
       is_flagged: Boolean(u.is_flagged),
       flag_reason: u.flag_reason ? String(u.flag_reason) : null,
-      is_active: Boolean(u.is_active),
+      is_active: isActive,
       last_login_at: u.last_login_at ? String(u.last_login_at) : null,
       created_at: String(u.created_at),
       verification_note: "Synthetic demo verification (no Aadhaar or live KYC document storage).",
@@ -237,6 +390,63 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
     suspensions,
     flags,
   };
+}
+
+export function updateCitizenProfile(
+  session: SessionContext,
+  userId: string,
+  input: {
+    fullName?: string;
+    email?: string;
+    district?: string;
+    taluka?: string;
+  }
+) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  }
+  const fullName = String(input.fullName ?? "").trim();
+  const email = String(input.email ?? "").trim();
+  if (!fullName || !email || !email.includes("@")) {
+    return { ok: false as const, error: "Valid full name and email are required.", httpStatus: 400 as const };
+  }
+
+  const db = getDb();
+  const existing = db
+    .prepare("SELECT user_id FROM users WHERE user_id = ? AND role = 'CITIZEN'")
+    .get(userId);
+  if (!existing) {
+    return { ok: false as const, error: "Citizen account not found.", httpStatus: 404 as const };
+  }
+
+  const district = String(input.district ?? "").trim();
+  const taluka = String(input.taluka ?? "").trim();
+  const assignedRegion =
+    district && taluka && district !== "Not specified" && taluka !== "Not specified"
+      ? `${district} / ${taluka}`
+      : taluka && taluka !== "Not specified"
+        ? taluka
+        : district && district !== "Not specified"
+          ? district
+          : null;
+
+  db.prepare("UPDATE users SET full_name = ?, email_demo = ?, assigned_region = ? WHERE user_id = ?").run(
+    fullName,
+    email,
+    assignedRegion,
+    userId
+  );
+
+  recordSystemAuditEvent({
+    module: "USER_DIRECTORY",
+    targetId: userId,
+    session,
+    action: "CITIZEN_PROFILE_UPDATED",
+    reason: "Admin updated citizen directory profile",
+    details: { fullName, email, assignedRegion },
+  });
+
+  return getCitizenProfile(session, userId);
 }
 
 export function moderateCitizenVerification(

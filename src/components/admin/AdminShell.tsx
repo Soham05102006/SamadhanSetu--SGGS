@@ -82,8 +82,8 @@ export function AdminAccessDenied({
   fallbackLabel?: string;
 }) {
   return (
-    <div className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-slate-200 p-7 shadow-sm text-center space-y-4">
-      <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto">
+    <div className="max-w-lg mx-auto my-12 bg-white rounded-lg border border-slate-200 p-7 shadow-sm text-center space-y-4">
+      <div className="w-12 h-12 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto">
         <ShieldAlert className="w-6 h-6 text-rose-700" />
       </div>
       <h2 className="text-lg font-bold text-[#172033]">Access Restricted (403)</h2>
@@ -94,14 +94,14 @@ export function AdminAccessDenied({
       <div className="flex flex-wrap justify-center gap-3 pt-1">
         <Link
           href="/login"
-          className="px-4 py-2 rounded-xl bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
+          className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
         >
           Switch Account (Demo)
         </Link>
         {fallbackHref && fallbackLabel && (
           <Link
             href={fallbackHref}
-            className="px-4 py-2 rounded-xl bg-[#F8FAFC] border border-slate-200 text-[#172033] text-xs font-semibold hover:bg-slate-100 transition"
+            className="px-4 py-2 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[#172033] text-xs font-semibold hover:bg-slate-100 transition"
           >
             {fallbackLabel}
           </Link>
@@ -347,7 +347,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               }
               className={`group relative flex items-center ${
                 isCompact ? "justify-center px-2" : "justify-between px-3"
-              } h-10 rounded-xl text-[13px] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
+              } h-10 rounded-md text-[13px] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
                 isActive
                   ? "bg-[#2563EB] text-white font-semibold ring-1 ring-blue-400/40 shadow-xs"
                   : "text-slate-200 font-medium hover:bg-white/10 hover:text-white"
@@ -364,7 +364,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 !isCompact &&
                 badgeVal !== undefined && (
                   <span
-                    className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+                    className={`ml-2 px-2 py-0.5 rounded-[4px] text-[11px] font-bold tabular-nums shrink-0 ${
                       isActive ? "bg-white/20 text-white" : "bg-[#0D9488] text-white"
                     }`}
                     title={`${badgeCounts?.openComplaints ?? 0} open of ${badgeVal} total`}
@@ -389,7 +389,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 >
                   {item.label}
                   {badgeVal !== undefined && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded-full bg-[#0D9488] text-white text-[10px] font-bold tabular-nums">
+                    <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#0D9488] text-white text-[10px] font-bold tabular-nums">
                       {badgeVal}
                     </span>
                   )}
@@ -563,7 +563,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
           {searchError && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
+            <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
               <span>{searchError}</span>
               <button type="button" onClick={() => setSearchError(null)} className="underline">
                 Dismiss
@@ -572,7 +572,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           )}
 
           {searchResults && (
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-xs">
+            <div className="bg-white rounded-lg border border-slate-200 p-4 space-y-3 shadow-xs">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div className="text-xs font-semibold text-[#172033]">
                   Global Search Results for &ldquo;{searchResults.query}&rdquo;

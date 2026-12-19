@@ -147,7 +147,7 @@ export function MySubmittedCasesDashboard({
   return (
     <section
       aria-label={t.myCasesTitle}
-      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5 no-print"
+      className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5 no-print"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -170,7 +170,7 @@ export function MySubmittedCasesDashboard({
         {statCards.map((sc) => {
           const Icon = sc.icon;
           return (
-            <div key={sc.label} className={`rounded-xl border p-3.5 ${sc.tone}`}>
+            <div key={sc.label} className={`rounded-lg border p-3.5 ${sc.tone}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold opacity-85">{sc.label}</span>
                 <Icon className="w-4 h-4 opacity-80 shrink-0" aria-hidden="true" />
@@ -182,8 +182,8 @@ export function MySubmittedCasesDashboard({
       </div>
 
       {items.length === 0 && !loading ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] px-6 py-10 text-center space-y-3.5">
-          <div className="mx-auto w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-[#142B4A]">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-[#F8FAFC] px-6 py-10 text-center space-y-3.5">
+          <div className="mx-auto w-12 h-12 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#142B4A]">
             <Inbox className="w-6 h-6" aria-hidden="true" />
           </div>
           <div className="space-y-1 max-w-md mx-auto">
@@ -259,7 +259,7 @@ export function MySubmittedCasesDashboard({
           </div>
 
           {pagedItems.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-6 text-center space-y-2">
+            <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-6 text-center space-y-2">
               <p className="text-xs text-[#64748B]">No submitted cases match your current search or filter.</p>
               <button
                 type="button"
@@ -279,7 +279,7 @@ export function MySubmittedCasesDashboard({
                 return (
                   <div
                     key={item.grievance_id}
-                    className={`rounded-xl border p-4 transition-all ${
+                    className={`rounded-lg border p-4 transition-all ${
                       isSelected
                         ? "bg-blue-50/50 border-[#2563EB] ring-1 ring-[#2563EB]/20"
                         : "bg-[#F8FAFC] border-slate-200 hover:bg-white hover:border-slate-300"

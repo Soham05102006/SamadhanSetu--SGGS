@@ -152,7 +152,7 @@ export function AuditSettingsPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
             <Settings className="w-5 h-5 text-[#2563EB]" />
@@ -173,7 +173,7 @@ export function AuditSettingsPanel() {
       </div>
 
       {/* Immutability Notice */}
-      <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 px-4 py-3 text-xs text-[#142B4A] flex items-center gap-2">
+      <div className="rounded-lg bg-[#F0FDFA] border border-teal-200 px-4 py-3 text-xs text-[#142B4A] flex items-center gap-2">
         <Lock className="w-4 h-4 shrink-0 text-[#0D9488]" />
         <span>
           <strong>Append-Only Audit Protection:</strong> All case workflow and system audit trails are immutable (`DELETE`, `PATCH`, and `PUT` mutations are enforced as rejected at the API layer with HTTP 405).
@@ -210,7 +210,7 @@ export function AuditSettingsPanel() {
       </div>
 
       {tab !== "settings" && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           {/* Filters */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
             <input
@@ -289,13 +289,13 @@ export function AuditSettingsPanel() {
           </div>
 
           {logsError && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+            <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900">
               {logsError}
             </div>
           )}
 
           {logsLoading ? (
-            <div className="h-44 rounded-xl bg-slate-100 animate-pulse" />
+            <div className="h-44 rounded-lg bg-slate-100 animate-pulse" />
           ) : logItems.length === 0 ? (
             <EmptyStateCard
               icon={Activity}
@@ -303,7 +303,7 @@ export function AuditSettingsPanel() {
               description="Try clearing date, user, or module filters."
             />
           ) : (
-            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                   <tr>
@@ -379,7 +379,7 @@ export function AuditSettingsPanel() {
       {tab === "settings" && (
         <div className="space-y-5">
           {/* Save bar */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-[#475569]">
               Changes to system settings, notification gateways, and role permissions are permanently written to the SQLite audit log.
             </div>
@@ -395,12 +395,12 @@ export function AuditSettingsPanel() {
           </div>
 
           {/* System Settings */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
             <h2 className="text-sm font-bold text-[#142B4A]">Platform &amp; Notification Settings</h2>
             {settingsLoading ? (
-              <div className="h-32 rounded-xl bg-slate-100 animate-pulse" />
+              <div className="h-32 rounded-lg bg-slate-100 animate-pulse" />
             ) : (
-              <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-xl text-xs">
+              <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-lg text-xs">
                 {settings.map((s) => {
                   const val = editedSettings[s.setting_key] ?? s.setting_value;
                   const isLockedInvariant =
@@ -462,14 +462,14 @@ export function AuditSettingsPanel() {
           </div>
 
           {/* Role Permissions Matrix */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
             <div>
               <h2 className="text-sm font-bold text-[#142B4A]">Role Permissions Policy Matrix</h2>
               <p className="text-xs text-[#64748B]">
                 Manage configurable permissions per role. Locked safety invariants remain protected server-side.
               </p>
             </div>
-            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                   <tr>

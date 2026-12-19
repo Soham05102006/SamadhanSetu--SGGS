@@ -42,7 +42,7 @@ export function ConfirmDialog({
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
-      <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-5 shadow-xl space-y-4 animate-fade-slide-up">
+      <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 p-5 shadow-xl space-y-4 animate-fade-slide-up">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 text-[#172033]">
             <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">

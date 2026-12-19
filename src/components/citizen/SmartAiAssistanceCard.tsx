@@ -65,7 +65,7 @@ export function SmartAiAssistanceCard({
   return (
     <section
       aria-label={t.aiCardTitle}
-      className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden"
+      className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
     >
       <div className="bg-[#142B4A] px-5 py-4 text-white flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -87,7 +87,7 @@ export function SmartAiAssistanceCard({
 
       <div className="p-5 space-y-4">
         {livePreview ? (
-          <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-3 animate-fade-slide-up">
+          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-3 animate-fade-slide-up">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#142B4A]">
                 <span className="w-2 h-2 rounded-full bg-[#0D9488] animate-pulse" aria-hidden="true" />

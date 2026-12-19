@@ -328,7 +328,7 @@ function AllComplaintsContent() {
   return (
     <div className="space-y-4">
       {/* Sub-view Switcher */}
-      <div className="bg-white rounded-xl border border-slate-200 p-2 flex flex-wrap gap-1.5">
+      <div className="bg-white rounded-lg border border-slate-200 p-2 flex flex-wrap gap-1.5">
         {(
           [
             { id: "all", label: "All Active Complaints", status: "ALL", group: "ALL" },
@@ -359,7 +359,7 @@ function AllComplaintsContent() {
       </div>
 
       {/* Date Range & Privacy-Safe CSV Export */}
-      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-lg border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold text-[#172033]">Date Range:</span>
           <input
@@ -479,7 +479,7 @@ function AllComplaintsContent() {
 
 export default function AllComplaintsPage() {
   return (
-    <Suspense fallback={<div className="h-48 rounded-2xl bg-slate-200/70 animate-pulse" />}>
+    <Suspense fallback={<div className="h-48 rounded-lg bg-slate-200/70 animate-pulse" />}>
       <AllComplaintsContent />
     </Suspense>
   );

@@ -384,19 +384,19 @@ export function LeaveReassignmentPanel() {
     <div className="space-y-4">
       {/* KPI Summary Cards (True Database Totals) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-amber-200 p-4">
+        <div className="bg-white rounded-lg border border-amber-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-amber-800">Pending Leave Requests</div>
           <div className="text-2xl font-bold text-amber-900 mt-1 tabular-nums">{summary.pending}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Awaiting admin review</div>
         </div>
-        <div className="bg-white rounded-xl border border-emerald-200 p-4">
+        <div className="bg-white rounded-lg border border-emerald-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-emerald-800">Approved Leaves</div>
           <div className="text-2xl font-bold text-emerald-900 mt-1 tabular-nums">{summary.approved}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">
             Active absences • {summary.rejected} rejected
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-[#142B4A]">Pending Reassignments</div>
           <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">
             {pendingLeaveCases.length + pendingReassignmentRequests.length}
@@ -405,7 +405,7 @@ export function LeaveReassignmentPanel() {
             {pendingLeaveCases.length} on-leave cases • {pendingReassignmentRequests.length} requests
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-[#64748B]">Reassignment History</div>
           <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{reassignmentHistory.length}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">
@@ -415,7 +415,7 @@ export function LeaveReassignmentPanel() {
       </div>
 
       {/* Navigation Tabs & Filters Toolbar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-3">
+      <div className="bg-white rounded-lg border border-slate-200 p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -584,7 +584,7 @@ export function LeaveReassignmentPanel() {
         loadError ? (
           <div
             role="alert"
-            className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3 text-xs"
+            className="bg-rose-50 border border-rose-200 text-rose-900 rounded-lg p-5 flex flex-wrap items-center justify-between gap-3 text-xs"
           >
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-5 h-5 text-rose-700 shrink-0" aria-hidden="true" />
@@ -603,15 +603,15 @@ export function LeaveReassignmentPanel() {
           </div>
         ) : loading && leaveRequests.length === 0 ? (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start animate-pulse">
-            <div className="xl:col-span-7 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="xl:col-span-7 bg-white rounded-lg border border-slate-200 p-4 space-y-3">
               <div className="h-5 w-48 rounded bg-slate-200" />
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-20 rounded-xl bg-slate-100" />
+                <div key={n} className="h-20 rounded-lg bg-slate-100" />
               ))}
             </div>
-            <div className="xl:col-span-5 bg-white rounded-xl border border-slate-200 p-5 h-80 space-y-3">
+            <div className="xl:col-span-5 bg-white rounded-lg border border-slate-200 p-5 h-80 space-y-3">
               <div className="h-5 w-44 rounded bg-slate-200" />
-              <div className="h-20 rounded-xl bg-slate-100" />
+              <div className="h-20 rounded-lg bg-slate-100" />
               <div className="h-10 rounded-lg bg-slate-100" />
             </div>
           </div>
@@ -630,7 +630,7 @@ export function LeaveReassignmentPanel() {
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             {/* AnimatedList Leave Queue */}
-            <div className="xl:col-span-7 min-w-0 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="xl:col-span-7 min-w-0 bg-white rounded-lg border border-slate-200 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="text-sm font-bold text-[#142B4A]">
@@ -645,7 +645,7 @@ export function LeaveReassignmentPanel() {
                 </span>
               </div>
 
-              <div className="w-full min-w-0 rounded-xl bg-[#F8FAFC] border border-slate-200/80 p-1.5">
+              <div className="w-full min-w-0 rounded-lg bg-[#F8FAFC] border border-slate-200/80 p-1.5">
                 <AnimatedList
                   key={`al-${statusFilter}-${officerFilter}-${deptFilter}-${leaveTypeFilter}-${dateFrom}-${dateTo}-${leaveRequests.length}`}
                   items={animatedItems}
@@ -721,7 +721,7 @@ export function LeaveReassignmentPanel() {
                                 {item.designation}
                               </span>
                               <span
-                                className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${statusBadgeClass}`}
+                                className={`px-2 py-0.5 rounded-[4px] border text-[10px] font-bold ${statusBadgeClass}`}
                               >
                                 {l.status}
                               </span>
@@ -764,7 +764,7 @@ export function LeaveReassignmentPanel() {
             {/* Leave Request Details & Administrative Actions Inspector */}
             <div
               ref={detailPanelRef}
-              className="xl:col-span-5 bg-white rounded-xl border border-slate-200 p-5 space-y-4 text-xs"
+              className="xl:col-span-5 bg-white rounded-lg border border-slate-200 p-5 space-y-4 text-xs"
             >
               {!reviewingLeave ? (
                 <div className="py-12 text-center text-[#64748B]">
@@ -788,7 +788,7 @@ export function LeaveReassignmentPanel() {
                       </p>
                     </div>
                     <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 ${
+                      className={`px-2.5 py-1 rounded-[4px] text-[11px] font-bold border shrink-0 ${
                         reviewingLeave.status === "Approved"
                           ? "bg-emerald-50 text-emerald-900 border-emerald-200"
                           : reviewingLeave.status === "Rejected"
@@ -800,7 +800,7 @@ export function LeaveReassignmentPanel() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl p-3">
+                  <div className="grid grid-cols-2 gap-2.5 bg-[#F8FAFC] border border-slate-200 rounded-lg p-3">
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Leave Type</div>
                       <div className="font-semibold text-[#172033] mt-0.5">{reviewingLeave.leave_type}</div>
@@ -837,7 +837,7 @@ export function LeaveReassignmentPanel() {
                     )}
                   </div>
 
-                  <div className="p-3 rounded-xl bg-white border border-slate-200 text-[#334155]">
+                  <div className="p-3 rounded-lg bg-white border border-slate-200 text-[#334155]">
                     <div className="text-[10px] font-semibold uppercase text-[#64748B] mb-1">
                       Officer Reason & Handover Note
                     </div>
@@ -930,7 +930,7 @@ export function LeaveReassignmentPanel() {
                   )}
 
                   {reviewingLeave.status === "Rejected" && (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-[11px] space-y-1">
+                    <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-[11px] space-y-1">
                       <div className="font-bold">Leave Request Rejected</div>
                       <div>
                         Remarks: {reviewingLeave.admin_remarks || "No administrative remarks recorded."}
@@ -948,7 +948,7 @@ export function LeaveReassignmentPanel() {
       {tab === "reassign" && isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
               <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-[#142B4A]">
                 Open Complaints Assigned to Officers on Leave ({pendingLeaveCases.length})
               </div>
@@ -995,7 +995,7 @@ export function LeaveReassignmentPanel() {
               )}
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
               <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-[#172033]">
                 Pending Officer Reassignment Requests ({pendingReassignmentRequests.length})
               </div>
@@ -1035,7 +1035,7 @@ export function LeaveReassignmentPanel() {
             </div>
           </div>
 
-          <form onSubmit={handleReassignSubmit} className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs">
+          <form onSubmit={handleReassignSubmit} className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-4 space-y-3 text-xs">
             <div className="font-bold text-sm text-[#142B4A] flex items-center gap-1.5">
               <ArrowRightLeft className="w-4 h-4" />
               Execute Complaint Reassignment
@@ -1112,7 +1112,7 @@ export function LeaveReassignmentPanel() {
             description="Every complaint reassignment made via leave approval, officer transfer, or complaint workbench appears in this audit history."
           />
         ) : (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200">

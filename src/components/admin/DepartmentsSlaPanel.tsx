@@ -221,7 +221,7 @@ export function DepartmentsSlaPanel() {
       />
 
       {/* Tabs + Search + Add */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-lg border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -335,7 +335,7 @@ export function DepartmentsSlaPanel() {
       {/* Tab 1: Departments */}
       {tab === "departments" && (
         loading ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+          <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
             Loading departments...
           </div>
         ) : (
@@ -343,7 +343,7 @@ export function DepartmentsSlaPanel() {
             {filteredDepts.map((d) => {
               const hasRefs = d.grievanceCount > 0 || d.categoryCount > 0 || d.staffCount > 0 || d.incidentCount > 0;
               return (
-                <div key={d.department_id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+                <div key={d.department_id} className="bg-white rounded-lg border border-slate-200 p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-bold text-sm text-[#142B4A]">
@@ -402,7 +402,7 @@ export function DepartmentsSlaPanel() {
       {tab === "categories" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           {filteredCats.map((c) => (
-            <div key={c.category_id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+            <div key={c.category_id} className="bg-white rounded-lg border border-slate-200 p-4 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-bold text-[#172033]">
@@ -456,7 +456,7 @@ export function DepartmentsSlaPanel() {
       {/* Tab 3: Configurable SLA Escalation Rules & Live Watchlist */}
       {tab === "sla" && (
         <div className="space-y-5">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
             <div>
               <h3 className="text-sm font-bold text-[#142B4A]">Configurable SLA Escalation Rules (SQLite)</h3>
               <p className="text-xs text-[#64748B]">
@@ -465,7 +465,7 @@ export function DepartmentsSlaPanel() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {slaRules.map((rule) => (
-                <div key={rule.rule_id} className="p-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] space-y-2.5">
+                <div key={rule.rule_id} className="p-3.5 rounded-lg border border-slate-200 bg-[#F8FAFC] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[#142B4A]">
                       Level {rule.level_order}: {rule.level_name}
@@ -543,7 +543,7 @@ export function DepartmentsSlaPanel() {
       {/* Department Create/Edit Modal */}
       {deptModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true">
-          <form onSubmit={saveDepartment} className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
+          <form onSubmit={saveDepartment} className="bg-white rounded-lg border border-slate-200 max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <h3 className="text-base font-bold text-[#172033]">
                 {deptModal.mode === "create" ? "Create Department" : `Edit Department ${deptModal.data.department_id}`}
@@ -651,7 +651,7 @@ export function DepartmentsSlaPanel() {
       {/* Category Create/Edit Modal */}
       {catModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true">
-          <form onSubmit={saveCategory} className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
+          <form onSubmit={saveCategory} className="bg-white rounded-lg border border-slate-200 max-w-lg w-full p-5 space-y-3 text-xs shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <h3 className="text-base font-bold text-[#172033]">
                 {catModal.mode === "create" ? "Create Category" : `Edit Category ${catModal.data.category_id}`}

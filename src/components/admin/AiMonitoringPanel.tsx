@@ -220,8 +220,8 @@ export function AiMonitoringPanel() {
   if (loading && !data) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-28 rounded-2xl bg-slate-200/70" />
-        <div className="h-64 rounded-2xl bg-slate-200/70" />
+        <div className="h-28 rounded-lg bg-slate-200/70" />
+        <div className="h-64 rounded-lg bg-slate-200/70" />
       </div>
     );
   }
@@ -234,7 +234,7 @@ export function AiMonitoringPanel() {
   return (
     <div className="space-y-5">
       {/* Header & Service Status */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
@@ -257,23 +257,23 @@ export function AiMonitoringPanel() {
 
         {data && (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            <div className="p-3.5 rounded-xl border border-teal-200 bg-[#F0FDFA] md:col-span-2 space-y-1">
+            <div className="p-3.5 rounded-lg border border-teal-200 bg-[#F0FDFA] md:col-span-2 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-[#142B4A]">{data.serviceStatus.engineName}</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-700 text-white">
+                <span className="px-2 py-0.5 rounded-[4px] text-[10px] font-bold bg-emerald-700 text-white">
                   {data.serviceStatus.status}
                 </span>
               </div>
               <p className="text-[11px] text-[#334155]">{data.serviceStatus.externalLlmNote}</p>
             </div>
-            <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+            <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]">
               <div className="text-[#64748B]">Executed Runs / Traces</div>
               <div className="text-lg font-bold text-[#142B4A] mt-0.5">
                 {data.serviceStatus.totalRuns} runs • {data.serviceStatus.totalTraces} traces
               </div>
               <div className="text-[11px] text-[#64748B]">Avg latency: {data.serviceStatus.avgDurationMs} ms</div>
             </div>
-            <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+            <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]">
               <div className="text-[#64748B]">Policy Gate &amp; Confidence</div>
               <div className="text-lg font-bold text-[#142B4A] mt-0.5">
                 {Math.round(data.serviceStatus.avgConfidence * 100)}% avg conf
@@ -287,7 +287,7 @@ export function AiMonitoringPanel() {
       </div>
 
       {/* Policy Safeguard Notice */}
-      <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-950 flex items-start gap-2">
+      <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-950 flex items-start gap-2">
         <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
         <span>
           <strong>Human-in-the-Loop Governance:</strong> AI classification, priority scoring, and incident cluster hints assist triage but never substitute final administrative authority on sensitive, low-confidence (&lt;0.72), disputed, or incomplete cases.
@@ -295,7 +295,7 @@ export function AiMonitoringPanel() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+        <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900">
           {error}
         </div>
       )}
@@ -328,9 +328,9 @@ export function AiMonitoringPanel() {
 
       {tab === "overview" && data && (
         <div className="space-y-5">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
             <h2 className="text-sm font-bold text-[#142B4A]">6-Agent Pipeline Execution Breakdown</h2>
-            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                   <tr>
@@ -363,7 +363,7 @@ export function AiMonitoringPanel() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Confidence Calibration</h3>
               {(
                 [
@@ -387,7 +387,7 @@ export function AiMonitoringPanel() {
               ))}
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">AI Routing Outcomes</h3>
               {data.classificationStats.routingDistribution.map((r) => (
                 <div key={r.routing_mode} className="flex items-center justify-between text-xs py-1 border-b border-[#F1F5F9] last:border-0">
@@ -397,7 +397,7 @@ export function AiMonitoringPanel() {
               ))}
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">AI Priority Assignments</h3>
               {data.classificationStats.priorityDistribution.map((p) => (
                 <div key={p.priority} className="flex items-center justify-between text-xs py-1 border-b border-[#F1F5F9] last:border-0">
@@ -413,7 +413,7 @@ export function AiMonitoringPanel() {
       {tab === "review" && data && (
         <div className="space-y-4">
           {data.humanReviewQueue.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-6">
               <EmptyStateCard
                 icon={CheckCircle2}
                 title="Human review queue is clear"
@@ -424,7 +424,7 @@ export function AiMonitoringPanel() {
             data.humanReviewQueue.map((g) => (
               <div
                 key={g.grievance_id}
-                className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3 text-xs"
+                className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -562,7 +562,7 @@ export function AiMonitoringPanel() {
       )}
 
       {tab === "traces" && data && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold text-[#142B4A]">Recent Agent Runs &amp; Attention Monitor</h2>
             <div className="flex items-center gap-2 text-xs">
@@ -594,7 +594,7 @@ export function AiMonitoringPanel() {
               description="No AI holds or errors match the current filter."
             />
           ) : (
-            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                   <tr>
@@ -619,7 +619,7 @@ export function AiMonitoringPanel() {
                       <td className="p-2.5">{Math.round(Number(r.confidence) * 100)}%</td>
                       <td className="p-2.5">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          className={`px-2 py-0.5 rounded-[4px] text-[10px] font-bold border ${
                             r.outcome === "AUTO_ACTION"
                               ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                               : r.outcome === "HUMAN_REVIEW"
@@ -645,7 +645,7 @@ export function AiMonitoringPanel() {
       )}
 
       {tab === "eval" && data && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-sm font-bold text-[#142B4A]">
@@ -675,7 +675,7 @@ export function AiMonitoringPanel() {
           ) : (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
                   <div className="text-emerald-800">Pass Rate</div>
                   <div className="text-xl font-bold text-emerald-900 mt-0.5">
                     {data.evalReport.totalCases > 0
@@ -684,17 +684,17 @@ export function AiMonitoringPanel() {
                     %
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Passed Cases</div>
                   <div className="text-xl font-bold text-[#142B4A] mt-0.5">
                     {data.evalReport.passedCount} / {data.evalReport.totalCases}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Failed Cases</div>
                   <div className="text-xl font-bold text-rose-700 mt-0.5">{data.evalReport.failedCount}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Run At</div>
                   <div className="font-semibold text-[#142B4A] mt-1">
                     {new Date(data.evalReport.lastRunAt).toLocaleString("en-IN")}
@@ -718,13 +718,13 @@ export function AiMonitoringPanel() {
                   : data.evalReport.cases.filter((c) => !c.passed);
                 if (visible.length === 0) {
                   return (
-                    <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                    <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
                       All {data.evalReport.totalCases} multilingual synthetic fixtures passed with 0 failures.
                     </div>
                   );
                 }
                 return (
-                  <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+                  <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                         <tr>

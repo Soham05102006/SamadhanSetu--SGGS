@@ -104,7 +104,7 @@ export function TrackSearchPanel({
   return (
     <section
       aria-label={t.trackTitle}
-      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5 no-print"
+      className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5 no-print"
     >
       <div>
         <h2 className="text-lg sm:text-xl font-bold text-[#172033]">{t.trackTitle}</h2>
@@ -130,7 +130,7 @@ export function TrackSearchPanel({
               placeholder={t.trackPlaceholder}
               aria-label={t.trackTitle}
               aria-invalid={Boolean(validationError || trackError)}
-              className={`w-full rounded-xl border pl-12 pr-10 py-3.5 text-sm sm:text-base font-medium text-[#172033] placeholder:text-slate-400 transition-all focus:bg-white focus:ring-4 focus:outline-none ${
+              className={`w-full rounded-lg border pl-12 pr-10 py-3.5 text-sm sm:text-base font-medium text-[#172033] placeholder:text-slate-400 transition-all focus:bg-white focus:ring-4 focus:outline-none ${
                 validationError || trackError
                   ? "border-rose-400 bg-rose-50/40 focus:border-rose-600 focus:ring-rose-500/10"
                   : "border-slate-200 bg-[#F8FAFC] focus:border-[#2563EB] focus:ring-[#2563EB]/10"
@@ -154,7 +154,7 @@ export function TrackSearchPanel({
               <div
                 role="listbox"
                 aria-label="Complaint ID suggestions"
-                className="absolute left-0 right-0 top-full mt-2 z-30 rounded-xl bg-white border border-slate-200 shadow-lg overflow-hidden animate-fade-slide-up"
+                className="absolute left-0 right-0 top-full mt-2 z-30 rounded-lg bg-white border border-slate-200 shadow-lg overflow-hidden animate-fade-slide-up"
               >
                 <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   Suggestions
@@ -189,7 +189,7 @@ export function TrackSearchPanel({
           <button
             type="submit"
             disabled={tracking}
-            className="px-7 py-3.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-2xs transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shrink-0"
+            className="px-7 py-3.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-2xs transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer shrink-0"
           >
             {tracking ? (
               <>
@@ -209,7 +209,7 @@ export function TrackSearchPanel({
       {(validationError || trackError) && (
         <div
           role="alert"
-          className="rounded-xl bg-rose-50 border border-rose-200 text-rose-900 px-4 py-3 text-xs sm:text-sm flex items-start gap-2.5 animate-fade-slide-up"
+          className="rounded-lg bg-rose-50 border border-rose-200 text-rose-900 px-4 py-3 text-xs sm:text-sm flex items-start gap-2.5 animate-fade-slide-up"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" aria-hidden="true" />
           <div>

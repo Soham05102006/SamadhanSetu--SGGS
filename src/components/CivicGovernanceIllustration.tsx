@@ -32,7 +32,7 @@ export function CivicGovernanceIllustration({
 
   return (
     <div
-      className="relative rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-blue-50/60 p-5 sm:p-6 shadow-md overflow-hidden"
+      className="relative rounded-lg border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-blue-50/60 p-5 sm:p-6 shadow-md overflow-hidden"
       aria-label="SamadhanSetu Smart Civic Governance Visual"
     >
       <div
@@ -56,7 +56,7 @@ export function CivicGovernanceIllustration({
           </span>
         </div>
 
-        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-2xs">
+        <div className="rounded-lg bg-white border border-slate-200 p-4 shadow-2xs">
           <svg
             viewBox="0 0 420 190"
             className="w-full h-auto"
@@ -153,7 +153,7 @@ export function CivicGovernanceIllustration({
           })}
         </div>
 
-        <div className="rounded-xl bg-[#142B4A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="rounded-lg bg-[#142B4A] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="inline-flex items-center gap-2 font-medium">
             <CheckCircle2 className="w-4 h-4 text-[#0D9488] shrink-0" aria-hidden="true" />
             <span>

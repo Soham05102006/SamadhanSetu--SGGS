@@ -31,7 +31,7 @@ export function SafetyPrivacyCard({ t }: SafetyPrivacyCardProps) {
   return (
     <section
       aria-label={t.privacyTitle}
-      className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4"
+      className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-4"
     >
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0">

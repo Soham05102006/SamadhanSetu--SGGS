@@ -11,7 +11,7 @@ export function UiCard({
 }) {
   return (
     <div
-      className={`bg-white rounded-xl border border-slate-200/90 shadow-2xs ${className}`}
+      className={`bg-white rounded-lg border border-slate-200/90 shadow-2xs ${className}`}
     >
       {children}
     </div>
@@ -93,7 +93,7 @@ export function MetricTile({
       <button
         type="button"
         onClick={onClick}
-        className={`w-full text-left bg-white rounded-xl border p-4 shadow-2xs transition-all cursor-pointer ${s.border}`}
+        className={`w-full text-left bg-white rounded-lg border p-4 shadow-2xs transition-all cursor-pointer ${s.border}`}
       >
         {content}
       </button>
@@ -101,7 +101,7 @@ export function MetricTile({
   }
 
   return (
-    <div className={`bg-white rounded-xl border p-4 shadow-2xs ${s.border}`}>
+    <div className={`bg-white rounded-lg border p-4 shadow-2xs ${s.border}`}>
       {content}
     </div>
   );
@@ -123,8 +123,8 @@ export function EmptyStateCard({
   onAction?: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center space-y-3">
-      <div className="mx-auto w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-[#142B4A] shadow-2xs">
+    <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center space-y-3">
+      <div className="mx-auto w-11 h-11 rounded-md bg-white border border-slate-200 flex items-center justify-center text-[#142B4A] shadow-2xs">
         <Icon className="w-5 h-5" aria-hidden="true" />
       </div>
       <div className="space-y-1 max-w-md mx-auto">

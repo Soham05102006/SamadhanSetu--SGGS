@@ -47,8 +47,12 @@
   --status-danger-text: #9f1239;
 
   /* Shape & Elevation */
-  --radius-card: 0.875rem;
-  --radius-control: 0.625rem;
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --radius-table: 6px;
+  --radius-badge: 4px;
+  --radius-nav: 6px;
+  --radius-tooltip: 6px;
   --shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
   --shadow-elevated: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
 }
@@ -365,10 +369,14 @@ textarea:focus-visible {
   background: #0f172a;
 }
 .officer-map-dark .leaflet-popup-content-wrapper,
-.officer-map-dark .leaflet-popup-tip {
+.officer-map-dark .leaflet-popup-tip,
+.officer-map-dark .leaflet-tooltip {
   background: #1e293b;
   color: #f1f5f9;
   border: 1px solid #334155;
+}
+.officer-map-dark .leaflet-tooltip-top::before {
+  border-top-color: #334155;
 }
 .officer-map-dark .leaflet-control-zoom a {
   background-color: #1e293b;

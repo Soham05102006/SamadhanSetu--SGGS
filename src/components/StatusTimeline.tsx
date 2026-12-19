@@ -43,7 +43,7 @@ export function StatusTimeline({
 
   return (
     <div
-      className="bg-white rounded-xl border border-slate-200 p-3.5"
+      className="bg-white rounded-lg border border-slate-200 p-3.5"
       aria-label="Complaint progress timeline"
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

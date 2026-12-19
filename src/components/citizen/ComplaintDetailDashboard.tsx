@@ -83,7 +83,7 @@ interface ComplaintDetailDashboardProps {
 export function ComplaintDetailSkeleton() {
   return (
     <div className="space-y-5 animate-pulse" aria-live="polite" aria-label="Loading complaint details">
-      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+      <div className="bg-white rounded-lg border border-slate-200 p-6 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="h-3.5 w-36 rounded bg-slate-100" />
@@ -94,12 +94,12 @@ export function ComplaintDetailSkeleton() {
             <div className="h-6 w-28 rounded-md bg-slate-100" />
           </div>
         </div>
-        <div className="h-16 w-full rounded-xl bg-slate-50" />
+        <div className="h-16 w-full rounded-lg bg-slate-50" />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="h-14 rounded-xl bg-slate-50" />
-          <div className="h-14 rounded-xl bg-slate-50" />
-          <div className="h-14 rounded-xl bg-slate-50" />
-          <div className="h-14 rounded-xl bg-slate-50" />
+          <div className="h-14 rounded-lg bg-slate-50" />
+          <div className="h-14 rounded-lg bg-slate-50" />
+          <div className="h-14 rounded-lg bg-slate-50" />
+          <div className="h-14 rounded-lg bg-slate-50" />
         </div>
       </div>
     </div>
@@ -238,7 +238,7 @@ export function ComplaintDetailDashboard({
 
       <section
         aria-label="Complaint Details"
-        className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden"
+        className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
       >
         <div className="bg-[#142B4A] px-5 sm:px-6 py-5 text-white">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
@@ -322,7 +322,7 @@ export function ComplaintDetailDashboard({
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 space-y-2">
+          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
               Citizen Complaint Description
             </div>
@@ -332,7 +332,7 @@ export function ComplaintDetailDashboard({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5">
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
               <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
                 Assigned Department
@@ -342,7 +342,7 @@ export function ComplaintDetailDashboard({
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5">
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
               <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
                 Location
@@ -352,7 +352,7 @@ export function ComplaintDetailDashboard({
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5">
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
               <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
                 Policy SLA &amp; Risk
@@ -362,7 +362,7 @@ export function ComplaintDetailDashboard({
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5">
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
               <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
                 Language &amp; Category
@@ -374,7 +374,7 @@ export function ComplaintDetailDashboard({
           </div>
 
           {grievance.resolution_text && (
-            <div className="rounded-xl bg-teal-50 border border-teal-200 p-4 flex items-start gap-3">
+            <div className="rounded-lg bg-teal-50 border border-teal-200 p-4 flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-[#0D9488] shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-1">
                 <div className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">
@@ -387,7 +387,7 @@ export function ComplaintDetailDashboard({
           )}
 
           {grievance.is_quarantined && (
-            <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 flex items-start gap-3 text-rose-950">
+            <div className="rounded-lg bg-rose-50 border border-rose-200 p-4 flex items-start gap-3 text-rose-950">
               <AlertTriangle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
               <div>
                 <div className="text-xs font-bold uppercase tracking-wide">
@@ -401,7 +401,7 @@ export function ComplaintDetailDashboard({
           )}
 
           {showFullComplaint && (
-            <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 sm:p-5 space-y-4 animate-fade-slide-up">
+            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 sm:p-5 space-y-4 animate-fade-slide-up">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#142B4A]">
                   {t.fullComplaintHeading}
@@ -479,7 +479,7 @@ export function ComplaintDetailDashboard({
           />
 
           {citizenInboxMessages.length > 0 && (
-            <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
+            <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3">
               <div className="text-xs font-bold uppercase tracking-wide text-[#142B4A] flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
                 {t.notificationsTitle}
@@ -498,7 +498,7 @@ export function ComplaintDetailDashboard({
           )}
 
           {infoRequests.length > 0 && (
-            <section className="bg-amber-50 border border-amber-200 rounded-xl p-5 space-y-3 shadow-2xs">
+            <section className="bg-amber-50 border border-amber-200 rounded-lg p-5 space-y-3 shadow-2xs">
               <div className="text-sm font-bold text-amber-950 flex items-center gap-2">
                 <Info className="w-4 h-4" aria-hidden="true" />
                 {t.infoRequestsTitle}
@@ -547,7 +547,7 @@ export function ComplaintDetailDashboard({
           )}
 
           {["Resolved", "Closed"].includes(grievance.status) && (
-            <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3 no-print">
+            <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3 no-print">
               <div className="text-xs font-bold text-[#142B4A]">{t.disputeTitle}</div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -600,7 +600,7 @@ export function ComplaintDetailDashboard({
         <div className="lg:col-span-5 space-y-6">
           <section
             aria-label={t.aiInsightsHeading}
-            className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden"
+            className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
           >
             <div className="bg-[#F8FAFC] border-b border-slate-200 px-5 py-3.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold text-sm text-[#142B4A]">
@@ -726,7 +726,7 @@ export function ComplaintDetailDashboard({
 
           <section
             aria-label={t.deptInfoHeading}
-            className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3.5"
+            className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3.5"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
@@ -786,7 +786,7 @@ export function ComplaintDetailDashboard({
             </Link>
           </section>
 
-          <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+          <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs">
             <button
               type="button"
               onClick={() => setShowAuditLog((v) => !v)}

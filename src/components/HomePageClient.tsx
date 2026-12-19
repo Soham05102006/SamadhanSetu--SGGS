@@ -158,7 +158,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
               <div className="pt-2 flex flex-wrap gap-3">
                 <Link
                   href="/citizen?tab=submit"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 transition-all"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 transition-all"
                 >
                   <FileText className="w-4 h-4" aria-hidden="true" />
                   <span>{c.ctaSubmit}</span>
@@ -167,7 +167,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
 
                 <Link
                   href="/citizen?tab=track"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-blue-50 hover:bg-blue-100/80 text-[#142B4A] border border-blue-200 text-sm font-semibold transition-all"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-lg bg-blue-50 hover:bg-blue-100/80 text-[#142B4A] border border-blue-200 text-sm font-semibold transition-all"
                 >
                   <Search className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
                   <span>{c.ctaTrack}</span>
@@ -175,7 +175,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
 
                 <Link
                   href="/departments"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-[#172033] border border-slate-200 text-sm font-semibold transition-all"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-lg bg-white hover:bg-slate-50 text-[#172033] border border-slate-200 text-sm font-semibold transition-all"
                 >
                   <Building2 className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
                   <span>{c.ctaDepartments}</span>
@@ -199,7 +199,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
         aria-label={c.statsHeading}
         className="max-w-7xl w-full mx-auto px-4 sm:px-6 -mt-6 relative z-10"
       >
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#142B4A]">
               <Landmark className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
@@ -214,7 +214,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
               return (
                 <div
                   key={card.label}
-                  className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 flex items-start justify-between gap-3 hover:border-[#2563EB]/40 transition-colors"
+                  className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 flex items-start justify-between gap-3 hover:border-[#2563EB]/40 transition-colors"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="text-xs font-semibold text-[#64748B]">{card.label}</div>
@@ -224,7 +224,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
                     <div className="text-[11px] text-[#64748B] truncate">{card.sublabel}</div>
                   </div>
                   <div
-                    className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${card.accent}`}
+                    className={`w-10 h-10 rounded-md border flex items-center justify-center shrink-0 ${card.accent}`}
                   >
                     <Icon className="w-5 h-5" aria-hidden="true" />
                   </div>
@@ -237,7 +237,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
 
       {/* AI-Powered Governance Features (6-Agent Showcase) */}
       <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-12 pb-14">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-6">
+        <div className="bg-white rounded-lg border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="max-w-2xl space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0D9488]">
@@ -264,7 +264,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
               return (
                 <div
                   key={ag.name}
-                  className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 flex items-start gap-3"
+                  className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 flex items-start gap-3"
                 >
                   <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-[#142B4A] flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
@@ -306,7 +306,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
             <Link
               key={d.department_id}
               href={`/departments/${d.department_id}`}
-              className="group bg-white rounded-xl border border-slate-200 p-3.5 hover:border-[#2563EB] hover:shadow-xs transition-all flex flex-col justify-between gap-2"
+              className="group bg-white rounded-lg border border-slate-200 p-3.5 hover:border-[#2563EB] hover:shadow-xs transition-all flex flex-col justify-between gap-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-[#142B4A] border border-slate-200">
@@ -332,7 +332,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
 
       {/* About Us, Privacy & Citizen Benefits */}
       <section id="about-us" className="max-w-7xl w-full mx-auto px-4 sm:px-6 pb-14">
-        <div className="rounded-2xl bg-[#142B4A] text-white p-6 sm:p-10 shadow-md space-y-8">
+        <div className="rounded-lg bg-[#142B4A] text-white p-6 sm:p-10 shadow-md space-y-8">
           <div className="max-w-3xl space-y-2">
             <div className="text-xs font-bold uppercase tracking-wider text-[#0D9488]">
               {c.aboutTag}
@@ -343,7 +343,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#0B192C] border border-slate-700 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-md bg-[#0B192C] border border-slate-700 flex items-center justify-center shrink-0">
                 <Globe className="w-5 h-5 text-[#0D9488]" aria-hidden="true" />
               </div>
               <div>
@@ -353,7 +353,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#0B192C] border border-slate-700 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-md bg-[#0B192C] border border-slate-700 flex items-center justify-center shrink-0">
                 <Lock className="w-5 h-5 text-[#0D9488]" aria-hidden="true" />
               </div>
               <div>
@@ -363,7 +363,7 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-[#0B192C] border border-slate-700 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-md bg-[#0B192C] border border-slate-700 flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5 text-[#0D9488]" aria-hidden="true" />
               </div>
               <div>
@@ -395,12 +395,12 @@ export function HomePageClient({ departments, stats }: HomePageClientProps) {
 
       {/* FAQ Section */}
       <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pb-16">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-5">
+        <div className="bg-white rounded-lg border border-slate-200 p-6 sm:p-8 shadow-2xs space-y-5">
           <div>
             <h2 className="text-xl font-bold text-[#172033]">{c.faqTitle}</h2>
             <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">{c.faqSubtitle}</p>
           </div>
-          <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+          <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden">
             {faqs.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (

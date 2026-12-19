@@ -221,7 +221,7 @@ export default function LoginPage() {
         {/* Enterprise Welcome Banner */}
         <section
           aria-label="Officer Welcome"
-          className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden"
+          className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
         >
           <div className="h-1 bg-[#142B4A] w-full flex">
             <div className="h-full w-28 bg-[#2563EB]" aria-hidden="true" />
@@ -230,7 +230,7 @@ export default function LoginPage() {
 
           <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4 max-w-2xl">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#142B4A] text-white flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[#142B4A] text-white flex items-center justify-center shrink-0">
                 <Landmark className="w-6 h-6 sm:w-7 sm:h-7 text-[#0D9488]" aria-hidden="true" />
               </div>
               <div className="space-y-1.5">
@@ -246,7 +246,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="lg:max-w-sm w-full rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 flex items-start gap-3">
+            <div className="lg:max-w-sm w-full rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 flex items-start gap-3">
               <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
                 <Lock className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
@@ -265,7 +265,7 @@ export default function LoginPage() {
         {/* Filter & Search Bar */}
         <section
           aria-label="Filter staff accounts"
-          className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3"
+          className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3"
         >
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter by role">
             <button
@@ -323,7 +323,7 @@ export default function LoginPage() {
         {error && (
           <div
             role="alert"
-            className="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-sm"
+            className="bg-rose-50 border border-rose-200 text-rose-900 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-sm"
           >
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-5 h-5 text-rose-700 shrink-0" aria-hidden="true" />
@@ -345,7 +345,7 @@ export default function LoginPage() {
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 animate-pulse"
+                className="bg-white rounded-lg border border-slate-200 p-5 space-y-4 animate-pulse"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-slate-100" />
@@ -360,8 +360,8 @@ export default function LoginPage() {
             ))}
           </div>
         ) : filteredSections.length === 0 ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-3">
-            <div className="mx-auto w-12 h-12 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-[#142B4A]">
+          <div className="bg-white rounded-lg border border-slate-200 p-10 text-center space-y-3">
+            <div className="mx-auto w-12 h-12 rounded-lg bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-[#142B4A]">
               <UserCheck className="w-6 h-6" aria-hidden="true" />
             </div>
             <h2 className="text-base font-bold text-[#172033]">No matching accounts found</h2>
@@ -413,7 +413,7 @@ export default function LoginPage() {
                     return (
                       <article
                         key={acc.user_id}
-                        className="group bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:shadow-sm hover:border-[#2563EB]/50 transition-all flex flex-col justify-between gap-4"
+                        className="group bg-white rounded-lg border border-slate-200 p-5 shadow-2xs hover:shadow-sm hover:border-[#2563EB]/50 transition-all flex flex-col justify-between gap-4"
                       >
                         <div className="space-y-3.5">
                           <div className="flex items-start justify-between gap-3">
@@ -517,7 +517,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div className="rounded-xl bg-white border border-slate-200 p-4 flex items-center gap-3 text-xs text-[#64748B]">
+        <div className="rounded-lg bg-white border border-slate-200 p-4 flex items-center gap-3 text-xs text-[#64748B]">
           <Info className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
           <span>
             Privacy Notice: Sensitive and identity-protected cases enforce automatic citizen identity masking across staff queues and district maps.

@@ -253,7 +253,7 @@ export function RoleDashboard({
   return (
     <div className="space-y-5 w-full">
       {/* 1. Role Heading & Assignment */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-[#142B4A] bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200">
@@ -286,7 +286,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "In Progress" })}
-            className="text-left bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-[#64748B]">Active Dept Cases</div>
             <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
@@ -295,7 +295,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { slaRiskFilter: "HIGH" })}
-            className="text-left bg-white rounded-xl border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-amber-800">SLA Risk (&le; 2 days)</div>
             <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.urgentSla}</div>
@@ -304,7 +304,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "Grievance Officer Review" })}
-            className="text-left bg-white rounded-xl border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-rose-800">Sensitive / Escalated</div>
             <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
@@ -313,7 +313,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "Resolved" })}
-            className="text-left bg-white rounded-xl border border-teal-200 p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-teal-200 p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-[#0D9488]">Resolved / Closed</div>
             <div className="text-2xl font-bold text-[#0D9488] mt-1 tabular-nums">{counts.resolved}</div>
@@ -327,7 +327,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "Grievance Officer Review" })}
-            className="text-left bg-white rounded-xl border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-rose-800">Sensitive / Policy Hold</div>
             <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
@@ -336,7 +336,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { slaRiskFilter: "HIGH" })}
-            className="text-left bg-white rounded-xl border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-amber-800">Overdue / SLA Risk</div>
             <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.urgentSla}</div>
@@ -345,7 +345,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue")}
-            className="text-left bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-[#64748B]">Open in Categories</div>
             <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
@@ -354,7 +354,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("quarantine")}
-            className="text-left bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-[#64748B]">Quarantined Review</div>
             <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{counts.quarantined}</div>
@@ -368,7 +368,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue")}
-            className="text-left bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-[#64748B]">Open Across System</div>
             <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
@@ -377,7 +377,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { priorityFilter: "CRITICAL" })}
-            className="text-left bg-white rounded-xl border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-rose-800">Critical / Sensitive</div>
             <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
@@ -386,7 +386,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("quarantine")}
-            className="text-left bg-white rounded-xl border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-amber-800">Quarantined Spam</div>
             <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.quarantined}</div>
@@ -395,7 +395,7 @@ export function RoleDashboard({
           <button
             type="button"
             onClick={() => onOpenNav("admin", "overview")}
-            className="text-left bg-white rounded-xl border border-teal-200 p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-teal-200 p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer"
           >
             <div className="text-xs font-semibold text-[#0D9488]">Resolved / Closed</div>
             <div className="text-2xl font-bold text-[#0D9488] mt-1 tabular-nums">{counts.resolved}</div>
@@ -407,7 +407,7 @@ export function RoleDashboard({
       {/* Real Scoped Queue Analytics Charts */}
       {queueItems.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+          <section className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#142B4A] flex items-center gap-1.5">
                 <BarChart3 className="w-4 h-4 text-[#2563EB]" />
@@ -431,7 +431,7 @@ export function RoleDashboard({
             </div>
           </section>
 
-          <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+          <section className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#142B4A] flex items-center gap-1.5">
                 <Activity className="w-4 h-4 text-[#0D9488]" />
@@ -471,7 +471,7 @@ export function RoleDashboard({
 
       {/* Related Reports / Incident Clusters */}
       {(session.role === "DEPT_OFFICER" || incidentClusters.length > 0) && (
-        <section className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+        <section className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
           <div className="px-4 sm:px-5 py-3.5 bg-[#F8FAFC] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-[#172033] flex items-center gap-2">
@@ -568,7 +568,7 @@ export function RoleDashboard({
 
       {/* 3 & 4. Balanced 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <section className="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+        <section className="lg:col-span-7 bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
           <div className="px-4 sm:px-5 py-3.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[#172033] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600" />
@@ -624,7 +624,7 @@ export function RoleDashboard({
         </section>
 
         <div className="lg:col-span-5 space-y-5">
-          <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+          <section className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
             <h3 className="text-sm font-bold text-[#172033]">Quick actions</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
               {session.role === "DEPT_OFFICER" && (
@@ -733,7 +733,7 @@ export function RoleDashboard({
             </div>
           </section>
 
-          <section className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <section className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between">
               <h3 className="text-xs font-bold text-[#172033]">Next in your queue</h3>
               <button
@@ -779,7 +779,7 @@ export function RoleDashboard({
           </section>
 
           {session.role === "ADMIN" && adminAnalytics && (
-            <section className="bg-blue-50/70 rounded-xl border border-blue-200 p-4 text-xs space-y-2">
+            <section className="bg-blue-50/70 rounded-lg border border-blue-200 p-4 text-xs space-y-2">
               <div className="font-bold text-[#142B4A] flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-[#0D9488]" />
                 Aggregate AI &amp; Audit Summary (No PII)

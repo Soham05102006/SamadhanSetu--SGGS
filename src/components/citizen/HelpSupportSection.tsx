@@ -101,7 +101,7 @@ export function HelpSupportSection({
 
   return (
     <div className="space-y-6 animate-fade-slide-up">
-      <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-5">
+      <section className="bg-white rounded-lg border border-slate-200 p-6 shadow-2xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-[#172033] flex items-center gap-2">
@@ -121,7 +121,7 @@ export function HelpSupportSection({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
+          <div className="p-4 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-2">
             <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#2563EB]">
               <Search className="w-4 h-4" aria-hidden="true" />
             </div>
@@ -131,7 +131,7 @@ export function HelpSupportSection({
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
+          <div className="p-4 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-2">
             <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#0D9488]">
               <Clock className="w-4 h-4" aria-hidden="true" />
             </div>
@@ -143,7 +143,7 @@ export function HelpSupportSection({
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2">
+          <div className="p-4 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-2">
             <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-amber-600">
               <AlertTriangle className="w-4 h-4" aria-hidden="true" />
             </div>
@@ -156,13 +156,13 @@ export function HelpSupportSection({
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+        <section className="lg:col-span-7 bg-white rounded-lg border border-slate-200 p-6 shadow-2xs space-y-4">
           <h3 className="text-base font-bold text-[#172033]">Meaning of Complaint Statuses</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {statusGuide.map((item) => (
               <div
                 key={item.status}
-                className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-1.5"
+                className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-1.5"
               >
                 <StatusBadge status={item.status} />
                 <p className="text-xs text-[#64748B] leading-relaxed">{item.desc}</p>
@@ -171,7 +171,7 @@ export function HelpSupportSection({
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+        <section className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-6 shadow-2xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-[#172033] flex items-center gap-2">
               <Building2 className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
@@ -187,7 +187,7 @@ export function HelpSupportSection({
           </div>
 
           {slaSummary && (
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
+            <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden text-xs">
               {slaSummary.sampleCategories.map((cat) => (
                 <div
                   key={cat.category_id}
@@ -207,7 +207,7 @@ export function HelpSupportSection({
             </div>
           )}
 
-          <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3.5 text-xs text-[#142B4A] flex items-start gap-2">
+          <div className="rounded-lg bg-blue-50/70 border border-blue-200 p-3.5 text-xs text-[#142B4A] flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#2563EB]" aria-hidden="true" />
             <span>
               Explore all 20 Nanded district departments, service scopes, and synthetic demo contact channels in the{" "}
@@ -220,9 +220,9 @@ export function HelpSupportSection({
         </section>
       </div>
 
-      <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+      <section className="bg-white rounded-lg border border-slate-200 p-6 shadow-2xs space-y-4">
         <h3 className="text-base font-bold text-[#172033]">Frequently Asked Questions</h3>
-        <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+        <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden">
           {faqs.map((faq, idx) => {
             const isOpen = openFaq === idx;
             return (

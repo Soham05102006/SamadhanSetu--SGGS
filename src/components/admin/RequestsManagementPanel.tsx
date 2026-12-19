@@ -150,7 +150,7 @@ export function RequestsManagementPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
             <Inbox className="w-5 h-5 text-[#2563EB]" />
@@ -195,7 +195,7 @@ export function RequestsManagementPanel() {
 
       {section === "citizen_requests" && isAdmin && (
         <div className="space-y-5">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px]">
               <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-2.5" />
               <input
@@ -228,13 +228,13 @@ export function RequestsManagementPanel() {
           </div>
 
           {citizenError && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+            <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900">
               {citizenError}
             </div>
           )}
 
           {/* Citizen Disputes & Reopen Requests */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[#142B4A] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
@@ -252,7 +252,7 @@ export function RequestsManagementPanel() {
                 {filteredEscalations.map((e) => (
                   <div
                     key={e.grievance_id}
-                    className="p-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5 text-xs"
+                    className="p-4 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -306,7 +306,7 @@ export function RequestsManagementPanel() {
           </div>
 
           {/* Info Clarification Requests */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
             <h2 className="text-sm font-bold text-[#142B4A] flex items-center gap-2">
               <HelpCircle className="w-4 h-4 text-[#2563EB]" />
               Citizen Clarification Info Requests ({filteredInfoRequests.length})
@@ -318,7 +318,7 @@ export function RequestsManagementPanel() {
                 description="Officer requests for additional citizen details appear here."
               />
             ) : (
-              <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+              <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                     <tr>
@@ -350,7 +350,7 @@ export function RequestsManagementPanel() {
                         </td>
                         <td className="p-3">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            className={`px-2 py-0.5 rounded-[4px] text-[10px] font-bold border ${
                               r.status === "OPEN"
                                 ? "bg-amber-50 text-amber-800 border-amber-200"
                                 : "bg-emerald-50 text-emerald-800 border-emerald-200"

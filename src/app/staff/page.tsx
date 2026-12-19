@@ -8,16 +8,16 @@ import type { AdminAnalyticsData } from "@/components/AdminConsole";
 
 const AdminConsole = dynamic(
   () => import("@/components/AdminConsole").then((m) => m.AdminConsole),
-  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-64 rounded-lg bg-white border border-slate-200 animate-pulse" /> }
 );
 const DepartmentMapView = dynamic(
   () => import("@/components/DepartmentMapView").then((m) => m.DepartmentMapView),
-  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-72 rounded-lg bg-white border border-slate-200 animate-pulse" /> }
 );
 import { AppShell } from "@/components/AppShell";
 const CommsPortalPanel = dynamic(
   () => import("@/components/CommsPortalPanel").then((m) => m.CommsPortalPanel),
-  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-64 rounded-lg bg-white border border-slate-200 animate-pulse" /> }
 );
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
 import { RoleDashboard } from "@/components/RoleDashboards";
@@ -539,7 +539,7 @@ export default function StaffPortalPage() {
       onSwitchAccount={switchAccount}
     >
       {/* Collapsed Demo Tools (Staff/Demo Contexts Only) */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] px-4 py-2.5 shadow-sm">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] px-4 py-2.5 shadow-sm">
         <button
           type="button"
           onClick={() => setShowDemoTools((v) => !v)}
@@ -671,13 +671,13 @@ export default function StaffPortalPage() {
 
       {navView === "directory" && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm">
             <h2 className="font-bold text-base text-[#142B4A] mb-3">
               Department Directory ({departments.length} Departments — Synthetic Demo)
             </h2>
             <div className="space-y-2">
               {departments.map((d) => (
-                <div key={d.department_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs flex items-start justify-between gap-3">
+                <div key={d.department_id} className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs flex items-start justify-between gap-3">
                   <div>
                     <div className="font-bold text-[#172033]">
                       {d.department_id} • {d.department_name}
@@ -699,13 +699,13 @@ export default function StaffPortalPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm">
             <h2 className="font-bold text-base text-[#142B4A] mb-3">
               Category Master ({categories.length} Categories — Source of Truth)
             </h2>
             <div className="space-y-2">
               {categories.map((c) => (
-                <div key={c.category_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs">
+                <div key={c.category_id} className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[#172033]">
                       {c.category_id} • {c.subcategory}

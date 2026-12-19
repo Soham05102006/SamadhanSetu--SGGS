@@ -90,7 +90,7 @@ export function AdminProfilePanel({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 text-sm text-[#64748B]">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-6 text-sm text-[#64748B]">
         Loading Admin profile...
       </div>
     );
@@ -98,7 +98,7 @@ export function AdminProfilePanel({
 
   if (!profile) {
     return (
-      <div className="bg-rose-50 rounded-xl border border-rose-200 p-5 text-xs text-rose-900">
+      <div className="bg-rose-50 rounded-lg border border-rose-200 p-5 text-xs text-rose-900">
         {msg?.text ?? "Admin profile unavailable."}
       </div>
     );
@@ -108,7 +108,7 @@ export function AdminProfilePanel({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <form
         onSubmit={handleSave}
-        className="lg:col-span-7 bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4"
+        className="lg:col-span-7 bg-white rounded-lg border border-[#E2E8F0] p-5 space-y-4"
       >
         <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-3">
           <div>
@@ -120,7 +120,7 @@ export function AdminProfilePanel({
               Changes are validated on the server, persisted in SQLite, and audited.
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-[11px] font-semibold">
+          <span className="px-2.5 py-1 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-[11px] font-semibold">
             Synthetic Demo Auth
           </span>
         </div>
@@ -138,7 +138,7 @@ export function AdminProfilePanel({
               maxLength={80}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="h-9 w-full rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172033]"
+              className="h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172033]"
             />
           </div>
 
@@ -146,7 +146,7 @@ export function AdminProfilePanel({
             <div className="block text-xs font-semibold text-[#172033] mb-1">
               Officer Portal Interface Language
             </div>
-            <div className="h-9 inline-flex items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#334155]">
+            <div className="h-9 inline-flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#334155]">
               <span className="font-semibold text-[#142B4A]">English</span>
               <span className="text-[11px] text-[#64748B]">(Officer portals operate exclusively in English)</span>
             </div>
@@ -155,7 +155,7 @@ export function AdminProfilePanel({
 
         {msg && (
           <div
-            className={`px-3.5 py-2.5 rounded-[10px] border text-xs flex items-center gap-2 ${
+            className={`px-3.5 py-2.5 rounded-md border text-xs flex items-center gap-2 ${
               msg.type === "ok"
                 ? "bg-emerald-50 border-emerald-200 text-emerald-900"
                 : "bg-rose-50 border-rose-200 text-rose-900"
@@ -170,7 +170,7 @@ export function AdminProfilePanel({
           <button
             type="submit"
             disabled={saving}
-            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-[10px] bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-50 transition"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-md bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-50 transition"
           >
             <Save className="w-3.5 h-3.5" />
             {saving ? "Saving..." : "Save Profile"}
@@ -178,7 +178,7 @@ export function AdminProfilePanel({
         </div>
       </form>
 
-      <div className="lg:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+      <div className="lg:col-span-5 bg-white rounded-lg border border-[#E2E8F0] p-5 space-y-4">
         <div className="flex items-center gap-2 text-[15px] font-semibold text-[#172033] border-b border-[#F1F5F9] pb-3">
           <Lock className="w-4 h-4 text-[#142B4A]" />
           Read-Only Account &amp; Session Details
@@ -209,7 +209,7 @@ export function AdminProfilePanel({
           </div>
         </dl>
 
-        <div className="rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-[11px] text-[#334155] flex items-start gap-2">
+        <div className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-[11px] text-[#334155] flex items-start gap-2">
           <Info className="w-4 h-4 text-[#142B4A] shrink-0 mt-0.5" />
           <div>
             <strong>Why are password &amp; alert channels read-only?</strong> SamadhanSetu uses synthetic demo authentication without production SSO, passwords, or outbound email/SMS gateways.

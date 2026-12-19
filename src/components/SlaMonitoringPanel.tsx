@@ -37,7 +37,7 @@ export function SlaMonitoringPanel({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 text-sm text-[#64748B]">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-6 text-sm text-[#64748B]">
         Loading SLA &amp; Escalation telemetry...
       </div>
     );
@@ -45,7 +45,7 @@ export function SlaMonitoringPanel({
 
   if (!data) {
     return (
-      <div className="bg-rose-50 rounded-xl border border-rose-200 p-5 text-xs text-rose-900">
+      <div className="bg-rose-50 rounded-lg border border-rose-200 p-5 text-xs text-rose-900">
         Unable to load SLA monitoring data.
       </div>
     );
@@ -54,22 +54,22 @@ export function SlaMonitoringPanel({
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-rose-200 p-4">
+        <div className="bg-white rounded-lg border border-rose-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-rose-800">SLA Breached</div>
           <div className="text-2xl font-bold text-rose-900 mt-1 tabular-nums">{data.breached.length}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Open past Category Master SLA</div>
         </div>
-        <div className="bg-white rounded-xl border border-amber-200 p-4">
+        <div className="bg-white rounded-lg border border-amber-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-amber-800">Approaching Deadline</div>
           <div className="text-2xl font-bold text-amber-900 mt-1 tabular-nums">{data.atRisk.length}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">HIGH SLA risk estimate</div>
         </div>
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
           <div className="text-[11px] font-semibold uppercase text-[#64748B]">Escalations / Disputed</div>
           <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{data.escalations.length}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Grievance Officer / Reopened</div>
         </div>
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
           <div className="text-[11px] font-semibold uppercase text-[#64748B]">Escalation Policy</div>
           <div className="text-2xl font-bold text-[#142B4A] mt-1">4 Levels</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Category Master SLA governed</div>
@@ -77,7 +77,7 @@ export function SlaMonitoringPanel({
       </div>
 
       {/* Policy Escalation Levels */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
         <div className="text-xs font-semibold text-[#142B4A] mb-2.5 flex items-center gap-1.5">
           <ShieldAlert className="w-4 h-4" />
           Configured Escalation Thresholds (Human Oversight Preserved)
@@ -103,7 +103,7 @@ export function SlaMonitoringPanel({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+        <div className="lg:col-span-7 bg-white rounded-lg border border-[#E2E8F0] overflow-hidden">
           <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2 text-sm font-semibold text-[#172033]">
             <Clock className="w-4 h-4 text-rose-700" />
             SLA Breached &amp; High-Risk Cases
@@ -134,7 +134,7 @@ export function SlaMonitoringPanel({
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+        <div className="lg:col-span-5 bg-white rounded-lg border border-[#E2E8F0] overflow-hidden">
           <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2 text-sm font-semibold text-[#172033]">
             <AlertTriangle className="w-4 h-4 text-amber-700" />
             Department SLA Health (Top 10)

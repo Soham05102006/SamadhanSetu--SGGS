@@ -336,7 +336,7 @@ export function OfficersManagementPanel({
 
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-[#64748B]">
             {isCategoryOfficer ? "Grievance Officers" : "Department Officers"}
           </div>
@@ -345,17 +345,17 @@ export function OfficersManagementPanel({
             {officers.filter((o) => o.is_active).length} active accounts
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-sky-800">Scoped Pending</div>
           <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{totalPending}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Open cases in scope</div>
         </div>
-        <div className="bg-white rounded-xl border border-emerald-200 p-4">
+        <div className="bg-white rounded-lg border border-emerald-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-emerald-800">Scoped Resolved</div>
           <div className="text-2xl font-bold text-emerald-900 mt-1 tabular-nums">{totalResolved}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Completed across roster</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-[#142B4A]">Avg SLA Compliance</div>
           <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{avgSlaCompliance}%</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Performance average</div>
@@ -363,7 +363,7 @@ export function OfficersManagementPanel({
       </div>
 
       {/* Filters & Add Button */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <div className="relative flex items-center min-w-[210px] flex-1 max-w-xs">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
@@ -373,7 +373,7 @@ export function OfficersManagementPanel({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search name, ID, dept, category..."
-              className="h-9 w-full pl-9 pr-3 rounded-[10px] border border-slate-200 bg-[#F8FAFC] text-[13px]"
+              className="h-9 w-full pl-9 pr-3 rounded-md border border-slate-200 bg-[#F8FAFC] text-[13px]"
             />
           </div>
 
@@ -381,7 +381,7 @@ export function OfficersManagementPanel({
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-2.5 text-[13px]"
+            className="h-9 rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 text-[13px]"
           >
             <option value="ALL">All Statuses</option>
             <option value="ACTIVE">Active Only</option>
@@ -392,7 +392,7 @@ export function OfficersManagementPanel({
             aria-label="Filter by department"
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
-            className="h-9 rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-2.5 text-[13px] max-w-[200px]"
+            className="h-9 rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 text-[13px] max-w-[200px]"
           >
             <option value="ALL">All Departments</option>
             {departments.map((d) => (
@@ -406,7 +406,7 @@ export function OfficersManagementPanel({
             aria-label="Filter by region"
             value={regionFilter}
             onChange={(e) => setRegionFilter(e.target.value)}
-            className="h-9 rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-2.5 text-[13px]"
+            className="h-9 rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 text-[13px]"
           >
             <option value="ALL">All Regions / Talukas</option>
             {talukas.map((tk) => (
@@ -422,7 +422,7 @@ export function OfficersManagementPanel({
             <button
               type="button"
               onClick={() => setGroupByDept((v) => !v)}
-              className="h-9 px-3 rounded-[10px] border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-[#172033] hover:bg-slate-100 cursor-pointer"
+              className="h-9 px-3 rounded-md border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-[#172033] hover:bg-slate-100 cursor-pointer"
             >
               {groupByDept ? "Table View" : "Group by Department"}
             </button>
@@ -430,7 +430,7 @@ export function OfficersManagementPanel({
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer transition"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer transition"
           >
             <Plus className="w-3.5 h-3.5" />
             Add {isCategoryOfficer ? "Grievance Officer" : "Department Officer"}
@@ -440,7 +440,7 @@ export function OfficersManagementPanel({
 
       {/* Add New Officer Form */}
       {showCreate && (
-        <form onSubmit={handleCreate} className="bg-white rounded-xl border border-emerald-200 p-5 space-y-4 text-xs shadow-xs">
+        <form onSubmit={handleCreate} className="bg-white rounded-lg border border-emerald-200 p-5 space-y-4 text-xs shadow-xs">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h3 className="text-sm font-bold text-[#142B4A]">
               Create {isCategoryOfficer ? "Category Grievance Officer" : "Department Officer"}
@@ -458,7 +458,7 @@ export function OfficersManagementPanel({
                 value={newForm.fullName}
                 onChange={(e) => setNewForm({ ...newForm, fullName: e.target.value })}
                 placeholder="e.g. Sunita Deshmukh"
-                className="h-9 w-full rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-3"
+                className="h-9 w-full rounded-md border border-slate-200 bg-[#F8FAFC] px-3"
               />
             </div>
             <div>
@@ -469,7 +469,7 @@ export function OfficersManagementPanel({
                 value={newForm.emailDemo}
                 onChange={(e) => setNewForm({ ...newForm, emailDemo: e.target.value })}
                 placeholder="officer@example.invalid"
-                className="h-9 w-full rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-3"
+                className="h-9 w-full rounded-md border border-slate-200 bg-[#F8FAFC] px-3"
               />
             </div>
             <div>
@@ -478,7 +478,7 @@ export function OfficersManagementPanel({
                 type="text"
                 value={newForm.designation}
                 onChange={(e) => setNewForm({ ...newForm, designation: e.target.value })}
-                className="h-9 w-full rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-3"
+                className="h-9 w-full rounded-md border border-slate-200 bg-[#F8FAFC] px-3"
               />
             </div>
             <div>
@@ -486,7 +486,7 @@ export function OfficersManagementPanel({
               <select
                 value={newForm.assignedRegion}
                 onChange={(e) => setNewForm({ ...newForm, assignedRegion: e.target.value })}
-                className="h-9 w-full rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-2.5"
+                className="h-9 w-full rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5"
               >
                 <option value="All Talukas">All Talukas</option>
                 {talukas.map((tk) => (
@@ -501,7 +501,7 @@ export function OfficersManagementPanel({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold mb-1">Assigned Departments</label>
-              <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 bg-[#F8FAFC]">
+              <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 bg-[#F8FAFC]">
                 {departments.map((d) => {
                   const checked = newForm.departmentIds.includes(d.department_id);
                   return (
@@ -530,7 +530,7 @@ export function OfficersManagementPanel({
             {isCategoryOfficer && (
               <div>
                 <label className="block font-semibold mb-1">Assigned Categories</label>
-                <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 bg-[#F8FAFC]">
+                <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 bg-[#F8FAFC]">
                   {categories.map((c) => {
                     const checked = newForm.categoryIds.includes(c.category_id);
                     return (
@@ -579,7 +579,7 @@ export function OfficersManagementPanel({
 
       {/* Assigned Complaints Inspection Panel */}
       {inspected && (
-        <div className="bg-white rounded-xl border border-blue-200 overflow-hidden shadow-xs">
+        <div className="bg-white rounded-lg border border-blue-200 overflow-hidden shadow-xs">
           <div className="px-4 py-3 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div>
               <strong className="text-[#142B4A]">
@@ -656,7 +656,7 @@ export function OfficersManagementPanel({
 
       {/* Main Roster (Table or Department-Grouped) */}
       {loading ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+        <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
           Loading officer directory...
         </div>
       ) : officers.length === 0 ? (
@@ -668,7 +668,7 @@ export function OfficersManagementPanel({
       ) : !isCategoryOfficer && groupByDept ? (
         <div className="space-y-4">
           {departmentGrouped.map((grp) => (
-            <div key={grp.deptId} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div key={grp.deptId} className="bg-white rounded-lg border border-slate-200 overflow-hidden">
               <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between text-xs">
                 <span className="font-bold text-[#142B4A]">
                   {grp.deptId} • {grp.deptName}
@@ -692,7 +692,7 @@ export function OfficersManagementPanel({
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200">
@@ -787,7 +787,7 @@ export function OfficersManagementPanel({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true">
           <form
             onSubmit={handleSaveEdit}
-            className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-4 text-xs"
+            className="bg-white rounded-lg border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -860,7 +860,7 @@ export function OfficersManagementPanel({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold mb-1">Department Assignments</label>
-                <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-[#F8FAFC]">
+                <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-lg p-2 space-y-1 bg-[#F8FAFC]">
                   {departments.map((d) => {
                     const checked = editForm.departmentIds.includes(d.department_id);
                     return (
@@ -892,7 +892,7 @@ export function OfficersManagementPanel({
 
               <div>
                 <label className="block font-semibold mb-1">Category Scope</label>
-                <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-[#F8FAFC]">
+                <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-lg p-2 space-y-1 bg-[#F8FAFC]">
                   {categories.map((c) => {
                     const checked = editForm.categoryIds.includes(c.category_id);
                     return (
@@ -933,7 +933,7 @@ export function OfficersManagementPanel({
                 {PERMISSION_LABELS.map((p) => (
                   <label
                     key={p.key}
-                    className="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] cursor-pointer"
+                    className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-200 bg-[#F8FAFC] cursor-pointer"
                   >
                     <input
                       type="checkbox"
@@ -1006,11 +1006,11 @@ function OfficerRowCard({
       <div className="min-w-0 space-y-0.5">
         <div className="font-semibold text-[#172033] flex items-center gap-2">
           <span>{o.full_name}</span>
-          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#142B4A] text-[10px] font-semibold">
+          <span className="px-2 py-0.5 rounded-[4px] bg-blue-50 text-[#142B4A] text-[10px] font-semibold">
             {o.assignedRegion || "All Talukas"}
           </span>
           {!o.is_active && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-semibold">
+            <span className="px-2 py-0.5 rounded-[4px] bg-slate-200 text-slate-700 text-[10px] font-semibold">
               Inactive
             </span>
           )}

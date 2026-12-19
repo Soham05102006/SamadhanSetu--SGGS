@@ -164,7 +164,7 @@ export function AdminProvider({
             {toasts.map((t) => (
               <div
                 key={t.id}
-                className={`pointer-events-auto rounded-xl border px-3.5 py-2.5 shadow-lg text-xs font-medium flex items-start gap-2.5 animate-fade-slide-up ${
+                className={`pointer-events-auto rounded-lg border px-3.5 py-2.5 shadow-lg text-xs font-medium flex items-start gap-2.5 animate-fade-slide-up ${
                   t.type === "ok"
                     ? "bg-[#142B4A] border-[#2563EB] text-white"
                     : "bg-rose-950 border-rose-700 text-rose-50"

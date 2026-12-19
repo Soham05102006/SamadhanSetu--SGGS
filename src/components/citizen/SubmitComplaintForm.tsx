@@ -254,7 +254,7 @@ export function SubmitComplaintForm({
   return (
     <form onSubmit={handleFormSubmit} className="space-y-5" noValidate>
       {/* STEP 1 – Select Grievance Category (Optional / AI Auto-Detect) */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-3">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-3">
         <div className="flex items-start gap-3">
           <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
             {t.stepBadgePrefix} 1
@@ -294,7 +294,7 @@ export function SubmitComplaintForm({
       </div>
 
       {/* STEP 2 – Describe Your Issue */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
@@ -402,7 +402,7 @@ export function SubmitComplaintForm({
         </div>
 
         {(analyzingLive || livePreview) && (
-          <div className="rounded-xl bg-blue-50/60 border border-blue-200 px-3.5 py-3 text-xs space-y-2 animate-fade-slide-up">
+          <div className="rounded-lg bg-blue-50/60 border border-blue-200 px-3.5 py-3 text-xs space-y-2 animate-fade-slide-up">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1.5 font-bold text-[#142B4A]">
                 {analyzingLive ? (
@@ -485,7 +485,7 @@ export function SubmitComplaintForm({
                       onChangeLocality(sample.locality);
                       onChangeOverrideCategoryId("");
                     }}
-                    className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${sample.tone} ${
+                    className={`text-left p-3 rounded-lg border transition-all cursor-pointer ${sample.tone} ${
                       isSelected ? "ring-2 ring-[#2563EB] shadow-xs" : "hover:shadow-2xs"
                     }`}
                   >
@@ -511,7 +511,7 @@ export function SubmitComplaintForm({
       </div>
 
       {/* STEP 3 – Select District, Taluka, and Locality */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex items-start gap-3">
           <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
             {t.stepBadgePrefix} 3
@@ -617,7 +617,7 @@ export function SubmitComplaintForm({
       </div>
 
       {/* STEP 4 – Contact Details & Evidence */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
         <div className="flex items-start gap-3">
           <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
             {t.stepBadgePrefix} 4
@@ -737,7 +737,7 @@ export function SubmitComplaintForm({
             role="button"
             tabIndex={0}
             aria-label={t.attachLabel}
-            className={`rounded-xl border-2 border-dashed px-4 py-6 text-center transition-all cursor-pointer ${
+            className={`rounded-lg border-2 border-dashed px-4 py-6 text-center transition-all cursor-pointer ${
               dragActive
                 ? "border-[#2563EB] bg-blue-50/70"
                 : "border-slate-300 bg-[#F8FAFC] hover:bg-blue-50/40 hover:border-[#2563EB]"
@@ -825,7 +825,7 @@ export function SubmitComplaintForm({
       {submitError && (
         <div
           role="alert"
-          className="rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-sm px-4 py-3 flex items-start gap-2.5"
+          className="rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-sm px-4 py-3 flex items-start gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" aria-hidden="true" />
           <span>{submitError}</span>
@@ -835,7 +835,7 @@ export function SubmitComplaintForm({
       {analyzing && (
         <div
           aria-live="polite"
-          className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 animate-pulse"
+          className="rounded-lg border border-slate-200 bg-white p-5 space-y-3 animate-pulse"
         >
           <div className="flex items-center justify-between">
             <div className="h-4 w-48 rounded bg-slate-100" />
@@ -850,7 +850,7 @@ export function SubmitComplaintForm({
         <button
           type="submit"
           disabled={analyzing}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 transition-all disabled:opacity-60 cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 transition-all disabled:opacity-60 cursor-pointer"
         >
           {analyzing ? (
             <>

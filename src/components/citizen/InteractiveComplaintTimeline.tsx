@@ -313,7 +313,7 @@ export function InteractiveComplaintTimeline({
   return (
     <section
       aria-label={heading}
-      className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5"
+      className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -399,7 +399,7 @@ export function InteractiveComplaintTimeline({
               </div>
 
               <div
-                className={`flex-1 rounded-xl border p-3.5 sm:p-4 transition-all ${cardClass}`}
+                className={`flex-1 rounded-lg border p-3.5 sm:p-4 transition-all ${cardClass}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-0.5">

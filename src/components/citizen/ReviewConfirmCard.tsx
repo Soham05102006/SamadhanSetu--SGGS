@@ -65,7 +65,7 @@ export function ReviewConfirmCard({
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden animate-fade-slide-up">
+    <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden animate-fade-slide-up">
       <div className="bg-[#142B4A] px-5 sm:px-6 py-4 text-white flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center">
@@ -93,7 +93,7 @@ export function ReviewConfirmCard({
         )}
 
         {(preview.category.sensitive || preview.category.identity_hiding) && (
-          <div className="bg-teal-50 border border-teal-200 rounded-xl p-3.5 text-sm text-teal-950 flex items-start gap-2.5">
+          <div className="bg-teal-50 border border-teal-200 rounded-lg p-3.5 text-sm text-teal-950 flex items-start gap-2.5">
             <EyeOff className="w-5 h-5 shrink-0 mt-0.5 text-[#0D9488]" aria-hidden="true" />
             <div>
               <div className="font-bold text-xs sm:text-sm">
@@ -107,7 +107,7 @@ export function ReviewConfirmCard({
         )}
 
         {preview.suspectedSpam && (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-sm text-rose-900 flex items-start gap-2.5">
+          <div className="bg-rose-50 border border-rose-200 rounded-lg p-3.5 text-sm text-rose-900 flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <div className="font-bold">Flagged for Officer Verification</div>
@@ -117,7 +117,7 @@ export function ReviewConfirmCard({
         )}
 
         {preview.followUpQuestions.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-950 space-y-2">
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-950 space-y-2">
             <div className="font-bold flex items-center gap-1.5 text-xs sm:text-sm">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               {t.missingInfoTitle}
@@ -131,7 +131,7 @@ export function ReviewConfirmCard({
           </div>
         )}
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 space-y-4">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
               {t.aiSummaryHeading}
@@ -260,7 +260,7 @@ export function ReviewConfirmCard({
         {submitError && (
           <div
             role="alert"
-            className="rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm px-4 py-3"
+            className="rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm px-4 py-3"
           >
             {submitError}
           </div>
@@ -271,7 +271,7 @@ export function ReviewConfirmCard({
             type="button"
             disabled={submitting || updatingCategory}
             onClick={onConfirmSubmit}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm disabled:opacity-60 transition-all cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm disabled:opacity-60 transition-all cursor-pointer"
           >
             {submitting ? (
               <>
@@ -291,7 +291,7 @@ export function ReviewConfirmCard({
             type="button"
             disabled={submitting}
             onClick={onBackEdit}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white border border-slate-200 text-[#172033] text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-white border border-slate-200 text-[#172033] text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <Edit3 className="w-4 h-4" aria-hidden="true" />
             <span>{t.backEditBtn}</span>

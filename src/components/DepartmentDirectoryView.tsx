@@ -51,7 +51,7 @@ export function DepartmentDirectoryView({
 
   return (
     <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 flex-1 space-y-6">
-      <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs">
+      <section className="bg-white rounded-lg border border-slate-200 p-6 shadow-2xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-100 text-[#142B4A] text-xs font-semibold border border-slate-200">
@@ -69,14 +69,14 @@ export function DepartmentDirectoryView({
           <div className="flex flex-wrap gap-2">
             <Link
               href="/citizen?tab=submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition"
             >
               <FileText className="w-3.5 h-3.5" />
               Submit Complaint
             </Link>
             <Link
               href="/staff"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#142B4A] border border-blue-200 text-xs font-semibold transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#142B4A] border border-blue-200 text-xs font-semibold transition"
             >
               Open Staff Workbench
             </Link>
@@ -84,19 +84,19 @@ export function DepartmentDirectoryView({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-slate-200">
-          <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
+          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3">
             <div className="text-[11px] font-semibold text-[#64748B] uppercase">Departments</div>
             <div className="text-2xl font-bold text-[#172033] mt-0.5 tabular-nums">{summaries.length}</div>
           </div>
-          <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 p-3">
+          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3">
             <div className="text-[11px] font-semibold text-[#64748B] uppercase">Total Grievances</div>
             <div className="text-2xl font-bold text-[#142B4A] mt-0.5 tabular-nums">{totals.total}</div>
           </div>
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
+          <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
             <div className="text-[11px] font-semibold text-amber-800 uppercase">Open Queue</div>
             <div className="text-2xl font-bold text-amber-900 mt-0.5 tabular-nums">{totals.open}</div>
           </div>
-          <div className="rounded-xl bg-rose-50 border border-rose-200 p-3">
+          <div className="rounded-lg bg-rose-50 border border-rose-200 p-3">
             <div className="text-[11px] font-semibold text-rose-800 uppercase">High SLA Risk / Sensitive</div>
             <div className="text-2xl font-bold text-rose-900 mt-0.5 tabular-nums">
               {totals.risk} / {totals.sensitive}
@@ -105,7 +105,7 @@ export function DepartmentDirectoryView({
         </div>
       </section>
 
-      <section className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <section className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         <div className="relative flex-1 min-w-[240px]">
           <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -146,7 +146,7 @@ export function DepartmentDirectoryView({
           return (
             <article
               key={d.department_id}
-              className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-[#2563EB]/50 hover:shadow-sm transition-all flex flex-col justify-between gap-4"
+              className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs hover:border-[#2563EB]/50 hover:shadow-sm transition-all flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">

@@ -102,7 +102,7 @@ export function AnalyticsPanel() {
 
   if (loading && !data) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+      <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
         Computing analytics from SQLite...
       </div>
     );
@@ -122,7 +122,7 @@ export function AnalyticsPanel() {
   return (
     <div className="space-y-5">
       {/* Filter Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-slate-200 bg-[#F8FAFC] p-0.5">
             {(["monthly", "yearly"] as const).map((g) => (
@@ -200,26 +200,26 @@ export function AnalyticsPanel() {
 
       {/* SLA & Resolution KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-emerald-200 p-4">
+        <div className="bg-white rounded-lg border border-emerald-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-emerald-800">Overall SLA Compliance</div>
           <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{data.slaSummary.overallCompliancePct}%</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">
             {data.slaSummary.withinSla} of {data.slaSummary.totalEvaluated} within SLA
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-rose-200 p-4">
+        <div className="bg-white rounded-lg border border-rose-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-rose-800">SLA Breached</div>
           <div className="text-2xl font-bold text-rose-900 mt-1 tabular-nums">{data.slaSummary.breached}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">{data.slaSummary.atRisk} high-risk open</div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-[#64748B]">Avg Resolution Time</div>
           <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{data.resolutionTimeAnalysis.avgDays} days</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">
             Min {data.resolutionTimeAnalysis.minDays}d • Max {data.resolutionTimeAnalysis.maxDays}d
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="text-[11px] font-semibold uppercase text-[#64748B]">Measured Resolved</div>
           <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{data.resolutionTimeAnalysis.measuredCount}</div>
           <div className="text-[11px] text-[#64748B] mt-0.5">Cases with resolution timestamp</div>
@@ -228,7 +228,7 @@ export function AnalyticsPanel() {
 
       {/* Complaint Trends + Resolution Time Distribution */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <div className="lg:col-span-7 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-[#172033] flex items-center gap-1.5">
               <BarChart3 className="w-4 h-4 text-[#2563EB]" />
@@ -264,7 +264,7 @@ export function AnalyticsPanel() {
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
           <h2 className="text-sm font-bold text-[#172033]">Resolution Time Distribution</h2>
           <div className="space-y-3 text-xs pt-1">
             {[
@@ -292,7 +292,7 @@ export function AnalyticsPanel() {
 
       {/* Department & Officer Performance Tables */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
           <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-sm font-bold text-[#142B4A]">
             Department Performance ({data.departmentPerformance.length})
           </div>
@@ -326,7 +326,7 @@ export function AnalyticsPanel() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
           <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-sm font-bold text-[#142B4A]">
             Officer Performance ({data.officerPerformance.length} Active)
           </div>
@@ -365,7 +365,7 @@ export function AnalyticsPanel() {
       </div>
 
       {/* Regional Statistics Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
         <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-sm font-bold text-[#142B4A]">
           Region-Wise Complaint Statistics ({data.regionalStats.length} Talukas)
         </div>

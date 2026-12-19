@@ -130,7 +130,7 @@ export function AppShell({
 
         {/* Quick Demo Account Switcher */}
         {!isCompact && (
-          <div className="bg-[#0B192C] rounded-xl p-3 border border-slate-700/70 space-y-2">
+          <div className="bg-[#0B192C] rounded-lg p-3 border border-slate-700/70 space-y-2">
             <label
               htmlFor="shell-demo-account"
               className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5"
@@ -185,7 +185,7 @@ export function AppShell({
                   {!isCompact && <span className="truncate">{item.label}</span>}
                 </span>
                 {!isCompact && item.id === "quarantine" && typeof quarantinedCount === "number" && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-600 text-white font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-rose-600 text-white font-bold">
                     {quarantinedCount}
                   </span>
                 )}
@@ -253,7 +253,7 @@ export function AppShell({
     return (
       <OfficerThemeProvider>
         <div className="officer-portal min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
-        <div className="max-w-md w-full bg-white rounded-xl border border-slate-200 p-6 shadow-sm text-center space-y-4">
+        <div className="max-w-md w-full bg-white rounded-lg border border-slate-200 p-6 shadow-sm text-center space-y-4">
           <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
           <h1 className="text-lg font-bold text-[#172033]">Staff Sign-In Required</h1>
           <p className="text-sm text-[#64748B]">
@@ -397,7 +397,7 @@ export function AppShell({
 
           <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
             {loading ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+              <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
                 Loading workspace...
               </div>
             ) : (

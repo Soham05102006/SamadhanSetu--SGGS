@@ -63,7 +63,7 @@ export function CitizenHero({
 
   return (
     <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-5 no-print">
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xs">
+      <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white p-6 sm:p-8 shadow-2xs">
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-50/80 blur-3xl"
           aria-hidden="true"
@@ -127,7 +127,7 @@ export function CitizenHero({
           </div>
 
           {/* Citizen Dashboard Summary Stats Card */}
-          <div className="shrink-0 w-full lg:w-72 rounded-xl bg-[#F8FAFC] border border-slate-200 p-4 space-y-3">
+          <div className="shrink-0 w-full lg:w-72 rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-[#142B4A]">Citizen Dashboard</span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[11px] font-semibold text-[#2563EB]">

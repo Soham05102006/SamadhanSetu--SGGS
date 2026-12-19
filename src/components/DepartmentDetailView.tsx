@@ -93,7 +93,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
   return (
     <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6">
       {/* Connected 20-Department Sidebar Switcher */}
-      <aside className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs h-fit lg:sticky lg:top-20">
+      <aside className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs h-fit lg:sticky lg:top-20">
         <div className="flex items-center justify-between mb-3">
           <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
             All 20 Departments
@@ -144,7 +144,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
         </div>
 
         {/* Hero Department Card */}
-        <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+        <section className="bg-white rounded-lg border border-slate-200 p-6 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1.5 max-w-2xl">
               <div className="flex flex-wrap items-center gap-2">
@@ -198,34 +198,34 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
 
         {/* KPI Grid */}
         <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs">
             <div className="text-[11px] font-semibold text-[#64748B]">Total Cases</div>
             <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{metrics.total}</div>
             <div className="text-[11px] text-[#64748B]">Active + History</div>
           </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs">
             <div className="text-[11px] font-semibold text-[#64748B]">Open Queue</div>
             <div className="text-2xl font-bold text-amber-700 mt-1 tabular-nums">{metrics.openCount}</div>
             <div className="text-[11px] text-[#64748B]">Awaiting resolution</div>
           </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs">
             <div className="text-[11px] font-semibold text-[#64748B]">Resolved / Closed</div>
             <div className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{metrics.resolvedCount}</div>
             <div className="text-[11px] text-[#64748B]">
               Human: {metrics.humanResolvedCount} • AI: {metrics.aiAutoClosedCount}
             </div>
           </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs">
             <div className="text-[11px] font-semibold text-[#64748B]">Avg Turnaround</div>
             <div className="text-2xl font-bold text-[#0D9488] mt-1 tabular-nums">{metrics.avgResolutionDays}d</div>
             <div className="text-[11px] text-[#64748B]">SLA Met: {metrics.slaCompliancePct}%</div>
           </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs">
             <div className="text-[11px] font-semibold text-[#64748B]">High SLA Risk</div>
             <div className="text-2xl font-bold text-rose-700 mt-1 tabular-nums">{metrics.highSlaRiskCount}</div>
             <div className="text-[11px] text-[#64748B]">Open high-risk alerts</div>
           </div>
-          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs">
             <div className="text-[11px] font-semibold text-[#64748B]">Sensitive Cases</div>
             <div className="text-2xl font-bold text-purple-800 mt-1 tabular-nums">{metrics.sensitiveCount}</div>
             <div className="text-[11px] text-[#64748B]">Never auto-closed</div>
@@ -233,7 +233,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
         </section>
 
         {/* Category Master Source of Truth */}
-        <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
+        <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
               <Layers className="w-4 h-4 text-[#2563EB]" />
@@ -282,7 +282,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
               </table>
             </div>
           ) : (
-            <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-950 space-y-2">
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-xs text-amber-950 space-y-2">
               <div className="font-semibold">
                 Specialized Confidential Routing Note ({department.department_id})
               </div>
@@ -307,7 +307,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
 
         {/* Incident Clusters & Taluka Hotspots */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-          <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
+          <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3">
             <h2 className="font-bold text-base text-[#172033] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600" />
               Active Root Incident Clusters ({incidents.length})
@@ -338,7 +338,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
             )}
           </section>
 
-          <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
+          <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3">
             <h2 className="font-bold text-base text-[#172033]">Taluka Grievance Distribution</h2>
             {talukaBreakdown.length > 0 ? (
               <div className="space-y-2">
@@ -362,7 +362,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
         </div>
 
         {/* Grievance Queue Table */}
-        <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+        <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-base text-[#172033]">
               Department Grievance Queue ({filteredGrievances.length} matching)

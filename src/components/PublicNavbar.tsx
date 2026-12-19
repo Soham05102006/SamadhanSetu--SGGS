@@ -60,10 +60,10 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
         {/* Brand Logo */}
         <Link
           href="/"
-          className="group flex items-center gap-3 shrink-0 rounded-xl py-1 pr-2 transition-opacity hover:opacity-95"
+          className="group flex items-center gap-3 shrink-0 rounded-lg py-1 pr-2 transition-opacity hover:opacity-95"
         >
-          <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0D9488] p-[1px] shadow-sm transition-transform duration-200 group-hover:scale-[1.03]">
-            <div className="w-full h-full rounded-[11px] bg-[#0B192C] flex items-center justify-center relative overflow-hidden">
+          <div className="relative w-9 h-9 rounded-md bg-gradient-to-br from-[#2563EB] to-[#0D9488] p-[1px] shadow-sm transition-transform duration-200 group-hover:scale-[1.03]">
+            <div className="w-full h-full rounded-md bg-[#0B192C] flex items-center justify-center relative overflow-hidden">
               <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
               <ShieldCheck
                 className="w-3 h-3 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#0B192C] rounded-full"

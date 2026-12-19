@@ -170,7 +170,7 @@ export function IncidentClusterPanel({
   return (
     <div className="space-y-4">
       {/* 1. Incident Group Summary */}
-      <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
+      <section className="bg-white rounded-lg border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -179,7 +179,7 @@ export function IncidentClusterPanel({
                 {cluster.incidentId ?? "Unconfirmed Possible Match"}
               </span>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                className={`px-2.5 py-0.5 rounded-[4px] text-[11px] font-semibold border ${
                   isPossible
                     ? "bg-amber-100 text-amber-900 border-amber-300"
                     : "bg-emerald-100 text-emerald-900 border-emerald-300"
@@ -189,7 +189,7 @@ export function IncidentClusterPanel({
               </span>
               <PriorityBadge priority={highestSeverity} />
               {hasSensitive && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-rose-50 text-rose-800 border border-rose-200 text-[11px] font-semibold">
                   <ShieldAlert className="w-3 h-3" />
                   Contains Sensitive Case
                 </span>
@@ -240,7 +240,7 @@ export function IncidentClusterPanel({
 
         {/* 2. Important Incident Statistics */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-[#F1F5F9]">
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
               Total Matched Reports
             </div>
@@ -252,7 +252,7 @@ export function IncidentClusterPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
               Confirmed Reports
             </div>
@@ -264,7 +264,7 @@ export function IncidentClusterPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-[#142B4A]">
               Individual Complaints
             </div>
@@ -274,7 +274,7 @@ export function IncidentClusterPanel({
             <div className="text-[11px] text-[#64748B]">Separate grievance records</div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
               Incident Severity
             </div>
@@ -289,7 +289,7 @@ export function IncidentClusterPanel({
 
         {/* Human Review Action Bar for Possible Matches */}
         {isPossible && cluster.possibleCandidateId && onReviewPossibleMatch && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
+          <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-amber-950 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
@@ -323,11 +323,11 @@ export function IncidentClusterPanel({
       </section>
 
       {/* 3. Matched Reports Preview (max 5 rows + View All modal) */}
-      <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
+      <section className="bg-white rounded-lg border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-[#172033]">Matched Reports</h3>
-            <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
+            <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
               {matchedRows.length}
             </span>
           </div>
@@ -355,7 +355,7 @@ export function IncidentClusterPanel({
             No matched report evidence entries recorded for this cluster yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0] overflow-hidden">
+          <div className="divide-y divide-[#F1F5F9] rounded-lg border border-[#E2E8F0] overflow-hidden">
             {previewMatches.map((row) => (
               <div
                 key={row.key}
@@ -415,11 +415,11 @@ export function IncidentClusterPanel({
       </section>
 
       {/* 4. Individual Member Complaints */}
-      <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
+      <section className="bg-white rounded-lg border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-[#172033]">Linked Citizen Reports</h3>
-            <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
+            <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
               {filteredMemberCount}
               {filteredMemberCount !== totalMembers ? ` / ${totalMembers}` : ""}
             </span>
@@ -500,7 +500,7 @@ export function IncidentClusterPanel({
             No individual member complaints are attached to this incident group.
           </div>
         ) : memberView === "table" ? (
-          <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+          <div className="overflow-x-auto rounded-md border border-[#E2E8F0]">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-[#F8FAFC] text-[#142B4A] border-b border-[#E2E8F0]">
                 <tr>
@@ -584,7 +584,7 @@ export function IncidentClusterPanel({
               return (
                 <article
                   key={m.grievance_id}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/40 hover:bg-white p-4 flex flex-col justify-between gap-3 hover:border-[#2563EB]/50 transition"
+                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]/40 hover:bg-white p-4 flex flex-col justify-between gap-3 hover:border-[#2563EB]/50 transition"
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -716,7 +716,7 @@ export function IncidentClusterPanel({
           onClick={() => setShowAllMatchesModal(false)}
         >
           <div
-            className="w-full max-w-4xl max-h-[85vh] bg-white rounded-2xl border border-[#E2E8F0] shadow-xl flex flex-col overflow-hidden"
+            className="w-full max-w-4xl max-h-[85vh] bg-white rounded-lg border border-[#E2E8F0] shadow-xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-3">

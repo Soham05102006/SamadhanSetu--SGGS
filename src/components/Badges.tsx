@@ -9,7 +9,7 @@ export function PriorityBadge({ priority }: { priority: string }) {
   };
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold tracking-wide border ${
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-[4px] text-[11px] font-semibold tracking-wide border ${
         styles[priority] ?? styles.MEDIUM
       }`}
     >
@@ -35,7 +35,7 @@ export function StatusBadge({ status }: { status: string }) {
   };
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] text-[11px] font-semibold border ${
         styles[status] ?? "bg-slate-100 text-slate-700 border-slate-200"
       }`}
     >
@@ -53,7 +53,7 @@ export function PolicyFlagBadge({ flag }: { flag: string }) {
     flag.includes("NO_AUTO_CLOSE");
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${
+      className={`inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium border ${
         isAlert
           ? "bg-rose-50 text-rose-800 border-rose-200"
           : "bg-teal-50 text-teal-800 border-teal-200"

@@ -259,12 +259,12 @@ export function CommsPortalPanel({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setTab("requests")}
-            className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] text-xs font-semibold ${
+            className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md text-xs font-semibold ${
               tab === "requests"
                 ? "bg-[#142B4A] text-white"
                 : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0]"
@@ -276,7 +276,7 @@ export function CommsPortalPanel({
           <button
             type="button"
             onClick={() => setTab("communications")}
-            className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] text-xs font-semibold ${
+            className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md text-xs font-semibold ${
               tab === "communications"
                 ? "bg-[#142B4A] text-white"
                 : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0]"
@@ -292,7 +292,7 @@ export function CommsPortalPanel({
             type="button"
             disabled={session.isSupervisory && session.readOnly}
             onClick={() => setShowNewReq((v) => !v)}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#142B4A] text-white text-xs font-semibold disabled:opacity-40"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md bg-[#142B4A] text-white text-xs font-semibold disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
             New Request
@@ -302,7 +302,7 @@ export function CommsPortalPanel({
             type="button"
             disabled={session.isSupervisory && session.readOnly}
             onClick={() => setShowNewComm((v) => !v)}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-[10px] bg-[#142B4A] text-white text-xs font-semibold disabled:opacity-40"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md bg-[#142B4A] text-white text-xs font-semibold disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
             Compose Message
@@ -312,7 +312,7 @@ export function CommsPortalPanel({
 
       {msg && (
         <div
-          className={`px-4 py-2.5 rounded-xl border text-xs font-semibold ${
+          className={`px-4 py-2.5 rounded-lg border text-xs font-semibold ${
             msg.type === "ok"
               ? "bg-emerald-50 border-emerald-200 text-emerald-900"
               : "bg-rose-50 border-rose-200 text-rose-900"
@@ -323,7 +323,7 @@ export function CommsPortalPanel({
       )}
 
       {tab === "requests" && showNewReq && (
-        <form onSubmit={handleCreateRequest} className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
+        <form onSubmit={handleCreateRequest} className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
           <div className="font-semibold text-sm text-[#172033]">Send Cross-Role Request</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <input
@@ -332,13 +332,13 @@ export function CommsPortalPanel({
               placeholder="Subject"
               value={newReq.subject}
               onChange={(e) => setNewReq({ ...newReq, subject: e.target.value })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3"
             />
             <select
               aria-label="Request category"
               value={newReq.category}
               onChange={(e) => setNewReq({ ...newReq, category: e.target.value })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
             >
               {REQUEST_CATEGORIES.map((c) => (
                 <option key={c} value={c}>{c}</option>
@@ -353,7 +353,7 @@ export function CommsPortalPanel({
                 setRecipientDeptId("ALL");
                 setNewReq((prev) => ({ ...prev, recipientUserId: "" }));
               }}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
             >
               {allowedRecipientRoles.map((r) => (
                 <option key={r.value} value={r.value}>{r.label}</option>
@@ -368,7 +368,7 @@ export function CommsPortalPanel({
                   setRecipientDeptId(e.target.value);
                   setNewReq((prev) => ({ ...prev, recipientUserId: "" }));
                 }}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
               >
                 <option value="ALL">All Departments</option>
                 {departments.map((d) => (
@@ -384,7 +384,7 @@ export function CommsPortalPanel({
               disabled={loadingRecipients || dynamicRecipients.length === 0}
               value={newReq.recipientUserId}
               onChange={(e) => setNewReq({ ...newReq, recipientUserId: e.target.value })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 disabled:opacity-60"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 disabled:opacity-60"
             >
               {loadingRecipients ? (
                 <option value="">Loading active officers...</option>
@@ -402,7 +402,7 @@ export function CommsPortalPanel({
               aria-label="Priority"
               value={newReq.priority}
               onChange={(e) => setNewReq({ ...newReq, priority: e.target.value })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
             >
               <option value="LOW">LOW</option>
               <option value="MEDIUM">MEDIUM</option>
@@ -414,14 +414,14 @@ export function CommsPortalPanel({
               placeholder="Related Grievance ID (optional)"
               value={newReq.relatedGrievanceId}
               onChange={(e) => setNewReq({ ...newReq, relatedGrievanceId: e.target.value })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3"
             />
             <input
               type="date"
               aria-label="Response deadline"
               value={newReq.deadline}
               onChange={(e) => setNewReq({ ...newReq, deadline: e.target.value })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3"
             />
           </div>
           <textarea
@@ -430,13 +430,13 @@ export function CommsPortalPanel({
             placeholder="Describe your request..."
             value={newReq.description}
             onChange={(e) => setNewReq({ ...newReq, description: e.target.value })}
-            className="w-full rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3"
+            className="w-full rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-3"
           />
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="h-9 px-4 rounded-[10px] bg-[#142B4A] text-white font-semibold">
+            <button type="submit" disabled={busy} className="h-9 px-4 rounded-md bg-[#142B4A] text-white font-semibold">
               Send Request
             </button>
-            <button type="button" onClick={() => setShowNewReq(false)} className="h-9 px-3 rounded-[10px] border border-[#E2E8F0]">
+            <button type="button" onClick={() => setShowNewReq(false)} className="h-9 px-3 rounded-md border border-[#E2E8F0]">
               Cancel
             </button>
           </div>
@@ -444,14 +444,14 @@ export function CommsPortalPanel({
       )}
 
       {tab === "communications" && showNewComm && (
-        <form onSubmit={handleSendComm} className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
+        <form onSubmit={handleSendComm} className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
           <div className="font-semibold text-sm text-[#172033]">Send Official Communication</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <select
               aria-label="Communication type"
               value={newComm.commType}
               onChange={(e) => setNewComm({ ...newComm, commType: e.target.value as "DIRECT" | "ANNOUNCEMENT" })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
             >
               <option value="DIRECT">Direct Message</option>
               {session.role === "ADMIN" && <option value="ANNOUNCEMENT">Admin Announcement (All Staff)</option>}
@@ -461,7 +461,7 @@ export function CommsPortalPanel({
                 aria-label="Recipient"
                 value={newComm.recipientUserId || staffRecipients[0]?.user_id || ""}
                 onChange={(e) => setNewComm({ ...newComm, recipientUserId: e.target.value })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
               >
                 {staffRecipients.map((a) => (
                   <option key={a.user_id} value={a.user_id}>
@@ -476,7 +476,7 @@ export function CommsPortalPanel({
               placeholder="Subject"
               value={newComm.subject}
               onChange={(e) => setNewComm({ ...newComm, subject: e.target.value })}
-              className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3"
+              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3"
             />
           </div>
           <textarea
@@ -485,13 +485,13 @@ export function CommsPortalPanel({
             placeholder="Write official message..."
             value={newComm.body}
             onChange={(e) => setNewComm({ ...newComm, body: e.target.value })}
-            className="w-full rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-3"
+            className="w-full rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-3"
           />
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="h-9 px-4 rounded-[10px] bg-[#142B4A] text-white font-semibold">
+            <button type="submit" disabled={busy} className="h-9 px-4 rounded-md bg-[#142B4A] text-white font-semibold">
               Send Message
             </button>
-            <button type="button" onClick={() => setShowNewComm(false)} className="h-9 px-3 rounded-[10px] border border-[#E2E8F0]">
+            <button type="button" onClick={() => setShowNewComm(false)} className="h-9 px-3 rounded-md border border-[#E2E8F0]">
               Cancel
             </button>
           </div>
@@ -500,7 +500,7 @@ export function CommsPortalPanel({
 
       {tab === "requests" ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-          <div className={`${selectedReq ? "xl:col-span-6" : "xl:col-span-12"} bg-white rounded-xl border border-[#E2E8F0] overflow-hidden`}>
+          <div className={`${selectedReq ? "xl:col-span-6" : "xl:col-span-12"} bg-white rounded-lg border border-[#E2E8F0] overflow-hidden`}>
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
               <div className="flex gap-1.5 text-xs">
                 {(session.role === "ADMIN" ? (["all", "inbox", "sent"] as const) : (["inbox", "sent"] as const)).map((b) => (
@@ -556,7 +556,7 @@ export function CommsPortalPanel({
                         From {String(r.sender_name)} → {String(r.recipient_name)} • {String(r.category)}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] font-semibold text-[11px]">
+                    <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] font-semibold text-[11px]">
                       {String(r.status)}
                     </span>
                   </button>
@@ -566,7 +566,7 @@ export function CommsPortalPanel({
           </div>
 
           {selectedReq && (
-            <div className="xl:col-span-6 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
+            <div className="xl:col-span-6 bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
               <div className="flex items-start justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
                 <div>
                   <div className="font-bold text-sm text-[#172033]">
@@ -636,7 +636,7 @@ export function CommsPortalPanel({
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-          <div className={`${selectedComm ? "xl:col-span-6" : "xl:col-span-12"} bg-white rounded-xl border border-[#E2E8F0] overflow-hidden`}>
+          <div className={`${selectedComm ? "xl:col-span-6" : "xl:col-span-12"} bg-white rounded-lg border border-[#E2E8F0] overflow-hidden`}>
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap gap-1.5">
                 {(["inbox", "unread", "sent", "announcements", "archived"] as const).map((b) => (
@@ -693,7 +693,7 @@ export function CommsPortalPanel({
           </div>
 
           {selectedComm && (
-            <div className="xl:col-span-6 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 text-xs">
+            <div className="xl:col-span-6 bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
               <div className="flex items-start justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
                 <div>
                   <div className="font-bold text-sm text-[#172033]">{String(selectedComm.subject)}</div>

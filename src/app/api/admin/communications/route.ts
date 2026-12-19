@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     body?: string;
     relatedGrievanceId?: string;
   };
-  const res = dispatchCommunication(session, {
+  const res = await dispatchCommunication(session, {
     audienceType: body.audienceType ?? "ANNOUNCEMENT",
     recipientUserId: body.recipientUserId,
     channel: body.channel ?? "PORTAL_INBOX",
