@@ -20,6 +20,11 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
+import {
+  OfficerNavbar,
+  type OfficerNavbarAlertItem,
+} from "@/components/officer/OfficerNavbar";
+import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
 import { getAllowedNavForRole, type StaffNavSection } from "@/lib/navigation";
 import type { SessionContext, UserAccountRecord } from "@/lib/types";
 
@@ -31,6 +36,16 @@ interface AppShellProps {
   activeNav: StaffNavSection;
   quarantinedCount?: number;
   loading?: boolean;
+  search?: {
+    value: string;
+    onChange: (value: string) => void;
+    onSubmit: (e: React.FormEvent) => void;
+    onClear?: () => void;
+    placeholder?: string;
+    ariaLabel?: string;
+  };
+  alertCount?: number;
+  alerts?: OfficerNavbarAlertItem[];
   onSelectNav: (nav: StaffNavSection) => void;
   onSwitchAccount: (userId: string) => void;
   children: React.ReactNode;
@@ -70,6 +85,9 @@ export function AppShell({
   activeNav,
   quarantinedCount,
   loading = false,
+  search,
+  alertCount = 0,
+  alerts = [],
   onSelectNav,
   onSwitchAccount,
   children,
@@ -177,7 +195,7 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="p-3.5 border-t border-slate-800 space-y-2 shrink-0 bg-[#0B192C]">
+      <div className="officer-sidebar-footer p-3.5 border-t border-slate-800 space-y-2 shrink-0 bg-[#0B192C]">
         {!isCompact ? (
           <>
             {session.role === "ADMIN" && (
@@ -224,9 +242,17 @@ export function AppShell({
     </div>
   );
 
+  const portalLabel =
+    session.role === "CATEGORY_OFFICER"
+      ? "Category Grievance Officer Portal"
+      : session.role === "DEPT_OFFICER"
+        ? "Departmental Officer Portal"
+        : "Officer Workbench Portal";
+
   if (session.role === "CITIZEN") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
+      <OfficerThemeProvider>
+        <div className="officer-portal min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
         <div className="max-w-md w-full bg-white rounded-xl border border-slate-200 p-6 shadow-sm text-center space-y-4">
           <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
           <h1 className="text-lg font-bold text-[#172033]">Staff Sign-In Required</h1>
@@ -248,122 +274,138 @@ export function AppShell({
             </Link>
           </div>
         </div>
-      </div>
+        </div>
+      </OfficerThemeProvider>
     );
   }
 
-  return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
-      {/* Desktop Left Sidebar */}
-      <aside
-        className={`hidden lg:block bg-[#142B4A] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-slate-800 transition-all duration-200 ${
-          collapsed ? "lg:w-20" : "lg:w-68"
-        }`}
-      >
-        {renderSidebarBody(undefined, collapsed)}
-      </aside>
-
-      {/* Mobile Header + Drawer */}
-      <div className="lg:hidden bg-[#142B4A] text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center">
-            <Landmark className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <div className="font-bold text-sm leading-tight">SamadhanSetu</div>
-            <div className="text-[11px] text-slate-300">
-              {ROLE_LABELS[session.role] ?? session.role}
-            </div>
-          </div>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen((v) => !v)}
-          aria-expanded={mobileMenuOpen}
-          aria-label={mobileMenuOpen ? "Close staff menu" : "Open staff menu"}
-          className="p-2 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63]"
-        >
-          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
-      </div>
-
-      {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#142B4A] text-white border-b border-slate-800">
-          {renderSidebarBody(() => setMobileMenuOpen(false), false)}
-        </div>
+  const scopeChips = (
+    <div className="hidden xl:flex items-center gap-1.5 text-xs">
+      {session.departmentIds && session.departmentIds.length > 0 && (
+        <span className="px-2.5 py-1 rounded-md bg-slate-100 text-[#334155] border border-slate-200 font-mono">
+          Dept: {session.departmentIds.join(", ")}
+        </span>
       )}
+      {session.categoryIds && session.categoryIds.length > 0 && (
+        <span className="px-2.5 py-1 rounded-md bg-teal-50 text-[#0D9488] border border-teal-200 font-semibold">
+          Categories: {session.categoryIds.length}
+        </span>
+      )}
+    </div>
+  );
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {session.isSupervisory && (
-          <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
-              <span>
-                <strong>Admin Supervisory Mode (Read-Only)</strong> — Viewing{" "}
-                <strong>{session.actorName}</strong> ({ROLE_LABELS[session.role] ?? session.role}). Initiated by{" "}
-                {session.supervisoryAdminName ?? "Admin"} (logged).
-              </span>
+  return (
+    <OfficerThemeProvider>
+      <div className="officer-portal min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
+        {/* Desktop Left Sidebar */}
+        <aside
+          className={`officer-sidebar hidden lg:block bg-[#142B4A] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-slate-800 transition-all duration-200 ${
+            collapsed ? "lg:w-20" : "lg:w-68"
+          }`}
+        >
+          {renderSidebarBody(undefined, collapsed)}
+        </aside>
+
+        {/* Mobile Header + Drawer */}
+        <div className="officer-sidebar-header lg:hidden h-14 bg-[#142B4A] text-white px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center">
+              <Landmark className="w-4 h-4 text-white" />
             </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await fetch("/api/session", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ action: "EXIT_SUPERVISORY" }),
-                });
-                window.location.href = "/admin";
-              }}
-              className="h-8 px-3 rounded-lg bg-[#142B4A] text-white font-semibold hover:bg-[#1D3B63] cursor-pointer"
-            >
-              Return to Admin
-            </button>
+            <div>
+              <div className="font-bold text-sm leading-tight">SamadhanSetu</div>
+              <div className="text-[11px] text-slate-300">
+                {ROLE_LABELS[session.role] ?? session.role}
+              </div>
+            </div>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? "Close staff menu" : "Open staff menu"}
+            className="p-2 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63] cursor-pointer"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {mobileMenuOpen && (
+          <div className="officer-sidebar lg:hidden bg-[#142B4A] text-white border-b border-slate-800">
+            {renderSidebarBody(() => setMobileMenuOpen(false), false)}
           </div>
         )}
 
-        {/* Top Bar */}
-        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[11px] font-medium text-[#64748B]">
-              Staff Portal / <span className="text-[#142B4A] font-semibold">{title}</span>
+        {/* Main Content Area */}
+        <div className="flex-1 flex flex-col min-w-0">
+          {session.isSupervisory && (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>
+                  <strong>Admin Supervisory Mode (Read-Only)</strong> — Viewing{" "}
+                  <strong>{session.actorName}</strong> ({ROLE_LABELS[session.role] ?? session.role}). Initiated by{" "}
+                  {session.supervisoryAdminName ?? "Admin"} (logged).
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await fetch("/api/session", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "EXIT_SUPERVISORY" }),
+                  });
+                  window.location.href = "/admin";
+                }}
+                className="h-8 px-3 rounded-lg bg-[#142B4A] text-white font-semibold hover:bg-[#1D3B63] cursor-pointer"
+              >
+                Return to Admin
+              </button>
             </div>
-            <h1 className="text-lg sm:text-xl font-bold text-[#172033] leading-tight">{title}</h1>
-            {subtitle && <p className="text-xs text-[#64748B] mt-0.5">{subtitle}</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-2.5 py-1 rounded-md bg-blue-50 text-[#142B4A] border border-blue-200 font-semibold">
-              {ROLE_LABELS[session.role] ?? session.role}
-            </span>
-            {session.departmentIds && session.departmentIds.length > 0 && (
-              <span className="px-2.5 py-1 rounded-md bg-slate-100 text-[#334155] border border-slate-200 font-mono">
-                Dept: {session.departmentIds.join(", ")}
-              </span>
-            )}
-            {session.categoryIds && session.categoryIds.length > 0 && (
-              <span className="px-2.5 py-1 rounded-md bg-teal-50 text-[#0D9488] border border-teal-200 font-semibold">
-                Categories: {session.categoryIds.length}
-              </span>
-            )}
-            <Link
-              href="/login"
-              className="px-3 py-1 rounded-lg border border-slate-200 bg-white text-[#142B4A] font-semibold hover:bg-slate-50 transition-colors"
-            >
-              Switch Role
-            </Link>
-          </div>
-        </header>
-
-        <main className="flex-1 p-4 sm:p-6 space-y-5">
-          {loading ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
-              Loading workspace...
-            </div>
-          ) : (
-            children
           )}
-        </main>
+
+          {/* Unified Officer Command Navbar (English-Only + Theme Toggle + Search + Alerts + Profile) */}
+          <OfficerNavbar
+            portalLabel={portalLabel}
+            title={title}
+            subtitle={subtitle}
+            session={session}
+            roleLabel={ROLE_LABELS[session.role] ?? session.role}
+            search={search}
+            alertCount={alertCount}
+            alertTitle="Officer Queue Alerts"
+            alerts={alerts}
+            extraStatusChips={scopeChips}
+            profileLinks={[
+              ...(session.role === "ADMIN"
+                ? [
+                    {
+                      label: "Open Super Admin Command Center",
+                      href: "/admin",
+                      icon: "external" as const,
+                    },
+                  ]
+                : []),
+              {
+                label: "Department Directory",
+                href: "/departments",
+                icon: "external" as const,
+              },
+            ]}
+          />
+
+          <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
+            {loading ? (
+              <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+                Loading workspace...
+              </div>
+            ) : (
+              children
+            )}
+          </main>
+        </div>
       </div>
-    </div>
+    </OfficerThemeProvider>
   );
 }

@@ -186,6 +186,7 @@ export default function LoginPage() {
       } else {
         router.push("/staff");
       }
+      router.refresh();
     } catch {
       setError("Network error while signing in. Please try again.");
     } finally {

@@ -1,12 +1,24 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from "lucide-react";
-import { AdminConsole, type AdminAnalyticsData } from "@/components/AdminConsole";
-import { DepartmentMapView } from "@/components/DepartmentMapView";
+import type { AdminAnalyticsData } from "@/components/AdminConsole";
+
+const AdminConsole = dynamic(
+  () => import("@/components/AdminConsole").then((m) => m.AdminConsole),
+  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
+const DepartmentMapView = dynamic(
+  () => import("@/components/DepartmentMapView").then((m) => m.DepartmentMapView),
+  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
 import { AppShell } from "@/components/AppShell";
-import { CommsPortalPanel } from "@/components/CommsPortalPanel";
+const CommsPortalPanel = dynamic(
+  () => import("@/components/CommsPortalPanel").then((m) => m.CommsPortalPanel),
+  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
 import { RoleDashboard } from "@/components/RoleDashboards";
 import { StaffWorkbench, type DetailResponse, type QueueResponse } from "@/components/StaffWorkbench";
@@ -56,6 +68,7 @@ export default function StaffPortalPage() {
     "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES"
   >("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [navbarSearch, setNavbarSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
 
@@ -273,10 +286,10 @@ export default function StaffPortalPage() {
     if (navView === "dashboard" || navView === "queue" || navView === "quarantine") {
       loadQueue();
     }
-    if (navView === "dashboard" || navView === "queue") {
+    if (navView === "dashboard" || (navView === "queue" && (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES"))) {
       loadClusters();
     }
-  }, [navView, loadQueue, loadClusters]);
+  }, [navView, groupingFilter, loadQueue, loadClusters]);
 
   async function reviewPossibleMatch(candidateId: string, decision: "CONFIRM" | "SEPARATE") {
     setBusyAction(true);
@@ -310,12 +323,23 @@ export default function StaffPortalPage() {
       setDetail(null);
       return;
     }
+    const controller = new AbortController();
     setLoadingDetail(true);
     setActionMsg(null);
-    fetch(`/api/grievances/${encodeURIComponent(selectedId)}`)
+    fetch(`/api/grievances/${encodeURIComponent(selectedId)}`, { signal: controller.signal })
       .then(async (r) => (r.ok ? r.json() : null))
-      .then((data) => setDetail(data))
-      .finally(() => setLoadingDetail(false));
+      .then((data) => {
+        if (!controller.signal.aborted) setDetail(data);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setActionMsg({ type: "err", text: "Unable to load complaint details." });
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingDetail(false);
+      });
+    return () => controller.abort();
   }, [selectedId, session.role]);
 
   async function switchAccount(userId: string) {
@@ -408,23 +432,106 @@ export default function StaffPortalPage() {
   const pageTitle =
     navView === "dashboard"
       ? "Role Dashboard"
-      : navView === "map" ? "Department Map" : navView === "quarantine"
-        ? "Flagged / Spam Review"
-        : navView === "directory"
-          ? "Department & Category Guide"
-          : navView === "admin"
-            ? "Admin Console"
-            : "Complaint Queue";
+      : navView === "map"
+        ? "Department Map"
+        : navView === "comms"
+          ? "Requests & Communications"
+          : navView === "quarantine"
+            ? "Flagged / Spam Review"
+            : navView === "directory"
+              ? "Department & Category Guide"
+              : navView === "admin"
+                ? "Admin Console"
+                : "Complaint Queue";
+
+  const pageSubtitle =
+    navView === "dashboard"
+      ? `Operational overview and priority workload for ${session.actorName}.`
+      : navView === "map"
+        ? "Regional 2D distribution and taluka hotspots across assigned departments."
+        : navView === "comms"
+          ? "Manage internal departmental requests, clarifications, and announcements."
+          : navView === "quarantine"
+            ? "Inspect suspected spam holds and enforce human verification decisions."
+            : navView === "directory"
+              ? "Reference SLA policies, escalation rules, and department scopes."
+              : navView === "admin"
+                ? "Administrative system health, assignments, and evaluation quality."
+                : "Review, filter, triage, and resolve citizen complaints in your authorized scope.";
+
+  function handleNavbarSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const term = navbarSearch.trim();
+    setSearchQuery(term);
+    if (/^GRV-/i.test(term)) {
+      setSelectedId(term.toUpperCase());
+    }
+    setPage(1);
+    setNavView("queue");
+  }
 
   return (
     <AppShell
       title={pageTitle}
-      subtitle={`Signed in as ${session.actorName}`}
+      subtitle={pageSubtitle}
       session={session}
       accounts={accounts}
       activeNav={navView}
       quarantinedCount={queueData?.kpi.quarantined}
       loading={booting}
+      search={{
+        value: navbarSearch,
+        onChange: setNavbarSearch,
+        onSubmit: handleNavbarSearchSubmit,
+        onClear: () => {
+          setNavbarSearch("");
+          setSearchQuery("");
+        },
+        placeholder: "Search Grievance ID, locality...",
+        ariaLabel: "Search complaints in officer queue",
+      }}
+      alertCount={(queueData?.kpi.urgentSla ?? 0) + (queueData?.kpi.quarantined ?? 0)}
+      alerts={[
+        {
+          id: "staff-open",
+          label: "Open Complaints in Scope",
+          count: queueData?.kpi.open ?? 0,
+          tone: "blue",
+          onClick: () => {
+            setStatusFilter("ALL");
+            setSlaRiskFilter("ALL");
+            setPage(1);
+            setNavView("queue");
+          },
+        },
+        {
+          id: "staff-sla",
+          label: "Urgent SLA Risk Cases",
+          count: queueData?.kpi.urgentSla ?? 0,
+          tone: "rose",
+          onClick: () => {
+            setSlaRiskFilter("HIGH");
+            setPage(1);
+            setNavView("queue");
+          },
+        },
+        {
+          id: "staff-quarantine",
+          label: "Flagged / Quarantine Holds",
+          count: queueData?.kpi.quarantined ?? 0,
+          tone: "amber",
+          onClick: () => {
+            setPage(1);
+            setNavView("quarantine");
+          },
+        },
+        {
+          id: "staff-comms",
+          label: "Requests & Communications",
+          tone: "teal",
+          onClick: () => setNavView("comms"),
+        },
+      ]}
       onSelectNav={(nav) => {
         setNavView(nav);
         if (nav === "queue" || nav === "quarantine") setPage(1);

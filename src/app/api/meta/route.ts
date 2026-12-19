@@ -8,11 +8,14 @@ export async function GET() {
   const departments = listDepartments();
   const categories = listCategories();
   const accounts = listDemoAccounts();
-  return NextResponse.json({
-    session,
-    accounts,
-    departments,
-    categories,
-    talukas: SAMPLE_TALUKAS,
-  });
+  return NextResponse.json(
+    {
+      session,
+      accounts,
+      departments,
+      categories,
+      talukas: SAMPLE_TALUKAS,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

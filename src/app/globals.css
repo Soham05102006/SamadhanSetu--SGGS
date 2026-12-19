@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(html[data-officer-theme="dark"] .officer-portal, html[data-officer-theme="dark"] .officer-portal *, .officer-dark, .officer-dark *));
+
 :root {
+  /* Core Samadhan Setu Brand Tokens */
   --navy-950: #0b192c;
   --navy-900: #142b4a;
   --navy-800: #1d3b63;
@@ -8,6 +11,19 @@
   --royal-700: #1d4ed8;
   --teal-600: #0d9488;
   --teal-50: #f0fdfa;
+
+  /* Command Center / Sidebar Tokens */
+  --sidebar-bg: #142b4a;
+  --sidebar-surface: #0b192c;
+  --sidebar-hover: rgba(255, 255, 255, 0.1);
+  --sidebar-active: #2563eb;
+  --sidebar-active-hover: #1d4ed8;
+  --sidebar-border: rgba(148, 163, 184, 0.22);
+  --sidebar-text: #f8fafc;
+  --sidebar-text-muted: #cbd5e1;
+  --sidebar-icon: #5eead4;
+
+  /* Canvas, Cards & Inputs */
   --canvas-bg: #f8fafc;
   --surface: #ffffff;
   --surface-muted: #f1f5f9;
@@ -16,8 +32,269 @@
   --ink-900: #172033;
   --ink-700: #334155;
   --ink-500: #64748b;
+  --map-canvas: #f0fdfa;
+  --map-label: #142b4a;
+
+  /* Semantic Status Palette */
+  --status-success-bg: #ecfdf5;
+  --status-success-border: #a7f3d0;
+  --status-success-text: #065f46;
+  --status-warn-bg: #fffbeb;
+  --status-warn-border: #fde68a;
+  --status-warn-text: #92400e;
+  --status-danger-bg: #fff1f2;
+  --status-danger-border: #fecdd3;
+  --status-danger-text: #9f1239;
+
+  /* Shape & Elevation */
   --radius-card: 0.875rem;
   --radius-control: 0.625rem;
+  --shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+}
+
+/* Strictly Scoped Officer Portal Dark Mode (Zero impact on Citizen Portal) */
+html[data-officer-theme="dark"] body:has(.officer-portal) {
+  background-color: #0b1220;
+  color: #f1f5f9;
+  color-scheme: dark;
+}
+
+html[data-officer-theme="dark"] .officer-portal,
+.officer-dark {
+  --canvas-bg: #0b1220;
+  --surface: #111c31;
+  --surface-muted: #16233b;
+  --border-subtle: #24344e;
+  --border-strong: #334155;
+  --ink-900: #f1f5f9;
+  --ink-700: #cbd5e1;
+  --ink-500: #94a3b8;
+  --map-canvas: #0f1b2e;
+  --map-label: #cbd5e1;
+  --sidebar-bg: #0d1a2e;
+  --sidebar-surface: #070f1c;
+  color-scheme: dark;
+  background-color: #0b1220;
+  color: #f1f5f9;
+}
+
+/* Scoped surface, text, border & badge mappings for all officer portal panels */
+html[data-officer-theme="dark"] .officer-portal .bg-\[\#F8FAFC\],
+html[data-officer-theme="dark"] .officer-portal .bg-slate-50,
+html[data-officer-theme="dark"] .officer-portal .bg-slate-50\/70,
+html[data-officer-theme="dark"] .officer-portal .bg-slate-50\/80,
+html[data-officer-theme="dark"] .officer-portal .bg-slate-50\/90 {
+  background-color: #16233b;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-white,
+html[data-officer-theme="dark"] .officer-portal .bg-white\/90,
+html[data-officer-theme="dark"] .officer-portal .bg-white\/95 {
+  background-color: #111c31;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-\[\#F1F5F9\],
+html[data-officer-theme="dark"] .officer-portal .bg-slate-100,
+html[data-officer-theme="dark"] .officer-portal .bg-slate-200,
+html[data-officer-theme="dark"] .officer-portal .bg-slate-200\/70,
+html[data-officer-theme="dark"] .officer-portal .bg-slate-200\/80 {
+  background-color: #1c2c46;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-\[\#F0FDFA\] {
+  background-color: #0d2428;
+}
+
+html[data-officer-theme="dark"] .officer-portal .officer-sidebar {
+  background-color: #0d1a2e;
+}
+
+html[data-officer-theme="dark"] .officer-portal .officer-sidebar-header,
+html[data-officer-theme="dark"] .officer-portal .officer-sidebar-footer {
+  background-color: #070f1c;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-\[\#142B4A\]:not(.officer-sidebar) {
+  background-color: #1e3f6e;
+}
+
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-\[\#1D3B63\]:hover:not(.officer-sidebar) {
+  background-color: #274f88;
+}
+
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-slate-50:hover,
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-slate-50\/70:hover,
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-slate-100:hover,
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-\[\#F8FAFC\]:hover,
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-\[\#F1F5F9\]:hover,
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-blue-50:hover {
+  background-color: #1d2f4d;
+}
+
+html[data-officer-theme="dark"] .officer-portal .text-\[\#172033\],
+html[data-officer-theme="dark"] .officer-portal .text-slate-900,
+html[data-officer-theme="dark"] .officer-portal .text-slate-800 {
+  color: #f1f5f9;
+}
+
+html[data-officer-theme="dark"] .officer-portal .text-\[\#142B4A\] {
+  color: #bfdbfe;
+}
+
+html[data-officer-theme="dark"] .officer-portal .text-\[\#334155\],
+html[data-officer-theme="dark"] .officer-portal .text-slate-700 {
+  color: #cbd5e1;
+}
+
+html[data-officer-theme="dark"] .officer-portal .text-\[\#64748B\],
+html[data-officer-theme="dark"] .officer-portal .text-slate-600,
+html[data-officer-theme="dark"] .officer-portal .text-slate-500 {
+  color: #94a3b8;
+}
+
+html[data-officer-theme="dark"] .officer-portal .border-slate-200,
+html[data-officer-theme="dark"] .officer-portal .border-slate-200\/80,
+html[data-officer-theme="dark"] .officer-portal .border-slate-200\/90,
+html[data-officer-theme="dark"] .officer-portal .border-\[\#E2E8F0\],
+html[data-officer-theme="dark"] .officer-portal .border-slate-300 {
+  border-color: #24344e;
+}
+
+html[data-officer-theme="dark"] .officer-portal .border-slate-100,
+html[data-officer-theme="dark"] .officer-portal .border-\[\#F1F5F9\] {
+  border-color: #1e2d45;
+}
+
+html[data-officer-theme="dark"] .officer-portal .divide-slate-100 > :not(:last-child),
+html[data-officer-theme="dark"] .officer-portal .divide-\[\#F1F5F9\] > :not(:last-child),
+html[data-officer-theme="dark"] .officer-portal .divide-slate-200 > :not(:last-child) {
+  border-color: #1e2d45;
+}
+
+/* Form controls inside dark officer workspace */
+html[data-officer-theme="dark"] .officer-portal input:not([type="checkbox"]):not([type="radio"]),
+html[data-officer-theme="dark"] .officer-portal select,
+html[data-officer-theme="dark"] .officer-portal textarea {
+  background-color: #0f192b;
+  border-color: #2c3e5a;
+  color: #f1f5f9;
+}
+
+html[data-officer-theme="dark"] .officer-portal input::placeholder,
+html[data-officer-theme="dark"] .officer-portal textarea::placeholder {
+  color: #64748b;
+}
+
+/* High-contrast semantic status chips & callouts in Dark Mode */
+html[data-officer-theme="dark"] .officer-portal .bg-emerald-50,
+html[data-officer-theme="dark"] .officer-portal .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+html[data-officer-theme="dark"] .officer-portal .border-emerald-200 {
+  border-color: rgba(52, 211, 153, 0.3);
+}
+html[data-officer-theme="dark"] .officer-portal .text-emerald-700,
+html[data-officer-theme="dark"] .officer-portal .text-emerald-800,
+html[data-officer-theme="dark"] .officer-portal .text-emerald-900 {
+  color: #6ee7b7;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-amber-50,
+html[data-officer-theme="dark"] .officer-portal .bg-amber-50\/60,
+html[data-officer-theme="dark"] .officer-portal .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16);
+}
+html[data-officer-theme="dark"] .officer-portal .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.3);
+}
+html[data-officer-theme="dark"] .officer-portal .text-amber-700,
+html[data-officer-theme="dark"] .officer-portal .text-amber-800,
+html[data-officer-theme="dark"] .officer-portal .text-amber-900,
+html[data-officer-theme="dark"] .officer-portal .text-amber-950 {
+  color: #fcd34d;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-rose-50,
+html[data-officer-theme="dark"] .officer-portal .bg-rose-50\/40,
+html[data-officer-theme="dark"] .officer-portal .bg-rose-50\/60,
+html[data-officer-theme="dark"] .officer-portal .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.16);
+}
+html[data-officer-theme="dark"] .officer-portal .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.32);
+}
+html[data-officer-theme="dark"] .officer-portal .text-rose-700,
+html[data-officer-theme="dark"] .officer-portal .text-rose-800,
+html[data-officer-theme="dark"] .officer-portal .text-rose-900,
+html[data-officer-theme="dark"] .officer-portal .text-rose-950 {
+  color: #fda4af;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-blue-50,
+html[data-officer-theme="dark"] .officer-portal .bg-blue-50\/70,
+html[data-officer-theme="dark"] .officer-portal .bg-blue-100 {
+  background-color: rgba(37, 99, 235, 0.18);
+}
+html[data-officer-theme="dark"] .officer-portal .border-blue-200 {
+  border-color: rgba(96, 165, 250, 0.32);
+}
+html[data-officer-theme="dark"] .officer-portal .text-blue-700,
+html[data-officer-theme="dark"] .officer-portal .text-blue-800,
+html[data-officer-theme="dark"] .officer-portal .text-\[\#2563EB\] {
+  color: #93c5fd;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-teal-50,
+html[data-officer-theme="dark"] .officer-portal .bg-teal-50\/70 {
+  background-color: rgba(13, 148, 136, 0.18);
+}
+html[data-officer-theme="dark"] .officer-portal .border-teal-200 {
+  border-color: rgba(45, 212, 191, 0.3);
+}
+html[data-officer-theme="dark"] .officer-portal .text-teal-800,
+html[data-officer-theme="dark"] .officer-portal .text-\[\#0D9488\] {
+  color: #5eead4;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.18);
+}
+html[data-officer-theme="dark"] .officer-portal .border-indigo-200 {
+  border-color: rgba(129, 140, 248, 0.32);
+}
+html[data-officer-theme="dark"] .officer-portal .text-indigo-800 {
+  color: #c7d2fe;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-violet-50 {
+  background-color: rgba(139, 92, 246, 0.18);
+}
+html[data-officer-theme="dark"] .officer-portal .border-violet-200 {
+  border-color: rgba(167, 139, 250, 0.32);
+}
+html[data-officer-theme="dark"] .officer-portal .text-violet-800 {
+  color: #ddd6fe;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-purple-50 {
+  background-color: rgba(168, 85, 247, 0.18);
+}
+html[data-officer-theme="dark"] .officer-portal .border-purple-200 {
+  border-color: rgba(192, 132, 252, 0.32);
+}
+html[data-officer-theme="dark"] .officer-portal .text-purple-800 {
+  color: #e9d5ff;
+}
+
+html[data-officer-theme="dark"] .officer-portal .bg-orange-50 {
+  background-color: rgba(249, 115, 22, 0.18);
+}
+html[data-officer-theme="dark"] .officer-portal .border-orange-200 {
+  border-color: rgba(251, 146, 60, 0.32);
+}
+html[data-officer-theme="dark"] .officer-portal .text-orange-800 {
+  color: #fdba74;
 }
 
 body {
@@ -39,7 +316,7 @@ textarea:focus-visible {
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -48,7 +325,16 @@ textarea:focus-visible {
 }
 
 .animate-fade-slide-up {
-  animation: fadeSlideUp 0.25s ease-out both;
+  animation: fadeSlideUp 0.18s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-slide-up {
+    animation: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
 }
 
 .print-only {
@@ -62,10 +348,45 @@ textarea:focus-visible {
   }
   header,
   footer,
+  aside,
   .no-print {
     display: none !important;
   }
   .print-only {
     display: block !important;
   }
+}
+
+/* Interactive Leaflet SLA Risk Map Dark Mode Integration */
+.officer-map-dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+}
+.officer-map-dark .leaflet-container {
+  background: #0f172a;
+}
+.officer-map-dark .leaflet-popup-content-wrapper,
+.officer-map-dark .leaflet-popup-tip {
+  background: #1e293b;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+}
+.officer-map-dark .leaflet-control-zoom a {
+  background-color: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+.officer-map-dark .leaflet-control-zoom a:hover {
+  background-color: #334155;
+}
+.officer-map-dark .leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.82);
+  color: #94a3b8;
+}
+.officer-map-dark .leaflet-control-attribution a {
+  color: #60a5fa;
+}
+.sla-cluster-icon,
+.sla-point-icon {
+  background: transparent;
+  border: none;
 }

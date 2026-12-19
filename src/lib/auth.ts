@@ -1,6 +1,32 @@
 import { cookies, headers } from "next/headers";
 import { getDb } from "./db";
-import type { SessionContext, UserAccountRecord, UserRole } from "./types";
+import type { OfficerPermissions, SessionContext, UserAccountRecord, UserRole } from "./types";
+
+export const DEFAULT_OFFICER_PERMISSIONS: OfficerPermissions = {
+  can_resolve_routine: true,
+  can_create_work_order: true,
+  can_quarantine_spam: true,
+  can_request_info: true,
+  can_escalate: true,
+  can_reassign_team: true,
+};
+
+export function parseOfficerPermissions(raw: unknown): OfficerPermissions {
+  if (!raw || typeof raw !== "string") return { ...DEFAULT_OFFICER_PERMISSIONS };
+  try {
+    const parsed = JSON.parse(raw) as Partial<OfficerPermissions>;
+    return {
+      can_resolve_routine: parsed.can_resolve_routine ?? true,
+      can_create_work_order: parsed.can_create_work_order ?? true,
+      can_quarantine_spam: parsed.can_quarantine_spam ?? true,
+      can_request_info: parsed.can_request_info ?? true,
+      can_escalate: parsed.can_escalate ?? true,
+      can_reassign_team: parsed.can_reassign_team ?? true,
+    };
+  } catch {
+    return { ...DEFAULT_OFFICER_PERMISSIONS };
+  }
+}
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   CITIZEN: "Citizen",
@@ -81,42 +107,57 @@ export function listDemoAccounts(): UserAccountRecord[] {
       categoryIds: myAssigns
         .map((a) => (a.category_id ? String(a.category_id) : null))
         .filter((v): v is string => Boolean(v)),
+      assigned_region: u.assigned_region ? String(u.assigned_region) : null,
+      designation: u.designation ? String(u.designation) : null,
+      permissions: parseOfficerPermissions(u.permissions_json),
       created_at: String(u.created_at),
     };
   });
 }
 
 export function resolveAccountSession(userId: string): SessionContext | null {
-  const accounts = listDemoAccounts();
-  const found = accounts.find((a) => a.user_id === userId);
-  if (found) {
-    return {
-      userId: found.user_id,
-      role: found.role,
-      actorName: found.full_name,
-      departmentId: found.departmentIds[0] ?? null,
-      categoryId: found.categoryIds[0] ?? null,
-      departmentIds: found.departmentIds,
-      categoryIds: found.categoryIds,
-    };
-  }
-  // Also resolve suspended/disabled citizen accounts so suspension enforcement cannot fall back to default citizen
   const db = getDb();
   const row = db
-    .prepare("SELECT user_id, full_name, role, account_status FROM users WHERE user_id = ? AND role = 'CITIZEN'")
-    .get(userId) as { user_id: string; full_name: string; role: string; account_status: string } | undefined;
-  if (row) {
+    .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ? LIMIT 1")
+    .get(userId) as
+    | { user_id: string; full_name: string; role: string; is_active: number }
+    | undefined;
+  if (!row) return null;
+
+  const normalizedRole = (row.role === "DEPT_OPERATOR" ? "DEPT_OFFICER" : row.role) as UserRole;
+  if (!VALID_ROLES.has(normalizedRole)) return null;
+
+  if (normalizedRole !== "CITIZEN") {
+    if (!row.is_active) return null;
+    const assigns = db
+      .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
+      .all(userId) as Array<{ department_id: string | null; category_id: string | null }>;
+    const departmentIds = assigns
+      .map((a) => (a.department_id ? String(a.department_id) : null))
+      .filter((v): v is string => Boolean(v));
+    const categoryIds = assigns
+      .map((a) => (a.category_id ? String(a.category_id) : null))
+      .filter((v): v is string => Boolean(v));
     return {
       userId: row.user_id,
-      role: "CITIZEN",
+      role: normalizedRole,
       actorName: row.full_name,
-      departmentId: null,
-      categoryId: null,
-      departmentIds: [],
-      categoryIds: [],
+      departmentId: departmentIds[0] ?? null,
+      categoryId: categoryIds[0] ?? null,
+      departmentIds,
+      categoryIds,
     };
   }
-  return null;
+
+  return {
+    userId: row.user_id,
+    role: "CITIZEN",
+    actorName: row.full_name,
+    departmentId: null,
+    categoryId: null,
+    departmentIds: [],
+    categoryIds: [],
+  };
 }
 
 function normalizeParsedSession(
@@ -187,6 +228,47 @@ export function isStaffRole(role: UserRole): boolean {
 
 export function canPerformAction(role: UserRole, action: WorkflowAction): boolean {
   return ACTION_PERMISSIONS[action]?.includes(role) ?? false;
+}
+
+export function getEffectiveOfficerPermissions(
+  userId: string | null | undefined,
+  role: UserRole
+): OfficerPermissions {
+  if (role === "ADMIN") return { ...DEFAULT_OFFICER_PERMISSIONS };
+  if (!userId || role === "CITIZEN") {
+    return {
+      can_resolve_routine: false,
+      can_create_work_order: false,
+      can_quarantine_spam: false,
+      can_request_info: false,
+      can_escalate: false,
+      can_reassign_team: false,
+    };
+  }
+  const db = getDb();
+  const row = db
+    .prepare("SELECT permissions_json FROM users WHERE user_id = ?")
+    .get(userId) as { permissions_json?: string } | undefined;
+  const userPerms = parseOfficerPermissions(row?.permissions_json);
+  const roleRows = db
+    .prepare("SELECT permission_key, allowed FROM role_permissions WHERE role = ?")
+    .all(role) as Array<{ permission_key: string; allowed: number }>;
+  const roleMap = new Map(roleRows.map((r) => [r.permission_key, Boolean(r.allowed)]));
+
+  return {
+    can_resolve_routine:
+      userPerms.can_resolve_routine &&
+      (role === "CATEGORY_OFFICER" ? true : (roleMap.get("resolve_routine_cases") ?? true)),
+    can_create_work_order:
+      userPerms.can_create_work_order && (roleMap.get("create_work_order") ?? true),
+    can_quarantine_spam:
+      userPerms.can_quarantine_spam &&
+      (role === "CATEGORY_OFFICER" ? true : (roleMap.get("quarantine_spam") ?? true)),
+    can_request_info:
+      userPerms.can_request_info && (roleMap.get("request_citizen_info") ?? true),
+    can_escalate: userPerms.can_escalate,
+    can_reassign_team: userPerms.can_reassign_team,
+  };
 }
 
 export function getEffectiveDeptScope(session: SessionContext): string[] {

@@ -8,8 +8,8 @@ const DB_PATH = path.join(DATA_DIR, "samadhansetu.db");
 const SEED_DIR = path.join(DATA_DIR, "seed");
 export const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 
-let dbInstance: DatabaseSync | null = null;
-let initialized = false;
+const globalForDb = globalThis as typeof globalThis & { __samadhanDbInstance?: DatabaseSync; __samadhanDbInitialized?: boolean; };
+
 
 function ensureDirs() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -19,7 +19,11 @@ function ensureDirs() {
 function createSchema(db: DatabaseSync) {
   db.exec(`
     PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
     PRAGMA foreign_keys = ON;
+    PRAGMA temp_store = MEMORY;
+    PRAGMA cache_size = -16000;
+    PRAGMA busy_timeout = 5000;
 
     CREATE TABLE IF NOT EXISTS departments (
       department_id TEXT PRIMARY KEY,
@@ -378,7 +382,139 @@ function createSchema(db: DatabaseSync) {
   db.exec("CREATE INDEX IF NOT EXISTS idx_req_recipient ON internal_requests(recipient_user_id, status);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_req_sender ON internal_requests(sender_user_id, status);");
   db.exec("CREATE INDEX IF NOT EXISTS idx_comm_recipient ON official_communications(recipient_user_id, is_read);");
+
+  // Super Admin Command Center schema extensions
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sla_escalation_rules (
+      rule_id TEXT PRIMARY KEY,
+      level_order INTEGER NOT NULL,
+      level_name TEXT NOT NULL,
+      trigger_condition TEXT NOT NULL,
+      threshold_pct INTEGER NOT NULL DEFAULT 80,
+      escalate_to_role TEXT NOT NULL,
+      auto_notify INTEGER NOT NULL DEFAULT 1,
+      description TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS officer_leave_requests (
+      leave_id TEXT PRIMARY KEY,
+      officer_user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      officer_name TEXT NOT NULL,
+      officer_role TEXT NOT NULL,
+      leave_type TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Pending',
+      replacement_user_id TEXT,
+      admin_remarks TEXT,
+      reviewed_by_user_id TEXT,
+      reviewed_by_name TEXT,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS complaint_reassignments (
+      reassignment_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      from_user_id TEXT,
+      from_user_name TEXT,
+      to_user_id TEXT NOT NULL,
+      to_user_name TEXT NOT NULL,
+      from_department_id TEXT,
+      to_department_id TEXT,
+      leave_id TEXT REFERENCES officer_leave_requests(leave_id),
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Completed',
+      acted_by_user_id TEXT NOT NULL,
+      acted_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS communication_dispatches (
+      dispatch_id TEXT PRIMARY KEY,
+      audience_type TEXT NOT NULL,
+      recipient_user_id TEXT,
+      recipient_label TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      body TEXT NOT NULL,
+      related_grievance_id TEXT,
+      delivery_status TEXT NOT NULL,
+      status_detail TEXT NOT NULL,
+      sender_user_id TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS notification_preferences (
+      user_id TEXT PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
+      portal_inbox_enabled INTEGER NOT NULL DEFAULT 1,
+      email_enabled INTEGER NOT NULL DEFAULT 1,
+      whatsapp_enabled INTEGER NOT NULL DEFAULT 0,
+      sla_alerts_enabled INTEGER NOT NULL DEFAULT 1,
+      announcements_enabled INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS system_settings (
+      setting_key TEXT PRIMARY KEY,
+      setting_value TEXT NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT NOT NULL,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS role_permissions (
+      role TEXT NOT NULL,
+      permission_key TEXT NOT NULL,
+      allowed INTEGER NOT NULL DEFAULT 0,
+      locked INTEGER NOT NULL DEFAULT 0,
+      description TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (role, permission_key)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_leave_officer ON officer_leave_requests(officer_user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_reassign_grievance ON complaint_reassignments(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_dispatch_created ON communication_dispatches(created_at DESC);
+  `);
+
+  if (!userCols.some((c) => c.name === "assigned_region")) {
+    db.exec("ALTER TABLE users ADD COLUMN assigned_region TEXT");
+  }
+  if (!userCols.some((c) => c.name === "permissions_json")) {
+    db.exec("ALTER TABLE users ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '{}'");
+  }
+  if (!userCols.some((c) => c.name === "designation")) {
+    db.exec("ALTER TABLE users ADD COLUMN designation TEXT");
+  }
+
+  const deptCols = db.prepare("PRAGMA table_info(departments)").all() as Array<{ name: string }>;
+  if (!deptCols.some((c) => c.name === "assignment_rule")) {
+    db.exec("ALTER TABLE departments ADD COLUMN assignment_rule TEXT NOT NULL DEFAULT 'LOAD_BALANCED'");
+  }
+  if (!deptCols.some((c) => c.name === "escalation_hours")) {
+    db.exec("ALTER TABLE departments ADD COLUMN escalation_hours INTEGER NOT NULL DEFAULT 24");
+  }
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_audit_grv_created ON audit_events(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_agent_runs_created ON agent_runs(created_at DESC, step_order ASC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_admin_queue ON grievances(is_quarantined, status, priority, submission_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_sla_status ON grievances(status, is_quarantined, sla_risk_level, submission_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_cat_quar ON grievances(category_id, is_quarantined, submission_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_taluka_quar ON grievances(broad_location_taluka, is_quarantined);
+    CREATE INDEX IF NOT EXISTS idx_info_req_grv_created ON info_requests(grievance_id, created_at DESC);
+  `);
 }
+
+
 
 function seedIfEmpty(db: DatabaseSync) {
   const countRow = db.prepare("SELECT COUNT(*) as cnt FROM departments").get() as { cnt: number };
@@ -581,17 +717,19 @@ function seedIfEmpty(db: DatabaseSync) {
 }
 
 export function getDb(): DatabaseSync {
-  if (!dbInstance) {
+  if (!globalForDb.__samadhanDbInstance) {
     ensureDirs();
-    dbInstance = new DatabaseSync(DB_PATH);
+    globalForDb.__samadhanDbInstance = new DatabaseSync(DB_PATH);
   }
-  if (!initialized) {
-    createSchema(dbInstance);
-    seedIfEmpty(dbInstance);
-    seedDemoUsersIfEmpty(dbInstance);
-    initialized = true;
+  if (!globalForDb.__samadhanDbInitialized) {
+    createSchema(globalForDb.__samadhanDbInstance!);
+    seedIfEmpty(globalForDb.__samadhanDbInstance!);
+    seedDemoUsersIfEmpty(globalForDb.__samadhanDbInstance!);
+    seedAdminDefaults(globalForDb.__samadhanDbInstance!);
+    globalForDb.__samadhanDbInitialized = true;
+    globalForDb.__samadhanDbInitialized = true;
   }
-  return dbInstance;
+  return globalForDb.__samadhanDbInstance!;
 }
 
 function seedDemoUsersIfEmpty(db: DatabaseSync) {
@@ -609,6 +747,8 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
   ).run();
 
   const cnt = (db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }).cnt;
+  const hasSeededCitizen04 = db.prepare("SELECT 1 FROM users WHERE user_id = 'USR-CITIZEN-04' LIMIT 1").get();
+  if (cnt > 0 && hasSeededCitizen04) return;
 
   // Idempotently ensure synthetic demo citizen accounts exist for User Management & Verification
   const nowDemo = new Date().toISOString();
@@ -733,3 +873,109 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
   }
 }
 
+
+function seedAdminDefaults(db: DatabaseSync) {
+  const now = new Date().toISOString();
+
+  const slaCnt = (db.prepare("SELECT COUNT(*) as cnt FROM sla_escalation_rules").get() as { cnt: number }).cnt;
+  if (slaCnt === 0) {
+    const insSla = db.prepare(
+      `INSERT INTO sla_escalation_rules (
+        rule_id, level_order, level_name, trigger_condition, threshold_pct,
+        escalate_to_role, auto_notify, description, is_active, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+    );
+    insSla.run(
+      "SLA-L1",
+      1,
+      "Approaching SLA Deadline",
+      "APPROACHING_SLA",
+      80,
+      "DEPT_OFFICER",
+      1,
+      "Alert assigned Department Officer when open complaint age reaches 80% of configured Category Master SLA days.",
+      now
+    );
+    insSla.run(
+      "SLA-L2",
+      2,
+      "SLA Breached",
+      "SLA_BREACHED",
+      100,
+      "CATEGORY_OFFICER",
+      1,
+      "Escalate open non-quarantined complaints past 100% of SLA days to Category Grievance Officer.",
+      now
+    );
+    insSla.run(
+      "SLA-L3",
+      3,
+      "Critical / Disputed Escalation",
+      "CRITICAL_DISPUTED",
+      100,
+      "CATEGORY_OFFICER",
+      1,
+      "Mandatory human review by Category Grievance Officer for disputed, reopened, sensitive, or critical overdue cases.",
+      now
+    );
+    insSla.run(
+      "SLA-L4",
+      4,
+      "Super Admin Oversight",
+      "ADMIN_OVERSIGHT",
+      150,
+      "ADMIN",
+      1,
+      "Surface severely overdue (>150% SLA) or unassigned complaints for Super Admin reassignment and intervention.",
+      now
+    );
+  }
+
+  const setCnt = (db.prepare("SELECT COUNT(*) as cnt FROM system_settings").get() as { cnt: number }).cnt;
+  if (setCnt === 0) {
+    const insSet = db.prepare(
+      `INSERT INTO system_settings (setting_key, setting_value, category, description, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, 'SYSTEM', ?)`
+    );
+    insSet.run("default_portal_language", "en", "GENERAL", "Default display language for the public & admin portals (en/hi/mr).", now);
+    insSet.run("incident_window_days", "14", "AI_POLICY", "Time window (days) used by INCIDENT_GROUPING_AGENT to group cross-language local complaints.", now);
+    insSet.run("ai_min_confidence_auto", "0.72", "AI_POLICY", "Minimum confidence threshold before routine non-sensitive complaints qualify for auto-routing.", now);
+    insSet.run("sensitive_requires_human_review", "true", "AI_POLICY", "Safety invariant: sensitive or identity-hidden cases always require human officer review.", now);
+    insSet.run("portal_inbox_notifications", "true", "NOTIFICATIONS", "Deliver in-app portal notifications for complaint milestones and admin broadcasts.", now);
+    insSet.run("email_gateway_enabled", "false", "NOTIFICATIONS", "Allow outbound SMTP email delivery when SMTP environment credentials are configured.", now);
+    insSet.run("whatsapp_gateway_enabled", "false", "NOTIFICATIONS", "Allow outbound WhatsApp Business delivery when API credentials are configured.", now);
+    insSet.run("sla_breach_alerts", "true", "NOTIFICATIONS", "Flag SLA warning and breach alerts inside officer and Super Admin dashboards.", now);
+    insSet.run("audit_retention_policy", "APPEND_ONLY_IMMUTABLE", "SECURITY", "Audit logs are append-only; deletion and retroactive modification are disabled.", now);
+    insSet.run("session_timeout_hours", "8", "SECURITY", "Cookie session lifetime (hours) for authenticated staff and Super Admin sessions.", now);
+  }
+
+  const permCnt = (db.prepare("SELECT COUNT(*) as cnt FROM role_permissions").get() as { cnt: number }).cnt;
+  if (permCnt === 0) {
+    const insPerm = db.prepare(
+      `INSERT INTO role_permissions (role, permission_key, allowed, locked, description, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+    const defaults: Array<[string, string, number, number, string]> = [
+      ["ADMIN", "manage_departments_sla", 1, 1, "Create and edit departments, categories, and SLA escalation rules."],
+      ["ADMIN", "manage_officers_citizens", 1, 1, "Manage officer accounts, assignments, and citizen account moderation."],
+      ["ADMIN", "reassign_complaints", 1, 1, "Approve leave requests and reassign grievances across officers/departments."],
+      ["ADMIN", "view_analytics_reports", 1, 1, "Access executive analytics, detailed performance charts, and report exports."],
+      ["ADMIN", "audit_and_settings", 1, 1, "Inspect immutable audit logs and manage system settings."],
+      ["CATEGORY_OFFICER", "resolve_sensitive_cases", 1, 1, "Review and resolve sensitive, identity-hidden, or disputed category complaints."],
+      ["CATEGORY_OFFICER", "approve_routing", 1, 0, "Approve AI routing or redirect misrouted complaints within category scope."],
+      ["CATEGORY_OFFICER", "create_work_order", 1, 0, "Issue simulated work orders for scoped complaints."],
+      ["CATEGORY_OFFICER", "request_citizen_info", 1, 0, "Request additional information from citizens."],
+      ["CATEGORY_OFFICER", "submit_leave_request", 1, 0, "Submit officer leave requests for Super Admin review."],
+      ["DEPT_OFFICER", "resolve_routine_cases", 1, 0, "Resolve eligible routine non-sensitive department complaints."],
+      ["DEPT_OFFICER", "resolve_sensitive_cases", 0, 1, "Safety invariant: Department Officers cannot resolve sensitive/identity-hidden cases."],
+      ["DEPT_OFFICER", "create_work_order", 1, 0, "Create simulated department work orders."],
+      ["DEPT_OFFICER", "quarantine_spam", 1, 0, "Flag suspected spam into Quarantine for Review (never auto-delete)."],
+      ["DEPT_OFFICER", "request_citizen_info", 1, 0, "Request missing location/details from citizens."],
+      ["DEPT_OFFICER", "submit_leave_request", 1, 0, "Submit officer leave requests for Super Admin review."],
+      ["CITIZEN", "submit_track_complaints", 1, 1, "Submit, confirm, track, reply to info requests, and dispute/reopen own complaints."],
+    ];
+    for (const [role, key, allowed, locked, desc] of defaults) {
+      insPerm.run(role, key, allowed, locked, desc, now);
+    }
+  }
+}

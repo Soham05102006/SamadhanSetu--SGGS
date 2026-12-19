@@ -947,20 +947,7 @@ export function AdminCommandCenter() {
               </button>
             </form>
 
-            {/* Language Selector */}
-            <div className="h-9 inline-flex items-center rounded-[10px] bg-[#F8FAFC] p-1 border border-[#E2E8F0]" role="group" aria-label="Admin language">
-              {(["en", "hi", "mr"] as LangCode[]).map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLang(code)}
-                  className={`h-7 px-2.5 rounded-[7px] text-xs font-semibold transition ${lang === code ? "bg-[#142B4A] text-white" : "text-[#142B4A] hover:bg-[#F1F5F9]"
-                    }`}
-                >
-                  {code === "en" ? "EN" : code === "hi" ? "हिन्दी" : "मराठी"}
-                </button>
-              ))}
-            </div>
+
 
             {/* Mock Notification Count Indicator */}
             <button

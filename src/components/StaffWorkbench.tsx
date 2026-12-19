@@ -23,10 +23,18 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { AgentPipelineVisualizer } from "@/components/AgentPipelineVisualizer";
+import dynamic from "next/dynamic";
+
+const AgentPipelineVisualizer = dynamic(
+  () => import("@/components/AgentPipelineVisualizer").then((m) => m.AgentPipelineVisualizer),
+  { ssr: false, loading: () => <div className="h-28 rounded-xl bg-slate-100 animate-pulse" /> }
+);
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { IncidentClusterPanel } from "@/components/IncidentClusterPanel";
+const IncidentClusterPanel = dynamic(
+  () => import("@/components/IncidentClusterPanel").then((m) => m.IncidentClusterPanel),
+  { ssr: false, loading: () => <div className="h-44 rounded-xl bg-slate-100 animate-pulse" /> }
+);
 import { StatusTimeline } from "@/components/StatusTimeline";
 import type { IncidentClusterSummary } from "@/lib/grievance-service";
 import { LANGUAGE_LABELS } from "@/lib/i18n";
@@ -41,8 +49,13 @@ import type {
   MockNotificationRecord,
   MockWorkOrderRecord,
   SessionContext,
+
   SimilarCaseMatch,
+  UserAccountRecord,
 } from "@/lib/types";
+
+
+
 
 export interface QueueResponse {
   items: GrievanceRecord[];
@@ -92,6 +105,7 @@ interface StaffWorkbenchProps {
   departments: DepartmentRecord[];
   categories: CategoryRecord[];
   talukas: string[];
+  officers?: UserAccountRecord[];
   queueData: QueueResponse | null;
   loadingQueue: boolean;
   page: number;
@@ -159,6 +173,7 @@ export function StaffWorkbench({
   departments,
   categories,
   talukas,
+  officers = [],
   queueData,
   loadingQueue,
   page,
@@ -196,6 +211,8 @@ export function StaffWorkbench({
   const [actionNote, setActionNote] = useState("");
   const [infoQuestion, setInfoQuestion] = useState("");
   const [targetDept, setTargetDept] = useState("D001");
+  const [assignOfficerId, setAssignOfficerId] = useState("");
+  const [nextStatusVal, setNextStatusVal] = useState("In Progress");
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkActionType, setBulkActionType] = useState<
@@ -249,8 +266,9 @@ export function StaffWorkbench({
     catFilter !== "ALL" ||
     talukaFilter !== "ALL" ||
     languageFilter !== "ALL" ||
-    groupingFilter !== "ALL";
-  groupingFilter !== "ALL" ||
+    groupingFilter !== "ALL" ||
+  
+
     overdueOnly ||
     sortBy !== "priority_desc";
 
@@ -1157,9 +1175,16 @@ export function StaffWorkbench({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#64748B]">SLA / Incident</div>
+                      <div className="text-[11px] text-[#64748B]">SLA Deadline / Incident</div>
                       <div className="font-semibold text-[#172033] mt-0.5">
-                        {detail.grievance.sla_days}d • {detail.incident?.incident_id ?? "Standalone"}
+                        {detail.grievance.sla_days}d (Due {detail.grievance.sla_due_date ?? detail.grievance.submission_date}) • {detail.incident?.incident_id ?? "Standalone"}
+                      </div>
+                      {(detail.grievance.assigned_officer_name || detail.grievance.assigned_team) && (
+                        <div className="text-[11px] text-[#0D9488] font-semibold mt-0.5">
+                          Assigned: {detail.grievance.assigned_officer_name ?? detail.grievance.assigned_team}
+                        </div>
+                      )}
+                      <div className="hidden">
                       </div>
                     </div>
                     <div>
@@ -1189,7 +1214,7 @@ export function StaffWorkbench({
                       {detail.attachments.map((att) => (
                         <a
                           key={att.attachment_id}
-                          href={`/ api / attachments / ${ att.attachment_id } `}
+                          href={`/api/attachments/${att.attachment_id}`}
                           target="_blank"
                           rel="noreferrer"
                           className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9]"
@@ -1344,6 +1369,39 @@ export function StaffWorkbench({
                               </button>
                             </div>
                           )}
+                          {officers.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <select
+                                aria-label="Assign or reassign officer"
+                                value={assignOfficerId || detail.grievance.assigned_to_user_id || ""}
+                                onChange={(e) => setAssignOfficerId(e.target.value)}
+                                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs max-w-[210px]"
+                              >
+                                <option value="">Select officer to assign...</option>
+                                {officers
+                                  .filter((o) => o.is_active && (o.role === "DEPT_OFFICER" || o.role === "CATEGORY_OFFICER"))
+                                  .map((o) => (
+                                    <option key={o.user_id} value={o.user_id}>
+                                      {o.full_name} ({o.role === "CATEGORY_OFFICER" ? "Cat" : "Dept"})
+                                    </option>
+                                  ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={busyAction || !(assignOfficerId || detail.grievance.assigned_to_user_id)}
+                                onClick={() =>
+                                  onRunAction("ASSIGN_OPERATOR_TEAM", {
+                                    assignedUserId: assignOfficerId || detail.grievance.assigned_to_user_id,
+                                    targetDepartmentId: targetDept,
+                                    note: actionNote || undefined,
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                              >
+                                Assign / Reassign Officer
+                              </button>
+                            </div>
+                          )}
                           {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
                             <button
                               type="button"
@@ -1367,6 +1425,33 @@ export function StaffWorkbench({
                           Update status (Demo actions clearly labelled)
                         </div>
                         <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <select
+                              aria-label="Update complaint status"
+                              value={nextStatusVal}
+                              onChange={(e) => setNextStatusVal(e.target.value)}
+                              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs"
+                            >
+                              <option value="Under Operator Review">Under Operator Review</option>
+                              <option value="Forwarded to Officer">Forwarded to Officer</option>
+                              <option value="In Progress">In Progress</option>
+                              <option value="Grievance Officer Review">Grievance Officer Review</option>
+                              <option value="Returned for Correction">Returned for Correction</option>
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() =>
+                                onRunAction("UPDATE_STATUS", {
+                                  newStatus: nextStatusVal,
+                                  note: actionNote || undefined,
+                                })
+                              }
+                              className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                            >
+                              Update Status
+                            </button>
+                          </div>
                           {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
                             <button
                               type="button"

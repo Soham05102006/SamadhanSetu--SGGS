@@ -1,5 +1,7 @@
+import { parseOfficerPermissions } from "./auth";
 import { getDb } from "./db";
-import type { PriorityLevel, SessionContext } from "./types";
+import { getCached } from "./server-cache";
+import type { OfficerPermissions, PriorityLevel, SessionContext } from "./types";
 
 export interface AdminAnalyticsPayload {
   ok: true;
@@ -24,6 +26,12 @@ export interface AdminAnalyticsPayload {
     notificationsCount: number;
     minDate: string;
     maxDate: string;
+    activeOfficers?: number;
+    activeGrievanceOfficers?: number;
+    activeDeptOfficers?: number;
+    slaCompliancePct?: number;
+    pendingLeaveRequests?: number;
+    pendingReassignments?: number;
   };
   byPriority: Array<{ priority: string; count: number }>;
   byDept: Array<{
@@ -33,9 +41,19 @@ export interface AdminAnalyticsPayload {
     open_count: number;
     resolved_count: number;
     high_sla_risk: number;
+    sla_breached?: number;
+    avg_resolution_days?: number;
+    sla_compliance_pct?: number;
   }>;
   byStatus: Array<{ status: string; count: number }>;
-  byTaluka: Array<{ taluka: string; total: number; open_count: number }>;
+  byTaluka: Array<{
+    taluka: string;
+    total: number;
+    open_count: number;
+    resolved_count?: number;
+    sla_breached?: number;
+    sla_compliance_pct?: number;
+  }>;
   trends: Array<{ month: string; intake: number; resolved: number }>;
   routingBreakdown: Array<{ routing_mode: string; count: number }>;
   urgentReview: Array<{
@@ -83,6 +101,12 @@ export function getAdminAnalytics(
     };
   }
 
+  return getCached(`admin:analytics:${rangeMonths}`, 10_000, () =>
+    computeAdminAnalytics(rangeMonths)
+  );
+}
+
+function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPayload {
   const db = getDb();
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -102,15 +126,15 @@ export function getAdminAnalytics(
          SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
          SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
          SUM(CASE WHEN incident_match_status = 'POSSIBLE_MATCH' THEN 1 ELSE 0 END) as possible_matches,
+         SUM(CASE WHEN is_quarantined = 0 THEN 1 ELSE 0 END) as sla_eval_cnt,
+         SUM(CASE WHEN is_quarantined = 0 AND ((status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days)) THEN 1 ELSE 0 END) as within_sla,
          MIN(submission_date) as min_date,
          MAX(submission_date) as max_date
        FROM grievances`
     )
     .get(todayIso, todayIso) as Record<string, number | string | null>;
 
-  const incCountRow = db
-    .prepare("SELECT COUNT(*) as cnt FROM incidents")
-    .get() as { cnt: number };
+  const incCountRow = db.prepare("SELECT COUNT(*) as cnt FROM incidents").get() as { cnt: number };
 
   const byDept = db
     .prepare(
@@ -118,7 +142,10 @@ export function getAdminAnalytics(
               COUNT(g.grievance_id) as total,
               SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
               SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
-              SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk
+              SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
+              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as sla_breached,
+              ROUND(COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND g.resolution_date IS NOT NULL AND g.resolution_date != '' THEN MAX(0, julianday(g.resolution_date) - julianday(g.submission_date)) ELSE NULL END), 0), 1) as avg_resolution_days,
+              ROUND(CASE WHEN COUNT(g.grievance_id) > 0 THEN 100.0 * SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (g.resolution_date IS NULL OR julianday(g.resolution_date) - julianday(g.submission_date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) <= g.sla_days) THEN 1 ELSE 0 END) / COUNT(g.grievance_id) ELSE 100 END, 1) as sla_compliance_pct
        FROM departments d
        LEFT JOIN grievances g ON d.department_id = g.department_id
        GROUP BY d.department_id, d.department_name
@@ -134,7 +161,10 @@ export function getAdminAnalytics(
     .prepare(
       `SELECT broad_location_taluka as taluka,
               COUNT(*) as total,
-              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count
+              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+              SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
+              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND julianday('now') - julianday(submission_date) > sla_days THEN 1 ELSE 0 END) as sla_breached,
+              ROUND(CASE WHEN COUNT(*) > 0 THEN 100.0 * SUM(CASE WHEN (status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days) THEN 1 ELSE 0 END) / COUNT(*) ELSE 100 END, 1) as sla_compliance_pct
        FROM grievances
        WHERE broad_location_taluka != ''
        GROUP BY broad_location_taluka
@@ -197,7 +227,6 @@ export function getAdminAnalytics(
   const trends =
     rangeMonths === "all" ? allTrends : allTrends.slice(-Math.max(1, Number(rangeMonths) || 12));
 
-  // Minimal, PII-safe urgent review list (no citizen_name / citizen_contact / full sensitive text)
   const urgentRows = db
     .prepare(
       `SELECT g.grievance_id, g.subcategory, g.department_id, d.department_name,
@@ -230,13 +259,18 @@ export function getAdminAnalytics(
     broad_location_taluka: String(r.broad_location_taluka ?? ""),
   }));
 
-  const woRow = db.prepare("SELECT COUNT(*) as cnt FROM mock_work_orders").get() as { cnt: number };
-  const pendingWoRow = db
-    .prepare("SELECT COUNT(*) as cnt FROM mock_work_orders WHERE status != 'COMPLETED'")
-    .get() as { cnt: number };
+  const woRow = db
+    .prepare(
+      `SELECT COUNT(*) as cnt,
+              SUM(CASE WHEN status != 'COMPLETED' THEN 1 ELSE 0 END) as pending_cnt
+       FROM mock_work_orders`
+    )
+    .get() as { cnt: number; pending_cnt: number | null };
   const notifRow = db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get() as { cnt: number };
   const byPriority = db
-    .prepare("SELECT priority, COUNT(*) as count FROM grievances GROUP BY priority ORDER BY CASE priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END")
+    .prepare(
+      "SELECT priority, COUNT(*) as count FROM grievances GROUP BY priority ORDER BY CASE priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END"
+    )
     .all() as AdminAnalyticsPayload["byPriority"];
 
   const recentAudit = db
@@ -248,8 +282,31 @@ export function getAdminAnalytics(
     )
     .all() as AdminAnalyticsPayload["recentAudit"];
 
+  const officerCountsRow = db
+    .prepare(
+      `SELECT
+         SUM(CASE WHEN is_active = 1 AND role IN ('DEPT_OFFICER','CATEGORY_OFFICER') THEN 1 ELSE 0 END) as active_officers,
+         SUM(CASE WHEN is_active = 1 AND role = 'CATEGORY_OFFICER' THEN 1 ELSE 0 END) as active_cat_officers,
+         SUM(CASE WHEN is_active = 1 AND role = 'DEPT_OFFICER' THEN 1 ELSE 0 END) as active_dept_officers
+       FROM users`
+    )
+    .get() as Record<string, number | null>;
+  const pendingLeavesRow = db
+    .prepare("SELECT COUNT(*) as cnt FROM officer_leave_requests WHERE status = 'Pending'")
+    .get() as { cnt: number };
+  const pendingReassignRow = db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM complaint_reassignments WHERE status = 'Pending') +
+         (SELECT COUNT(*) FROM internal_requests WHERE category = 'Complaint Reassignment' AND status IN ('Pending','In Progress')) as cnt`
+    )
+    .get() as { cnt: number };
+
   const totalG = Number(summaryRow?.total_grievances ?? 0);
   const resolvedG = Number(summaryRow?.resolved_grievances ?? 0);
+  const slaEvalCnt = Number(summaryRow?.sla_eval_cnt ?? 0);
+  const withinSlaCnt = Number(summaryRow?.within_sla ?? 0);
+  const computedSlaPct = slaEvalCnt > 0 ? Math.round((withinSlaCnt / slaEvalCnt) * 1000) / 10 : 100;
 
   return {
     ok: true,
@@ -264,7 +321,7 @@ export function getAdminAnalytics(
       slaBreached: Number(summaryRow?.sla_breached ?? 0),
       avgResolutionDays: Math.round(Number(summaryRow?.avg_res_days ?? 0) * 10) / 10,
       resolutionRatePct: totalG > 0 ? Math.round((resolvedG / totalG) * 100) : 0,
-      pendingWorkOrders: Number(pendingWoRow?.cnt ?? 0),
+      pendingWorkOrders: Number(woRow?.pending_cnt ?? 0),
       humanReviewHolds: Number(summaryRow?.human_review_holds ?? 0),
       highSlaRisk: Number(summaryRow?.high_sla_risk ?? 0),
       quarantinedCount: Number(summaryRow?.quarantined_count ?? 0),
@@ -274,6 +331,12 @@ export function getAdminAnalytics(
       notificationsCount: Number(notifRow?.cnt ?? 0),
       minDate: String(summaryRow?.min_date ?? ""),
       maxDate: String(summaryRow?.max_date ?? ""),
+      activeOfficers: Number(officerCountsRow?.active_officers ?? 0),
+      activeGrievanceOfficers: Number(officerCountsRow?.active_cat_officers ?? 0),
+      activeDeptOfficers: Number(officerCountsRow?.active_dept_officers ?? 0),
+      slaCompliancePct: computedSlaPct,
+      pendingLeaveRequests: Number(pendingLeavesRow?.cnt ?? 0),
+      pendingReassignments: Number(pendingReassignRow?.cnt ?? 0),
     },
     byPriority,
     byDept,
@@ -295,10 +358,10 @@ export function getAdminAnalytics(
 
 export function getAdminOperationsData(
   session: SessionContext,
-  kind: "work_orders" | "notifications" | "traces" | "audit" | "system_audit",
+  kind: "work_orders" | "notifications" | "traces" | "audit" | "system_audit" | "security",
   page = 1,
   pageSize = 15,
-  filters?: { q?: string; action?: string; actorRole?: string }
+  filters?: { q?: string; action?: string; actorRole?: string; module?: string; actor?: string; dateFrom?: string; dateTo?: string }
 ) {
   if (session.role !== "ADMIN") {
     return {
@@ -357,6 +420,18 @@ export function getAdminOperationsData(
       conds.push("action = ?");
       params.push(filters.action);
     }
+    if (filters?.actor?.trim()) {
+      conds.push("actor_name LIKE ?");
+      params.push(`%${filters.actor.trim()}%`);
+    }
+    if (filters?.dateFrom) {
+      conds.push("substr(created_at, 1, 10) >= ?");
+      params.push(filters.dateFrom);
+    }
+    if (filters?.dateTo) {
+      conds.push("substr(created_at, 1, 10) <= ?");
+      params.push(filters.dateTo);
+    }
     if (filters?.actorRole && filters.actorRole !== "ALL") {
       conds.push("actor_role = ?");
       params.push(filters.actorRole);
@@ -377,13 +452,38 @@ export function getAdminOperationsData(
     return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
   }
 
-  if (kind === "system_audit") {
+  if (kind === "system_audit" || kind === "security") {
     const conds: string[] = [];
     const params: (string | number)[] = [];
     if (filters?.q?.trim()) {
       const term = `%${filters.q.trim()}%`;
       conds.push("(target_id LIKE ? OR actor_name LIKE ? OR action LIKE ? OR reason LIKE ? OR module LIKE ?)");
       params.push(term, term, term, term, term);
+    }
+    if (kind === "security") {
+      conds.push(
+        "module IN ('SECURITY_AUTH', 'PORTAL_SUPERVISION', 'OFFICER_ACCOUNTS', 'USER_MODERATION', 'USER_VERIFICATION')"
+      );
+    }
+    if (filters?.module && filters.module !== "ALL") {
+      conds.push("module = ?");
+      params.push(filters.module);
+    }
+    if (filters?.action && filters.action !== "ALL") {
+      conds.push("action = ?");
+      params.push(filters.action);
+    }
+    if (filters?.actor?.trim()) {
+      conds.push("(actor_name LIKE ? OR actor_user_id LIKE ?)");
+      params.push(`%${filters.actor.trim()}%`, `%${filters.actor.trim()}%`);
+    }
+    if (filters?.dateFrom) {
+      conds.push("substr(created_at, 1, 10) >= ?");
+      params.push(filters.dateFrom);
+    }
+    if (filters?.dateTo) {
+      conds.push("substr(created_at, 1, 10) <= ?");
+      params.push(filters.dateTo);
     }
     const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
     const total = Number(
@@ -540,6 +640,23 @@ export interface SupervisedOfficerSummary {
   pendingCount: number;
   resolvedCount: number;
   highSlaRiskCount: number;
+  assignedRegion?: string | null;
+  designation?: string | null;
+  permissions?: OfficerPermissions;
+  resolutionRatePct?: number;
+  avgResolutionDays?: number;
+  slaCompliancePct?: number;
+  onLeaveToday?: boolean;
+}
+
+interface AggBucket {
+  total: number;
+  pending: number;
+  resolved: number;
+  high_sla: number;
+  res_days_sum: number;
+  res_days_cnt: number;
+  within_sla: number;
 }
 
 function getOfficerScopeSql(role: string, departmentIds: string[], categoryIds: string[]) {
@@ -560,7 +677,7 @@ function getOfficerScopeSql(role: string, departmentIds: string[], categoryIds: 
 
 export function listSupervisedOfficers(
   session: SessionContext,
-  filters?: { q?: string; role?: string; status?: string }
+  filters?: { q?: string; role?: string; status?: string; departmentId?: string; region?: string }
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
@@ -568,61 +685,125 @@ export function listSupervisedOfficers(
   const db = getDb();
   const users = db
     .prepare(
-      `SELECT user_id, full_name, email_demo, role, is_active
+      `SELECT user_id, full_name, email_demo, role, is_active, assigned_region, designation, permissions_json
        FROM users
        WHERE role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER')
        ORDER BY is_active DESC, role ASC, user_id ASC`
     )
-    .all() as Array<{
-    user_id: string;
-    full_name: string;
-    email_demo: string;
-    role: string;
-    is_active: number;
-  }>;
+    .all() as Array<Record<string, unknown>>;
 
   const assignments = db
     .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
     .all() as Array<{ user_id: string; department_id: string | null; category_id: string | null }>;
 
-  const officers: SupervisedOfficerSummary[] = [];
-  for (const u of users) {
-    const userAsns = assignments.filter((a) => a.user_id === u.user_id);
-    const departmentIds = userAsns.map((a) => a.department_id).filter(Boolean) as string[];
-    const categoryIds = userAsns.map((a) => a.category_id).filter(Boolean) as string[];
-    const scope = getOfficerScopeSql(u.role, departmentIds, categoryIds);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const activeLeaves = db
+    .prepare(
+      "SELECT officer_user_id FROM officer_leave_requests WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?"
+    )
+    .all(todayIso, todayIso) as Array<{ officer_user_id: string }>;
+  const onLeaveSet = new Set(activeLeaves.map((l) => l.officer_user_id));
 
-    const stats = db
-      .prepare(
-        `SELECT
-           COUNT(*) as total,
-           SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
-           SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
-           SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla
-         FROM grievances
-         WHERE ${scope.clause}`
-      )
-      .get(...scope.params) as Record<string, number | null>;
+  // Single-pass group aggregations by department and by category (eliminates N+1 per-officer table scans)
+  const deptAggRows = db
+    .prepare(
+      `SELECT department_id as k,
+              COUNT(*) as total,
+              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
+              SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
+              SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla,
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) ELSE 0 END) as res_days_sum,
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN 1 ELSE 0 END) as res_days_cnt,
+              SUM(CASE WHEN (status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days) THEN 1 ELSE 0 END) as within_sla
+       FROM grievances
+       GROUP BY department_id`
+    )
+    .all() as unknown as Array<{ k: string } & AggBucket>;
 
-    officers.push({
-      user_id: u.user_id,
-      full_name: u.full_name,
-      email_demo: u.email_demo,
-      role: u.role,
-      is_active: Boolean(u.is_active),
-      departmentIds,
-      categoryIds,
-      assignedCount: Number(stats?.total ?? 0),
-      pendingCount: Number(stats?.pending ?? 0),
-      resolvedCount: Number(stats?.resolved ?? 0),
-      highSlaRiskCount: Number(stats?.high_sla ?? 0),
-    });
+  const catAggRows = db
+    .prepare(
+      `SELECT category_id as k,
+              COUNT(*) as total,
+              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
+              SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
+              SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla,
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) ELSE 0 END) as res_days_sum,
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN 1 ELSE 0 END) as res_days_cnt,
+              SUM(CASE WHEN (status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days) THEN 1 ELSE 0 END) as within_sla
+       FROM grievances
+       GROUP BY category_id`
+    )
+    .all() as unknown as Array<{ k: string } & AggBucket>;
+
+  const deptMap = new Map(deptAggRows.map((r) => [String(r.k), r]));
+  const catMap = new Map(catAggRows.map((r) => [String(r.k), r]));
+  const assignsByUser = new Map<string, { deptIds: string[]; catIds: string[] }>();
+  for (const a of assignments) {
+    const entry = assignsByUser.get(a.user_id) ?? { deptIds: [], catIds: [] };
+    if (a.department_id) entry.deptIds.push(a.department_id);
+    if (a.category_id) entry.catIds.push(a.category_id);
+    assignsByUser.set(a.user_id, entry);
   }
+
+  const officers: SupervisedOfficerSummary[] = users.map((u) => {
+    const uid = String(u.user_id);
+    const role = String(u.role);
+    const asn = assignsByUser.get(uid) ?? { deptIds: [], catIds: [] };
+    const keys = role === "CATEGORY_OFFICER" ? asn.catIds : asn.deptIds;
+    const srcMap = role === "CATEGORY_OFFICER" ? catMap : deptMap;
+
+    let total = 0;
+    let pending = 0;
+    let resolved = 0;
+    let highSla = 0;
+    let resDaysSum = 0;
+    let resDaysCnt = 0;
+    let withinSla = 0;
+    for (const k of keys) {
+      const b = srcMap.get(k);
+      if (!b) continue;
+      total += Number(b.total ?? 0);
+      pending += Number(b.pending ?? 0);
+      resolved += Number(b.resolved ?? 0);
+      highSla += Number(b.high_sla ?? 0);
+      resDaysSum += Number(b.res_days_sum ?? 0);
+      resDaysCnt += Number(b.res_days_cnt ?? 0);
+      withinSla += Number(b.within_sla ?? 0);
+    }
+
+    return {
+      assignedRegion: u.assigned_region ? String(u.assigned_region) : null,
+      designation: u.designation ? String(u.designation) : null,
+      permissions: parseOfficerPermissions(u.permissions_json),
+      resolutionRatePct: total > 0 ? Math.round((resolved / total) * 100) : 0,
+      avgResolutionDays: resDaysCnt > 0 ? Math.round((resDaysSum / resDaysCnt) * 10) / 10 : 0,
+      slaCompliancePct: total > 0 ? Math.round((withinSla / total) * 1000) / 10 : 100,
+      onLeaveToday: onLeaveSet.has(uid),
+      user_id: uid,
+      full_name: String(u.full_name),
+      email_demo: String(u.email_demo),
+      role,
+      is_active: Boolean(u.is_active),
+      departmentIds: asn.deptIds,
+      categoryIds: asn.catIds,
+      assignedCount: total,
+      pendingCount: pending,
+      resolvedCount: resolved,
+      highSlaRiskCount: highSla,
+    };
+  });
 
   const filtered = officers.filter((o) => {
     if (filters?.role && filters.role !== "ALL" && o.role !== filters.role) return false;
     if (filters?.status === "ACTIVE" && !o.is_active) return false;
     if (filters?.status === "INACTIVE" && o.is_active) return false;
+    if (filters?.departmentId && filters.departmentId !== "ALL" && !o.departmentIds.includes(filters.departmentId)) {
+      return false;
+    }
+    if (filters?.region && filters.region !== "ALL") {
+      const reg = (o.assignedRegion ?? "All Talukas").toLowerCase();
+      if (!reg.includes("all") && !reg.includes(filters.region.toLowerCase())) return false;
+    }
     if (filters?.q?.trim()) {
       const q = filters.q.trim().toLowerCase();
       const match =
@@ -797,4 +978,3 @@ export function getAdminSlaOverview(session: SessionContext) {
     deptCompliance,
   };
 }
-

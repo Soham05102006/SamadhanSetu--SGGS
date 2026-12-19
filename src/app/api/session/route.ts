@@ -123,6 +123,25 @@ export async function POST(req: Request) {
     };
   }
 
+  if (nextSession.userId) {
+    try {
+      const { getDb } = await import("@/lib/db");
+      getDb()
+        .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
+        .run(new Date().toISOString(), nextSession.userId);
+    } catch {
+      // ignore non-critical login timestamp error
+    }
+    recordSystemAuditEvent({
+      module: "SECURITY_AUTH",
+      targetId: nextSession.userId,
+      session: nextSession,
+      action: "SESSION_LOGIN_SWITCH",
+      reason: `Authenticated demo session switched to ${nextSession.actorName} (${nextSession.role})`,
+      details: { role: nextSession.role },
+    });
+  }
+
   const res = NextResponse.json({ session: nextSession });
   res.cookies.set("samadhan_session", JSON.stringify(nextSession), {
     path: "/",

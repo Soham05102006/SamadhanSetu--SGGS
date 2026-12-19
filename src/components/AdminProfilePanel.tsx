@@ -143,19 +143,13 @@ export function AdminProfilePanel({
           </div>
 
           <div>
-            <label htmlFor="admin-profile-lang" className="block text-xs font-semibold text-[#172033] mb-1">
-              Preferred Portal Language
-            </label>
-            <select
-              id="admin-profile-lang"
-              value={preferredLang}
-              onChange={(e) => setPreferredLang(e.target.value as LangCode)}
-              className="h-9 w-full sm:w-64 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172033]"
-            >
-              <option value="en">English (en)</option>
-              <option value="hi">हिन्दी / Hindi (hi)</option>
-              <option value="mr">मराठी / Marathi (mr)</option>
-            </select>
+            <div className="block text-xs font-semibold text-[#172033] mb-1">
+              Officer Portal Interface Language
+            </div>
+            <div className="h-9 inline-flex items-center gap-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#334155]">
+              <span className="font-semibold text-[#142B4A]">English</span>
+              <span className="text-[11px] text-[#64748B]">(Officer portals operate exclusively in English)</span>
+            </div>
           </div>
         </div>
 

@@ -1,0 +1,70 @@
+// Lightweight server-side TTL cache & timing instrumentation for Samadhan Setu.
+// IMPORTANT:
+// - Never store citizen PII or per-user sensitive records in shared cache keys.
+// - Always invalidate affected prefixes immediately after mutations.
+
+interface CacheEntry {
+  value: unknown;
+  expiresAt: number;
+}
+
+const g = globalThis as typeof globalThis & {
+  __samadhanCache?: Map<string, CacheEntry>;
+};
+
+function getStore(): Map<string, CacheEntry> {
+  if (!g.__samadhanCache) {
+    g.__samadhanCache = new Map<string, CacheEntry>();
+  }
+  return g.__samadhanCache;
+}
+
+export function getCached<T>(key: string, ttlMs: number, loader: () => T): T {
+  const store = getStore();
+  const now = Date.now();
+  const hit = store.get(key);
+  if (hit && hit.expiresAt > now) {
+    return hit.value as T;
+  }
+
+  const t0 = performance.now();
+  const value = loader();
+  const ms = Math.round((performance.now() - t0) * 10) / 10;
+  if (ms >= 120) {
+    console.info(`[perf] slow computation ${key} (${ms}ms)`);
+  }
+
+  store.set(key, { value, expiresAt: now + ttlMs });
+  return value;
+}
+
+export function measureSync<T>(label: string, fn: () => T): T {
+  const t0 = performance.now();
+  const res = fn();
+  const ms = Math.round((performance.now() - t0) * 10) / 10;
+  if (ms >= 120) {
+    console.info(`[perf] ${label} (${ms}ms)`);
+  }
+  return res;
+}
+
+export function invalidateCache(prefixes: string[] = ["meta:", "admin:", "dept:"]) {
+  const store = getStore();
+  if (prefixes.length === 0) {
+    store.clear();
+    return;
+  }
+  for (const key of store.keys()) {
+    if (prefixes.some((p) => key.startsWith(p))) {
+      store.delete(key);
+    }
+  }
+}
+
+export function invalidateAllOperationalCaches() {
+  invalidateCache(["meta:public_stats", "meta:dept_summaries", "admin:", "dept:"]);
+}
+
+export function invalidateReferenceCaches() {
+  invalidateCache(["meta:", "admin:", "dept:"]);
+}

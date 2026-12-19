@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSessionContext } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
+import { invalidateAllOperationalCaches } from "@/lib/server-cache";
 
 export async function POST(req: Request) {
   const session = await getSessionContext();
@@ -138,5 +139,6 @@ export async function POST(req: Request) {
     details: { grievanceIds: ids, departmentId: body.departmentId, priority: body.priority },
   });
 
+  invalidateAllOperationalCaches();
   return NextResponse.json({ ok: true, updatedCount: ids.length });
 }

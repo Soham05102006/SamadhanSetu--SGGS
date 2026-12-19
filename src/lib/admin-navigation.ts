@@ -1,0 +1,190 @@
+import type { UserRole } from "./types";
+
+export type AdminNavId =
+  | "overview"
+  | "complaints"
+  | "grievance-officers"
+  | "department-officers"
+  | "citizens"
+  | "leave-reassignment"
+  | "departments-sla"
+  | "regional-map"
+  | "analytics"
+  | "communication"
+  | "requests"
+  | "reports"
+  | "ai-monitoring"
+  | "audit-settings";
+
+export interface AdminNavItem {
+  id: AdminNavId;
+  href: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+  icon:
+    | "LayoutDashboard"
+    | "ClipboardList"
+    | "UserCheck"
+    | "Building2"
+    | "Users"
+    | "CalendarCheck"
+    | "FolderCog"
+    | "Map"
+    | "BarChart3"
+    | "MessageSquare"
+    | "Inbox"
+    | "FileText"
+    | "Bot"
+    | "Settings";
+  roles: UserRole[];
+  hasComplaintBadge?: boolean;
+}
+
+export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
+  {
+    id: "overview",
+    href: "/admin",
+    label: "Executive Overview",
+    shortLabel: "Overview",
+    description: "Platform-wide grievance statistics, officer activity, department & regional performance, and SLA health.",
+    icon: "LayoutDashboard",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "complaints",
+    href: "/admin/complaints",
+    label: "All Complaints",
+    shortLabel: "Complaints",
+    description: "Search, filter, sort, inspect, assign, reassign, and track SLA deadlines across registered complaints.",
+    icon: "ClipboardList",
+    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+    hasComplaintBadge: true,
+  },
+  {
+    id: "grievance-officers",
+    href: "/admin/grievance-officers",
+    label: "Grievance Officers",
+    shortLabel: "Grievance Off.",
+    description: "Manage Category Grievance Officers, department & region assignments, workload, and performance.",
+    icon: "UserCheck",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "department-officers",
+    href: "/admin/department-officers",
+    label: "Department Officers",
+    shortLabel: "Dept Off.",
+    description: "Manage Department Officers, department-wise rosters, officer permissions, and assigned responsibilities.",
+    icon: "Building2",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "citizens",
+    href: "/admin/citizens",
+    label: "Citizen Management",
+    shortLabel: "Citizens",
+    description: "Search registered citizens, verify accounts, inspect complaint histories, and moderate account status.",
+    icon: "Users",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "leave-reassignment",
+    href: "/admin/leave-reassignment",
+    label: "Leave & Reassignment",
+    shortLabel: "Leave & Reassign",
+    description: "Review officer leave requests, suggest eligible replacements, and reassign pending complaints.",
+    icon: "CalendarCheck",
+    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+  },
+  {
+    id: "departments-sla",
+    href: "/admin/departments-sla",
+    label: "Depts, Categories & SLA",
+    shortLabel: "Depts & SLA",
+    description: "Manage departments, categories, resolution time limits, escalation thresholds, and assignment rules.",
+    icon: "FolderCog",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "regional-map",
+    href: "/admin/regional-map",
+    label: "Regional 2D Map",
+    shortLabel: "Regional Map",
+    description: "Interactive 2D taluka-level complaint map with status/category/department filters and privacy masking.",
+    icon: "Map",
+    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+  },
+  {
+    id: "analytics",
+    href: "/admin/analytics",
+    label: "Analytics",
+    shortLabel: "Analytics",
+    description: "Backend-driven complaint trends, department & officer performance, regional stats, and resolution times.",
+    icon: "BarChart3",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "communication",
+    href: "/admin/communication",
+    label: "Communication",
+    shortLabel: "Communication",
+    description: "Centralized notifications to citizens and officers, official announcements, delivery logs, and channel policies.",
+    icon: "MessageSquare",
+    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+  },
+  {
+    id: "requests",
+    href: "/admin/requests",
+    label: "Requests",
+    shortLabel: "Requests",
+    description: "Manage officer and citizen requests with search, filters, approval/rejection, and administrative remarks.",
+    icon: "Inbox",
+    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+  },
+  {
+    id: "reports",
+    href: "/admin/reports",
+    label: "Reports & Export",
+    shortLabel: "Reports",
+    description: "Generate complaint, officer, department, regional, and SLA reports with CSV, Excel, and PDF export.",
+    icon: "FileText",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "ai-monitoring",
+    href: "/admin/ai-monitoring",
+    label: "AI Monitoring & Eval",
+    shortLabel: "AI & Eval",
+    description: "Monitor 6-agent triage performance, confidence & errors, synthetic eval suite, and human overrides.",
+    icon: "Bot",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "audit-settings",
+    href: "/admin/audit-settings",
+    label: "Audit Logs & Settings",
+    shortLabel: "Audit & Settings",
+    description: "Immutable activity & security audit logs, system configuration, role permissions, and notification policies.",
+    icon: "Settings",
+    roles: ["ADMIN"],
+  },
+];
+
+export function getAdminNavForRole(role: UserRole): AdminNavItem[] {
+  return ADMIN_NAV_ITEMS.filter((item) => item.roles.includes(role));
+}
+
+export function resolveActiveAdminNav(pathname: string): AdminNavItem {
+  const clean = pathname.replace(/\/+$/, "") || "/admin";
+  if (clean === "/admin" || clean === "/admin/overview") {
+    return ADMIN_NAV_ITEMS[0];
+  }
+  const match = ADMIN_NAV_ITEMS.find((item) => item.href !== "/admin" && clean.startsWith(item.href));
+  return match ?? ADMIN_NAV_ITEMS[0];
+}
+
+export function canRoleAccessAdminNav(role: UserRole, navId: AdminNavId): boolean {
+  const item = ADMIN_NAV_ITEMS.find((n) => n.id === navId);
+  return item ? item.roles.includes(role) : false;
+}
