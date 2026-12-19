@@ -1254,8 +1254,13 @@ export function StaffWorkbench({
                         {detail.grievance.sla_days}d (Due {detail.grievance.sla_due_date ?? detail.grievance.submission_date}) • {detail.incident?.incident_id ?? "Standalone"}
                       </div>
                       {(detail.grievance.assigned_officer_name || detail.grievance.assigned_team) && (
-                        <div className="text-[11px] text-[#0D9488] font-semibold mt-0.5">
-                          Assigned: {detail.grievance.assigned_officer_name ?? detail.grievance.assigned_team}
+                        <div className="text-[11px] text-[#0D9488] font-semibold mt-0.5 space-y-0.5">
+                          {detail.grievance.assigned_officer_name && (
+                            <div>Officer: {detail.grievance.assigned_officer_name}</div>
+                          )}
+                          {detail.grievance.assigned_team && (
+                            <div>Field Staff: {detail.grievance.assigned_team}</div>
+                          )}
                         </div>
                       )}
                       <div className="hidden">

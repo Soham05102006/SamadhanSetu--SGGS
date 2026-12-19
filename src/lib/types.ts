@@ -364,6 +364,19 @@ export interface RolePermissionRecord {
   updated_at: string;
 }
 
+export interface StaffAssignedComplaintSummary {
+  grievance_id: string;
+  subcategory: string;
+  status: string;
+  priority: PriorityLevel;
+  broad_location_taluka: string;
+  broad_location_locality: string;
+  submission_date: string;
+  resolution_date: string | null;
+  sla_days: number;
+  is_overdue: boolean;
+}
+
 export interface DepartmentStaffMemberRecord {
   staff_id: string;
   department_id: string;
@@ -381,6 +394,25 @@ export interface DepartmentStaffMemberRecord {
   is_team_lead: boolean;
   joined_date: string;
   created_at: string;
+  total_assigned?: number;
+  solved_count?: number;
+  pending_count?: number;
+  in_progress_count?: number;
+  overdue_count?: number;
+  solve_rate_pct?: number;
+  assigned_complaints?: StaffAssignedComplaintSummary[];
+}
+
+export interface DepartmentTeamSummary {
+  totalStaff: number;
+  activeCount: number;
+  onFieldCount: number;
+  onLeaveCount: number;
+  totalAssigned: number;
+  totalSolved: number;
+  totalPending: number;
+  totalOverdue: number;
+  unassignedCount: number;
 }
 
 export interface StaffProfileSessionRecord {

@@ -2,7 +2,13 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getEffectiveDeptScope, getSessionContext } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import type { DepartmentStaffMemberRecord, SessionContext } from "@/lib/types";
+import type {
+  DepartmentStaffMemberRecord,
+  DepartmentTeamSummary,
+  PriorityLevel,
+  SessionContext,
+  StaffAssignedComplaintSummary,
+} from "@/lib/types";
 
 function mapStaffRow(r: Record<string, unknown>): DepartmentStaffMemberRecord {
   return {
@@ -85,6 +91,125 @@ export async function GET(req: Request) {
     .all(...params) as Record<string, unknown>[];
 
   let items = rows.map(mapStaffRow);
+
+  // Aggregate real grievance assignments and solved/pending/overdue counts per staff member
+  const deptIds = Array.from(new Set(items.map((m) => m.department_id).filter(Boolean)));
+  const grvByDept = new Map<
+    string,
+    Array<{
+      grievance_id: string;
+      department_id: string;
+      subcategory: string;
+      status: string;
+      priority: PriorityLevel;
+      broad_location_taluka: string;
+      broad_location_locality: string;
+      submission_date: string;
+      resolution_date: string | null;
+      sla_days: number;
+      assigned_team: string;
+      is_overdue: boolean;
+    }>
+  >();
+
+  if (deptIds.length > 0) {
+    const grvRows = db
+      .prepare(
+        `SELECT grievance_id, department_id, subcategory, status, priority,
+                broad_location_taluka, broad_location_locality, submission_date,
+                resolution_date, sla_days, COALESCE(assigned_team, '') as assigned_team,
+                CASE
+                  WHEN status NOT IN ('Resolved', 'Closed')
+                    AND julianday('now') - julianday(submission_date) > sla_days THEN 1
+                  ELSE 0
+                END as is_overdue
+         FROM grievances
+         WHERE is_quarantined = 0 AND department_id IN (${deptIds.map(() => "?").join(",")})
+         ORDER BY is_overdue DESC, submission_date DESC`
+      )
+      .all(...deptIds) as Array<Record<string, unknown>>;
+
+    for (const r of grvRows) {
+      const deptId = String(r.department_id);
+      const list = grvByDept.get(deptId) ?? [];
+      list.push({
+        grievance_id: String(r.grievance_id),
+        department_id: deptId,
+        subcategory: String(r.subcategory),
+        status: String(r.status),
+        priority: String(r.priority) as PriorityLevel,
+        broad_location_taluka: String(r.broad_location_taluka ?? ""),
+        broad_location_locality: String(r.broad_location_locality ?? ""),
+        submission_date: String(r.submission_date),
+        resolution_date: r.resolution_date ? String(r.resolution_date) : null,
+        sla_days: Number(r.sla_days ?? 5),
+        assigned_team: String(r.assigned_team ?? ""),
+        is_overdue: Boolean(r.is_overdue),
+      });
+      grvByDept.set(deptId, list);
+    }
+  }
+
+  let unassignedCount = 0;
+  const matchedGids = new Set<string>();
+
+  items = items.map((m) => {
+    const deptGrvs = grvByDept.get(m.department_id) ?? [];
+    const nameNeedle = m.full_name.trim().toLowerCase();
+    const mine: StaffAssignedComplaintSummary[] = [];
+    let solved = 0;
+    let pending = 0;
+    let inProgress = 0;
+    let overdue = 0;
+
+    for (const g of deptGrvs) {
+      const teamLower = g.assigned_team.toLowerCase();
+      if (!nameNeedle || !teamLower.includes(nameNeedle)) continue;
+      matchedGids.add(g.grievance_id);
+      const isSolved = g.status === "Resolved" || g.status === "Closed";
+      if (isSolved) {
+        solved++;
+      } else {
+        pending++;
+        if (g.status === "In Progress") inProgress++;
+        if (g.is_overdue) overdue++;
+      }
+      mine.push({
+        grievance_id: g.grievance_id,
+        subcategory: g.subcategory,
+        status: g.status,
+        priority: g.priority,
+        broad_location_taluka: g.broad_location_taluka,
+        broad_location_locality: g.broad_location_locality,
+        submission_date: g.submission_date,
+        resolution_date: g.resolution_date,
+        sla_days: g.sla_days,
+        is_overdue: g.is_overdue,
+      });
+    }
+
+    const totalAssigned = mine.length;
+    const solveRatePct = totalAssigned > 0 ? Math.round((solved / totalAssigned) * 100) : 0;
+
+    return {
+      ...m,
+      active_cases: pending > 0 ? pending : m.active_cases,
+      total_assigned: totalAssigned,
+      solved_count: solved,
+      pending_count: pending,
+      in_progress_count: inProgress,
+      overdue_count: overdue,
+      solve_rate_pct: solveRatePct,
+      assigned_complaints: mine,
+    };
+  });
+
+  for (const deptGrvs of grvByDept.values()) {
+    for (const g of deptGrvs) {
+      if (!matchedGids.has(g.grievance_id)) unassignedCount++;
+    }
+  }
+
   if (q) {
     items = items.filter((m) =>
       `${m.staff_id} ${m.full_name} ${m.designation} ${m.email_demo} ${m.mobile_demo} ${m.unit_name} ${m.assigned_taluka} ${m.department_id} ${m.department_name ?? ""}`
@@ -93,10 +218,23 @@ export async function GET(req: Request) {
     );
   }
 
+  const summary: DepartmentTeamSummary = {
+    totalStaff: items.length,
+    activeCount: items.filter((m) => m.status === "Active").length,
+    onFieldCount: items.filter((m) => m.status === "On Field").length,
+    onLeaveCount: items.filter((m) => m.status === "On Leave").length,
+    totalAssigned: items.reduce((acc, m) => acc + (m.total_assigned ?? 0), 0),
+    totalSolved: items.reduce((acc, m) => acc + (m.solved_count ?? 0), 0),
+    totalPending: items.reduce((acc, m) => acc + (m.pending_count ?? 0), 0),
+    totalOverdue: items.reduce((acc, m) => acc + (m.overdue_count ?? 0), 0),
+    unassignedCount,
+  };
+
   return NextResponse.json({
     ok: true,
     items,
     total: items.length,
+    summary,
   });
 }
 

@@ -87,10 +87,15 @@ export function TrackSearchPanel({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const clean = trackId.trim().toUpperCase();
+    let clean = trackId.trim().toUpperCase().replace(/\s+/g, "-");
     if (!clean) {
       setValidationError(t.trackSearchValidationEmpty);
       return;
+    }
+    if (/^\d+$/.test(clean)) {
+      clean = `GRV-${clean.padStart(5, "0")}`;
+    } else if (/^GRV\d+$/.test(clean)) {
+      clean = `GRV-${clean.slice(3).padStart(5, "0")}`;
     }
     if (!/^[A-Z0-9-]{4,24}$/.test(clean)) {
       setValidationError(t.trackSearchValidationFormat);

@@ -786,6 +786,10 @@ export default function StaffPortalPage() {
           departments={scopedDepartments}
           talukas={talukas}
           initialDepartmentId={deptFilter !== "ALL" ? deptFilter : undefined}
+          onOpenCase={(gid) => {
+            setSelectedId(gid);
+            setNavView("queue");
+          }}
         />
       )}
 

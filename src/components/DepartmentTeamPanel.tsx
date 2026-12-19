@@ -2,12 +2,20 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowUpDown,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
   Columns3,
   Download,
+  ExternalLink,
+  LayoutGrid,
+  List,
+  Mail,
   MoreVertical,
+  Phone,
   Plus,
-  Rows3,
   Search,
   UserCheck,
   X,
@@ -16,6 +24,7 @@ import { useOfficerTheme } from "@/components/officer/OfficerThemeContext";
 import type {
   DepartmentRecord,
   DepartmentStaffMemberRecord,
+  DepartmentTeamSummary,
   SessionContext,
 } from "@/lib/types";
 
@@ -24,6 +33,7 @@ interface DepartmentTeamPanelProps {
   departments: DepartmentRecord[];
   talukas: string[];
   initialDepartmentId?: string;
+  onOpenCase?: (grievanceId: string) => void;
 }
 
 type ColumnKey = "email" | "mobile" | "unit" | "status" | "verification" | "joined";
@@ -33,11 +43,15 @@ export function DepartmentTeamPanel({
   departments,
   talukas,
   initialDepartmentId,
+  onOpenCase,
 }: DepartmentTeamPanelProps) {
   const { theme, mounted } = useOfficerTheme();
   const isDark = mounted && theme === "dark";
 
   const [items, setItems] = useState<DepartmentStaffMemberRecord[]>([]);
+  const [summary, setSummary] = useState<DepartmentTeamSummary | null>(null);
+  const [inspectedStaffId, setInspectedStaffId] = useState<string | null>(null);
+  const [complaintTab, setComplaintTab] = useState<"ALL" | "PENDING" | "SOLVED" | "OVERDUE">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -52,16 +66,17 @@ export function DepartmentTeamPanel({
   const [unitFilter, setUnitFilter] = useState("ALL");
   const [talukaFilter, setTalukaFilter] = useState("ALL");
   const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [sortField, setSortField] = useState<"staff_id" | "full_name">("staff_id");
   const [sortAsc, setSortAsc] = useState(true);
 
   const [visibleCols, setVisibleCols] = useState<Record<ColumnKey, boolean>>({
-    email: true,
-    mobile: true,
+    email: false,
+    mobile: false,
     unit: true,
     status: true,
     verification: true,
-    joined: true,
+    joined: false,
   });
   const [colsMenuOpen, setColsMenuOpen] = useState(false);
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
@@ -109,6 +124,7 @@ export function DepartmentTeamPanel({
         setError(data.error ?? "Failed to load department staff.");
       } else {
         setItems(data.items ?? []);
+        setSummary(data.summary ?? null);
       }
     } catch {
       setError("Network error while loading department staff.");
@@ -259,7 +275,9 @@ export function DepartmentTeamPanel({
     });
     const data = await res.json();
     if (res.ok) {
-      setItems((prev) => prev.map((it) => (it.staff_id === staffId ? data.item : it)));
+      setItems((prev) =>
+        prev.map((it) => (it.staff_id === staffId ? { ...it, ...data.item } : it))
+      );
       setNotice(msg);
     } else {
       setError(data.error ?? "Failed to update staff record.");
@@ -319,6 +337,27 @@ export function DepartmentTeamPanel({
     : "bg-white border-slate-200 text-[#334155]";
   const rowPad = density === "compact" ? "py-2" : "py-3.5";
 
+  const inspectedStaff = useMemo(
+    () => items.find((m) => m.staff_id === inspectedStaffId) ?? null,
+    [items, inspectedStaffId]
+  );
+
+  const inspectedComplaints = useMemo(() => {
+    const list = inspectedStaff?.assigned_complaints ?? [];
+    if (complaintTab === "SOLVED") {
+      return list.filter((c) => c.status === "Resolved" || c.status === "Closed");
+    }
+    if (complaintTab === "OVERDUE") {
+      return list.filter(
+        (c) => c.status !== "Resolved" && c.status !== "Closed" && c.is_overdue
+      );
+    }
+    if (complaintTab === "PENDING") {
+      return list.filter((c) => c.status !== "Resolved" && c.status !== "Closed");
+    }
+    return list;
+  }, [inspectedStaff, complaintTab]);
+
   return (
     <section className={`rounded-xl border shadow-2xs overflow-hidden ${cardSurface}`}>
       {/* Top Header */}
@@ -326,10 +365,10 @@ export function DepartmentTeamPanel({
         <div>
           <h2 className="text-lg font-bold tracking-tight flex items-center gap-2">
             <UserCheck className="w-5 h-5 text-[#2563EB]" />
-            Department Staff Directory
+            Department Staff &amp; Work Performance
           </h2>
           <p className={`text-xs mt-0.5 ${mutedText}`}>
-            {items.length} staff records under {session.role === "DEPT_OFFICER" ? (session.departmentIds?.join(", ") || "your department") : "District Departments"} • search, filter, edit, export
+            {items.length} staff records under {session.role === "DEPT_OFFICER" ? (session.departmentIds?.join(", ") || "your department") : "District Departments"} • live solved vs pending complaints per staff member
           </p>
         </div>
         <button
@@ -341,6 +380,68 @@ export function DepartmentTeamPanel({
           Add Staff Member
         </button>
       </div>
+
+      {/* Live Staff Performance Summary Cards */}
+      {summary && (
+        <div className={`px-5 py-3.5 border-b grid grid-cols-2 lg:grid-cols-4 gap-3 ${isDark ? "border-slate-800 bg-slate-950/40" : "border-slate-200 bg-[#F8FAFC]"}`}>
+          <div className={`rounded-xl border p-3 ${cardSurface}`}>
+            <div className={`text-[11px] font-semibold uppercase tracking-wide flex items-center justify-between ${mutedText}`}>
+              <span>Field Staff</span>
+              <UserCheck className="w-3.5 h-3.5 text-[#2563EB]" />
+            </div>
+            <div className="text-xl font-bold mt-1 tabular-nums">{summary.totalStaff}</div>
+            <div className={`text-[11px] mt-0.5 ${mutedText}`}>
+              {summary.activeCount} Active • {summary.onFieldCount} On Field • {summary.onLeaveCount} On Leave
+            </div>
+          </div>
+
+          <div className={`rounded-xl border p-3 ${cardSurface}`}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 flex items-center justify-between">
+              <span>Solved by Staff</span>
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            </div>
+            <div className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">
+              {summary.totalSolved}
+              <span className={`text-xs font-medium ml-1.5 ${mutedText}`}>
+                / {summary.totalAssigned} assigned
+              </span>
+            </div>
+            <div className={`text-[11px] mt-0.5 ${mutedText}`}>
+              {summary.totalAssigned > 0
+                ? `${Math.round((summary.totalSolved / summary.totalAssigned) * 100)}% completion rate`
+                : "No assigned cases yet"}
+            </div>
+          </div>
+
+          <div className={`rounded-xl border p-3 ${cardSurface}`}>
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-blue-700 flex items-center justify-between">
+              <span>Pending Work</span>
+              <Clock className="w-3.5 h-3.5 text-blue-600" />
+            </div>
+            <div className="text-xl font-bold text-blue-700 mt-1 tabular-nums">
+              {summary.totalPending}
+            </div>
+            <div className={`text-[11px] mt-0.5 ${mutedText}`}>
+              {summary.unassignedCount > 0
+                ? `+ ${summary.unassignedCount} unassigned in dept`
+                : "All department complaints assigned"}
+            </div>
+          </div>
+
+          <div className={`rounded-xl border p-3 ${cardSurface}`}>
+            <div className={`text-[11px] font-semibold uppercase tracking-wide flex items-center justify-between ${summary.totalOverdue > 0 ? "text-rose-700" : mutedText}`}>
+              <span>SLA Overdue</span>
+              <AlertTriangle className={`w-3.5 h-3.5 ${summary.totalOverdue > 0 ? "text-rose-600" : "text-slate-400"}`} />
+            </div>
+            <div className={`text-xl font-bold mt-1 tabular-nums ${summary.totalOverdue > 0 ? "text-rose-700" : ""}`}>
+              {summary.totalOverdue}
+            </div>
+            <div className={`text-[11px] mt-0.5 ${mutedText}`}>
+              {summary.totalOverdue > 0 ? "Click a staff row below to inspect" : "All staff within SLA"}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Feedback Banner */}
       {(notice || error) && (
@@ -383,14 +484,36 @@ export function DepartmentTeamPanel({
             Showing <strong className={isDark ? "text-white" : "text-[#172033]"}>{filtered.length}</strong> staff
           </span>
 
-          <button
-            type="button"
-            onClick={() => setDensity((d) => (d === "comfortable" ? "compact" : "comfortable"))}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold transition ${controlSurface}`}
+          <div
+            className={`inline-flex rounded-lg border p-0.5 ${isDark ? "bg-slate-800 border-slate-700" : "bg-[#F8FAFC] border-slate-200"}`}
+            role="group"
+            aria-label="Staff layout view"
           >
-            <Rows3 className="w-3.5 h-3.5" />
-            {density === "comfortable" ? "Comfortable" : "Compact"}
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+                viewMode === "cards"
+                  ? "bg-[#142B4A] text-white shadow-2xs"
+                  : `${mutedText} hover:text-[#172033]`
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition ${
+                viewMode === "table"
+                  ? "bg-[#142B4A] text-white shadow-2xs"
+                  : `${mutedText} hover:text-[#172033]`
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              Table
+            </button>
+          </div>
         </div>
 
         {/* Filter Chips + Export + Columns + Action Hint */}
@@ -462,71 +585,276 @@ export function DepartmentTeamPanel({
               Export
             </button>
 
-            <div className="relative" ref={colsRef}>
-              <button
-                type="button"
-                onClick={() => setColsMenuOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold ${controlSurface}`}
-              >
-                <Columns3 className="w-3.5 h-3.5" />
-                Columns
-              </button>
-              {colsMenuOpen && (
-                <div className={`absolute left-0 mt-1.5 w-44 rounded-lg border shadow-lg p-2 z-30 space-y-1 text-xs ${cardSurface}`}>
-                  {(
-                    [
-                      ["email", "Email"],
-                      ["mobile", "Mobile"],
-                      ["unit", "Unit / Team"],
-                      ["status", "Status"],
-                      ["verification", "Workload / Verified"],
-                      ["joined", "Joined Date"],
-                    ] as Array<[ColumnKey, string]>
-                  ).map(([key, label]) => (
-                    <label key={key} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100/60 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={visibleCols[key]}
-                        onChange={(e) =>
-                          setVisibleCols((prev) => ({ ...prev, [key]: e.target.checked }))
-                        }
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
+            {viewMode === "table" && (
+              <div className="relative" ref={colsRef}>
+                <button
+                  type="button"
+                  onClick={() => setColsMenuOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold ${controlSurface}`}
+                >
+                  <Columns3 className="w-3.5 h-3.5" />
+                  Columns
+                </button>
+                {colsMenuOpen && (
+                  <div className={`absolute left-0 mt-1.5 w-48 rounded-lg border shadow-lg p-2 z-30 space-y-1 text-xs ${cardSurface}`}>
+                    {(
+                      [
+                        ["unit", "Unit / Contact"],
+                        ["status", "Status"],
+                        ["verification", "Performance & Progress"],
+                        ["email", "Full Email Column"],
+                        ["mobile", "Separate Mobile Column"],
+                        ["joined", "Joined Date"],
+                      ] as Array<[ColumnKey, string]>
+                    ).map(([key, label]) => (
+                      <label key={key} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100/60 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={visibleCols[key]}
+                          onChange={(e) =>
+                            setVisibleCols((prev) => ({ ...prev, [key]: e.target.checked }))
+                          }
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <span className={`text-[11px] ${mutedText}`}>
-            Use the <strong>⋮</strong> button on a row for its actions
+            Click <strong>View Work</strong> to inspect solved &amp; pending complaints
           </span>
         </div>
       </div>
 
-      {/* Crisp Table */}
+      {viewMode === "cards" ? (
+        <div className="p-5">
+          {loading ? (
+            <div className={`py-12 text-center text-xs ${mutedText}`}>
+              Loading department staff performance...
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className={`py-12 text-center text-xs ${mutedText}`}>
+              No staff records match your current search or filter.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filtered.map((m) => {
+                const solved = m.solved_count ?? 0;
+                const pending = m.pending_count ?? 0;
+                const overdue = m.overdue_count ?? 0;
+                const totalAssigned = m.total_assigned ?? (solved + pending);
+                const pct = m.solve_rate_pct ?? (totalAssigned > 0 ? Math.round((solved / totalAssigned) * 100) : 0);
+                const initials = m.full_name
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase() ?? "")
+                  .join("");
+                const statusBadgeCls =
+                  m.status === "Active"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : m.status === "On Field"
+                      ? "bg-blue-50 text-blue-700 border-blue-200"
+                      : m.status === "On Leave"
+                        ? "bg-amber-50 text-amber-800 border-amber-200"
+                        : "bg-slate-100 text-slate-600 border-slate-200";
+                const dotCls =
+                  m.status === "Active"
+                    ? "bg-emerald-500"
+                    : m.status === "On Field"
+                      ? "bg-blue-500"
+                      : m.status === "On Leave"
+                        ? "bg-amber-500"
+                        : "bg-slate-400";
+
+                return (
+                  <div
+                    key={m.staff_id}
+                    className={`rounded-2xl border p-4 space-y-3.5 transition relative ${
+                      isDark
+                        ? "bg-slate-900/80 border-slate-800 hover:border-slate-700"
+                        : "bg-white border-slate-200 hover:border-[#2563EB]/40 shadow-2xs"
+                    }`}
+                  >
+                    {/* Card Header */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#142B4A] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                          {initials || "ST"}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h3 className="text-sm font-bold truncate">{m.full_name}</h3>
+                            {m.is_team_lead && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                LEAD
+                              </span>
+                            )}
+                            {m.joined_date.startsWith("18/12") && (
+                              <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">
+                                NEW
+                              </span>
+                            )}
+                          </div>
+                          <div className={`text-xs mt-0.5 ${mutedText}`}>
+                            <span className="font-mono font-semibold text-[#2563EB]">{m.staff_id}</span> • {m.designation}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0" data-row-menu>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadgeCls}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${dotCls}`} />
+                          {m.status}
+                        </span>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            aria-label={`Actions for ${m.full_name}`}
+                            onClick={() =>
+                              setOpenRowMenuId((cur) => (cur === m.staff_id ? null : m.staff_id))
+                            }
+                            className={`p-1.5 rounded-lg transition ${isDark ? "hover:bg-slate-800 text-slate-300" : "hover:bg-slate-100 text-[#64748B]"}`}
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </button>
+                          {openRowMenuId === m.staff_id && (
+                            <div className={`absolute right-0 mt-1 w-48 rounded-lg border shadow-xl py-1.5 z-40 text-left text-xs ${cardSurface}`}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenRowMenuId(null);
+                                  setComplaintTab("ALL");
+                                  setInspectedStaffId(m.staff_id);
+                                }}
+                                className="w-full px-3 py-1.5 text-left font-semibold text-[#2563EB] hover:bg-blue-50"
+                              >
+                                View Complaints ({totalAssigned})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(m)}
+                                className="w-full px-3 py-1.5 text-left hover:bg-blue-50 hover:text-[#142B4A]"
+                              >
+                                Edit Details
+                              </button>
+                              <div className="my-1 border-t border-slate-200/70" />
+                              {(["Active", "On Field", "On Leave", "Inactive"] as const).map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() =>
+                                    updateStaffMember(
+                                      m.staff_id,
+                                      { status: st },
+                                      `${m.full_name} marked as ${st}.`
+                                    )
+                                  }
+                                  className={`w-full px-3 py-1.5 text-left hover:bg-slate-100/70 ${
+                                    m.status === st ? "font-bold text-[#2563EB]" : ""
+                                  }`}
+                                >
+                                  Set Status: {st}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateStaffMember(
+                                    m.staff_id,
+                                    { isTeamLead: !m.is_team_lead },
+                                    `${m.full_name} team lead updated.`
+                                  )
+                                }
+                                className="w-full px-3 py-1.5 text-left hover:bg-slate-100/70"
+                              >
+                                {m.is_team_lead ? "Remove Team Lead" : "Mark as Team Lead"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Unit, Taluka & Contact */}
+                    <div className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs ${mutedText}`}>
+                      <div className="truncate">
+                        <strong className={isDark ? "text-slate-200" : "text-[#334155]"}>{m.unit_name}</strong> • {m.assigned_taluka}
+                      </div>
+                      <div className="flex items-center sm:justify-end gap-3 font-mono text-[11px]">
+                        <span className="inline-flex items-center gap-1">
+                          <Phone className="w-3 h-3" />
+                          {m.mobile_demo}
+                        </span>
+                      </div>
+                      <div className="sm:col-span-2 flex items-center gap-1.5 text-[11px] truncate" title={m.email_demo}>
+                        <Mail className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{m.email_demo}</span>
+                      </div>
+                    </div>
+
+                    {/* Performance Stats Box */}
+                    <div className={`rounded-xl border p-3 space-y-2.5 ${isDark ? "bg-slate-800/50 border-slate-700" : "bg-[#F8FAFC] border-slate-200/80"}`}>
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-lg bg-emerald-50 border border-emerald-200/80 py-1.5 px-2">
+                          <div className="text-base font-bold text-emerald-700 tabular-nums leading-tight">{solved}</div>
+                          <div className="text-[10px] font-semibold text-emerald-800 uppercase">Solved</div>
+                        </div>
+                        <div className="rounded-lg bg-blue-50 border border-blue-200/80 py-1.5 px-2">
+                          <div className="text-base font-bold text-blue-700 tabular-nums leading-tight">{pending}</div>
+                          <div className="text-[10px] font-semibold text-blue-800 uppercase">Pending</div>
+                        </div>
+                        <div className={`rounded-lg border py-1.5 px-2 ${overdue > 0 ? "bg-rose-50 border-rose-200/80" : "bg-white border-slate-200"}`}>
+                          <div className={`text-base font-bold tabular-nums leading-tight ${overdue > 0 ? "text-rose-700" : "text-slate-600"}`}>{overdue}</div>
+                          <div className={`text-[10px] font-semibold uppercase ${overdue > 0 ? "text-rose-800" : "text-slate-500"}`}>Overdue</div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className={mutedText}>
+                            Completion ({solved} of {totalAssigned} cases)
+                          </span>
+                          <span className="font-bold tabular-nums">{pct}%</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${pct >= 70 ? "bg-emerald-600" : pct >= 40 ? "bg-blue-600" : "bg-amber-500"}`}
+                            style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Footer Action */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setComplaintTab("ALL");
+                        setInspectedStaffId(m.staff_id);
+                      }}
+                      className="w-full h-9 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <ClipboardList className="w-3.5 h-3.5" />
+                      View Work &amp; Complaints ({totalAssigned})
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+      /* Crisp Zero-Overflow Table */
       <div className="overflow-x-auto">
         <table className="w-full text-xs text-left">
           <thead>
             <tr className={`border-b text-[11px] font-semibold ${isDark ? "border-slate-800 text-slate-400" : "border-slate-200 text-[#64748B]"}`}>
               <th className="py-3 pl-5 pr-3 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (sortField === "staff_id") setSortAsc((v) => !v);
-                    else {
-                      setSortField("staff_id");
-                      setSortAsc(true);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 hover:text-[#2563EB]"
-                >
-                  Staff Code
-                  <ArrowUpDown className="w-3 h-3" />
-                </button>
-              </th>
-              <th className="py-3 pr-3 whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => {
@@ -538,17 +866,18 @@ export function DepartmentTeamPanel({
                   }}
                   className="inline-flex items-center gap-1 hover:text-[#2563EB]"
                 >
-                  Name
+                  Staff Member
                   <ArrowUpDown className="w-3 h-3" />
                 </button>
               </th>
+              {visibleCols.unit && <th className="py-3 pr-3 whitespace-nowrap">Unit &amp; Contact</th>}
               {visibleCols.email && <th className="py-3 pr-3">Email</th>}
               {visibleCols.mobile && <th className="py-3 pr-3">Mobile</th>}
-              {visibleCols.unit && <th className="py-3 pr-3">Unit / Team</th>}
               {visibleCols.status && <th className="py-3 pr-3">Status</th>}
-              {visibleCols.verification && <th className="py-3 pr-3">Workload</th>}
+              {visibleCols.verification && <th className="py-3 pr-3 whitespace-nowrap">Complaints</th>}
+              {visibleCols.verification && <th className="py-3 pr-3 whitespace-nowrap">Progress</th>}
               {visibleCols.joined && <th className="py-3 pr-3">Joined</th>}
-              <th className="py-3 pr-5 text-right w-10" aria-label="Actions" />
+              <th className="py-3 pr-5 text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className={`divide-y ${isDark ? "divide-slate-800" : "divide-slate-100"}`}>
@@ -582,12 +911,9 @@ export function DepartmentTeamPanel({
                     key={m.staff_id}
                     className={`transition ${isDark ? "hover:bg-slate-800/60" : "hover:bg-[#F8FAFC]"}`}
                   >
-                    <td className={`${rowPad} pl-5 pr-3 font-mono font-bold whitespace-nowrap ${isDark ? "text-slate-200" : "text-[#142B4A]"}`}>
-                      {m.staff_id}
-                    </td>
-                    <td className={`${rowPad} pr-3`}>
+                    <td className={`${rowPad} pl-5 pr-3 min-w-[210px]`}>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-semibold">{m.full_name}</span>
+                        <span className="font-semibold text-[13px] whitespace-nowrap">{m.full_name}</span>
                         {m.is_team_lead && (
                           <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                             LEAD
@@ -600,18 +926,23 @@ export function DepartmentTeamPanel({
                         )}
                       </div>
                       <div className={`text-[11px] mt-0.5 ${mutedText}`}>
-                        {m.designation} • {m.assigned_taluka}
+                        <span className="font-mono font-semibold text-[#142B4A]">{m.staff_id}</span> • {m.designation} • {m.assigned_taluka}
                         {session.role !== "DEPT_OFFICER" && m.department_id ? ` • ${m.department_id}` : ""}
                       </div>
                     </td>
+                    {visibleCols.unit && (
+                      <td className={`${rowPad} pr-3 min-w-[165px]`}>
+                        <div className="font-medium">{m.unit_name}</div>
+                        <div className={`text-[11px] font-mono mt-0.5 ${mutedText}`}>
+                          {m.mobile_demo}
+                        </div>
+                      </td>
+                    )}
                     {visibleCols.email && (
                       <td className={`${rowPad} pr-3 ${mutedText}`}>{m.email_demo}</td>
                     )}
                     {visibleCols.mobile && (
                       <td className={`${rowPad} pr-3 font-mono tabular-nums`}>{m.mobile_demo}</td>
-                    )}
-                    {visibleCols.unit && (
-                      <td className={`${rowPad} pr-3`}>{m.unit_name}</td>
                     )}
                     {visibleCols.status && (
                       <td className={`${rowPad} pr-3 whitespace-nowrap`}>
@@ -621,33 +952,86 @@ export function DepartmentTeamPanel({
                         </span>
                       </td>
                     )}
-                    {visibleCols.verification && (
-                      <td className={`${rowPad} pr-3 whitespace-nowrap tabular-nums`}>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          {m.active_cases > 0 ? `${m.active_cases} Active` : m.verification_status}
-                        </span>
-                      </td>
-                    )}
+                    {visibleCols.verification && (() => {
+                      const solved = m.solved_count ?? 0;
+                      const pending = m.pending_count ?? 0;
+                      const overdue = m.overdue_count ?? 0;
+                      const totalAssigned = m.total_assigned ?? (solved + pending);
+                      const pct = m.solve_rate_pct ?? (totalAssigned > 0 ? Math.round((solved / totalAssigned) * 100) : 0);
+                      return (
+                        <>
+                          <td className={`${rowPad} pr-3 whitespace-nowrap tabular-nums`}>
+                            <div className="flex items-center gap-1.5">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {solved} Solved
+                              </span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                {pending} Pending
+                              </span>
+                              {overdue > 0 && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                  {overdue} Overdue
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className={`${rowPad} pr-3 whitespace-nowrap tabular-nums`}>
+                            <div className="flex items-center gap-2 min-w-[84px]">
+                              <div className="flex-1 h-2 rounded-full bg-slate-200/80 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${pct >= 70 ? "bg-emerald-600" : pct >= 40 ? "bg-blue-600" : "bg-amber-500"}`}
+                                  style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+                                />
+                              </div>
+                              <span className="text-[11px] font-bold w-8 text-right">{pct}%</span>
+                            </div>
+                          </td>
+                        </>
+                      );
+                    })()}
                     {visibleCols.joined && (
                       <td className={`${rowPad} pr-3 tabular-nums ${mutedText}`}>
                         {m.joined_date}
                       </td>
                     )}
-                    <td className={`${rowPad} pr-5 text-right relative`} data-row-menu>
-                      <button
-                        type="button"
-                        aria-label={`Actions for ${m.full_name}`}
-                        onClick={() =>
-                          setOpenRowMenuId((cur) => (cur === m.staff_id ? null : m.staff_id))
-                        }
-                        className={`p-1.5 rounded-lg transition ${isDark ? "hover:bg-slate-700 text-slate-300" : "hover:bg-slate-100 text-[#64748B]"}`}
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </button>
+                    <td className={`${rowPad} pr-5 text-right relative whitespace-nowrap`} data-row-menu>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setComplaintTab("ALL");
+                            setInspectedStaffId(m.staff_id);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFF6FF] hover:bg-blue-100 text-[#142B4A] border border-blue-200 text-[11px] font-semibold transition"
+                        >
+                          <ClipboardList className="w-3 h-3" />
+                          View Work
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Actions for ${m.full_name}`}
+                          onClick={() =>
+                            setOpenRowMenuId((cur) => (cur === m.staff_id ? null : m.staff_id))
+                          }
+                          className={`p-1.5 rounded-lg transition ${isDark ? "hover:bg-slate-700 text-slate-300" : "hover:bg-slate-100 text-[#64748B]"}`}
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      </div>
 
                       {openRowMenuId === m.staff_id && (
                         <div className={`absolute right-5 mt-1 w-48 rounded-lg border shadow-xl py-1.5 z-40 text-left text-xs ${cardSurface}`}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenRowMenuId(null);
+                              setComplaintTab("ALL");
+                              setInspectedStaffId(m.staff_id);
+                            }}
+                            className="w-full px-3 py-1.5 text-left font-semibold text-[#2563EB] hover:bg-blue-50"
+                          >
+                            View Complaints ({m.total_assigned ?? 0})
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(m)}
@@ -731,6 +1115,7 @@ export function DepartmentTeamPanel({
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Add / Edit Staff Modal */}
       {modalMode && (
@@ -883,6 +1268,143 @@ export function DepartmentTeamPanel({
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {/* Staff Work & Complaints Drawer */}
+      {inspectedStaff && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px] flex justify-end">
+          <div className={`w-full max-w-2xl h-full overflow-y-auto shadow-2xl border-l flex flex-col ${cardSurface}`}>
+            <div className={`px-5 py-4 border-b flex items-start justify-between gap-3 sticky top-0 z-10 ${isDark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[#142B4A] text-white">
+                    {inspectedStaff.staff_id}
+                  </span>
+                  <span className="text-xs font-semibold text-[#2563EB]">
+                    {inspectedStaff.unit_name} • {inspectedStaff.assigned_taluka}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold mt-1">{inspectedStaff.full_name}</h3>
+                <p className={`text-xs ${mutedText}`}>
+                  {inspectedStaff.designation} • {inspectedStaff.email_demo}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectedStaffId(null)}
+                aria-label="Close staff work drawer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 flex-1">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className={`rounded-xl border p-3 ${controlSurface}`}>
+                  <div className={mutedText}>Total Assigned</div>
+                  <div className="text-lg font-bold mt-0.5 tabular-nums">{inspectedStaff.total_assigned ?? 0}</div>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-900">
+                  <div className="text-emerald-700 font-semibold">Solved</div>
+                  <div className="text-lg font-bold mt-0.5 tabular-nums">{inspectedStaff.solved_count ?? 0}</div>
+                </div>
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-blue-900">
+                  <div className="text-blue-700 font-semibold">Pending</div>
+                  <div className="text-lg font-bold mt-0.5 tabular-nums">{inspectedStaff.pending_count ?? 0}</div>
+                </div>
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-rose-900">
+                  <div className="text-rose-700 font-semibold">Overdue</div>
+                  <div className="text-lg font-bold mt-0.5 tabular-nums">{inspectedStaff.overdue_count ?? 0}</div>
+                </div>
+              </div>
+
+              {/* Filter Tabs */}
+              <div className="flex flex-wrap gap-1.5 border-b border-slate-200/70 pb-3">
+                {(
+                  [
+                    ["ALL", `All (${inspectedStaff.total_assigned ?? 0})`],
+                    ["PENDING", `Pending (${inspectedStaff.pending_count ?? 0})`],
+                    ["SOLVED", `Solved (${inspectedStaff.solved_count ?? 0})`],
+                    ["OVERDUE", `Overdue (${inspectedStaff.overdue_count ?? 0})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setComplaintTab(key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                      complaintTab === key
+                        ? "bg-[#142B4A] text-white border-[#142B4A]"
+                        : `${controlSurface} hover:opacity-90`
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {inspectedComplaints.length > 0 ? (
+                <div className="space-y-2.5">
+                  {inspectedComplaints.map((c) => {
+                    const isSolved = c.status === "Resolved" || c.status === "Closed";
+                    return (
+                      <div
+                        key={c.grievance_id}
+                        className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${controlSurface}`}
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-bold">{c.grievance_id}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                isSolved
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : c.is_overdue
+                                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                                    : "bg-blue-50 text-blue-700 border-blue-200"
+                              }`}
+                            >
+                              {c.status}
+                            </span>
+                            {c.is_overdue && !isSolved && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                                SLA Overdue
+                              </span>
+                            )}
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                              {c.priority}
+                            </span>
+                          </div>
+                          <div className="text-xs font-semibold">{c.subcategory}</div>
+                          <div className={`text-[11px] ${mutedText}`}>
+                            {c.broad_location_locality}, {c.broad_location_taluka} • Filed {c.submission_date} • SLA {c.sla_days}d
+                          </div>
+                        </div>
+                        {onOpenCase && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInspectedStaffId(null);
+                              onOpenCase(c.grievance_id);
+                            }}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold shrink-0"
+                          >
+                            Open Case
+                            <ExternalLink className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={`py-10 text-center text-xs ${mutedText}`}>
+                  No complaints match this filter for {inspectedStaff.full_name}.
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </section>

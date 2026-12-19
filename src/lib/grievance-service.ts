@@ -476,8 +476,16 @@ export function listCitizenGrievances(
 ) {
   const db = getDb();
   const ownerId = session.userId || "USR-CITIZEN-01";
-  const conditions = ["g.citizen_user_id = ?"];
-  const params: (string | number)[] = [ownerId];
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (session.role !== "CITIZEN" && ownerId !== "USR-CITIZEN-01") {
+    conditions.push("g.citizen_user_id IN (?, 'USR-CITIZEN-01')");
+    params.push(ownerId);
+  } else {
+    conditions.push("g.citizen_user_id = ?");
+    params.push(ownerId);
+  }
 
   if (filters.status && filters.status !== "ALL") {
     conditions.push("g.status = ?");

@@ -122,6 +122,7 @@ export function CitizenPortal({
     message: string;
   } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trackedResultRef = useRef<HTMLDivElement | null>(null);
 
   const t = UI_COPY[lang];
 
@@ -448,14 +449,19 @@ export function CitizenPortal({
   }
 
   async function lookupCase(idToLookup: string) {
-    const cleanId = idToLookup.trim().toUpperCase();
+    let cleanId = idToLookup.trim().toUpperCase().replace(/\s+/g, "-");
+    if (/^\d+$/.test(cleanId)) {
+      cleanId = `GRV-${cleanId.padStart(5, "0")}`;
+    } else if (/^GRV\d+$/.test(cleanId)) {
+      cleanId = `GRV-${cleanId.slice(3).padStart(5, "0")}`;
+    }
     if (!cleanId) return;
     setTrackId(cleanId);
     setTrackError(null);
     setDisputeMsg(null);
     setTracking(true);
     try {
-      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}`);
+      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}?publicTrack=1`);
       const data = await res.json();
       if (!res.ok) {
         setTrackedCase(null);
@@ -471,6 +477,9 @@ export function CitizenPortal({
             : "info",
           `${data.grievance.grievance_id} loaded — Status: ${data.grievance.status}`
         );
+        setTimeout(() => {
+          trackedResultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 80);
       }
     } catch {
       setTrackError("Network error while fetching case.");
@@ -713,28 +722,30 @@ export function CitizenPortal({
               onLookup={lookupCase}
             />
 
-            {tracking ? (
-              <ComplaintDetailSkeleton />
-            ) : (
-              trackedCase && (
-                <ComplaintDetailDashboard
-                  t={t}
-                  trackedCase={trackedCase}
-                  departments={departments}
-                  infoResponseText={infoResponseText}
-                  onChangeInfoResponse={(reqId, text) =>
-                    setInfoResponseText((prev) => ({ ...prev, [reqId]: text }))
-                  }
-                  onRespondInfo={handleRespondInfo}
-                  disputeReason={disputeReason}
-                  onChangeDisputeReason={setDisputeReason}
-                  disputeMsg={disputeMsg}
-                  onDisputeOrReopen={handleCitizenDisputeOrReopen}
-                  onSelectRelatedCase={lookupCase}
-                  onNotify={notify}
-                />
-              )
-            )}
+            <div ref={trackedResultRef}>
+              {tracking ? (
+                <ComplaintDetailSkeleton />
+              ) : (
+                trackedCase && (
+                  <ComplaintDetailDashboard
+                    t={t}
+                    trackedCase={trackedCase}
+                    departments={departments}
+                    infoResponseText={infoResponseText}
+                    onChangeInfoResponse={(reqId, text) =>
+                      setInfoResponseText((prev) => ({ ...prev, [reqId]: text }))
+                    }
+                    onRespondInfo={handleRespondInfo}
+                    disputeReason={disputeReason}
+                    onChangeDisputeReason={setDisputeReason}
+                    disputeMsg={disputeMsg}
+                    onDisputeOrReopen={handleCitizenDisputeOrReopen}
+                    onSelectRelatedCase={lookupCase}
+                    onNotify={notify}
+                  />
+                )
+              )}
+            </div>
 
             <MySubmittedCasesDashboard
               t={t}

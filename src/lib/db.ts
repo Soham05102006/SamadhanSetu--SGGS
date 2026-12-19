@@ -942,6 +942,107 @@ function ensureDepartmentStaffSeeded(db: DatabaseSync) {
   }
 }
 
+function ensureStaffAssignmentsSeeded(db: DatabaseSync) {
+  const alreadyAssigned = db
+    .prepare("SELECT COUNT(*) as cnt FROM grievances WHERE assigned_team LIKE '% (%)'")
+    .get() as { cnt: number };
+  if (alreadyAssigned.cnt > 0) return;
+
+  const staffRows = db
+    .prepare(
+      `SELECT staff_id, department_id, full_name, unit_name, assigned_taluka
+       FROM department_staff_members
+       ORDER BY department_id ASC, is_team_lead DESC, staff_id ASC`
+    )
+    .all() as Array<{
+    staff_id: string;
+    department_id: string;
+    full_name: string;
+    unit_name: string;
+    assigned_taluka: string;
+  }>;
+
+  if (staffRows.length === 0) return;
+
+  const byDept = new Map<string, typeof staffRows>();
+  for (const s of staffRows) {
+    const list = byDept.get(s.department_id) ?? [];
+    list.push(s);
+    byDept.set(s.department_id, list);
+  }
+
+  const grvs = db
+    .prepare(
+      `SELECT grievance_id, department_id, broad_location_taluka, status
+       FROM grievances
+       WHERE is_quarantined = 0 AND (assigned_team IS NULL OR TRIM(assigned_team) = '')
+       ORDER BY department_id ASC, submission_date DESC`
+    )
+    .all() as Array<{
+    grievance_id: string;
+    department_id: string;
+    broad_location_taluka: string;
+    status: string;
+  }>;
+
+  if (grvs.length === 0) return;
+
+  const upd = db.prepare("UPDATE grievances SET assigned_team = ? WHERE grievance_id = ?");
+  const rr = new Map<string, number>();
+
+  db.exec("BEGIN TRANSACTION");
+  try {
+    for (let idx = 0; idx < grvs.length; idx++) {
+      const g = grvs[idx];
+      if (g.status === "Submitted" && idx % 7 === 0) continue;
+      const deptStaff = byDept.get(g.department_id);
+      if (!deptStaff || deptStaff.length === 0) continue;
+
+      const talukaMatch = deptStaff.find(
+        (s) => s.assigned_taluka.toLowerCase() === String(g.broad_location_taluka || "").toLowerCase()
+      );
+      const cursor = rr.get(g.department_id) ?? 0;
+      const chosen = talukaMatch && idx % 3 !== 0 ? talukaMatch : deptStaff[cursor % deptStaff.length];
+      rr.set(g.department_id, cursor + 1);
+
+      upd.run(`${chosen.full_name} (${chosen.unit_name})`, g.grievance_id);
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+function ensureCitizenDemoCasesLinked(db: DatabaseSync) {
+  const existing = db
+    .prepare("SELECT COUNT(*) as cnt FROM grievances WHERE citizen_user_id = 'USR-CITIZEN-01'")
+    .get() as { cnt: number };
+  if (existing.cnt > 0) return;
+
+  const sampleIds = ["GRV-00001", "GRV-00007", "GRV-00023", "GRV-00459"];
+  const upd = db.prepare(
+    "UPDATE grievances SET citizen_user_id = 'USR-CITIZEN-01' WHERE grievance_id = ? AND (citizen_user_id IS NULL OR TRIM(citizen_user_id) = '')"
+  );
+  for (const id of sampleIds) {
+    upd.run(id);
+  }
+
+  // Also link 1 Submitted and 1 Resolved non-sensitive demo case so every status bucket is populated
+  const extraRows = db
+    .prepare(
+      `SELECT grievance_id FROM grievances
+       WHERE is_quarantined = 0 AND sensitive = 0 AND (citizen_user_id IS NULL OR TRIM(citizen_user_id) = '')
+         AND status IN ('Submitted', 'Resolved')
+       GROUP BY status
+       LIMIT 2`
+    )
+    .all() as Array<{ grievance_id: string }>;
+  for (const r of extraRows) {
+    upd.run(r.grievance_id);
+  }
+}
+
 function seedDemoUsersIfEmpty(db: DatabaseSync) {
   // Repeatable, non-destructive migration: convert any legacy DEPT_OPERATOR accounts
   // to DEPT_OFFICER (inactive in UI) while preserving staff_assignments and audit_events.
@@ -958,6 +1059,8 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
 
   ensureAllDepartmentOfficers(db);
   ensureDepartmentStaffSeeded(db);
+  ensureStaffAssignmentsSeeded(db);
+  ensureCitizenDemoCasesLinked(db);
 
   const cnt = (db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }).cnt;
   const hasSeededCitizen04 = db.prepare("SELECT 1 FROM users WHERE user_id = 'USR-CITIZEN-04' LIMIT 1").get();
