@@ -71,7 +71,7 @@ export function AdminConsole({
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-2 shadow-sm flex flex-wrap gap-2">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-2 shadow-sm flex flex-wrap gap-2">
         {(
           [
             { id: "overview", label: "Overview" },
@@ -84,7 +84,7 @@ export function AdminConsole({
             key={tab.id}
             type="button"
             onClick={() => onChangeTab(tab.id)}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition ${adminTab === tab.id ? "bg-[#142B49] text-white" : "text-[#142B49] hover:bg-[#F1F5F9]"
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${adminTab === tab.id ? "bg-[#142B4A] text-white" : "text-[#142B4A] hover:bg-[#F1F5F9]"
               }`}
           >
             {tab.label}
@@ -93,15 +93,15 @@ export function AdminConsole({
       </div>
 
       {adminTab === "overview" && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-bold text-base text-[#142B49]">
+            <h2 className="font-bold text-base text-[#142B4A]">
               Aggregate System Health &amp; Department Workload (No Citizen PII)
             </h2>
             <button
               type="button"
               onClick={onRefreshAnalytics}
-              className="px-3 py-1 rounded-lg bg-[#F1F5F9] text-[#142B49] text-xs font-semibold border border-[#E2E8F0]"
+              className="px-3 py-1 rounded-lg bg-[#F1F5F9] text-[#142B4A] text-xs font-semibold border border-[#E2E8F0]"
             >
               Refresh
             </button>
@@ -110,30 +110,30 @@ export function AdminConsole({
           {adminAnalytics && (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Agent Step Runs</div>
-                  <div className="text-xl font-bold text-[#142B49]">{adminAnalytics.aiStats.totalRuns}</div>
+                  <div className="text-xl font-bold text-[#142B4A]">{adminAnalytics.aiStats.totalRuns}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Routine Auto-Actions</div>
                   <div className="text-xl font-bold text-emerald-800">{adminAnalytics.aiStats.autoActions}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Held for Human Review</div>
                   <div className="text-xl font-bold text-amber-800">{adminAnalytics.aiStats.humanHolds}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Spam Quarantines</div>
                   <div className="text-xl font-bold text-rose-800">{adminAnalytics.aiStats.spamQuarantines}</div>
                 </div>
               </div>
 
               <div>
-                <h3 className="text-xs font-bold text-[#142B49] mb-2">Department Workload &amp; SLA Risk (Top 10)</h3>
-                <div className="border border-[#E2E8F0] rounded-xl divide-y divide-[#F1F5F9] text-xs">
+                <h3 className="text-xs font-bold text-[#142B4A] mb-2">Department Workload &amp; SLA Risk (Top 10)</h3>
+                <div className="border border-[#E2E8F0] rounded-lg divide-y divide-[#F1F5F9] text-xs">
                   {adminAnalytics.byDept.slice(0, 10).map((d) => (
                     <div key={d.department_id} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-[#172B4D]">
+                      <span className="font-medium text-[#172033]">
                         {d.department_id} • {d.department_name}
                       </span>
                       <span className="text-[#334155]">
@@ -149,8 +149,8 @@ export function AdminConsole({
       )}
 
       {adminTab === "assignments" && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
-          <h2 className="font-bold text-base text-[#142B49]">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+          <h2 className="font-bold text-base text-[#142B4A]">
             Manage Officer Accounts &amp; Department / Category Assignments
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
@@ -244,20 +244,20 @@ export function AdminConsole({
                   setAdminMsg(data.error ?? "Failed to update.");
                 }
               }}
-              className="px-4 py-2 rounded-xl bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+              className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
             >
               Save Assignments
             </button>
-            {adminMsg && <span className="text-xs font-semibold text-[#142B49]">{adminMsg}</span>}
+            {adminMsg && <span className="text-xs font-semibold text-[#142B4A]">{adminMsg}</span>}
           </div>
         </div>
       )}
 
       {adminTab === "ai_quality" && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-bold text-base text-[#142B49] flex items-center gap-2">
+              <h2 className="font-bold text-base text-[#142B4A] flex items-center gap-2">
                 <Sparkles className="w-4 h-4" />
                 AI Quality &amp; Evaluation Center (Admin Only)
               </h2>
@@ -269,32 +269,32 @@ export function AdminConsole({
               type="button"
               disabled={evalRunning}
               onClick={onRunEval}
-              className="px-4 py-2 rounded-xl bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-50"
             >
               {evalRunning ? "Running Evaluation..." : "Run Evaluation"}
             </button>
           </div>
 
-          <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#334155]">
+          <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#334155]">
             <strong>Synthetic Fixture Notice:</strong> Metrics reflect results on{" "}
             <strong>{evalMeta?.totalCases ?? evalReport?.totalCases ?? 0}</strong> synthetic fixtures (v
             {evalMeta?.version ?? evalReport?.fixtureVersion ?? "2.0.0"}), not live operational performance.
           </div>
 
           {evalError && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
               {evalError}
             </div>
           )}
 
           {!evalReport ? (
-            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#CBD5E1] text-xs text-[#64748B]">
+            <div className="p-4 rounded-lg bg-[#F8FAFC] border border-dashed border-[#CBD5E1] text-xs text-[#64748B]">
               No evaluation run recorded yet. Click <strong>Run Evaluation</strong> to test the 6-agent policy gate safely in memory.
             </div>
           ) : (
             <>
               <div
-                className={`p-3 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${evalReport.metrics.policyViolationCount > 0
+                className={`p-3 rounded-lg border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${evalReport.metrics.policyViolationCount > 0
                   ? "bg-rose-50 border-rose-300 text-rose-900"
                   : "bg-emerald-50 border-emerald-200 text-emerald-900"
                   }`}
@@ -310,32 +310,32 @@ export function AdminConsole({
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Total Synthetic Cases</div>
-                  <div className="text-xl font-bold text-[#142B49]">{evalReport.totalCases}</div>
+                  <div className="text-xl font-bold text-[#142B4A]">{evalReport.totalCases}</div>
                   <div className="text-[11px] text-[#64748B]">
                     {evalReport.passedCount} passed • {evalReport.failedCount} failed
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Category / Human Review</div>
-                  <div className="text-xl font-bold text-[#142B49]">
+                  <div className="text-xl font-bold text-[#142B4A]">
                     {evalReport.metrics.categoryAccuracyPct}% / {evalReport.metrics.humanReviewRoutingAccuracyPct}%
                   </div>
                   <div className="text-[11px] text-[#64748B]">Fixture accuracy</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Incident Precision</div>
-                  <div className="text-xl font-bold text-[#142B49]">
+                  <div className="text-xl font-bold text-[#142B4A]">
                     {evalReport.metrics.incidentGroupPrecisionPct}%
                   </div>
                   <div className="text-[11px] text-[#64748B]">
                     False positives: {evalReport.metrics.incidentFalsePositives}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[#64748B]">Completeness / Spam FP</div>
-                  <div className="text-xl font-bold text-[#142B49]">
+                  <div className="text-xl font-bold text-[#142B4A]">
                     {evalReport.metrics.completenessAccuracyPct}% / {evalReport.metrics.spamFalsePositives}
                   </div>
                   <div className="text-[11px] text-[#64748B]">Detection / false positives</div>
@@ -343,14 +343,14 @@ export function AdminConsole({
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
-                  <div className="font-bold text-[#142B49]">Pass / Fail by Language (Synthetic Set)</div>
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+                  <div className="font-bold text-[#142B4A]">Pass / Fail by Language (Synthetic Set)</div>
                   <div className="grid grid-cols-3 gap-2">
                     {(["en", "hi", "mr"] as const).map((lang) => {
                       const s = evalReport.byLanguage[lang];
                       return (
                         <div key={lang} className="p-2 rounded-lg bg-white border border-[#E2E8F0]">
-                          <div className="font-semibold text-[#142B49] uppercase">{lang}</div>
+                          <div className="font-semibold text-[#142B4A] uppercase">{lang}</div>
                           <div className="text-sm font-bold text-emerald-800">
                             {s.passed}/{s.total} pass
                           </div>
@@ -363,12 +363,12 @@ export function AdminConsole({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
-                  <div className="font-bold text-[#142B49]">Policy &amp; Routing Outcomes</div>
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+                  <div className="font-bold text-[#142B4A]">Policy &amp; Routing Outcomes</div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div className="p-2 rounded-lg bg-white border border-[#E2E8F0]">
                       <div className="text-[#64748B]">Incomplete</div>
-                      <div className="text-sm font-bold text-[#142B49]">{evalReport.metrics.outcomeCounts.incomplete}</div>
+                      <div className="text-sm font-bold text-[#142B4A]">{evalReport.metrics.outcomeCounts.incomplete}</div>
                     </div>
                     <div className="p-2 rounded-lg bg-white border border-[#E2E8F0]">
                       <div className="text-[#64748B]">Human Review</div>
@@ -388,7 +388,7 @@ export function AdminConsole({
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-[#142B49]">
+                  <div className="text-xs font-bold text-[#142B4A]">
                     {showAllEvalCases
                       ? `All Synthetic Evaluation Cases (${evalReport.cases.length})`
                       : `Failed Cases (${evalReport.failedCount})`}
@@ -396,7 +396,7 @@ export function AdminConsole({
                   <button
                     type="button"
                     onClick={() => setShowAllEvalCases((v) => !v)}
-                    className="text-xs font-semibold text-[#142B49] underline"
+                    className="text-xs font-semibold text-[#142B4A] underline"
                   >
                     {showAllEvalCases ? "Show Failed Only" : `Show All ${evalReport.cases.length} Cases`}
                   </button>
@@ -409,14 +409,14 @@ export function AdminConsole({
 
                   if (visibleCases.length === 0) {
                     return (
-                      <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                      <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
                         All {evalReport.totalCases} synthetic evaluation fixtures passed with 0 failures.
                       </div>
                     );
                   }
 
                   return (
-                    <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+                    <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                           <tr>
@@ -429,7 +429,7 @@ export function AdminConsole({
                         <tbody className="divide-y divide-[#F1F5F9]">
                           {visibleCases.map((c) => (
                             <tr key={c.id} className={c.passed ? "bg-white" : "bg-rose-50/40"}>
-                              <td className="p-2.5 align-top font-semibold text-[#142B49]">
+                              <td className="p-2.5 align-top font-semibold text-[#142B4A]">
                                 <div>{c.id}</div>
                                 <div className="text-[11px] font-normal text-[#64748B]">
                                   {c.language.toUpperCase()} • {c.passed ? "PASS" : "FAIL"}
@@ -463,22 +463,22 @@ export function AdminConsole({
       )}
 
       {adminTab === "activity" && (
-        <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-base text-[#142B49]">Recent System Activity (Audit Log)</h2>
+            <h2 className="font-bold text-base text-[#142B4A]">Recent System Activity (Audit Log)</h2>
             <button
               type="button"
               onClick={onRefreshAnalytics}
-              className="px-3 py-1 rounded-lg bg-[#F1F5F9] text-[#142B49] text-xs font-semibold border border-[#E2E8F0]"
+              className="px-3 py-1 rounded-lg bg-[#F1F5F9] text-[#142B4A] text-xs font-semibold border border-[#E2E8F0]"
             >
               Refresh
             </button>
           </div>
           {adminAnalytics && (
-            <div className="border border-[#E2E8F0] rounded-xl divide-y divide-[#F1F5F9] text-xs">
+            <div className="border border-[#E2E8F0] rounded-lg divide-y divide-[#F1F5F9] text-xs">
               {adminAnalytics.recentAudit.slice(0, 15).map((ev) => (
                 <div key={ev.event_id} className="px-3.5 py-2.5">
-                  <div className="font-semibold text-[#142B49]">
+                  <div className="font-semibold text-[#142B4A]">
                     {ev.grievance_id} • {ev.action} ({ev.actor_role})
                   </div>
                   <div className="text-[#334155] mt-0.5">{ev.explanation}</div>

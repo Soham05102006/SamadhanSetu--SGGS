@@ -38,9 +38,9 @@ export function SubmissionReceiptCard({
   }
 
   return (
-    <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden animate-fade-slide-up">
-      <div className="bg-[#142B49] px-6 py-5 text-white flex items-start gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-[#0D9488]/20 border border-[#0D9488]/40 flex items-center justify-center shrink-0">
+    <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden animate-fade-slide-up">
+      <div className="bg-[#142B4A] px-6 py-5 text-white flex items-start gap-3.5">
+        <div className="w-11 h-11 rounded-md bg-[#0D9488]/20 border border-[#0D9488]/40 flex items-center justify-center shrink-0">
           <CheckCircle2 className="w-6 h-6 text-[#0D9488]" aria-hidden="true" />
         </div>
         <div>
@@ -51,16 +51,16 @@ export function SubmissionReceiptCard({
 
       <div className="p-6 space-y-5 bg-[#F8FAFC]">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div className="bg-white rounded-xl p-4 border border-[#E2E8F0]">
+          <div className="bg-white rounded-lg p-4 border border-slate-200">
             <div className="text-xs font-medium text-[#64748B]">{t.grievanceIdLabel}</div>
             <div className="mt-1 flex items-center justify-between gap-2">
-              <span className="text-lg font-bold text-[#142B49] tracking-tight font-mono">
+              <span className="text-lg font-bold text-[#142B4A] tracking-tight font-mono">
                 {receipt.grievanceId}
               </span>
               <button
                 type="button"
                 onClick={handleCopyId}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-[#E2E8F0] text-[11px] font-semibold text-[#172B4D] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#172033] transition-colors cursor-pointer"
                 title={t.copyIdBtn}
               >
                 {copied ? (
@@ -78,16 +78,16 @@ export function SubmissionReceiptCard({
             </div>
           </div>
 
-          <div className="bg-white rounded-xl p-4 border border-[#E2E8F0]">
+          <div className="bg-white rounded-lg p-4 border border-slate-200">
             <div className="text-xs font-medium text-[#64748B]">{t.statusLabel}</div>
             <div className="mt-1.5">
               <StatusBadge status={receipt.status} />
             </div>
           </div>
 
-          <div className="bg-white rounded-xl p-4 border border-[#E2E8F0]">
+          <div className="bg-white rounded-lg p-4 border border-slate-200">
             <div className="text-xs font-medium text-[#64748B]">{t.incidentGroupLabel}</div>
-            <div className="text-sm font-bold text-[#172B4D] mt-1.5">
+            <div className="text-sm font-bold text-[#172033] mt-1.5">
               {receipt.incidentId ?? "Standalone Case"}
             </div>
             {receipt.traceId && (
@@ -102,7 +102,7 @@ export function SubmissionReceiptCard({
           <button
             type="button"
             onClick={() => onTrackCase(receipt.grievanceId)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#142B49] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-[0_1px_2px_rgba(20,43,73,0.04)] transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
             <span>
@@ -113,7 +113,7 @@ export function SubmissionReceiptCard({
           <button
             type="button"
             onClick={onSubmitAnother}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white border border-[#E2E8F0] text-[#172B4D] text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-white border border-slate-200 text-[#172033] text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <FilePlus2 className="w-4 h-4" aria-hidden="true" />
             <span>{t.submitAnotherBtn}</span>

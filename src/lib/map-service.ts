@@ -12,8 +12,8 @@ export interface TalukaCentroid {
 
 /**
  * Verified approximate taluka headquarters coordinates for Nanded District, Maharashtra.
- * Exact street-level GPS coordinates are not stored in the grievances table; markers use
- * these taluka-level coordinates and explicitly report location_precision = "TALUKA_CENTROID".
+ * Exact street-level GPS coordinates are not stored in SQLite; markers use these verified
+ * taluka centroids and explicitly report location_precision = "TALUKA_CENTROID".
  */
 export const NANDED_TALUKA_CENTROIDS: Record<string, TalukaCentroid> = {
   Nanded: { lat: 19.1538, lng: 77.3041, zone: "CENTRAL & GODAVARI CORRIDOR" },
@@ -34,6 +34,17 @@ export const NANDED_TALUKA_CENTROIDS: Record<string, TalukaCentroid> = {
   Degloor: { lat: 18.549, lng: 77.575, zone: "WESTERN & SOUTHERN TALUKAS" },
 };
 
+/**
+ * Documented, configurable area-risk thresholds based on taluka breach concentration.
+ */
+export const AREA_RISK_THRESHOLDS = {
+  criticalBreachRate: 0.3,
+  criticalMinBreached: 10,
+  criticalOverrideRate: 0.45,
+  highAtRiskRate: 0.35,
+  moderateAtRiskRate: 0.15,
+} as const;
+
 export interface TalukaMapCase {
   grievance_id: string;
   title: string;
@@ -52,6 +63,11 @@ export interface TalukaMapCase {
   overdue_days: number;
   escalation_status: string;
   assigned_officer_name: string;
+  is_resolved: boolean;
+  resolved_by: string | null;
+  resolution_date: string | null;
+  final_decision: string | null;
+  resolution_remarks: string | null;
   sensitive: boolean;
   identity_hiding: boolean;
   incident_id: string | null;
@@ -68,6 +84,8 @@ export interface TalukaMapSummary {
   zone: string | null;
   approximateLat: number | null;
   approximateLng: number | null;
+  areaRiskLevel: SlaState;
+  breachRatePct: number;
   total: number;
   open: number;
   resolved: number;
@@ -79,12 +97,15 @@ export interface TalukaMapSummary {
   criticalCount: number;
   incidents: number;
   sensitiveCount: number;
-  topCategories: Array<{ category_id: string; subcategory: string; count: number }>;
+  topCategories: Array<{ category_id: string; subcategory: string; count: number; breachedCount: number }>;
+  highestRiskCategories: Array<{ category_id: string; subcategory: string; breachedCount: number; approachingCount: number; total: number }>;
+  departmentDistribution: Array<{ department_id: string; department_name: string; total: number; open: number; breached: number }>;
   cases: TalukaMapCase[];
 }
 
 export interface MapSummaryTotals {
   total: number;
+  open: number;
   breached: number;
   approaching: number;
   moderate: number;
@@ -119,8 +140,10 @@ function computeSlaMetrics(row: {
   remaining_days: number;
   overdue_days: number;
   escalation_status: string;
+  is_resolved: boolean;
 } {
-  const slaDays = Number(row.sla_days || 7);
+  const slaDays = Number(row.sla_days || 5);
+  // Canonical resolved rule from grievance-service.ts: only Resolved and Closed are final
   const isResolved = row.status === "Resolved" || row.status === "Closed";
   const subMs = Date.parse(row.submission_date);
   let slaDeadline: string | null = null;
@@ -132,14 +155,16 @@ function computeSlaMetrics(row: {
     elapsedDays = Math.max(0, (Date.now() - subMs) / 86400000);
   }
 
-  const remainingDays = Math.ceil(slaDays - elapsedDays);
-  const overdueDays = !isResolved && remainingDays < 0 ? Math.abs(remainingDays) : 0;
+  // Matches SQLite julianday('now') - julianday(submission_date) > sla_days
+  const isOverdue = !isResolved && elapsedDays > slaDays;
+  const overdueDays = isOverdue ? Math.max(1, Math.ceil(elapsedDays - slaDays)) : 0;
+  const remainingDays = isResolved || isOverdue ? 0 : Math.max(0, Math.ceil(slaDays - elapsedDays));
   const risk = String(row.sla_risk_level || "LOW").toUpperCase();
 
   let slaState: SlaState = "ON_TRACK";
   if (isResolved) {
     slaState = "RESOLVED";
-  } else if (overdueDays > 0) {
+  } else if (isOverdue) {
     slaState = "BREACHED";
   } else if (risk === "HIGH" || remainingDays <= 1 || elapsedDays >= slaDays * 0.75) {
     slaState = "APPROACHING";
@@ -163,7 +188,39 @@ function computeSlaMetrics(row: {
     remaining_days: remainingDays,
     overdue_days: overdueDays,
     escalation_status: escalationStatus,
+    is_resolved: isResolved,
   };
+}
+
+function classifyTalukaAreaRisk(counts: {
+  total: number;
+  open: number;
+  breached: number;
+  approaching: number;
+  moderate: number;
+}): { areaRiskLevel: SlaState; breachRatePct: number } {
+  if (counts.total === 0) return { areaRiskLevel: "ON_TRACK", breachRatePct: 0 };
+  const breachRate = counts.breached / counts.total;
+  const atRiskRate = (counts.breached + counts.approaching) / counts.total;
+  const breachRatePct = Math.round(breachRate * 100);
+
+  if (counts.open === 0) {
+    return { areaRiskLevel: "RESOLVED", breachRatePct };
+  }
+  if (
+    (counts.breached >= AREA_RISK_THRESHOLDS.criticalMinBreached &&
+      breachRate >= AREA_RISK_THRESHOLDS.criticalBreachRate) ||
+    (counts.breached >= 3 && breachRate >= AREA_RISK_THRESHOLDS.criticalOverrideRate)
+  ) {
+    return { areaRiskLevel: "BREACHED", breachRatePct };
+  }
+  if (atRiskRate >= AREA_RISK_THRESHOLDS.highAtRiskRate) {
+    return { areaRiskLevel: "APPROACHING", breachRatePct };
+  }
+  if (counts.moderate > 0 || atRiskRate >= AREA_RISK_THRESHOLDS.moderateAtRiskRate) {
+    return { areaRiskLevel: "MODERATE", breachRatePct };
+  }
+  return { areaRiskLevel: "ON_TRACK", breachRatePct };
 }
 
 const SLA_STATE_SORT_WEIGHT: Record<SlaState, number> = {
@@ -245,6 +302,9 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
       g.broad_location_taluka,
       g.broad_location_locality,
       g.submission_date,
+      g.resolution_date,
+      g.resolution_actor,
+      g.resolution_text,
       g.status,
       g.priority,
       g.sla_days,
@@ -271,6 +331,9 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
     broad_location_taluka: string;
     broad_location_locality: string;
     submission_date: string;
+    resolution_date: string | null;
+    resolution_actor: string | null;
+    resolution_text: string | null;
     status: string;
     priority: PriorityLevel;
     sla_days: number | null;
@@ -284,6 +347,7 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
 
   const summary: MapSummaryTotals = {
     total: 0,
+    open: 0,
     breached: 0,
     approaching: 0,
     moderate: 0,
@@ -308,14 +372,32 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
       criticalCount: number;
       incidents: Set<string>;
       sensitiveCount: number;
-      categories: Map<string, { category_id: string; subcategory: string; count: number }>;
+      categories: Map<
+        string,
+        {
+          category_id: string;
+          subcategory: string;
+          count: number;
+          breachedCount: number;
+          approachingCount: number;
+        }
+      >;
+      departments: Map<
+        string,
+        { department_id: string; department_name: string; total: number; open: number; breached: number }
+      >;
       cases: TalukaMapCase[];
     }
   >();
 
+  const seenIds = new Set<string>();
   const allMappedCases: TalukaMapCase[] = [];
 
   for (const row of rows) {
+    // Guarantee strict unique grievance_id aggregation even if joins ever duplicate rows
+    if (seenIds.has(row.grievance_id)) continue;
+    seenIds.add(row.grievance_id);
+
     const sla = computeSlaMetrics(row);
     if (filters.slaState && filters.slaState !== "ALL" && sla.sla_state !== filters.slaState) {
       continue;
@@ -324,17 +406,35 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
     const taluka = row.broad_location_taluka?.trim() || "Unspecified";
     const centroid = NANDED_TALUKA_CENTROIDS[taluka] ?? null;
     const isSensitive = Boolean(row.sensitive) || Boolean(row.identity_hiding);
-    const isResolved = sla.sla_state === "RESOLVED";
+    const isResolved = sla.is_resolved;
 
     summary.total += 1;
+    if (isResolved) {
+      summary.resolved += 1;
+    } else {
+      summary.open += 1;
+    }
     if (sla.sla_state === "BREACHED") summary.breached += 1;
     else if (sla.sla_state === "APPROACHING") summary.approaching += 1;
     else if (sla.sla_state === "MODERATE") summary.moderate += 1;
     else if (sla.sla_state === "ON_TRACK") summary.onTrack += 1;
-    else if (sla.sla_state === "RESOLVED") summary.resolved += 1;
 
     if (row.priority === "CRITICAL") summary.critical += 1;
     if (!centroid) summary.unmappedCount += 1;
+
+    const resolvedBy = isResolved
+      ? row.resolution_actor === "HUMAN_OFFICER"
+        ? row.assigned_officer_name !== "Unassigned"
+          ? row.assigned_officer_name
+          : "Authorized Human Officer"
+        : row.resolution_actor || "Authorized Officer"
+      : null;
+
+    const resolutionRemarks = isResolved
+      ? isSensitive
+        ? "Protected Remarks (Open authorized detail view)"
+        : row.resolution_text?.trim() || "Resolved per department SOP"
+      : null;
 
     const mappedCase: TalukaMapCase = {
       grievance_id: row.grievance_id,
@@ -354,6 +454,11 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
       overdue_days: sla.overdue_days,
       escalation_status: sla.escalation_status,
       assigned_officer_name: row.assigned_officer_name,
+      is_resolved: isResolved,
+      resolved_by: resolvedBy,
+      resolution_date: isResolved ? row.resolution_date || null : null,
+      final_decision: isResolved ? row.status : null,
+      resolution_remarks: resolutionRemarks,
       sensitive: Boolean(row.sensitive),
       identity_hiding: Boolean(row.identity_hiding),
       incident_id: row.incident_id,
@@ -384,6 +489,7 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
         incidents: new Set(),
         sensitiveCount: 0,
         categories: new Map(),
+        departments: new Map(),
         cases: [],
       });
     }
@@ -403,28 +509,54 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
     if (row.incident_id) bucket.incidents.add(row.incident_id);
     if (isSensitive) bucket.sensitiveCount += 1;
 
-    const catKey = row.category_id;
-    const catEntry = bucket.categories.get(catKey) || {
+    const catEntry = bucket.categories.get(row.category_id) || {
       category_id: row.category_id,
       subcategory: row.subcategory,
       count: 0,
+      breachedCount: 0,
+      approachingCount: 0,
     };
     catEntry.count += 1;
-    bucket.categories.set(catKey, catEntry);
+    if (sla.sla_state === "BREACHED") catEntry.breachedCount += 1;
+    if (sla.sla_state === "APPROACHING") catEntry.approachingCount += 1;
+    bucket.categories.set(row.category_id, catEntry);
 
-    if (bucket.cases.length < 15) {
-      bucket.cases.push(mappedCase);
-    }
+    const deptEntry = bucket.departments.get(row.department_id) || {
+      department_id: row.department_id,
+      department_name: row.department_name,
+      total: 0,
+      open: 0,
+      breached: 0,
+    };
+    deptEntry.total += 1;
+    if (!isResolved) deptEntry.open += 1;
+    if (sla.sla_state === "BREACHED") deptEntry.breached += 1;
+    bucket.departments.set(row.department_id, deptEntry);
+
+    bucket.cases.push(mappedCase);
   }
 
   const talukas: TalukaMapSummary[] = Array.from(talukaBuckets.values())
     .map((b) => {
       const centroid = NANDED_TALUKA_CENTROIDS[b.taluka] ?? null;
+      const riskInfo = classifyTalukaAreaRisk(b);
+      const sortedCases = b.cases
+        .sort((a, z) => {
+          const wDiff = SLA_STATE_SORT_WEIGHT[a.sla_state] - SLA_STATE_SORT_WEIGHT[z.sla_state];
+          if (wDiff !== 0) return wDiff;
+          return z.submission_date.localeCompare(a.submission_date);
+        })
+        .slice(0, 30);
+
+      const catValues = Array.from(b.categories.values());
+
       return {
         taluka: b.taluka,
         zone: centroid?.zone ?? null,
         approximateLat: centroid?.lat ?? null,
         approximateLng: centroid?.lng ?? null,
+        areaRiskLevel: riskInfo.areaRiskLevel,
+        breachRatePct: riskInfo.breachRatePct,
         total: b.total,
         open: b.open,
         resolved: b.resolved,
@@ -436,32 +568,51 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
         criticalCount: b.criticalCount,
         incidents: b.incidents.size,
         sensitiveCount: b.sensitiveCount,
-        topCategories: Array.from(b.categories.values())
+        topCategories: [...catValues]
           .sort((a, z) => z.count - a.count)
-          .slice(0, 3),
-        cases: b.cases,
+          .slice(0, 5)
+          .map((c) => ({
+            category_id: c.category_id,
+            subcategory: c.subcategory,
+            count: c.count,
+            breachedCount: c.breachedCount,
+          })),
+        highestRiskCategories: [...catValues]
+          .filter((c) => c.breachedCount > 0 || c.approachingCount > 0)
+          .sort((a, z) => z.breachedCount - a.breachedCount || z.approachingCount - a.approachingCount)
+          .slice(0, 3)
+          .map((c) => ({
+            category_id: c.category_id,
+            subcategory: c.subcategory,
+            breachedCount: c.breachedCount,
+            approachingCount: c.approachingCount,
+            total: c.count,
+          })),
+        departmentDistribution: Array.from(b.departments.values())
+          .sort((a, z) => z.total - a.total)
+          .slice(0, 5),
+        cases: sortedCases,
       };
     })
     .sort((a, b) => b.breached - a.breached || b.open - a.open || b.total - a.total);
 
-  // Prioritize breached, approaching, and critical incidents for interactive map marker rendering
-  const mapMarkers = allMappedCases
-    .sort((a, b) => {
-      const wDiff = SLA_STATE_SORT_WEIGHT[a.sla_state] - SLA_STATE_SORT_WEIGHT[b.sla_state];
-      if (wDiff !== 0) return wDiff;
-      return b.submission_date.localeCompare(a.submission_date);
-    })
-    .slice(0, 400);
+  // Return ALL mapped unique complaints so cluster counts on the map reconcile 100% with DB & table
+  const mapMarkers = allMappedCases.sort((a, b) => {
+    const wDiff = SLA_STATE_SORT_WEIGHT[a.sla_state] - SLA_STATE_SORT_WEIGHT[b.sla_state];
+    if (wDiff !== 0) return wDiff;
+    return b.submission_date.localeCompare(a.submission_date);
+  });
 
   return {
     ok: true,
     precisionNotice:
-      "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in the database; markers are anchored to verified Nanded district taluka centroids and sensitive cases mask exact locality.",
+      "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in SQLite; markers and area zones are anchored to verified Nanded district taluka centroids and sensitive cases mask exact locality.",
+    riskThresholds: AREA_RISK_THRESHOLDS,
     scopeRole: session.role,
     summary,
     talukas,
     mapMarkers,
-    markersTruncated: allMappedCases.length > mapMarkers.length,
+    markersTruncated: false,
     totalMappedCases: allMappedCases.length,
   };
 }

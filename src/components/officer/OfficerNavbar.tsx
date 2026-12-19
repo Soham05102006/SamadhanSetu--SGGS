@@ -203,7 +203,7 @@ export function OfficerNavbar({
             {alertsOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-72 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs"
+                className="absolute right-0 mt-2 w-72 rounded-lg bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs"
               >
                 <div className="px-2.5 py-1.5 border-b border-slate-100 flex items-center justify-between">
                   <span className="font-bold text-[#142B4A]">{alertTitle}</span>
@@ -223,7 +223,7 @@ export function OfficerNavbar({
                       <span className="font-medium truncate">{item.label}</span>
                       {typeof item.count === "number" && (
                         <span
-                          className={`px-2 py-0.5 rounded-full border text-[10px] font-bold tabular-nums shrink-0 ${pillTone}`}
+                          className={`px-2 py-0.5 rounded-[4px] border text-[10px] font-bold tabular-nums shrink-0 ${pillTone}`}
                         >
                           {item.count}
                         </span>
@@ -306,7 +306,7 @@ export function OfficerNavbar({
           {profileOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-64 rounded-xl bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs"
+              className="absolute right-0 mt-2 w-64 rounded-lg bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs"
             >
               <div className="px-2.5 py-2 border-b border-slate-100 space-y-0.5">
                 <div className="font-bold text-[#172033] truncate">{session.actorName}</div>

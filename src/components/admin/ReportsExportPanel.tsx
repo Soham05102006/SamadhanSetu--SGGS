@@ -142,7 +142,7 @@ export function ReportsExportPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-[#142B49] flex items-center gap-2">
             <FileText className="w-5 h-5 text-[#2563EB]" />
@@ -201,7 +201,7 @@ export function ReportsExportPanel() {
               key={rt.id}
               type="button"
               onClick={() => setReportType(rt.id)}
-              className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
+              className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
                 active
                   ? "bg-blue-50/70 border-[#2563EB] text-[#142B49]"
                   : "bg-white border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#142B49]"
@@ -215,7 +215,7 @@ export function ReportsExportPanel() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
         <label className="space-y-1">
           <span className="font-semibold text-[#334155]">From Date</span>
           <input
@@ -295,13 +295,13 @@ export function ReportsExportPanel() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+        <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900">
           {error}
         </div>
       )}
 
       {/* Preview Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-[#142B49]">
@@ -322,7 +322,7 @@ export function ReportsExportPanel() {
         </div>
 
         {loading && !preview ? (
-          <div className="h-44 rounded-xl bg-slate-100 animate-pulse" />
+          <div className="h-44 rounded-lg bg-slate-100 animate-pulse" />
         ) : !preview || preview.rows.length === 0 ? (
           <EmptyStateCard
             icon={FileText}
@@ -330,7 +330,7 @@ export function ReportsExportPanel() {
             description="Clear or widen date, status, department, or taluka filters to generate report rows."
           />
         ) : (
-          <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl max-h-[520px]">
+          <div className="overflow-x-auto border border-[#E2E8F0] rounded-md max-h-[520px]">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0] sticky top-0">
                 <tr>

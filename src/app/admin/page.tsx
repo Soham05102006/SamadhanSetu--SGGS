@@ -37,7 +37,7 @@ export default function AdminOverviewPage() {
 
   if (loading && !analytics) {
     return (
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-8 text-center text-sm text-[#64748B]">
+      <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
         Loading Executive Overview from SQLite...
       </div>
     );
@@ -45,7 +45,7 @@ export default function AdminOverviewPage() {
 
   if (error && !analytics) {
     return (
-      <div className="bg-rose-50 rounded-xl border border-rose-200 p-5 text-xs text-rose-900">
+      <div className="bg-rose-50 rounded-lg border border-rose-200 p-5 text-xs text-rose-900">
         {error}
       </div>
     );

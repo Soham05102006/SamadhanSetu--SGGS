@@ -208,7 +208,7 @@ export function SubmitComplaintForm({
       taluka: "Mukhed",
       locality: "Mukhed Town",
       icon: Droplets,
-      tone: "bg-white border-[#E2E8F0] hover:border-[#2563EB] text-[#172B4D]",
+      tone: "bg-white border-slate-200 hover:border-[#2563EB] text-[#172033]",
     },
     {
       id: "pothole",
@@ -221,7 +221,7 @@ export function SubmitComplaintForm({
       taluka: "Nanded",
       locality: "Vazirabad",
       icon: AlertTriangle,
-      tone: "bg-white border-[#E2E8F0] hover:border-[#2563EB] text-[#172B4D]",
+      tone: "bg-white border-slate-200 hover:border-[#2563EB] text-[#172033]",
     },
     {
       id: "hazard",
@@ -254,15 +254,15 @@ export function SubmitComplaintForm({
   return (
     <form onSubmit={handleFormSubmit} className="space-y-5" noValidate>
       {/* STEP 1 – Select Grievance Category (Optional / AI Auto-Detect) */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 sm:p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-3">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-3">
         <div className="flex items-start gap-3">
-          <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B49] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
+          <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
             {t.stepBadgePrefix} 1
           </span>
           <div>
             <label
               htmlFor="citizen-category-select"
-              className="text-base font-bold text-[#172B4D] block"
+              className="text-base font-bold text-[#172033] block"
             >
               Select Grievance Category
             </label>
@@ -281,7 +281,7 @@ export function SubmitComplaintForm({
             id="citizen-category-select"
             value={overrideCategoryId}
             onChange={(e) => onChangeOverrideCategoryId(e.target.value)}
-            className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172B4D] transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172033] transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
           >
             <option value="">Auto-detect category using SamadhanSetu AI (Recommended)</option>
             {categories.map((c) => (
@@ -294,16 +294,16 @@ export function SubmitComplaintForm({
       </div>
 
       {/* STEP 2 – Describe Your Issue */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 sm:p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-4">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B49] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
+            <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
               {t.stepBadgePrefix} 2
             </span>
             <div>
               <label
                 htmlFor="citizen-complaint-text"
-                className="text-base font-bold text-[#172B4D] block"
+                className="text-base font-bold text-[#172033] block"
               >
                 {t.step1Title.replace(/^\d+\.\s*/, "")}
               </label>
@@ -320,7 +320,7 @@ export function SubmitComplaintForm({
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                   listening
                     ? "bg-rose-50 text-rose-800 border-rose-300 ring-2 ring-rose-200"
-                    : "bg-[#F8FAFC] text-[#142B49] border-[#E2E8F0] hover:bg-slate-100"
+                    : "bg-[#F8FAFC] text-[#142B4A] border-slate-200 hover:bg-slate-100"
                 }`}
               >
                 {listening ? (
@@ -336,7 +336,7 @@ export function SubmitComplaintForm({
                 )}
               </button>
             ) : (
-              <span className="inline-block text-[11px] text-[#64748B] bg-slate-50 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0]">
+              <span className="inline-block text-[11px] text-[#64748B] bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
                 {t.voiceUnsupported}
               </span>
             )}
@@ -362,7 +362,7 @@ export function SubmitComplaintForm({
             value={complaintText}
             onChange={(e) => onChangeComplaintText(e.target.value)}
             placeholder={t.complaintPlaceholder}
-            className="w-full min-h-[132px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#172B4D] placeholder:text-slate-400 transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
+            className="w-full min-h-[132px] rounded-lg border border-slate-200 bg-[#F8FAFC] px-4 py-3 text-sm text-[#172033] placeholder:text-slate-400 transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
           />
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -402,9 +402,9 @@ export function SubmitComplaintForm({
         </div>
 
         {(analyzingLive || livePreview) && (
-          <div className="rounded-xl bg-blue-50/60 border border-blue-200 px-3.5 py-3 text-xs space-y-2 animate-fade-slide-up">
+          <div className="rounded-lg bg-blue-50/60 border border-blue-200 px-3.5 py-3 text-xs space-y-2 animate-fade-slide-up">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 font-bold text-[#142B49]">
+              <div className="inline-flex items-center gap-1.5 font-bold text-[#142B4A]">
                 {analyzingLive ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB]" aria-hidden="true" />
                 ) : (
@@ -415,7 +415,7 @@ export function SubmitComplaintForm({
               {livePreview && (
                 <div className="flex items-center gap-2">
                   <PriorityBadge priority={livePreview.priority} />
-                  <span className="text-[11px] font-semibold text-[#142B49] bg-white px-2 py-0.5 rounded border border-blue-200">
+                  <span className="text-[11px] font-semibold text-[#142B4A] bg-white px-2 py-0.5 rounded border border-blue-200">
                     {Math.round(livePreview.confidence * 100)}%
                   </span>
                 </div>
@@ -425,7 +425,7 @@ export function SubmitComplaintForm({
             {livePreview && (
               <div className="flex flex-wrap items-center justify-between gap-2 text-[#334155]">
                 <div>
-                  <span className="font-semibold text-[#172B4D]">
+                  <span className="font-semibold text-[#172033]">
                     {livePreview.category.subcategory}
                   </span>{" "}
                   <span className="text-[#64748B]">→ {livePreview.department.department_name}</span>
@@ -440,7 +440,7 @@ export function SubmitComplaintForm({
                         onChangeLocality(livePreview.locality);
                       }
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-blue-300 text-[#142B49] font-semibold hover:bg-blue-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-blue-300 text-[#142B4A] font-semibold hover:bg-blue-50 transition-colors cursor-pointer"
                   >
                     <MapPin className="w-3 h-3 text-[#2563EB]" aria-hidden="true" />
                     {t.applyLocationHint}:{" "}
@@ -485,8 +485,8 @@ export function SubmitComplaintForm({
                       onChangeLocality(sample.locality);
                       onChangeOverrideCategoryId("");
                     }}
-                    className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${sample.tone} ${
-                      isSelected ? "ring-2 ring-[#2563EB] shadow-xs" : "hover:shadow-[0_1px_2px_rgba(20,43,73,0.04)]"
+                    className={`text-left p-3 rounded-lg border transition-all cursor-pointer ${sample.tone} ${
+                      isSelected ? "ring-2 ring-[#2563EB] shadow-xs" : "hover:shadow-2xs"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -494,7 +494,7 @@ export function SubmitComplaintForm({
                         <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>{sample.title}</span>
                       </div>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-[#142B49]">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-[#142B4A]">
                         {sample.langBadge}
                       </span>
                     </div>
@@ -511,13 +511,13 @@ export function SubmitComplaintForm({
       </div>
 
       {/* STEP 3 – Select District, Taluka, and Locality */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 sm:p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-4">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex items-start gap-3">
-          <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B49] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
+          <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
             {t.stepBadgePrefix} 3
           </span>
           <div>
-            <h2 className="text-base font-bold text-[#172B4D]">
+            <h2 className="text-base font-bold text-[#172033]">
               Select District, Taluka &amp; Locality
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">{t.step2Subtitle}</p>
@@ -542,7 +542,7 @@ export function SubmitComplaintForm({
                 type="text"
                 readOnly
                 value="Nanded District"
-                className="w-full rounded-lg border border-[#E2E8F0] bg-slate-100 pl-10 pr-3 py-2.5 text-sm font-medium text-[#142B49]"
+                className="w-full rounded-lg border border-slate-200 bg-slate-100 pl-10 pr-3 py-2.5 text-sm font-medium text-[#142B4A]"
               />
             </div>
           </div>
@@ -563,7 +563,7 @@ export function SubmitComplaintForm({
                 id="citizen-taluka"
                 value={taluka}
                 onChange={(e) => onChangeTaluka(e.target.value)}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172B4D] transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172033] transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
               >
                 <option value="">{t.talukaAutoOption}</option>
                 {talukas.map((tk) => (
@@ -593,7 +593,7 @@ export function SubmitComplaintForm({
                 value={locality}
                 onChange={(e) => onChangeLocality(e.target.value)}
                 placeholder={t.localityPlaceholder}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172B4D] placeholder:text-slate-400 transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172033] placeholder:text-slate-400 transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
               />
             </div>
           </div>
@@ -617,13 +617,13 @@ export function SubmitComplaintForm({
       </div>
 
       {/* STEP 4 – Contact Details & Evidence */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 sm:p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-5">
+      <div className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
         <div className="flex items-start gap-3">
-          <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B49] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
+          <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#142B4A] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
             {t.stepBadgePrefix} 4
           </span>
           <div>
-            <h2 className="text-base font-bold text-[#172B4D]">
+            <h2 className="text-base font-bold text-[#172033]">
               {t.step3Title.replace(/^\d+\.\s*/, "")}
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">{t.step3Subtitle}</p>
@@ -649,7 +649,7 @@ export function SubmitComplaintForm({
                 value={citizenName}
                 onChange={(e) => onChangeCitizenName(e.target.value)}
                 placeholder={t.namePlaceholder}
-                className="w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172B4D] placeholder:text-slate-400 transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-10 pr-3.5 py-2.5 text-sm text-[#172033] placeholder:text-slate-400 transition-all focus:bg-white focus:border-[#2563EB] focus:ring-4 focus:ring-[#2563EB]/10 focus:outline-none"
               />
             </div>
           </div>
@@ -681,10 +681,10 @@ export function SubmitComplaintForm({
                 onBlur={() => setContactTouched(true)}
                 placeholder={t.contactPlaceholder}
                 aria-invalid={contactTouched && !contactValidation.valid}
-                className={`w-full rounded-lg border pl-10 pr-3.5 py-2.5 text-sm text-[#172B4D] placeholder:text-slate-400 transition-all focus:bg-white focus:ring-4 focus:outline-none ${
+                className={`w-full rounded-lg border pl-10 pr-3.5 py-2.5 text-sm text-[#172033] placeholder:text-slate-400 transition-all focus:bg-white focus:ring-4 focus:outline-none ${
                   contactTouched && !contactValidation.valid
                     ? "border-rose-400 bg-rose-50/40 focus:border-rose-600 focus:ring-rose-500/10"
-                    : "border-[#E2E8F0] bg-[#F8FAFC] focus:border-[#2563EB] focus:ring-[#2563EB]/10"
+                    : "border-slate-200 bg-[#F8FAFC] focus:border-[#2563EB] focus:ring-[#2563EB]/10"
                 }`}
               />
             </div>
@@ -737,16 +737,16 @@ export function SubmitComplaintForm({
             role="button"
             tabIndex={0}
             aria-label={t.attachLabel}
-            className={`rounded-xl border-2 border-dashed px-4 py-6 text-center transition-all cursor-pointer ${
+            className={`rounded-lg border-2 border-dashed px-4 py-6 text-center transition-all cursor-pointer ${
               dragActive
                 ? "border-[#2563EB] bg-blue-50/70"
                 : "border-slate-300 bg-[#F8FAFC] hover:bg-blue-50/40 hover:border-[#2563EB]"
             }`}
           >
-            <div className="mx-auto w-10 h-10 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center text-[#2563EB] shadow-[0_1px_2px_rgba(20,43,73,0.04)] mb-2.5">
+            <div className="mx-auto w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#2563EB] shadow-2xs mb-2.5">
               <Upload className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="text-xs sm:text-sm font-semibold text-[#172B4D]">{t.uploadHint}</div>
+            <div className="text-xs sm:text-sm font-semibold text-[#172033]">{t.uploadHint}</div>
             <div className="text-[11px] text-[#64748B] mt-1">{t.uploadRestrictions}</div>
 
             <input
@@ -781,22 +781,22 @@ export function SubmitComplaintForm({
                 return (
                   <div
                     key={`${file.name}-${file.size}-${idx}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-[#F8FAFC] p-2.5"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {imgUrl ? (
                         <img
                           src={imgUrl}
                           alt={file.name}
-                          className="w-11 h-11 rounded-md object-cover border border-[#E2E8F0] shrink-0 bg-white"
+                          className="w-11 h-11 rounded-md object-cover border border-slate-200 shrink-0 bg-white"
                         />
                       ) : (
-                        <div className="w-11 h-11 rounded-md bg-white border border-[#E2E8F0] flex items-center justify-center text-rose-600 shrink-0">
+                        <div className="w-11 h-11 rounded-md bg-white border border-slate-200 flex items-center justify-center text-rose-600 shrink-0">
                           <FileText className="w-5 h-5" aria-hidden="true" />
                         </div>
                       )}
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#172B4D] truncate">
+                        <div className="text-xs font-semibold text-[#172033] truncate">
                           {file.name}
                         </div>
                         <div className="text-[11px] text-[#64748B]">
@@ -825,7 +825,7 @@ export function SubmitComplaintForm({
       {submitError && (
         <div
           role="alert"
-          className="rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-sm px-4 py-3 flex items-start gap-2.5"
+          className="rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-sm px-4 py-3 flex items-start gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" aria-hidden="true" />
           <span>{submitError}</span>
@@ -835,7 +835,7 @@ export function SubmitComplaintForm({
       {analyzing && (
         <div
           aria-live="polite"
-          className="rounded-xl border border-[#E2E8F0] bg-white p-5 space-y-3 animate-pulse"
+          className="rounded-lg border border-slate-200 bg-white p-5 space-y-3 animate-pulse"
         >
           <div className="flex items-center justify-between">
             <div className="h-4 w-48 rounded bg-slate-100" />
@@ -850,7 +850,7 @@ export function SubmitComplaintForm({
         <button
           type="submit"
           disabled={analyzing}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#142B49] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 transition-all disabled:opacity-60 cursor-pointer"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-sm hover:-translate-y-0.5 transition-all disabled:opacity-60 cursor-pointer"
         >
           {analyzing ? (
             <>

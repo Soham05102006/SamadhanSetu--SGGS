@@ -18,7 +18,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserCheck,
-  UserCircle2,
   X,
 } from "lucide-react";
 import {
@@ -27,14 +26,13 @@ import {
 } from "@/components/officer/OfficerNavbar";
 import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
 import { getAllowedNavForRole, type StaffNavSection } from "@/lib/navigation";
-import type { DepartmentRecord, SessionContext, UserAccountRecord } from "@/lib/types";
+import type { SessionContext, UserAccountRecord } from "@/lib/types";
 
 interface AppShellProps {
   title: string;
   subtitle?: string;
   session: SessionContext;
   accounts: UserAccountRecord[];
-  departments?: DepartmentRecord[];
   activeNav: StaffNavSection;
   quarantinedCount?: number;
   loading?: boolean;
@@ -60,27 +58,22 @@ const ROLE_LABELS: Record<string, string> = {
   ADMIN: "Admin",
 };
 
-function NavIcon({ id, active }: { id: StaffNavSection; active: boolean }) {
-  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#5EEAD4]"}`;
+function NavIcon({ id }: { id: StaffNavSection }) {
   switch (id) {
     case "dashboard":
-      return <LayoutDashboard className={cls} />;
+      return <LayoutDashboard className="w-4 h-4 shrink-0" />;
     case "queue":
-      return <ClipboardList className={cls} />;
+      return <ClipboardList className="w-4 h-4 shrink-0" />;
     case "map":
-      return <MapPin className={cls} />;
-    case "team":
-      return <UserCheck className={cls} />;
+      return <MapPin className="w-4 h-4 shrink-0" />;
     case "comms":
-      return <Mail className={cls} />;
+      return <Mail className="w-4 h-4 shrink-0" />;
     case "quarantine":
-      return <AlertTriangle className={cls} />;
+      return <AlertTriangle className="w-4 h-4 shrink-0" />;
     case "directory":
-      return <Layers className={cls} />;
+      return <Layers className="w-4 h-4 shrink-0" />;
     case "admin":
-      return <ShieldAlert className={cls} />;
-    case "profile":
-      return <UserCircle2 className={cls} />;
+      return <ShieldAlert className="w-4 h-4 shrink-0" />;
   }
 }
 
@@ -89,7 +82,6 @@ export function AppShell({
   subtitle,
   session,
   accounts,
-  departments = [],
   activeNav,
   quarantinedCount,
   loading = false,
@@ -108,22 +100,18 @@ export function AppShell({
     <div className="flex flex-col justify-between h-full">
       <div className="p-4 space-y-5 overflow-y-auto flex-1">
         <div className="flex items-center justify-between gap-2">
-          <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
-            <div className="w-9 h-9 rounded-xl bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 relative shadow-xs">
+          <Link href="/" className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 relative">
               <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
               <ShieldCheck
-                className="w-2.5 h-2.5 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#0F213A] rounded-full"
+                className="w-2.5 h-2.5 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#142B4A] rounded-full"
                 aria-hidden="true"
               />
             </div>
             {!isCompact && (
               <div className="min-w-0">
-                <div className="font-bold text-sm leading-tight text-white truncate">
-                  SamadhanSetu
-                </div>
-                <div className="text-[11px] font-medium text-[#5EEAD4] truncate">
-                  Staff Workbench
-                </div>
+                <div className="font-bold text-sm leading-tight text-white truncate">SamadhanSetu</div>
+                <div className="text-[11px] text-slate-300 truncate">Staff Workbench</div>
               </div>
             )}
           </Link>
@@ -140,67 +128,36 @@ export function AppShell({
           )}
         </div>
 
-        {/* Quick Demo Account Switcher (Admin) or Scoped Officer Card (Dept / Category Officer) */}
+        {/* Quick Demo Account Switcher */}
         {!isCompact && (
-          <div className="bg-[#0B192C] rounded-xl p-3 border border-slate-700/70 space-y-2">
-            {session.role === "ADMIN" ? (
-              <>
-                <label
-                  htmlFor="shell-demo-account"
-                  className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5"
-                >
-                  <UserCheck className="w-3.5 h-3.5 text-[#0D9488]" />
-                  Demo Account (RBAC)
-                </label>
-                <select
-                  id="shell-demo-account"
-                  value={session.userId ?? ""}
-                  onChange={(e) => {
-                    onSwitchAccount(e.target.value);
-                    onItemClick?.();
-                  }}
-                  className="w-full rounded-lg bg-[#142B4A] border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#2563EB]"
-                >
-                  {accounts
-                    .filter((a) => a.role !== "CITIZEN")
-                    .map((acc) => (
-                      <option key={acc.user_id} value={acc.user_id}>
-                        {acc.full_name}
-                      </option>
-                    ))}
-                </select>
-                <div className="text-[10px] text-slate-400">
-                  Synthetic demo auth; enforced server-side.
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5">
-                  <UserCheck className="w-3.5 h-3.5 text-[#0D9488]" />
-                  {session.role === "DEPT_OFFICER" ? "Active Department Officer" : "Category Grievance Officer"}
-                </div>
-                <div className="rounded-lg bg-[#142B4A] border border-slate-700 px-2.5 py-2 space-y-1">
-                  <div className="text-xs font-bold text-white leading-snug">
-                    {session.actorName.split("—")[0]?.trim() || session.actorName}
-                  </div>
-                  {session.departmentIds && session.departmentIds.length > 0 && (
-                    <div className="text-[11px] font-semibold text-teal-300 leading-snug">
-                      {session.departmentIds
-                        .map((id) => {
-                          const match = departments.find((d) => d.department_id === id);
-                          return match ? `${id} • ${match.department_name}` : id;
-                        })
-                        .join(", ")}
-                    </div>
-                  )}
-                </div>
-                <div className="text-[10px] text-slate-400 leading-relaxed">
-                  {session.role === "DEPT_OFFICER"
-                    ? "Viewing only this department's complaints, staff & details."
-                    : "Viewing only your assigned grievance categories."}
-                </div>
-              </>
-            )}
+          <div className="bg-[#0B192C] rounded-lg p-3 border border-slate-700/70 space-y-2">
+            <label
+              htmlFor="shell-demo-account"
+              className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+              Demo Account (RBAC)
+            </label>
+            <select
+              id="shell-demo-account"
+              value={session.userId ?? ""}
+              onChange={(e) => {
+                onSwitchAccount(e.target.value);
+                onItemClick?.();
+              }}
+              className="w-full rounded-lg bg-[#142B4A] border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#2563EB]"
+            >
+              {accounts
+                .filter((a) => a.role !== "CITIZEN")
+                .map((acc) => (
+                  <option key={acc.user_id} value={acc.user_id}>
+                    {acc.full_name}
+                  </option>
+                ))}
+            </select>
+            <div className="text-[10px] text-slate-400">
+              Synthetic demo auth; enforced server-side.
+            </div>
           </div>
         )}
 
@@ -208,30 +165,6 @@ export function AppShell({
         <nav className="space-y-1" aria-label="Staff navigation">
           {allowedNav.map((item) => {
             const active = activeNav === item.id;
-            const classes = `w-full flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              active
-                ? "bg-[#2563EB] text-white shadow-xs ring-1 ring-blue-400/40"
-                : "text-slate-200 hover:bg-white/10 hover:text-white"
-            }`;
-
-            if (item.id === "profile") {
-              return (
-                <Link
-                  key={item.id}
-                  href="/profile"
-                  title={isCompact ? item.label : undefined}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => onItemClick?.()}
-                  className={classes}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <NavIcon id={item.id} active={active} />
-                    {!isCompact && <span className="truncate">{item.label}</span>}
-                  </span>
-                </Link>
-              );
-            }
-
             return (
               <button
                 key={item.id}
@@ -241,14 +174,18 @@ export function AppShell({
                   onSelectNav(item.id);
                   onItemClick?.();
                 }}
-                className={classes}
+                className={`w-full flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#2563EB] text-white shadow-xs"
+                    : "text-slate-200 hover:bg-white/10 hover:text-white"
+                }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <NavIcon id={item.id} active={active} />
+                  <NavIcon id={item.id} />
                   {!isCompact && <span className="truncate">{item.label}</span>}
                 </span>
                 {!isCompact && item.id === "quarantine" && typeof quarantinedCount === "number" && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-600 text-white font-bold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-[4px] bg-rose-600 text-white font-bold">
                     {quarantinedCount}
                   </span>
                 )}
@@ -264,7 +201,7 @@ export function AppShell({
             {session.role === "ADMIN" && (
               <Link
                 href="/admin"
-                className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#142B49] transition"
+                className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg bg-white hover:bg-slate-100 text-xs font-bold text-[#142B4A] transition"
               >
                 Admin Command Center
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -272,27 +209,21 @@ export function AppShell({
             )}
             <Link
               href="/login"
-              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#142B49] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-white/10 transition"
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-slate-700 transition"
             >
-              <LogOut className="w-3.5 h-3.5 text-[#5EEAD4]" />
+              <LogOut className="w-3.5 h-3.5" />
               Switch Account / Logout
             </Link>
             <div className="grid grid-cols-2 gap-1.5">
               <Link
-                href={
-                  session.role === "DEPT_OFFICER" && session.departmentId
-                    ? `/departments/${session.departmentId}`
-                    : "/departments"
-                }
+                href="/departments"
                 className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-200 border border-slate-800 transition"
               >
-                {session.role === "DEPT_OFFICER" && session.departmentId
-                  ? `${session.departmentId} Page`
-                  : "Departments"}
+                Departments
               </Link>
               <Link
                 href="/citizen"
-                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#0D9488]/20 hover:bg-[#0D9488]/30 text-[11px] font-semibold text-teal-200 border border-[#0D9488]/35 transition"
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#0D9488]/20 hover:bg-[#0D9488]/30 text-[11px] font-semibold text-teal-200 border border-teal-500/30 transition"
               >
                 Citizen View
               </Link>
@@ -302,7 +233,7 @@ export function AppShell({
           <Link
             href="/login"
             title="Switch Account / Logout"
-            className="flex items-center justify-center w-full py-2 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-slate-200"
+            className="flex items-center justify-center w-full py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-slate-200"
           >
             <LogOut className="w-4 h-4" />
           </Link>
@@ -322,22 +253,22 @@ export function AppShell({
     return (
       <OfficerThemeProvider>
         <div className="officer-portal min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
-        <div className="max-w-md w-full bg-white rounded-xl border border-slate-200 p-6 shadow-sm text-center space-y-4">
+        <div className="max-w-md w-full bg-white rounded-lg border border-slate-200 p-6 shadow-sm text-center space-y-4">
           <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
-          <h1 className="text-lg font-bold text-[#172B4D]">Staff Sign-In Required</h1>
+          <h1 className="text-lg font-bold text-[#172033]">Staff Sign-In Required</h1>
           <p className="text-sm text-[#64748B]">
             You are currently signed in as a Citizen. Please select a Department Officer, Category Grievance Officer, or Admin demo account to access the Staff Workbench.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-1">
             <Link
               href="/login"
-              className="px-4 py-2 rounded-xl bg-[#142B49] text-white text-xs font-semibold hover:bg-[#2563EB] transition"
+              className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
             >
               Go to Demo Sign-In
             </Link>
             <Link
               href="/citizen"
-              className="px-4 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B49] text-xs font-semibold"
+              className="px-4 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[#142B4A] text-xs font-semibold"
             >
               Return to Citizen Portal
             </Link>
@@ -447,11 +378,6 @@ export function AppShell({
             alerts={alerts}
             extraStatusChips={scopeChips}
             profileLinks={[
-              {
-                label: "My Profile",
-                href: "/profile",
-                icon: "settings" as const,
-              },
               ...(session.role === "ADMIN"
                 ? [
                     {
@@ -462,14 +388,8 @@ export function AppShell({
                   ]
                 : []),
               {
-                label:
-                  session.role === "DEPT_OFFICER" && session.departmentId
-                    ? `${session.departmentId} Department Page`
-                    : "Department Directory",
-                href:
-                  session.role === "DEPT_OFFICER" && session.departmentId
-                    ? `/departments/${session.departmentId}`
-                    : "/departments",
+                label: "Department Directory",
+                href: "/departments",
                 icon: "external" as const,
               },
             ]}
@@ -477,7 +397,7 @@ export function AppShell({
 
           <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
             {loading ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
+              <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
                 Loading workspace...
               </div>
             ) : (

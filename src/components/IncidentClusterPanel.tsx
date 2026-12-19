@@ -170,16 +170,16 @@ export function IncidentClusterPanel({
   return (
     <div className="space-y-4">
       {/* 1. Incident Group Summary */}
-      <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
+      <section className="bg-white rounded-lg border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#142B49]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#142B4A]">
                 <Layers className="w-4 h-4 shrink-0" />
                 {cluster.incidentId ?? "Unconfirmed Possible Match"}
               </span>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                className={`px-2.5 py-0.5 rounded-[4px] text-[11px] font-semibold border ${
                   isPossible
                     ? "bg-amber-100 text-amber-900 border-amber-300"
                     : "bg-emerald-100 text-emerald-900 border-emerald-300"
@@ -189,20 +189,20 @@ export function IncidentClusterPanel({
               </span>
               <PriorityBadge priority={highestSeverity} />
               {hasSensitive && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-rose-50 text-rose-800 border border-rose-200 text-[11px] font-semibold">
                   <ShieldAlert className="w-3 h-3" />
                   Contains Sensitive Case
                 </span>
               )}
             </div>
 
-            <h2 className="text-base sm:text-lg font-bold text-[#172B4D] break-words">
+            <h2 className="text-base sm:text-lg font-bold text-[#172033] break-words">
               {cluster.title}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1.5 pt-1 text-xs text-[#64748B]">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-semibold text-[#142B49] shrink-0">Category:</span>
+                <span className="font-semibold text-[#142B4A] shrink-0">Category:</span>
                 <span className="truncate">{incidentCategory}</span>
               </div>
               <div className="flex items-center gap-1.5 min-w-0">
@@ -214,13 +214,13 @@ export function IncidentClusterPanel({
               <div className="flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
                 <span className="truncate">
-                  Created: <strong className="text-[#172B4D]">{cluster.minDate}</strong>
+                  Created: <strong className="text-[#172033]">{cluster.minDate}</strong>
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
                 <span className="truncate">
-                  Updated: <strong className="text-[#172B4D]">{cluster.maxDate}</strong>
+                  Updated: <strong className="text-[#172033]">{cluster.maxDate}</strong>
                 </span>
               </div>
             </div>
@@ -240,11 +240,11 @@ export function IncidentClusterPanel({
 
         {/* 2. Important Incident Statistics */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-[#F1F5F9]">
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
               Total Matched Reports
             </div>
-            <div className="mt-0.5 text-xl font-bold text-[#172B4D] tabular-nums">
+            <div className="mt-0.5 text-xl font-bold text-[#172033] tabular-nums">
               {cluster.reportCount}
             </div>
             <div className="text-[11px] text-[#64748B]">
@@ -252,7 +252,7 @@ export function IncidentClusterPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
               Confirmed Reports
             </div>
@@ -264,17 +264,17 @@ export function IncidentClusterPanel({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#142B49]">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-[#142B4A]">
               Individual Complaints
             </div>
-            <div className="mt-0.5 text-xl font-bold text-[#172B4D] tabular-nums">
+            <div className="mt-0.5 text-xl font-bold text-[#172033] tabular-nums">
               {totalMembers}
             </div>
             <div className="text-[11px] text-[#64748B]">Separate grievance records</div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
               Incident Severity
             </div>
@@ -289,7 +289,7 @@ export function IncidentClusterPanel({
 
         {/* Human Review Action Bar for Possible Matches */}
         {isPossible && cluster.possibleCandidateId && onReviewPossibleMatch && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
+          <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-amber-950 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
@@ -303,7 +303,7 @@ export function IncidentClusterPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => onReviewPossibleMatch(cluster.possibleCandidateId!, "CONFIRM")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-50"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Confirm Match
@@ -323,11 +323,11 @@ export function IncidentClusterPanel({
       </section>
 
       {/* 3. Matched Reports Preview (max 5 rows + View All modal) */}
-      <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
+      <section className="bg-white rounded-lg border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-[#172B4D]">Matched Reports</h3>
-            <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
+            <h3 className="text-sm font-bold text-[#172033]">Matched Reports</h3>
+            <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
               {matchedRows.length}
             </span>
           </div>
@@ -342,7 +342,7 @@ export function IncidentClusterPanel({
                   setMatchModalPage(1);
                   setShowAllMatchesModal(true);
                 }}
-                className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B49] hover:bg-[#F1F5F9] transition"
+                className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9] transition"
               >
                 View All ({matchedRows.length})
               </button>
@@ -355,7 +355,7 @@ export function IncidentClusterPanel({
             No matched report evidence entries recorded for this cluster yet.
           </div>
         ) : (
-          <div className="divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0] overflow-hidden">
+          <div className="divide-y divide-[#F1F5F9] rounded-lg border border-[#E2E8F0] overflow-hidden">
             {previewMatches.map((row) => (
               <div
                 key={row.key}
@@ -367,12 +367,12 @@ export function IncidentClusterPanel({
                       <button
                         type="button"
                         onClick={() => inspectHandler(row.linked!.grievance_id)}
-                        className="font-bold text-[#142B49] hover:underline tabular-nums"
+                        className="font-bold text-[#142B4A] hover:underline tabular-nums"
                       >
                         {row.reportId}
                       </button>
                     ) : row.reportId ? (
-                      <span className="font-bold text-[#142B49] tabular-nums">{row.reportId}</span>
+                      <span className="font-bold text-[#142B4A] tabular-nums">{row.reportId}</span>
                     ) : null}
                     {row.linked && (
                       <>
@@ -389,7 +389,7 @@ export function IncidentClusterPanel({
                   <button
                     type="button"
                     onClick={() => inspectHandler(row.linked!.grievance_id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold text-[#142B49] hover:bg-[#F1F5F9] shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold text-[#142B4A] hover:bg-[#F1F5F9] shrink-0"
                   >
                     Inspect
                     <ExternalLink className="w-3 h-3" />
@@ -406,7 +406,7 @@ export function IncidentClusterPanel({
             <button
               type="button"
               onClick={() => setShowAllMatchesModal(true)}
-              className="font-semibold text-[#142B49] hover:underline"
+              className="font-semibold text-[#142B4A] hover:underline"
             >
               Show all {matchedRows.length} matched reports →
             </button>
@@ -415,11 +415,11 @@ export function IncidentClusterPanel({
       </section>
 
       {/* 4. Individual Member Complaints */}
-      <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
+      <section className="bg-white rounded-lg border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-[#172B4D]">Linked Citizen Reports</h3>
-            <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
+            <h3 className="text-sm font-bold text-[#172033]">Linked Citizen Reports</h3>
+            <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold tabular-nums">
               {filteredMemberCount}
               {filteredMemberCount !== totalMembers ? ` / ${totalMembers}` : ""}
             </span>
@@ -442,7 +442,7 @@ export function IncidentClusterPanel({
                   setMemberPage(1);
                 }}
                 placeholder="Search ID, text, citizen..."
-                className="h-8 pl-8 pr-2.5 w-44 sm:w-52 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#172B4D]"
+                className="h-8 pl-8 pr-2.5 w-44 sm:w-52 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#172033]"
               />
             </div>
             <select
@@ -452,7 +452,7 @@ export function IncidentClusterPanel({
                 setMemberPriorityFilter(e.target.value);
                 setMemberPage(1);
               }}
-              className="h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172B4D]"
+              className="h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172033]"
             >
               <option value="ALL">All Priorities</option>
               <option value="CRITICAL">CRITICAL</option>
@@ -472,7 +472,7 @@ export function IncidentClusterPanel({
                 setMemberPage(1);
               }}
               className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-semibold transition ${
-                memberView === "card" ? "bg-[#142B49] text-white" : "text-[#64748B] hover:text-[#172B4D]"
+                memberView === "card" ? "bg-[#142B4A] text-white" : "text-[#64748B] hover:text-[#172033]"
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -485,7 +485,7 @@ export function IncidentClusterPanel({
                 setMemberPage(1);
               }}
               className={`h-7 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-semibold transition ${
-                memberView === "table" ? "bg-[#142B49] text-white" : "text-[#64748B] hover:text-[#172B4D]"
+                memberView === "table" ? "bg-[#142B4A] text-white" : "text-[#64748B] hover:text-[#172033]"
               }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -500,9 +500,9 @@ export function IncidentClusterPanel({
             No individual member complaints are attached to this incident group.
           </div>
         ) : memberView === "table" ? (
-          <div className="overflow-x-auto rounded-xl border border-[#E2E8F0]">
+          <div className="overflow-x-auto rounded-md border border-[#E2E8F0]">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className="bg-[#F8FAFC] text-[#142B49] border-b border-[#E2E8F0]">
+              <thead className="bg-[#F8FAFC] text-[#142B4A] border-b border-[#E2E8F0]">
                 <tr>
                   <th className="py-2.5 px-3 font-semibold">Complaint ID</th>
                   <th className="py-2.5 px-3 font-semibold">Title &amp; Category</th>
@@ -519,7 +519,7 @@ export function IncidentClusterPanel({
                   const isCandidate = isPossible && m.grievance_id === cluster.possibleCandidateId;
                   return (
                     <tr key={m.grievance_id} className="hover:bg-[#F8FAFC] transition">
-                      <td className="py-2.5 px-3 font-bold text-[#142B49] whitespace-nowrap">
+                      <td className="py-2.5 px-3 font-bold text-[#142B4A] whitespace-nowrap">
                         <div>{m.grievance_id}</div>
                         <span
                           className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
@@ -532,7 +532,7 @@ export function IncidentClusterPanel({
                         </span>
                       </td>
                       <td className="py-2.5 px-3 max-w-[240px]">
-                        <div className="font-semibold text-[#172B4D] truncate">{m.subcategory}</div>
+                        <div className="font-semibold text-[#172033] truncate">{m.subcategory}</div>
                         <div className="text-[11px] text-[#64748B] truncate">{m.category}</div>
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap text-[#64748B]">
@@ -546,7 +546,7 @@ export function IncidentClusterPanel({
                         )}
                       </td>
                       <td className="py-2.5 px-3 max-w-[200px]">
-                        <div className="text-[#172B4D] truncate">
+                        <div className="text-[#172033] truncate">
                           {m.broad_location_locality}, {m.broad_location_taluka}
                         </div>
                         <div className="text-[11px] text-[#64748B] truncate">
@@ -566,7 +566,7 @@ export function IncidentClusterPanel({
                         <button
                           type="button"
                           onClick={() => inspectHandler(m.grievance_id)}
-                          className="px-2.5 py-1 rounded-lg bg-[#142B49] text-white text-[11px] font-semibold hover:bg-[#1D3B63]"
+                          className="px-2.5 py-1 rounded-lg bg-[#142B4A] text-white text-[11px] font-semibold hover:bg-[#1D3B63]"
                         >
                           Inspect
                         </button>
@@ -584,15 +584,15 @@ export function IncidentClusterPanel({
               return (
                 <article
                   key={m.grievance_id}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/40 hover:bg-white p-4 flex flex-col justify-between gap-3 hover:border-[#2563EB]/50 transition"
+                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]/40 hover:bg-white p-4 flex flex-col justify-between gap-3 hover:border-[#2563EB]/50 transition"
                 >
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-[#142B49] tabular-nums">
+                        <span className="text-xs font-bold text-[#142B4A] tabular-nums">
                           {m.grievance_id}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[10px] font-semibold uppercase text-[#142B49]">
+                        <span className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[10px] font-semibold uppercase text-[#142B4A]">
                           {m.language}
                         </span>
                         <span
@@ -622,7 +622,7 @@ export function IncidentClusterPanel({
                     </div>
 
                     <div>
-                      <div className="text-xs font-bold text-[#172B4D] line-clamp-1">
+                      <div className="text-xs font-bold text-[#172033] line-clamp-1">
                         {m.subcategory}
                       </div>
                       <div className="text-[11px] text-[#64748B]">{m.category}</div>
@@ -657,7 +657,7 @@ export function IncidentClusterPanel({
                       <button
                         type="button"
                         onClick={() => inspectHandler(m.grievance_id)}
-                        className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
+                        className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
                       >
                         View Details
                       </button>
@@ -665,7 +665,7 @@ export function IncidentClusterPanel({
                         type="button"
                         onClick={() => onOpenMember(m.grievance_id)}
                         title="Open in Full Queue"
-                        className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] text-xs font-semibold hover:bg-[#F8FAFC] transition"
+                        className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] text-xs font-semibold hover:bg-[#F8FAFC] transition"
                       >
                         Queue
                       </button>
@@ -687,7 +687,7 @@ export function IncidentClusterPanel({
                 type="button"
                 disabled={safeMemberPage <= 1}
                 onClick={() => setMemberPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B49] hover:bg-[#F8FAFC] disabled:opacity-40"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B4A] hover:bg-[#F8FAFC] disabled:opacity-40"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
                 Previous
@@ -696,7 +696,7 @@ export function IncidentClusterPanel({
                 type="button"
                 disabled={safeMemberPage >= totalMemberPages}
                 onClick={() => setMemberPage((p) => Math.min(totalMemberPages, p + 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B49] hover:bg-[#F8FAFC] disabled:opacity-40"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B4A] hover:bg-[#F8FAFC] disabled:opacity-40"
               >
                 Next
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -716,12 +716,12 @@ export function IncidentClusterPanel({
           onClick={() => setShowAllMatchesModal(false)}
         >
           <div
-            className="w-full max-w-4xl max-h-[85vh] bg-white rounded-2xl border border-[#E2E8F0] shadow-xl flex flex-col overflow-hidden"
+            className="w-full max-w-4xl max-h-[85vh] bg-white rounded-lg border border-[#E2E8F0] shadow-xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-[#172B4D]">
+                <h3 className="text-sm font-bold text-[#172033]">
                   All Matched Reports ({filteredModalMatches.length})
                 </h3>
                 <p className="text-xs text-[#64748B]">
@@ -732,7 +732,7 @@ export function IncidentClusterPanel({
                 type="button"
                 onClick={() => setShowAllMatchesModal(false)}
                 aria-label="Close matched reports modal"
-                className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172B4D]"
+                className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172033]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -749,7 +749,7 @@ export function IncidentClusterPanel({
                     setMatchModalPage(1);
                   }}
                   placeholder="Search report ID, category, status, or match evidence..."
-                  className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#172B4D]"
+                  className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#172033]"
                 />
               </div>
               <span className="text-xs text-[#64748B] tabular-nums">
@@ -771,9 +771,9 @@ export function IncidentClusterPanel({
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         {row.reportId ? (
-                          <span className="font-bold text-[#142B49] tabular-nums">{row.reportId}</span>
+                          <span className="font-bold text-[#142B4A] tabular-nums">{row.reportId}</span>
                         ) : (
-                          <span className="font-semibold text-[#142B49]">Match Rule Evidence</span>
+                          <span className="font-semibold text-[#142B4A]">Match Rule Evidence</span>
                         )}
                         {row.linked && (
                           <>
@@ -793,7 +793,7 @@ export function IncidentClusterPanel({
                           setShowAllMatchesModal(false);
                           inspectHandler(row.linked!.grievance_id);
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-[11px] font-semibold hover:bg-[#1D3B63] shrink-0"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-[11px] font-semibold hover:bg-[#1D3B63] shrink-0"
                       >
                         Inspect Complaint
                         <ExternalLink className="w-3 h-3" />
@@ -814,7 +814,7 @@ export function IncidentClusterPanel({
                     type="button"
                     disabled={safeModalPage <= 1}
                     onClick={() => setMatchModalPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white font-semibold text-[#142B49] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white font-semibold text-[#142B4A] disabled:opacity-40"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     Prev
@@ -823,7 +823,7 @@ export function IncidentClusterPanel({
                     type="button"
                     disabled={safeModalPage >= totalModalPages}
                     onClick={() => setMatchModalPage((p) => Math.min(totalModalPages, p + 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white font-semibold text-[#142B49] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white font-semibold text-[#142B4A] disabled:opacity-40"
                   >
                     Next
                     <ChevronRight className="w-3.5 h-3.5" />

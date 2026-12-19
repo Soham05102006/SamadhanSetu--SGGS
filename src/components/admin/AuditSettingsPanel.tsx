@@ -152,9 +152,9 @@ export function AuditSettingsPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#142B49] flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
             <Settings className="w-5 h-5 text-[#2563EB]" />
             Audit Logs &amp; System Settings
           </h1>
@@ -165,7 +165,7 @@ export function AuditSettingsPanel() {
         <button
           type="button"
           onClick={() => (tab === "settings" ? void loadSettings() : void loadLogs())}
-          className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B49] cursor-pointer"
+          className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${logsLoading || settingsLoading ? "animate-spin" : ""}`} />
           Refresh
@@ -173,7 +173,7 @@ export function AuditSettingsPanel() {
       </div>
 
       {/* Immutability Notice */}
-      <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 px-4 py-3 text-xs text-[#142B49] flex items-center gap-2">
+      <div className="rounded-lg bg-[#F0FDFA] border border-teal-200 px-4 py-3 text-xs text-[#142B4A] flex items-center gap-2">
         <Lock className="w-4 h-4 shrink-0 text-[#0D9488]" />
         <span>
           <strong>Append-Only Audit Protection:</strong> All case workflow and system audit trails are immutable (`DELETE`, `PATCH`, and `PUT` mutations are enforced as rejected at the API layer with HTTP 405).
@@ -199,8 +199,8 @@ export function AuditSettingsPanel() {
             }}
             className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
               tab === id
-                ? "bg-[#142B49] text-white"
-                : "bg-white text-[#142B49] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                ? "bg-[#142B4A] text-white"
+                : "bg-white text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
             }`}
           >
             <Icon className="w-3.5 h-3.5" />
@@ -210,7 +210,7 @@ export function AuditSettingsPanel() {
       </div>
 
       {tab !== "settings" && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+        <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
           {/* Filters */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
             <input
@@ -289,13 +289,13 @@ export function AuditSettingsPanel() {
           </div>
 
           {logsError && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+            <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900">
               {logsError}
             </div>
           )}
 
           {logsLoading ? (
-            <div className="h-44 rounded-xl bg-slate-100 animate-pulse" />
+            <div className="h-44 rounded-lg bg-slate-100 animate-pulse" />
           ) : logItems.length === 0 ? (
             <EmptyStateCard
               icon={Activity}
@@ -303,7 +303,7 @@ export function AuditSettingsPanel() {
               description="Try clearing date, user, or module filters."
             />
           ) : (
-            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                   <tr>
@@ -320,7 +320,7 @@ export function AuditSettingsPanel() {
                       <td className="p-3 whitespace-nowrap text-[#64748B]">
                         {new Date(String(item.created_at)).toLocaleString("en-IN")}
                       </td>
-                      <td className="p-3 font-mono font-semibold text-[#142B49]">
+                      <td className="p-3 font-mono font-semibold text-[#142B4A]">
                         {tab === "activity" ? (
                           String(item.grievance_id)
                         ) : (
@@ -331,11 +331,11 @@ export function AuditSettingsPanel() {
                         )}
                       </td>
                       <td className="p-3">
-                        <div className="font-semibold text-[#142B49]">{String(item.actor_name)}</div>
+                        <div className="font-semibold text-[#142B4A]">{String(item.actor_name)}</div>
                         <div className="text-[11px] text-[#64748B]">{String(item.actor_role)}</div>
                       </td>
                       <td className="p-3">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B49] font-semibold">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-[#142B4A] font-semibold">
                           {String(item.action)}
                         </span>
                       </td>
@@ -379,7 +379,7 @@ export function AuditSettingsPanel() {
       {tab === "settings" && (
         <div className="space-y-5">
           {/* Save bar */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-[#475569]">
               Changes to system settings, notification gateways, and role permissions are permanently written to the SQLite audit log.
             </div>
@@ -387,7 +387,7 @@ export function AuditSettingsPanel() {
               type="button"
               disabled={!hasPendingChanges || savingSettings}
               onClick={() => setConfirmSaveOpen(true)}
-              className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               {savingSettings ? "Saving..." : "Save System Configuration"}
@@ -395,12 +395,12 @@ export function AuditSettingsPanel() {
           </div>
 
           {/* System Settings */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
-            <h2 className="text-sm font-bold text-[#142B49]">Platform &amp; Notification Settings</h2>
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+            <h2 className="text-sm font-bold text-[#142B4A]">Platform &amp; Notification Settings</h2>
             {settingsLoading ? (
-              <div className="h-32 rounded-xl bg-slate-100 animate-pulse" />
+              <div className="h-32 rounded-lg bg-slate-100 animate-pulse" />
             ) : (
-              <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-xl text-xs">
+              <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-lg text-xs">
                 {settings.map((s) => {
                   const val = editedSettings[s.setting_key] ?? s.setting_value;
                   const isLockedInvariant =
@@ -414,7 +414,7 @@ export function AuditSettingsPanel() {
                     >
                       <div className="space-y-0.5 max-w-xl">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-[#142B49]">{s.setting_key}</span>
+                          <span className="font-mono font-bold text-[#142B4A]">{s.setting_key}</span>
                           <span className="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-[#475569]">
                             {s.category}
                           </span>
@@ -462,14 +462,14 @@ export function AuditSettingsPanel() {
           </div>
 
           {/* Role Permissions Matrix */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
             <div>
-              <h2 className="text-sm font-bold text-[#142B49]">Role Permissions Policy Matrix</h2>
+              <h2 className="text-sm font-bold text-[#142B4A]">Role Permissions Policy Matrix</h2>
               <p className="text-xs text-[#64748B]">
                 Manage configurable permissions per role. Locked safety invariants remain protected server-side.
               </p>
             </div>
-            <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
                   <tr>
@@ -485,7 +485,7 @@ export function AuditSettingsPanel() {
                     const checked = editedPermissions[key] ?? p.allowed;
                     return (
                       <tr key={key} className="hover:bg-[#F8FAFC]">
-                        <td className="p-3 font-bold text-[#142B49]">{p.role}</td>
+                        <td className="p-3 font-bold text-[#142B4A]">{p.role}</td>
                         <td className="p-3 font-mono text-[#334155]">
                           {p.permission_key}
                           {p.locked && (

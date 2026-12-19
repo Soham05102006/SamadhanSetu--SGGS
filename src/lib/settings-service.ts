@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import nodemailer from "nodemailer";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
 import { invalidateAllOperationalCaches } from "./server-cache";
@@ -132,7 +133,7 @@ export function getCommunicationCenterData(session: SessionContext) {
   };
 }
 
-export function dispatchCommunication(
+export async function dispatchCommunication(
   session: SessionContext,
   input: {
     audienceType: "CITIZEN" | "CATEGORY_OFFICER" | "DEPT_OFFICER" | "ALL_STAFF" | "ANNOUNCEMENT";
@@ -173,6 +174,7 @@ export function dispatchCommunication(
     user_id: string;
     full_name: string;
     role: string;
+    email_demo: string;
     portal_inbox_enabled: number;
     email_enabled: number;
     whatsapp_enabled: number;
@@ -182,7 +184,7 @@ export function dispatchCommunication(
   if (input.recipientUserId?.trim()) {
     const row = db
       .prepare(
-        `SELECT u.user_id, u.full_name, u.role,
+        `SELECT u.user_id, u.full_name, u.role, u.email_demo,
                 COALESCE(np.portal_inbox_enabled, 1) as portal_inbox_enabled,
                 COALESCE(np.email_enabled, 1) as email_enabled,
                 COALESCE(np.whatsapp_enabled, 0) as whatsapp_enabled,
@@ -207,7 +209,7 @@ export function dispatchCommunication(
             : "u.role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER')";
     targets = db
       .prepare(
-        `SELECT u.user_id, u.full_name, u.role,
+        `SELECT u.user_id, u.full_name, u.role, u.email_demo,
                 COALESCE(np.portal_inbox_enabled, 1) as portal_inbox_enabled,
                 COALESCE(np.email_enabled, 1) as email_enabled,
                 COALESCE(np.whatsapp_enabled, 0) as whatsapp_enabled,
@@ -298,6 +300,33 @@ export function dispatchCommunication(
       } else if (!integrations.email.configured) {
         status = "FAILED_NOT_CONFIGURED";
         detail = "Delivery NOT sent: SMTP provider (SMTP_HOST/SMTP_USER/SMTP_PASS) is not configured.";
+      } else if (!t.email_demo || !t.email_demo.includes("@") || t.email_demo.endsWith(".invalid")) {
+        status = "BLOCKED_POLICY";
+        detail = `Skipped external SMTP for synthetic/invalid address (${t.email_demo || "none"}).`;
+      } else {
+        try {
+          const port = Number(process.env.SMTP_PORT || 587);
+          const transporter = nodemailer.createTransport({
+            host: process.env.SMTP_HOST,
+            port,
+            secure: port === 465,
+            auth: {
+              user: process.env.SMTP_USER,
+              pass: process.env.SMTP_PASS,
+            },
+          });
+          const info = await transporter.sendMail({
+            from: `"Samadhan Setu" <${process.env.SMTP_USER}>`,
+            to: t.email_demo,
+            subject,
+            text: body,
+          });
+          status = "PUBLISHED";
+          detail = `Delivered via SMTP (${process.env.SMTP_HOST}) · Message ID: ${info.messageId}`;
+        } catch (err) {
+          status = "FAILED_NOT_CONFIGURED";
+          detail = `SMTP delivery failed: ${err instanceof Error ? err.message : String(err)}`;
+        }
       }
     } else if (input.channel === "WHATSAPP") {
       if (policyMap.get("whatsapp_gateway_enabled") !== "true") {

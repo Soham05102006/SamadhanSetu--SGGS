@@ -559,7 +559,7 @@ export function CitizenPortal({
           className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100%-2.5rem)] sm:w-auto no-print animate-fade-slide-up"
         >
           <div
-            className={`rounded-xl border px-4 py-3 shadow-lg flex items-center gap-3 text-xs sm:text-sm font-semibold ${
+            className={`rounded-lg border px-4 py-3 shadow-lg flex items-center gap-3 text-xs sm:text-sm font-semibold ${
               toast.type === "success"
                 ? "bg-[#142B49] text-white border-slate-700"
                 : toast.type === "error"

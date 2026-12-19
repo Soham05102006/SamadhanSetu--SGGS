@@ -313,16 +313,16 @@ export function InteractiveComplaintTimeline({
   return (
     <section
       aria-label={heading}
-      className="bg-white rounded-xl border border-[#E2E8F0] p-5 sm:p-6 shadow-[0_1px_2px_rgba(20,43,73,0.04)] space-y-5"
+      className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base sm:text-lg font-bold text-[#172B4D]">{heading}</h3>
+          <h3 className="text-base sm:text-lg font-bold text-[#172033]">{heading}</h3>
           <p className="text-xs text-[#64748B] mt-0.5">
             Generated directly from live database status, AI agent runs, and audit history.
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-blue-50 border border-blue-200 text-xs font-semibold text-[#142B49]">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-blue-50 border border-blue-200 text-xs font-semibold text-[#142B4A]">
           <span>
             {completedCount} of {steps.length} milestones completed
           </span>
@@ -353,7 +353,7 @@ export function InteractiveComplaintTimeline({
                 ? "bg-[#2563EB] text-white border-[#2563EB]"
                 : step.state === "attention"
                   ? "bg-amber-50 text-amber-800 border-amber-200"
-                  : "bg-slate-100 text-slate-600 border-[#E2E8F0]";
+                  : "bg-slate-100 text-slate-600 border-slate-200";
 
           const cardClass =
             step.state === "current"
@@ -361,8 +361,8 @@ export function InteractiveComplaintTimeline({
               : step.state === "attention"
                 ? "bg-amber-50/50 border-amber-300"
                 : step.state === "completed"
-                  ? "bg-white border-[#E2E8F0] hover:border-slate-300"
-                  : "bg-slate-50/70 border-[#E2E8F0] opacity-80";
+                  ? "bg-white border-slate-200 hover:border-slate-300"
+                  : "bg-slate-50/70 border-slate-200 opacity-80";
 
           return (
             <li key={step.key} className="relative flex gap-3.5 sm:gap-4">
@@ -375,7 +375,7 @@ export function InteractiveComplaintTimeline({
                         ? "bg-[#2563EB] border-[#2563EB] text-white ring-4 ring-blue-100"
                         : step.state === "attention"
                           ? "bg-amber-500 border-amber-500 text-white"
-                          : "bg-white border-[#E2E8F0] text-slate-400"
+                          : "bg-white border-slate-200 text-slate-400"
                   }`}
                 >
                   {step.state === "completed" ? (
@@ -399,7 +399,7 @@ export function InteractiveComplaintTimeline({
               </div>
 
               <div
-                className={`flex-1 rounded-xl border p-3.5 sm:p-4 transition-all ${cardClass}`}
+                className={`flex-1 rounded-lg border p-3.5 sm:p-4 transition-all ${cardClass}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-0.5">
@@ -407,7 +407,7 @@ export function InteractiveComplaintTimeline({
                       <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                         Step {step.stepNumber}
                       </span>
-                      <h4 className="text-sm font-bold text-[#172B4D]">{step.title}</h4>
+                      <h4 className="text-sm font-bold text-[#172033]">{step.title}</h4>
                     </div>
                     {step.timestamp ? (
                       <div className="inline-flex items-center gap-1 text-[11px] text-[#64748B]">
@@ -430,7 +430,7 @@ export function InteractiveComplaintTimeline({
 
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                   {step.department ? (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#142B49] bg-slate-100 px-2.5 py-1 rounded-md border border-[#E2E8F0]">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#142B4A] bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
                       <Building2 className="w-3 h-3 text-[#2563EB]" aria-hidden="true" />
                       {step.department}
                     </span>
@@ -455,20 +455,20 @@ export function InteractiveComplaintTimeline({
                 </div>
 
                 {isExpanded && hasExtra && (
-                  <div className="mt-3 pt-2.5 border-t border-[#E2E8F0] space-y-1.5 text-[11px] text-[#334155] animate-fade-slide-up">
+                  <div className="mt-3 pt-2.5 border-t border-slate-200 space-y-1.5 text-[11px] text-[#334155] animate-fade-slide-up">
                     {step.actor && (
                       <div>
-                        <strong className="text-[#172B4D]">Recorded Actor:</strong> {step.actor}
+                        <strong className="text-[#172033]">Recorded Actor:</strong> {step.actor}
                       </div>
                     )}
                     {step.policyRationale && (
                       <div>
-                        <strong className="text-[#172B4D]">Policy Rule:</strong> {step.policyRationale}
+                        <strong className="text-[#172033]">Policy Rule:</strong> {step.policyRationale}
                       </div>
                     )}
                     {step.evidence && step.evidence.length > 0 && (
                       <div>
-                        <strong className="text-[#172B4D]">Evidence:</strong>{" "}
+                        <strong className="text-[#172033]">Evidence:</strong>{" "}
                         {step.evidence.join(" • ")}
                       </div>
                     )}

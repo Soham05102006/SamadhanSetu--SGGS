@@ -24,13 +24,11 @@ import {
   Settings,
   ShieldAlert,
   UserCheck,
-  UserCircle2,
   Users,
   X,
 } from "lucide-react";
 import { useAdminContext } from "@/components/admin/AdminContext";
 import { OfficerNavbar } from "@/components/officer/OfficerNavbar";
-import { ProfileNavAvatar } from "@/components/profile/ProfileNavAvatar";
 import {
   canRoleAccessAdminNav,
   getAdminNavForRole,
@@ -69,8 +67,6 @@ function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
       return <Bot className={cls} aria-hidden="true" />;
     case "Settings":
       return <Settings className={cls} aria-hidden="true" />;
-    case "UserCircle":
-      return <UserCircle2 className={cls} aria-hidden="true" />;
   }
 }
 
@@ -86,11 +82,11 @@ export function AdminAccessDenied({
   fallbackLabel?: string;
 }) {
   return (
-    <div className="max-w-lg mx-auto my-12 bg-white rounded-2xl border border-[#E2E8F0] p-7 shadow-sm text-center space-y-4">
-      <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto">
+    <div className="max-w-lg mx-auto my-12 bg-white rounded-lg border border-slate-200 p-7 shadow-sm text-center space-y-4">
+      <div className="w-12 h-12 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center mx-auto">
         <ShieldAlert className="w-6 h-6 text-rose-700" />
       </div>
-      <h2 className="text-lg font-bold text-[#172B4D]">Access Restricted (403)</h2>
+      <h2 className="text-lg font-bold text-[#172033]">Access Restricted (403)</h2>
       <p className="text-xs text-[#334155] leading-relaxed">
         {message ??
           `This module requires ${requiredRole} authorization. Both navigation permissions and backend APIs independently enforce server-side authorization.`}
@@ -98,14 +94,14 @@ export function AdminAccessDenied({
       <div className="flex flex-wrap justify-center gap-3 pt-1">
         <Link
           href="/login"
-          className="px-4 py-2 rounded-xl bg-[#142B49] text-white text-xs font-semibold hover:bg-[#2563EB] transition"
+          className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
         >
           Switch Account (Demo)
         </Link>
         {fallbackHref && fallbackLabel && (
           <Link
             href={fallbackHref}
-            className="px-4 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#172B4D] text-xs font-semibold hover:bg-[#F1F5F9] transition"
+            className="px-4 py-2 rounded-lg bg-[#F8FAFC] border border-slate-200 text-[#172033] text-xs font-semibold hover:bg-slate-100 transition"
           >
             {fallbackLabel}
           </Link>
@@ -247,7 +243,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="officer-portal min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm font-medium text-[#142B4A]">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#142B49] text-white flex items-center justify-center font-bold text-xs border border-[#2563EB]">
+          <div className="w-8 h-8 rounded-lg bg-[#142B4A] text-white flex items-center justify-center font-bold text-xs border border-[#2563EB]">
             SS
           </div>
           <span>Loading Samadhan Setu Command Center...</span>
@@ -282,8 +278,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           href={session.role === "ADMIN" ? "/admin" : firstPermittedHref}
           className="flex items-center gap-2.5 min-w-0 group"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 shadow-xs">
-            <span className="font-bold text-sm tracking-tight text-white">SS</span>
+          <div className="w-9 h-9 rounded-lg bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 shadow-xs">
+            <span className="font-extrabold text-sm tracking-tight text-white">SS</span>
           </div>
           {!isCompact && (
             <div className="min-w-0">
@@ -351,7 +347,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               }
               className={`group relative flex items-center ${
                 isCompact ? "justify-center px-2" : "justify-between px-3"
-              } h-10 rounded-xl text-[13px] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
+              } h-10 rounded-md text-[13px] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
                 isActive
                   ? "bg-[#2563EB] text-white font-semibold ring-1 ring-blue-400/40 shadow-xs"
                   : "text-slate-200 font-medium hover:bg-white/10 hover:text-white"
@@ -368,7 +364,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 !isCompact &&
                 badgeVal !== undefined && (
                   <span
-                    className={`ml-2 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+                    className={`ml-2 px-2 py-0.5 rounded-[4px] text-[11px] font-bold tabular-nums shrink-0 ${
                       isActive ? "bg-white/20 text-white" : "bg-[#0D9488] text-white"
                     }`}
                     title={`${badgeCounts?.openComplaints ?? 0} open of ${badgeVal} total`}
@@ -389,11 +385,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {isCompact && (
                 <span
                   role="tooltip"
-                  className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#0F213A] border border-white/15 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+                  className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#0B192C] border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
                 >
                   {item.label}
                   {badgeVal !== undefined && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded-full bg-[#0D9488] text-white text-[10px] font-bold tabular-nums">
+                    <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#0D9488] text-white text-[10px] font-bold tabular-nums">
                       {badgeVal}
                     </span>
                   )}
@@ -407,31 +403,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Sidebar Bottom Session Footer */}
       <div className="officer-sidebar-footer p-3 border-t border-slate-800 bg-[#0B192C] shrink-0 space-y-2.5">
         {!isCompact && (
-          <Link
-            href="/profile"
-            className="flex items-center gap-2.5 min-w-0 px-2 py-1.5 rounded-lg hover:bg-white/10 transition-colors"
-            title="Open My Profile"
-          >
-            <ProfileNavAvatar
-              userId={session.userId}
-              name={session.actorName}
-              alt={`${session.actorName} profile picture`}
-              className="w-7 h-7"
-              fallbackClassName="bg-[#2563EB] text-white text-[11px] font-semibold"
-            />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-white truncate">{session.actorName}</div>
-              <div className="text-[11px] text-slate-300 truncate">
-                Role: {session.role} • My Profile →
-              </div>
+          <div className="min-w-0 px-1">
+            <div className="text-xs font-semibold text-white truncate">{session.actorName}</div>
+            <div className="text-[11px] text-slate-300 truncate">
+              Role: {session.role} • Demo RBAC
             </div>
-          </Link>
+          </div>
         )}
         <div className={isCompact ? "flex flex-col gap-1.5" : "grid grid-cols-2 gap-2"}>
           <Link
             href="/login"
             title="Switch Account"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-white/10 transition-colors"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5 text-[#5EEAD4]" aria-hidden="true" />
             {!isCompact && <span>Switch</span>}
@@ -463,7 +446,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* Mobile / Tablet Top Sticky Header */}
       <div className="officer-sidebar-header lg:hidden h-14 bg-[#0B192C] text-white px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#2563EB] border border-blue-400/40 flex items-center justify-center font-bold text-xs text-white shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#2563EB] border border-blue-400/40 flex items-center justify-center font-extrabold text-xs text-white shrink-0">
             SS
           </div>
           <div className="min-w-0">
@@ -476,7 +459,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="p-2 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white border border-white/10 transition-colors cursor-pointer"
+          className="p-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white border border-slate-700 transition-colors cursor-pointer"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -561,15 +544,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             },
           ]}
           profileLinks={[
-            {
-              label: "My Profile",
-              href: "/profile",
-              icon: "settings" as const,
-            },
             ...(session.role === "ADMIN"
               ? [
                   {
-                    label: "System Settings",
+                    label: "Profile & System Settings",
                     href: "/admin/audit-settings",
                     icon: "settings" as const,
                   },
@@ -585,7 +563,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
           {searchError && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
+            <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
               <span>{searchError}</span>
               <button type="button" onClick={() => setSearchError(null)} className="underline">
                 Dismiss
@@ -594,15 +572,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           )}
 
           {searchResults && (
-            <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 shadow-xs">
+            <div className="bg-white rounded-lg border border-slate-200 p-4 space-y-3 shadow-xs">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                <div className="text-xs font-semibold text-[#172B4D]">
+                <div className="text-xs font-semibold text-[#172033]">
                   Global Search Results for &ldquo;{searchResults.query}&rdquo;
                 </div>
                 <button
                   type="button"
                   onClick={() => setSearchResults(null)}
-                  className="text-xs font-semibold text-[#64748B] hover:text-[#172B4D] cursor-pointer"
+                  className="text-xs font-semibold text-[#64748B] hover:text-[#172033] cursor-pointer"
                 >
                   Close
                 </button>
@@ -617,7 +595,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
                   {searchResults.grievances.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">
+                      <div className="font-semibold text-[#142B4A]">
                         Complaints ({searchResults.grievances.length})
                       </div>
                       {searchResults.grievances.map((g) => (
@@ -628,9 +606,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                             setSearchResults(null);
                             router.push(`/admin/complaints?grievanceId=${encodeURIComponent(g.grievance_id)}`);
                           }}
-                          className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-blue-50 border border-[#E2E8F0] cursor-pointer"
+                          className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-blue-50 border border-slate-200 cursor-pointer"
                         >
-                          <div className="font-semibold text-[#142B49]">
+                          <div className="font-semibold text-[#142B4A]">
                             {g.grievance_id} • {g.status}
                           </div>
                           <div className="text-[#334155] truncate">
@@ -642,7 +620,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   )}
                   {searchResults.departments.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">
+                      <div className="font-semibold text-[#142B4A]">
                         Departments ({searchResults.departments.length})
                       </div>
                       {searchResults.departments.map((d) => (
@@ -653,9 +631,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                             setSearchResults(null);
                             router.push(`/admin/departments-sla?q=${encodeURIComponent(d.department_id)}`);
                           }}
-                          className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-blue-50 border border-[#E2E8F0] cursor-pointer"
+                          className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-blue-50 border border-slate-200 cursor-pointer"
                         >
-                          <div className="font-semibold text-[#142B49]">
+                          <div className="font-semibold text-[#142B4A]">
                             {d.department_id} • {d.department_name}
                           </div>
                         </button>
@@ -664,7 +642,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   )}
                   {searchResults.staff.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">
+                      <div className="font-semibold text-[#142B4A]">
                         Officers ({searchResults.staff.length})
                       </div>
                       {searchResults.staff.map((st) => (
@@ -679,9 +657,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                                 : "/admin/department-officers"
                             );
                           }}
-                          className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-blue-50 border border-[#E2E8F0] cursor-pointer"
+                          className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-blue-50 border border-slate-200 cursor-pointer"
                         >
-                          <div className="font-semibold text-[#142B49]">
+                          <div className="font-semibold text-[#142B4A]">
                             {st.full_name} ({st.role})
                           </div>
                         </button>

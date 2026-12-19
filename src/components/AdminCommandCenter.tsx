@@ -675,7 +675,7 @@ export function AdminCommandCenter() {
 
   if (booting) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm text-[#142B49]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-sm text-[#142B4A]">
         Loading Admin Command Center...
       </div>
     );
@@ -684,22 +684,22 @@ export function AdminCommandCenter() {
   if (!session || session.role !== "ADMIN") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm text-center space-y-4">
+        <div className="max-w-md w-full bg-white rounded-lg border border-[#E2E8F0] p-6 shadow-sm text-center space-y-4">
           <ShieldAlert className="w-10 h-10 text-rose-700 mx-auto" />
-          <h1 className="text-lg font-bold text-[#172B4D]">Admin Authorization Required (403)</h1>
+          <h1 className="text-lg font-bold text-[#172033]">Admin Authorization Required (403)</h1>
           <p className="text-sm text-[#334155]">
             This Executive Command Center is restricted to explicit Admin accounts. All Admin APIs enforce server-side role verification.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
               href="/login"
-              className="px-4 py-2 rounded-xl bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+              className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
             >
               Sign in as Admin (Demo)
             </Link>
             <Link
               href="/staff"
-              className="px-4 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B49] text-xs font-semibold"
+              className="px-4 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B4A] text-xs font-semibold"
             >
               Return to Staff Portal
             </Link>
@@ -739,8 +739,8 @@ export function AdminCommandCenter() {
   };
 
   const renderSidebarContent = (collapsed = false) => (
-    <div className="flex flex-col h-full bg-[#142B49] text-white">
-      <div className="px-4 py-4 bg-[#0F213A] border-b border-white/10 shrink-0 flex items-center justify-between gap-2">
+    <div className="flex flex-col h-full bg-[#142B4A] text-white">
+      <div className="px-4 py-4 bg-[#0B192C] border-b border-white/10 shrink-0 flex items-center justify-between gap-2">
         <Link href="/" className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-lg bg-[#2563EB] border border-blue-400/30 flex items-center justify-center shrink-0">
             <svg viewBox="0 0 24 24" className="w-5 h-5 text-white" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -797,7 +797,7 @@ export function AdminCommandCenter() {
       </nav>
 
       {/* Fixed Bottom Account Controls */}
-      <div className="p-3.5 border-t border-white/10 space-y-2 shrink-0 bg-[#0F213A]">
+      <div className="p-3.5 border-t border-white/10 space-y-2 shrink-0 bg-[#0B192C]">
         {!collapsed && (
           <>
             <div className="flex items-center justify-between gap-2">
@@ -851,12 +851,12 @@ export function AdminCommandCenter() {
       />
 
       {/* Desktop Left Sidebar */}
-      <aside className={`hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 ${sidebarCollapsed ? "lg:w-[76px]" : "lg:w-68"} lg:z-30 bg-[#142B49] text-white border-r border-slate-800 transition-all duration-200`}>
+      <aside className={`hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 ${sidebarCollapsed ? "lg:w-[76px]" : "lg:w-68"} lg:z-30 bg-[#142B4A] text-white border-r border-slate-800 transition-all duration-200`}>
         {renderSidebarContent(sidebarCollapsed)}
       </aside>
 
       {/* Mobile Header + Drawer */}
-      <div className="lg:hidden bg-[#142B49] text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-40">
+      <div className="lg:hidden bg-[#142B4A] text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-40">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-[#2563EB] border border-blue-400/30 flex items-center justify-center font-bold text-base">
             S
@@ -885,7 +885,7 @@ export function AdminCommandCenter() {
             onClick={() => setMobileOpen(false)}
           />
           <aside
-            className="relative z-10 w-72 max-w-[85vw] h-full bg-[#142B49] text-white shadow-2xl flex flex-col"
+            className="relative z-10 w-72 max-w-[85vw] h-full bg-[#142B4A] text-white shadow-2xl flex flex-col"
             aria-label="Mobile Admin Navigation"
           >
             <div className="flex items-center justify-end px-3 pt-2 lg:hidden">
@@ -909,9 +909,9 @@ export function AdminCommandCenter() {
         <header className="bg-white border-b border-[#E2E8F0] px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="text-[11px] font-medium text-[#64748B]">
-              Admin Command Center / <span className="text-[#142B49] font-semibold">{activeItemLabel}</span>
+              Admin Command Center / <span className="text-[#142B4A] font-semibold">{activeItemLabel}</span>
             </div>
-            <h1 className="text-[22px] sm:text-2xl font-bold tracking-tight text-[#172B4D] leading-tight mt-0.5">
+            <h1 className="text-[22px] sm:text-2xl font-bold tracking-tight text-[#172033] leading-tight mt-0.5">
               {activeItemLabel}
             </h1>
             {sectionDescriptions[section] && (
@@ -936,16 +936,18 @@ export function AdminCommandCenter() {
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   placeholder="Search ID, locality..."
-                  className="h-9 pl-9 pr-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-[13px] text-[#172B4D] placeholder:text-[#64748B] w-44 sm:w-56"
+                  className="h-9 pl-9 pr-3 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] text-[13px] text-[#172033] placeholder:text-[#64748B] w-44 sm:w-56"
                 />
               </div>
               <button
                 type="submit"
-                className="h-9 px-3.5 rounded-[10px] bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
+                className="h-9 px-3.5 rounded-md bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
               >
                 Go
               </button>
             </form>
+
+
 
             {/* Mock Notification Count Indicator */}
             <button
@@ -955,7 +957,7 @@ export function AdminCommandCenter() {
                 setOpsPage(1);
                 navigateSection("work_orders");
               }}
-              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]/50 transition"
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]/50 transition"
               title="Mock notifications in SQLite"
             >
               <Bell className="w-4 h-4" />
@@ -966,7 +968,7 @@ export function AdminCommandCenter() {
 
         <main className="flex-1 p-4 sm:p-6 space-y-5">
           {globalSearchError && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
+            <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
               <span>{globalSearchError}</span>
               <button type="button" onClick={() => setGlobalSearchError(null)} className="underline">
                 Dismiss
@@ -975,15 +977,15 @@ export function AdminCommandCenter() {
           )}
 
           {globalSearchResults && (
-            <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
-                <div className="text-xs font-semibold text-[#172B4D]">
+                <div className="text-xs font-semibold text-[#172033]">
                   Global Admin Search Results for &ldquo;{globalSearchResults.query}&rdquo;
                 </div>
                 <button
                   type="button"
                   onClick={() => setGlobalSearchResults(null)}
-                  className="text-xs font-semibold text-[#64748B] hover:text-[#172B4D]"
+                  className="text-xs font-semibold text-[#64748B] hover:text-[#172033]"
                 >
                   Close
                 </button>
@@ -998,7 +1000,7 @@ export function AdminCommandCenter() {
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
                   {globalSearchResults.grievances.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">Complaints ({globalSearchResults.grievances.length})</div>
+                      <div className="font-semibold text-[#142B4A]">Complaints ({globalSearchResults.grievances.length})</div>
                       {globalSearchResults.grievances.map((g) => (
                         <button
                           key={g.grievance_id}
@@ -1009,7 +1011,7 @@ export function AdminCommandCenter() {
                           }}
                           className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0]"
                         >
-                          <div className="font-semibold text-[#142B49]">{g.grievance_id} • {g.status}</div>
+                          <div className="font-semibold text-[#142B4A]">{g.grievance_id} • {g.status}</div>
                           <div className="text-[#334155] truncate">{g.subcategory} ({g.location})</div>
                         </button>
                       ))}
@@ -1017,7 +1019,7 @@ export function AdminCommandCenter() {
                   )}
                   {globalSearchResults.departments.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">Departments ({globalSearchResults.departments.length})</div>
+                      <div className="font-semibold text-[#142B4A]">Departments ({globalSearchResults.departments.length})</div>
                       {globalSearchResults.departments.map((d) => (
                         <button
                           key={d.department_id}
@@ -1029,14 +1031,14 @@ export function AdminCommandCenter() {
                           }}
                           className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0]"
                         >
-                          <div className="font-semibold text-[#142B49]">{d.department_id} • {d.department_name}</div>
+                          <div className="font-semibold text-[#142B4A]">{d.department_id} • {d.department_name}</div>
                         </button>
                       ))}
                     </div>
                   )}
                   {globalSearchResults.categories.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">Categories ({globalSearchResults.categories.length})</div>
+                      <div className="font-semibold text-[#142B4A]">Categories ({globalSearchResults.categories.length})</div>
                       {globalSearchResults.categories.map((c) => (
                         <button
                           key={c.category_id}
@@ -1048,14 +1050,14 @@ export function AdminCommandCenter() {
                           }}
                           className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0]"
                         >
-                          <div className="font-semibold text-[#142B49]">{c.category_id} • {c.subcategory}</div>
+                          <div className="font-semibold text-[#142B4A]">{c.category_id} • {c.subcategory}</div>
                         </button>
                       ))}
                     </div>
                   )}
                   {globalSearchResults.staff.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">Staff ({globalSearchResults.staff.length})</div>
+                      <div className="font-semibold text-[#142B4A]">Staff ({globalSearchResults.staff.length})</div>
                       {globalSearchResults.staff.map((st) => (
                         <button
                           key={st.user_id}
@@ -1066,14 +1068,14 @@ export function AdminCommandCenter() {
                           }}
                           className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0]"
                         >
-                          <div className="font-semibold text-[#142B49]">{st.full_name} ({st.role})</div>
+                          <div className="font-semibold text-[#142B4A]">{st.full_name} ({st.role})</div>
                         </button>
                       ))}
                     </div>
                   )}
                   {globalSearchResults.incidents.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-semibold text-[#142B49]">Incidents ({globalSearchResults.incidents.length})</div>
+                      <div className="font-semibold text-[#142B4A]">Incidents ({globalSearchResults.incidents.length})</div>
                       {globalSearchResults.incidents.map((inc) => (
                         <button
                           key={inc.incident_id}
@@ -1084,7 +1086,7 @@ export function AdminCommandCenter() {
                           }}
                           className="w-full text-left p-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0]"
                         >
-                          <div className="font-semibold text-[#142B49]">{inc.incident_id} ({inc.complaint_count} reports)</div>
+                          <div className="font-semibold text-[#142B4A]">{inc.incident_id} ({inc.complaint_count} reports)</div>
                           <div className="text-[#334155] truncate">{inc.title}</div>
                         </button>
                       ))}
@@ -1096,7 +1098,7 @@ export function AdminCommandCenter() {
           )}
 
           {analyticsError && (
-            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900">
+            <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900">
               {analyticsError}
             </div>
           )}
@@ -1125,7 +1127,7 @@ export function AdminCommandCenter() {
             section === "incidents") && (
               <div className="space-y-4">
                 {section === "exceptions" && (
-                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-2 flex flex-wrap gap-1.5">
+                  <div className="bg-white rounded-lg border border-[#E2E8F0] p-2 flex flex-wrap gap-1.5">
                     {(
                       [
                         { id: "human_review", label: "Human Review & Sensitive", status: "ALL" },
@@ -1142,8 +1144,8 @@ export function AdminCommandCenter() {
                           setPage(1);
                         }}
                         className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${exceptionTab === t.id
-                          ? "bg-[#142B49] text-white"
-                          : "text-[#142B49] hover:bg-[#F1F5F9]"
+                          ? "bg-[#142B4A] text-white"
+                          : "text-[#142B4A] hover:bg-[#F1F5F9]"
                           }`}
                       >
                         {t.label}
@@ -1151,9 +1153,9 @@ export function AdminCommandCenter() {
                     ))}
                   </div>
                 )}
-                <div className="bg-white rounded-xl border border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="bg-white rounded-lg border border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-semibold text-[#142B49]">Date Range:</span>
+                    <span className="font-semibold text-[#142B4A]">Date Range:</span>
                     <input
                       type="date"
                       aria-label="Filter from date"
@@ -1162,7 +1164,7 @@ export function AdminCommandCenter() {
                         setDateFrom(e.target.value);
                         setPage(1);
                       }}
-                      className="h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172B4D]"
+                      className="h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172033]"
                     />
                     <span className="text-[#64748B]">to</span>
                     <input
@@ -1173,7 +1175,7 @@ export function AdminCommandCenter() {
                         setDateTo(e.target.value);
                         setPage(1);
                       }}
-                      className="h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172B4D]"
+                      className="h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 text-xs text-[#172033]"
                     />
                     {(dateFrom || dateTo) && (
                       <button
@@ -1183,7 +1185,7 @@ export function AdminCommandCenter() {
                           setDateTo("");
                           setPage(1);
                         }}
-                        className="text-xs font-semibold text-[#64748B] hover:text-[#172B4D]"
+                        className="text-xs font-semibold text-[#64748B] hover:text-[#172033]"
                       >
                         Clear dates
                       </button>
@@ -1204,7 +1206,7 @@ export function AdminCommandCenter() {
                       ...(section === "exceptions" && exceptionTab === "quarantined" ? { quarantined: "true" } : { quarantined: "false" }),
                       ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
                     }).toString()}`}
-                    className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B49] border border-[#E2E8F0] text-xs font-semibold transition"
+                    className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold transition"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Export Privacy-Safe CSV (Max 100)
@@ -1261,11 +1263,11 @@ export function AdminCommandCenter() {
 
           {section === "organization" && (
             <div className="space-y-4">
-              <div className="bg-white rounded-xl border border-[#E2E8F0] p-2 flex flex-wrap gap-1.5">
+              <div className="bg-white rounded-lg border border-[#E2E8F0] p-2 flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setOrgTab("departments")}
-                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${orgTab === "departments" ? "bg-[#142B49] text-white" : "text-[#142B49] hover:bg-[#F1F5F9]"
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${orgTab === "departments" ? "bg-[#142B4A] text-white" : "text-[#142B4A] hover:bg-[#F1F5F9]"
                     }`}
                 >
                   Department Directory ({departments.length})
@@ -1273,7 +1275,7 @@ export function AdminCommandCenter() {
                 <button
                   type="button"
                   onClick={() => setOrgTab("assignments")}
-                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${orgTab === "assignments" ? "bg-[#142B49] text-white" : "text-[#142B49] hover:bg-[#F1F5F9]"
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${orgTab === "assignments" ? "bg-[#142B4A] text-white" : "text-[#142B4A] hover:bg-[#F1F5F9]"
                     }`}
                 >
                   Staff &amp; Assignments
@@ -1291,10 +1293,10 @@ export function AdminCommandCenter() {
                   );
                 });
                 return (
-                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+                  <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h2 className="font-semibold text-[15px] text-[#172B4D]">
+                        <h2 className="font-semibold text-[15px] text-[#172033]">
                           Department Directory ({deptMatches.length} of {departments.length} — Synthetic Demo)
                         </h2>
                         <p className="text-xs text-[#64748B]">
@@ -1308,11 +1310,11 @@ export function AdminCommandCenter() {
                           value={dirSearch}
                           onChange={(e) => setDirSearch(e.target.value)}
                           placeholder="Search department..."
-                          className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] w-48 sm:w-60"
+                          className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] w-48 sm:w-60"
                         />
                         <Link
                           href="/departments"
-                          className="text-xs font-semibold text-[#142B49] hover:underline flex items-center gap-1"
+                          className="text-xs font-semibold text-[#142B4A] hover:underline flex items-center gap-1"
                         >
                           Public Pages <ExternalLink className="w-3.5 h-3.5" />
                         </Link>
@@ -1323,15 +1325,15 @@ export function AdminCommandCenter() {
                         const stats = analytics?.byDept.find((b) => b.department_id === d.department_id);
                         const catCount = categories.filter((c) => c.responsible_department_id === d.department_id).length;
                         return (
-                          <div key={d.department_id} className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
+                          <div key={d.department_id} className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-[#172B4D]">
+                              <span className="font-bold text-[#172033]">
                                 {d.department_id} • {d.department_name}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => navigateSection("all_complaints", { deptId: d.department_id })}
-                                className="text-[11px] font-semibold text-[#142B49] hover:underline shrink-0"
+                                className="text-[11px] font-semibold text-[#142B4A] hover:underline shrink-0"
                               >
                                 View Queue
                               </button>
@@ -1380,11 +1382,11 @@ export function AdminCommandCenter() {
 
           {section === "ai_policy" && (
             <div className="space-y-4">
-              <div className="bg-white rounded-xl border border-[#E2E8F0] p-2 flex flex-wrap gap-1.5">
+              <div className="bg-white rounded-lg border border-[#E2E8F0] p-2 flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => setAiTab("ai_quality")}
-                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${aiTab === "ai_quality" ? "bg-[#142B49] text-white" : "text-[#142B49] hover:bg-[#F1F5F9]"
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${aiTab === "ai_quality" ? "bg-[#142B4A] text-white" : "text-[#142B4A] hover:bg-[#F1F5F9]"
                     }`}
                 >
                   AI Quality &amp; Evaluation
@@ -1392,7 +1394,7 @@ export function AdminCommandCenter() {
                 <button
                   type="button"
                   onClick={() => setAiTab("categories")}
-                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${aiTab === "categories" ? "bg-[#142B49] text-white" : "text-[#142B49] hover:bg-[#F1F5F9]"
+                  className={`h-8 px-3.5 rounded-lg text-xs font-semibold transition ${aiTab === "categories" ? "bg-[#142B4A] text-white" : "text-[#142B4A] hover:bg-[#F1F5F9]"
                     }`}
                 >
                   Category Master ({categories.length})
@@ -1411,10 +1413,10 @@ export function AdminCommandCenter() {
                   );
                 });
                 return (
-                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+                  <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h2 className="font-semibold text-[15px] text-[#172B4D]">
+                        <h2 className="font-semibold text-[15px] text-[#172033]">
                           Category Master ({catMatches.length} of {categories.length} — Source of Truth)
                         </h2>
                         <p className="text-xs text-[#64748B]">
@@ -1427,14 +1429,14 @@ export function AdminCommandCenter() {
                         value={catSearch}
                         onChange={(e) => setCatSearch(e.target.value)}
                         placeholder="Search category or dept..."
-                        className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] w-48 sm:w-60"
+                        className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] w-48 sm:w-60"
                       />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                       {catMatches.map((c) => (
-                        <div key={c.category_id} className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
+                        <div key={c.category_id} className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#172B4D]">
+                            <span className="font-bold text-[#172033]">
                               {c.category_id} • {c.subcategory}
                             </span>
                             <PriorityBadge priority={c.default_priority} />
@@ -1511,10 +1513,10 @@ export function AdminCommandCenter() {
           )}
 
           {section === "audit" && (
-            <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold text-[15px] text-[#172B4D]">
+                  <h2 className="font-semibold text-[15px] text-[#172033]">
                     Audit &amp; System Activity (Paginated SQLite Logs)
                   </h2>
                   <p className="text-xs text-[#64748B]">
@@ -1531,7 +1533,7 @@ export function AdminCommandCenter() {
                       setOpsPage(1);
                     }}
                     placeholder="Search ID, actor, action..."
-                    className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] w-44 sm:w-56"
+                    className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] w-44 sm:w-56"
                   />
                   <button
                     type="button"
@@ -1539,9 +1541,9 @@ export function AdminCommandCenter() {
                       setAuditTab("audit");
                       setOpsPage(1);
                     }}
-                    className={`h-9 px-3 rounded-[10px] text-xs font-semibold ${auditTab === "audit"
-                      ? "bg-[#142B49] text-white"
-                      : "bg-[#F8FAFC] text-[#142B49] border border-[#E2E8F0]"
+                    className={`h-9 px-3 rounded-md text-xs font-semibold ${auditTab === "audit"
+                      ? "bg-[#142B4A] text-white"
+                      : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0]"
                       }`}
                   >
                     Grievance Audit
@@ -1552,9 +1554,9 @@ export function AdminCommandCenter() {
                       setAuditTab("system_audit");
                       setOpsPage(1);
                     }}
-                    className={`h-9 px-3 rounded-[10px] text-xs font-semibold ${auditTab === "system_audit"
-                      ? "bg-[#142B49] text-white"
-                      : "bg-[#F8FAFC] text-[#142B49] border border-[#E2E8F0]"
+                    className={`h-9 px-3 rounded-md text-xs font-semibold ${auditTab === "system_audit"
+                      ? "bg-[#142B4A] text-white"
+                      : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0]"
                       }`}
                   >
                     Admin System Audit
@@ -1566,11 +1568,11 @@ export function AdminCommandCenter() {
                 <div className="p-6 text-center text-xs text-[#64748B]">No audit events match your filter.</div>
               ) : (
                 <>
-                  <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-xl text-xs">
+                  <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-lg text-xs">
                     {opsData.items.map((ev, idx) => (
                       <div key={String(ev.event_id ?? idx)} className="px-4 py-3 space-y-0.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-semibold text-[#142B49]">
+                          <span className="font-semibold text-[#142B4A]">
                             {String(ev.grievance_id ?? ev.module ?? "")} • {String(ev.action)} ({String(ev.actor_name)} / {String(ev.actor_role)})
                           </span>
                           <span className="text-[11px] text-[#64748B] tabular-nums">
@@ -1615,36 +1617,36 @@ export function AdminCommandCenter() {
             <div className="space-y-4">
               {/* 4 SQLite-Backed Operations Centre KPI Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+                <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
                   <div className="text-[11px] font-semibold uppercase text-[#64748B]">Work Orders (Demo)</div>
-                  <div className="text-2xl font-bold text-[#142B49] mt-1 tabular-nums">
+                  <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">
                     {analytics?.summary.workOrdersCount ?? 0}
                   </div>
                   <div className="text-[11px] text-[#64748B] mt-0.5">Generated mock orders</div>
                 </div>
-                <div className="bg-white rounded-xl border border-amber-200 p-4">
+                <div className="bg-white rounded-lg border border-amber-200 p-4">
                   <div className="text-[11px] font-semibold uppercase text-amber-800">Awaiting Action</div>
                   <div className="text-2xl font-bold text-amber-900 mt-1 tabular-nums">
                     {analytics?.summary.pendingWorkOrders ?? 0}
                   </div>
                   <div className="text-[11px] text-[#64748B] mt-0.5">Open mock orders</div>
                 </div>
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+                <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
                   <div className="text-[11px] font-semibold uppercase text-[#64748B]">Notifications (Demo)</div>
-                  <div className="text-2xl font-bold text-[#172B4D] mt-1 tabular-nums">
+                  <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">
                     {analytics?.summary.notificationsCount ?? 0}
                   </div>
                   <div className="text-[11px] text-[#64748B] mt-0.5">Simulated citizen alerts</div>
                 </div>
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+                <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
                   <div className="text-[11px] font-semibold uppercase text-[#64748B]">Outbound Gateways</div>
-                  <div className="text-2xl font-bold text-[#142B49] mt-1">Mock Only</div>
+                  <div className="text-2xl font-bold text-[#142B4A] mt-1">Mock Only</div>
                   <div className="text-[11px] text-[#64748B] mt-0.5">No real SMS/email/webhooks</div>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-                <div className={`${selectedOpsItem ? "xl:col-span-8" : "xl:col-span-12"} bg-white rounded-xl border border-[#E2E8F0] overflow-hidden`}>
+                <div className={`${selectedOpsItem ? "xl:col-span-8" : "xl:col-span-12"} bg-white rounded-lg border border-[#E2E8F0] overflow-hidden`}>
                   <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
                       {(
@@ -1665,8 +1667,8 @@ export function AdminCommandCenter() {
                             setSelectedOpsItem(null);
                           }}
                           className={`h-8 px-3 rounded-lg text-xs font-semibold transition ${opsSubTab === tab.id
-                            ? "bg-[#142B49] text-white"
-                            : "bg-white text-[#142B49] border border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                            ? "bg-[#142B4A] text-white"
+                            : "bg-white text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F1F5F9]"
                             }`}
                         >
                           {tab.label}
@@ -1701,7 +1703,7 @@ export function AdminCommandCenter() {
                                 String(selectedOpsItem.work_order_id ?? selectedOpsItem.notification_id) === idVal;
                               return (
                                 <tr key={idVal} className={isSel ? "bg-[#F1F5F9]/70" : "hover:bg-[#F8FAFC]"}>
-                                  <td className="px-4 py-2.5 font-semibold text-[#142B49] tabular-nums whitespace-nowrap">
+                                  <td className="px-4 py-2.5 font-semibold text-[#142B4A] tabular-nums whitespace-nowrap">
                                     {idVal}
                                   </td>
                                   <td className="px-4 py-2.5 whitespace-nowrap">
@@ -1712,18 +1714,18 @@ export function AdminCommandCenter() {
                                           grievanceId: String(item.grievance_id),
                                         })
                                       }
-                                      className="font-semibold text-[#142B49] hover:underline"
+                                      className="font-semibold text-[#142B4A] hover:underline"
                                     >
                                       {String(item.grievance_id)}
                                     </button>
                                   </td>
-                                  <td className="px-4 py-2.5 max-w-xs truncate text-[#172B4D]">
+                                  <td className="px-4 py-2.5 max-w-xs truncate text-[#172033]">
                                     {opsKind === "work_orders"
                                       ? `${String(item.department_id)} · ${String(item.title)}`
                                       : `${String(item.channel)} · ${String(item.message)}`}
                                   </td>
                                   <td className="px-4 py-2.5 whitespace-nowrap">
-                                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] text-[11px] font-semibold">
+                                    <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] text-[11px] font-semibold">
                                       {opsKind === "work_orders"
                                         ? String(item.status)
                                         : String(item.recipient_demo)}
@@ -1733,7 +1735,7 @@ export function AdminCommandCenter() {
                                     <button
                                       type="button"
                                       onClick={() => setSelectedOpsItem(item)}
-                                      className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B49] font-semibold hover:bg-[#F1F5F9]"
+                                      className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B4A] font-semibold hover:bg-[#F1F5F9]"
                                     >
                                       Details
                                     </button>
@@ -1776,15 +1778,15 @@ export function AdminCommandCenter() {
 
                 {/* Detail Drawer */}
                 {selectedOpsItem && (
-                  <div className="xl:col-span-4 bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
+                  <div className="xl:col-span-4 bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3">
                     <div className="flex items-center justify-between border-b border-[#F1F5F9] pb-2.5">
-                      <h3 className="text-sm font-semibold text-[#172B4D]">
+                      <h3 className="text-sm font-semibold text-[#172033]">
                         {String(selectedOpsItem.work_order_id ?? selectedOpsItem.notification_id)}
                       </h3>
                       <button
                         type="button"
                         onClick={() => setSelectedOpsItem(null)}
-                        className="text-xs font-semibold text-[#64748B] hover:text-[#172B4D]"
+                        className="text-xs font-semibold text-[#64748B] hover:text-[#172033]"
                       >
                         Close
                       </button>
@@ -1792,23 +1794,23 @@ export function AdminCommandCenter() {
                     <dl className="space-y-2 text-xs">
                       <div>
                         <dt className="text-[#64748B]">Grievance ID</dt>
-                        <dd className="font-semibold text-[#142B49]">{String(selectedOpsItem.grievance_id)}</dd>
+                        <dd className="font-semibold text-[#142B4A]">{String(selectedOpsItem.grievance_id)}</dd>
                       </div>
                       {selectedOpsItem.title !== undefined && (
                         <div>
                           <dt className="text-[#64748B]">Work Order Title</dt>
-                          <dd className="text-[#172B4D]">{String(selectedOpsItem.title)}</dd>
+                          <dd className="text-[#172033]">{String(selectedOpsItem.title)}</dd>
                         </div>
                       )}
                       {selectedOpsItem.message !== undefined && (
                         <div>
                           <dt className="text-[#64748B]">Notification Message</dt>
-                          <dd className="text-[#172B4D]">{String(selectedOpsItem.message)}</dd>
+                          <dd className="text-[#172033]">{String(selectedOpsItem.message)}</dd>
                         </div>
                       )}
                       <div>
                         <dt className="text-[#64748B]">Created At</dt>
-                        <dd className="text-[#172B4D] tabular-nums">
+                        <dd className="text-[#172033] tabular-nums">
                           {new Date(String(selectedOpsItem.created_at)).toLocaleString()}
                         </dd>
                       </div>
@@ -1820,7 +1822,7 @@ export function AdminCommandCenter() {
                           grievanceId: String(selectedOpsItem.grievance_id),
                         })
                       }
-                      className="w-full h-9 rounded-[10px] bg-[#142B49] hover:bg-[#1D3B63] text-white text-xs font-semibold"
+                      className="w-full h-9 rounded-md bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold"
                     >
                       Open Grievance in Command
                     </button>
@@ -1831,10 +1833,10 @@ export function AdminCommandCenter() {
           )}
 
           {section === "system_health" && (
-            <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-semibold text-[15px] text-[#172B4D]">
+                  <h2 className="font-semibold text-[15px] text-[#172033]">
                     Agent Execution Traces (Local SQLite)
                   </h2>
                   <p className="text-xs text-[#64748B]">
@@ -1847,12 +1849,12 @@ export function AdminCommandCenter() {
                 <div className="p-6 text-center text-xs text-[#64748B]">No records found.</div>
               ) : (
                 <>
-                  <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-xl text-xs">
+                  <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-lg text-xs">
                     {opsData.items.map((item, idx) => (
                       <div key={idx} className="p-3.5 flex flex-wrap items-center justify-between gap-2">
                         <>
                           <div className="space-y-0.5">
-                            <div className="font-bold text-[#142B49]">
+                            <div className="font-bold text-[#142B4A]">
                               {String(item.trace_id)} • {String(item.grievance_id)}
                             </div>
                             <div className="text-[#64748B]">
@@ -1864,7 +1866,7 @@ export function AdminCommandCenter() {
                             href={`/api/traces/${encodeURIComponent(String(item.trace_id))}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#F1F5F9] text-[#142B49] font-semibold"
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#F1F5F9] text-[#142B4A] font-semibold"
                           >
                             Inspect JSON <ExternalLink className="w-3 h-3" />
                           </a>

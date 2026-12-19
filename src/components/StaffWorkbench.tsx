@@ -27,13 +27,13 @@ import dynamic from "next/dynamic";
 
 const AgentPipelineVisualizer = dynamic(
   () => import("@/components/AgentPipelineVisualizer").then((m) => m.AgentPipelineVisualizer),
-  { ssr: false, loading: () => <div className="h-28 rounded-xl bg-slate-100 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-28 rounded-lg bg-slate-100 animate-pulse" /> }
 );
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 const IncidentClusterPanel = dynamic(
   () => import("@/components/IncidentClusterPanel").then((m) => m.IncidentClusterPanel),
-  { ssr: false, loading: () => <div className="h-44 rounded-xl bg-slate-100 animate-pulse" /> }
+  { ssr: false, loading: () => <div className="h-44 rounded-lg bg-slate-100 animate-pulse" /> }
 );
 import { StatusTimeline } from "@/components/StatusTimeline";
 import type { IncidentClusterSummary } from "@/lib/grievance-service";
@@ -44,7 +44,6 @@ import type {
   AuditEventRecord,
   CategoryRecord,
   DepartmentRecord,
-  DepartmentStaffMemberRecord,
   GrievanceRecord,
   IncidentRecord,
   MockNotificationRecord,
@@ -107,7 +106,6 @@ interface StaffWorkbenchProps {
   categories: CategoryRecord[];
   talukas: string[];
   officers?: UserAccountRecord[];
-  teamStaff?: DepartmentStaffMemberRecord[];
   queueData: QueueResponse | null;
   loadingQueue: boolean;
   page: number;
@@ -125,9 +123,9 @@ interface StaffWorkbenchProps {
   sortBy?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
   onBulkAction?: (
     grievanceIds: string[],
-    action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "SET_STATUS" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
+    action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
     reason: string,
-    extra?: { departmentId?: string; priority?: string; newStatus?: string }
+    extra?: { departmentId?: string; priority?: string }
   ) => Promise<void>;
   clusterData?: {
     clusters: IncidentClusterSummary[];
@@ -176,7 +174,6 @@ export function StaffWorkbench({
   categories,
   talukas,
   officers = [],
-  teamStaff = [],
   queueData,
   loadingQueue,
   page,
@@ -213,21 +210,16 @@ export function StaffWorkbench({
   const [showAllAudit, setShowAllAudit] = useState(false);
   const [actionNote, setActionNote] = useState("");
   const [infoQuestion, setInfoQuestion] = useState("");
-  const [targetDept, setTargetDept] = useState(
-    session.departmentIds?.[0] ?? departments[0]?.department_id ?? "D001"
-  );
+  const [targetDept, setTargetDept] = useState("D001");
   const [assignOfficerId, setAssignOfficerId] = useState("");
-  const [assignedFieldStaffId, setAssignedFieldStaffId] = useState("");
   const [nextStatusVal, setNextStatusVal] = useState("In Progress");
-  const [showAdvancedActions, setShowAdvancedActions] = useState(false);
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkActionType, setBulkActionType] = useState<
-    "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "SET_STATUS" | "ACCEPT_CASE" | "QUARANTINE_SPAM"
-  >(session.role === "ADMIN" ? "ASSIGN_DEPARTMENT" : "SET_STATUS");
+    "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "ACCEPT_CASE" | "QUARANTINE_SPAM"
+  >("ASSIGN_DEPARTMENT");
   const [bulkDeptId, setBulkDeptId] = useState(departments[0]?.department_id ?? "D001");
   const [bulkPriority, setBulkPriority] = useState<"CRITICAL" | "HIGH" | "MEDIUM" | "LOW">("HIGH");
-  const [bulkStatusVal, setBulkStatusVal] = useState("In Progress");
   const [bulkReason, setBulkReason] = useState("");
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -270,7 +262,7 @@ export function StaffWorkbench({
     statusFilter !== "ALL" ||
     priorityFilter !== "ALL" ||
     slaRiskFilter !== "ALL" ||
-    (session.role !== "DEPT_OFFICER" && deptFilter !== "ALL") ||
+    deptFilter !== "ALL" ||
     catFilter !== "ALL" ||
     talukaFilter !== "ALL" ||
     languageFilter !== "ALL" ||
@@ -302,19 +294,17 @@ export function StaffWorkbench({
       <ConfirmDialog
         open={bulkConfirmOpen}
         title="Confirm Bulk Action"
-        description={`Apply ${bulkActionType.replace(/_/g, " ")}${bulkActionType === "SET_STATUS" ? ` (${bulkStatusVal})` : ""} to ${selectedIds.length} selected complaint(s)?`}
-        confirmLabel={`Update ${selectedIds.length} Complaint(s)`}
+        description={`Apply ${bulkActionType.replace(/_/g, " ")} to ${selectedIds.length} selected complaint(s)? Reason: "${bulkReason.trim()}"`}
+        confirmLabel={`Apply to ${selectedIds.length}`}
         tone={bulkActionType === "QUARANTINE_SPAM" ? "warning" : "primary"}
         busy={busyAction}
         onCancel={() => setBulkConfirmOpen(false)}
         onConfirm={async () => {
-          if (!onBulkAction || selectedIds.length === 0) return;
-          const reason = bulkReason.trim() || "Updated together from Complaint Queue";
+          if (!onBulkAction || selectedIds.length === 0 || !bulkReason.trim()) return;
           setBulkConfirmOpen(false);
-          await onBulkAction(selectedIds, bulkActionType, reason, {
+          await onBulkAction(selectedIds, bulkActionType, bulkReason.trim(), {
             departmentId: bulkActionType === "ASSIGN_DEPARTMENT" ? bulkDeptId : undefined,
             priority: bulkActionType === "SET_PRIORITY" ? bulkPriority : undefined,
-            newStatus: bulkActionType === "SET_STATUS" ? bulkStatusVal : undefined,
           });
           setSelectedIds([]);
           setBulkReason("");
@@ -327,20 +317,20 @@ export function StaffWorkbench({
               type="button"
 
               onClick={() => onChangeFilters({ statusFilter: "ALL", priorityFilter: "ALL", slaRiskFilter: "ALL", overdueOnly: false, page: 1 })}
-              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B49]/40 transition"
+              className="text-left bg-white rounded-lg border border-[#E2E8F0] p-4 hover:border-[#142B4A]/40 transition"
             >
               <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Total Complaints</div>
-              <div className="mt-1 text-2xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.total}</div>
+              <div className="mt-1 text-2xl font-bold text-[#172033] tabular-nums">{queueData.kpi.total}</div>
               <div className="mt-0.5 text-[11px] text-[#64748B]">All scoped records</div>
             </button>
 
             <button
               type="button"
               onClick={() => onChangeFilters({ statusFilter: "ALL", slaRiskFilter: "ALL", page: 1 })}
-              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B49]/40 transition"
+              className="text-left bg-white rounded-lg border border-[#E2E8F0] p-4 hover:border-[#142B4A]/40 transition"
             >
               <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-800">Pending / Open</div>
-              <div className="mt-1 text-2xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.open}</div>
+              <div className="mt-1 text-2xl font-bold text-[#172033] tabular-nums">{queueData.kpi.open}</div>
               <div className="mt-0.5 text-[11px] text-[#64748B]">Awaiting resolution</div>
             </button>
 
@@ -354,7 +344,7 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-3.5 transition ${statusFilter === "In Progress"
+              className={`text-left rounded-lg border p-3.5 transition ${statusFilter === "In Progress"
                   ? "bg-teal-50 border-teal-300"
                   : "bg-white border-[#E2E8F0] hover:border-teal-300"
                 }`}
@@ -373,7 +363,7 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-4 transition ${priorityFilter === "CRITICAL"
+              className={`text-left rounded-lg border p-4 transition ${priorityFilter === "CRITICAL"
                   ? "bg-rose-50 border-rose-300"
                   : "bg-white border-[#E2E8F0] hover:border-rose-300"
                 }`}
@@ -391,7 +381,7 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-4 transition ${slaRiskFilter === "HIGH"
+              className={`text-left rounded-lg border p-4 transition ${slaRiskFilter === "HIGH"
                   ? "bg-amber-50 border-amber-300"
                   : "bg-white border-[#E2E8F0] hover:border-amber-300"
                 }`}
@@ -411,7 +401,7 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-3.5 transition ${overdueOnly
+              className={`text-left rounded-lg border p-3.5 transition ${overdueOnly
                   ? "bg-orange-50 border-orange-300"
                   : "bg-white border-[#E2E8F0] hover:border-orange-300"
                 }`}
@@ -430,7 +420,7 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-3.5 transition ${statusFilter === "Disputed"
+              className={`text-left rounded-lg border p-3.5 transition ${statusFilter === "Disputed"
                   ? "bg-purple-50 border-purple-300"
                   : "bg-white border-[#E2E8F0] hover:border-purple-300"
                 }`}
@@ -450,7 +440,7 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-4 transition col-span-2 sm:col-span-1 ${statusFilter === "Resolved"
+              className={`text-left rounded-lg border p-4 transition col-span-2 sm:col-span-1 ${statusFilter === "Resolved"
                   ? "bg-emerald-50 border-emerald-300"
                   : "bg-white border-[#E2E8F0] hover:border-emerald-300"
                 }`}
@@ -463,9 +453,9 @@ export function StaffWorkbench({
       )}
 
           {/* Compact Filter Bar + More Filters Disclosure */}
-          <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#142B49] mr-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#142B4A] mr-1">
                 <Filter className="w-4 h-4" />
                 <span>Filters</span>
               </div>
@@ -475,13 +465,13 @@ export function StaffWorkbench({
                 value={searchQuery}
                 onChange={(e) => onChangeFilters({ searchQuery: e.target.value, page: 1 })}
                 placeholder="Search ID, text, locality..."
-                className="h-9 flex-1 min-w-[200px] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172B4D] placeholder:text-[#64748B]"
+                className="h-9 flex-1 min-w-[200px] rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172033] placeholder:text-[#64748B]"
               />
               <select
                 aria-label="Filter by status"
                 value={statusFilter}
                 onChange={(e) => onChangeFilters({ statusFilter: e.target.value, page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Submitted">Submitted</option>
@@ -499,7 +489,7 @@ export function StaffWorkbench({
                 aria-label="Filter by priority"
                 value={priorityFilter}
                 onChange={(e) => onChangeFilters({ priorityFilter: e.target.value, page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="CRITICAL">CRITICAL</option>
@@ -511,7 +501,7 @@ export function StaffWorkbench({
                 aria-label="Filter by SLA risk"
                 value={slaRiskFilter}
                 onChange={(e) => onChangeFilters({ slaRiskFilter: e.target.value, page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
               >
                 <option value="ALL">All SLA Risks</option>
                 <option value="HIGH">HIGH SLA Risk</option>
@@ -531,7 +521,7 @@ export function StaffWorkbench({
                     page: 1,
                   })
                 }
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F1F5F9] px-2.5 text-[13px] font-semibold text-[#142B49]"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F1F5F9] px-2.5 text-[13px] font-semibold text-[#142B4A]"
               >
                 <option value="ALL">All Complaints</option>
                 <option value="INDIVIDUAL">Individual Complaints</option>
@@ -542,7 +532,7 @@ export function StaffWorkbench({
                 aria-label="Page size"
                 value={pageSize}
                 onChange={(e) => onChangeFilters({ pageSize: Number(e.target.value), page: 1 })}
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
               >
                 <option value={15}>15 / page</option>
                 <option value={25}>25 / page</option>
@@ -562,7 +552,7 @@ export function StaffWorkbench({
                     page: 1,
                   })
                 }
-                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
               >
                 <option value="priority_desc">Sort: Priority</option>
                 <option value="newest">Sort: Newest First</option>
@@ -573,19 +563,19 @@ export function StaffWorkbench({
               <button
                 type="button"
                 onClick={() => onChangeFilters({ overdueOnly: !overdueOnly, page: 1 })}
-                className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border text-xs font-semibold transition ${overdueOnly
+                className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-md border text-xs font-semibold transition ${overdueOnly
                     ? "bg-orange-50 border-orange-300 text-orange-900"
-                    : "bg-[#F8FAFC] border-[#E2E8F0] text-[#142B49] hover:bg-[#F1F5F9]"
+                    : "bg-[#F8FAFC] border-[#E2E8F0] text-[#142B4A] hover:bg-[#F1F5F9]"
                   }`}
               >
                 Overdue Only
               </button>
-              <div className="inline-flex rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] p-0.5" role="group" aria-label="Queue view mode">
+              <div className="inline-flex rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5" role="group" aria-label="Queue view mode">
                 <button
                   type="button"
                   onClick={() => setViewMode("card")}
                   aria-label="Card view"
-                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "card" ? "bg-[#142B49] text-white" : "text-[#64748B] hover:text-[#172B4D]"
+                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "card" ? "bg-[#142B4A] text-white" : "text-[#64748B] hover:text-[#172033]"
                     }`}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -595,7 +585,7 @@ export function StaffWorkbench({
                   type="button"
                   onClick={() => setViewMode("list")}
                   aria-label="List view"
-                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "list" ? "bg-[#142B49] text-white" : "text-[#64748B] hover:text-[#172B4D]"
+                  className={`h-8 px-2.5 rounded-lg inline-flex items-center gap-1 text-xs font-semibold transition ${viewMode === "list" ? "bg-[#142B4A] text-white" : "text-[#64748B] hover:text-[#172033]"
                     }`}
                 >
                   <List className="w-3.5 h-3.5" />
@@ -605,7 +595,7 @@ export function StaffWorkbench({
               <button
                 type="button"
                 onClick={() => setShowMoreFilters((v) => !v)}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B49] hover:bg-[#F1F5F9] transition"
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9] transition"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 More
@@ -620,10 +610,7 @@ export function StaffWorkbench({
                       statusFilter: "ALL",
                       priorityFilter: "ALL",
                       slaRiskFilter: "ALL",
-                      deptFilter:
-                        session.role === "DEPT_OFFICER"
-                          ? (session.departmentIds?.[0] ?? "ALL")
-                          : "ALL",
+                      deptFilter: "ALL",
                       catFilter: "ALL",
                       talukaFilter: "ALL",
                       languageFilter: "ALL",
@@ -633,7 +620,7 @@ export function StaffWorkbench({
                       page: 1,
                     })
                   }
-                  className="h-9 px-3 rounded-[10px] text-xs font-semibold text-[#64748B] hover:text-[#172B4D] hover:bg-[#F8FAFC] transition"
+                  className="h-9 px-3 rounded-md text-xs font-semibold text-[#64748B] hover:text-[#172033] hover:bg-[#F8FAFC] transition"
                 >
                   Reset
                 </button>
@@ -642,32 +629,24 @@ export function StaffWorkbench({
 
             {showMoreFilters && (
               <div className="pt-3 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
-                {session.role === "DEPT_OFFICER" ? (
-                  <span className="h-9 inline-flex items-center px-3 rounded-[10px] border border-[#E2E8F0] bg-[#F1F5F9] text-xs font-semibold text-[#142B49]">
-                    {departments[0]
-                      ? `${departments[0].department_id}: ${departments[0].department_name}`
-                      : `Dept: ${session.departmentIds?.join(", ") || deptFilter}`}
-                  </span>
-                ) : (
-                  <select
-                    aria-label="Filter by department"
-                    value={deptFilter}
-                    onChange={(e) => onChangeFilters({ deptFilter: e.target.value, page: 1 })}
-                    className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D] max-w-[210px]"
-                  >
-                    <option value="ALL">All Departments</option>
-                    {departments.map((d) => (
-                      <option key={d.department_id} value={d.department_id}>
-                        {d.department_id}: {d.department_name}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <select
+                  aria-label="Filter by department"
+                  value={deptFilter}
+                  onChange={(e) => onChangeFilters({ deptFilter: e.target.value, page: 1 })}
+                  className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033] max-w-[210px]"
+                >
+                  <option value="ALL">All Departments</option>
+                  {departments.map((d) => (
+                    <option key={d.department_id} value={d.department_id}>
+                      {d.department_id}: {d.department_name}
+                    </option>
+                  ))}
+                </select>
                 <select
                   aria-label="Filter by category"
                   value={catFilter}
                   onChange={(e) => onChangeFilters({ catFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D] max-w-[210px]"
+                  className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033] max-w-[210px]"
                 >
                   <option value="ALL">All Categories</option>
                   {categories.map((c) => (
@@ -680,7 +659,7 @@ export function StaffWorkbench({
                   aria-label="Filter by taluka"
                   value={talukaFilter}
                   onChange={(e) => onChangeFilters({ talukaFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+                  className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
                 >
                   <option value="ALL">All Talukas</option>
                   {talukas.map((tk) => (
@@ -693,7 +672,7 @@ export function StaffWorkbench({
                   aria-label="Filter by language"
                   value={languageFilter}
                   onChange={(e) => onChangeFilters({ languageFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+                  className="h-9 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033]"
                 >
                   <option value="ALL">All Languages</option>
                   <option value="en">English (en)</option>
@@ -706,8 +685,8 @@ export function StaffWorkbench({
 
           {mode === "queue" && (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES") ? (
             <div className="space-y-4">
-              <div className="bg-[#F1F5F9] rounded-2xl border border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="text-[#142B49]">
+              <div className="bg-[#F1F5F9] rounded-lg border border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="text-[#142B4A]">
                   <strong>
                     {groupingFilter === "POSSIBLE_MATCHES"
                       ? "Possible Matches Awaiting Human Review"
@@ -718,7 +697,7 @@ export function StaffWorkbench({
                 <button
                   type="button"
                   onClick={() => onChangeFilters({ groupingFilter: "INDIVIDUAL", page: 1 })}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] text-[#142B49] font-semibold hover:bg-[#F8FAFC]"
+                  className="px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[#142B4A] font-semibold hover:bg-[#F8FAFC]"
                 >
                   Switch to Individual Complaints
                 </button>
@@ -726,13 +705,13 @@ export function StaffWorkbench({
 
               <div className="flex flex-col lg:flex-row gap-5 items-start">
                 {/* Left Panel: Incident Cluster List (350-370px) */}
-                <aside className="w-full lg:w-[350px] xl:w-[370px] shrink-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden lg:sticky lg:top-4">
+                <aside className="w-full lg:w-[350px] xl:w-[370px] shrink-0 bg-white rounded-lg border border-[#E2E8F0] overflow-hidden lg:sticky lg:top-4">
                   <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#142B49] flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-[#142B4A] flex items-center gap-1.5">
                         <Layers className="w-4 h-4" />
                         Incident Groups
-                        <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] border border-[#E2E8F0] text-[11px] font-semibold tabular-nums">
+                        <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-[11px] font-semibold tabular-nums">
                           {clusterData?.total ?? 0}
                         </span>
                       </span>
@@ -745,8 +724,8 @@ export function StaffWorkbench({
                         onClick={() => onChangeFilters({ groupingFilter: "CONFIRMED_GROUPS", page: 1 })}
                         className={`flex-1 h-7 rounded-lg text-[11px] font-semibold transition border ${
                           groupingFilter === "CONFIRMED_GROUPS"
-                            ? "bg-[#142B49] text-white border-[#142B49]"
-                            : "bg-white text-[#142B49] border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                            ? "bg-[#142B4A] text-white border-[#142B4A]"
+                            : "bg-white text-[#142B4A] border-[#E2E8F0] hover:bg-[#F1F5F9]"
                         }`}
                       >
                         Confirmed
@@ -757,7 +736,7 @@ export function StaffWorkbench({
                         className={`flex-1 h-7 rounded-lg text-[11px] font-semibold transition border ${
                           groupingFilter === "POSSIBLE_MATCHES"
                             ? "bg-amber-700 text-white border-amber-700"
-                            : "bg-white text-[#142B49] border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                            : "bg-white text-[#142B4A] border-[#E2E8F0] hover:bg-[#F1F5F9]"
                         }`}
                       >
                         Candidates
@@ -766,7 +745,7 @@ export function StaffWorkbench({
                         aria-label="Sort incident clusters"
                         value={clusterSort}
                         onChange={(e) => setClusterSort(e.target.value as "recent" | "reports_desc" | "oldest")}
-                        className="h-7 rounded-lg border border-[#E2E8F0] bg-white px-2 text-[11px] text-[#172B4D]"
+                        className="h-7 rounded-lg border border-[#E2E8F0] bg-white px-2 text-[11px] text-[#172033]"
                       >
                         <option value="recent">Recent</option>
                         <option value="reports_desc">Most Reports</option>
@@ -793,18 +772,18 @@ export function StaffWorkbench({
                           onClick={() => onSelectClusterKey?.(cl.clusterKey)}
                           className={`w-full text-left p-3.5 transition hover:bg-[#F8FAFC] ${
                             active
-                              ? "bg-[#F1F5F9]/80 border-l-4 border-l-[#142B49]"
+                              ? "bg-[#F1F5F9]/80 border-l-4 border-l-[#142B4A]"
                               : "border-l-4 border-l-transparent"
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="text-xs font-bold text-[#142B49] tabular-nums">
+                            <span className="text-xs font-bold text-[#142B4A] tabular-nums">
                               {cl.incidentId ?? "Possible Match"}
                             </span>
                             <div className="flex items-center gap-1">
                               <PriorityBadge priority={topPriority} />
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold border ${
                                   isPossible
                                     ? "bg-amber-100 text-amber-900 border-amber-300"
                                     : "bg-emerald-100 text-emerald-900 border-emerald-300"
@@ -814,14 +793,14 @@ export function StaffWorkbench({
                               </span>
                             </div>
                           </div>
-                          <div className="text-xs font-semibold text-[#172B4D] mt-1.5 line-clamp-2">
+                          <div className="text-xs font-semibold text-[#172033] mt-1.5 line-clamp-2">
                             {cl.title}
                           </div>
                           <div className="text-[11px] text-[#64748B] mt-1 truncate">
                             {primaryCat} • {cl.locality}, {cl.taluka}
                           </div>
                           <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
-                            <span className="font-semibold text-[#142B49] tabular-nums">
+                            <span className="font-semibold text-[#142B4A] tabular-nums">
                               {cl.reportCount} linked reports
                             </span>
                             <span className="tabular-nums truncate">
@@ -876,7 +855,7 @@ export function StaffWorkbench({
                       null;
                     if (!activeCluster) {
                       return (
-                        <div className="bg-white rounded-xl border border-[#E2E8F0] p-10 text-center text-sm text-[#64748B]">
+                        <div className="bg-white rounded-lg border border-[#E2E8F0] p-10 text-center text-sm text-[#64748B]">
                           Select an incident cluster from the left panel to inspect its summary, matched reports, and linked citizen complaints.
                         </div>
                       );
@@ -903,54 +882,22 @@ export function StaffWorkbench({
           ) : (
             /* Split Queue + Case Detail */
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-              <div className="xl:col-span-5 xl:sticky xl:top-4 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-2">
-                      <ClipboardList className="w-4 h-4 text-[#142B49]" />
-                      {mode === "quarantine" ? "Quarantined Queue" : "Complaint Queue"}
-                      <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B49] text-xs font-semibold tabular-nums">
-                        {queueData?.total ?? 0}
-                      </span>
+              <div className="xl:col-span-5 xl:sticky xl:top-4 bg-white rounded-lg border border-[#E2E8F0] overflow-hidden">
+                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+                  <span className="text-sm font-semibold text-[#172033] flex items-center gap-2">
+                    <ClipboardList className="w-4 h-4 text-[#142B4A]" />
+                    {mode === "quarantine" ? "Quarantined Queue" : "Complaint Queue"}
+                    <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] text-xs font-semibold tabular-nums">
+                      {queueData?.total ?? 0}
                     </span>
-                    {loadingQueue && <span className="text-xs text-[#64748B]">Loading...</span>}
-                  </div>
-
-                  {mode === "queue" && (
-                    <div className="flex flex-wrap gap-1">
-                      {(
-                        [
-                          { id: "ALL", label: "All" },
-                          { id: "Submitted", label: "New / Submitted" },
-                          { id: "In Progress", label: "In Progress" },
-                          { id: "Resolved", label: "Resolved" },
-                          { id: "Closed", label: "Closed" },
-                        ] as const
-                      ).map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => onChangeFilters({ statusFilter: tab.id, page: 1 })}
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
-                            statusFilter === tab.id
-                              ? "bg-[#142B4A] text-white"
-                              : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  </span>
+                  {loadingQueue && <span className="text-xs text-[#64748B]">Loading...</span>}
                 </div>
 
-                {(session.role === "ADMIN" || session.role === "DEPT_OFFICER" || session.role === "CATEGORY_OFFICER") &&
-                  onBulkAction &&
-                  queueData &&
-                  queueData.items.length > 0 && (
+                {session.role === "ADMIN" && onBulkAction && queueData && queueData.items.length > 0 && (
                   <div className="px-3.5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <label className="inline-flex items-center gap-2 font-semibold text-[#142B49] cursor-pointer">
+                      <label className="inline-flex items-center gap-2 font-semibold text-[#142B4A] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={
@@ -964,15 +911,15 @@ export function StaffWorkbench({
                               setSelectedIds([]);
                             }
                           }}
-                          className="rounded border-[#E2E8F0] text-[#142B49]"
+                          className="rounded border-[#E2E8F0] text-[#142B4A]"
                         />
-                        Select multiple to update at once ({selectedIds.length} selected)
+                        Select page ({selectedIds.length} selected)
                       </label>
                       {selectedIds.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setSelectedIds([])}
-                          className="text-[11px] font-semibold text-[#64748B] hover:text-[#172B4D] underline"
+                          className="text-[11px] font-semibold text-[#64748B] hover:text-[#172033] underline"
                         >
                           Clear
                         </button>
@@ -987,43 +934,25 @@ export function StaffWorkbench({
                           onChange={(e) =>
                             setBulkActionType(
                               e.target.value as
-                                | "ASSIGN_DEPARTMENT"
-                                | "SET_PRIORITY"
-                                | "SET_STATUS"
-                                | "ACCEPT_CASE"
-                                | "QUARANTINE_SPAM"
+                              | "ASSIGN_DEPARTMENT"
+                              | "SET_PRIORITY"
+                              | "ACCEPT_CASE"
+                              | "QUARANTINE_SPAM"
                             )
                           }
-                          className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172B4D]"
+                          className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033]"
                         >
-                          <option value="SET_STATUS">Change Status</option>
-                          <option value="ACCEPT_CASE">Move to In Progress</option>
+                          <option value="ASSIGN_DEPARTMENT">Assign Department</option>
                           <option value="SET_PRIORITY">Change Priority</option>
-                          {session.role === "ADMIN" && (
-                            <option value="ASSIGN_DEPARTMENT">Assign Department</option>
-                          )}
+                          <option value="ACCEPT_CASE">Move to In Progress</option>
                           <option value="QUARANTINE_SPAM">Quarantine Spam</option>
                         </select>
-                        {bulkActionType === "SET_STATUS" && (
-                          <select
-                            aria-label="Bulk target status"
-                            value={bulkStatusVal}
-                            onChange={(e) => setBulkStatusVal(e.target.value)}
-                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033]"
-                          >
-                            <option value="In Progress">In Progress</option>
-                            <option value="Under Operator Review">Under Operator Review</option>
-                            <option value="Forwarded to Officer">Forwarded to Officer</option>
-                            <option value="Resolved">Resolved</option>
-                            <option value="Closed">Closed</option>
-                          </select>
-                        )}
-                        {bulkActionType === "ASSIGN_DEPARTMENT" && session.role === "ADMIN" && (
+                        {bulkActionType === "ASSIGN_DEPARTMENT" && (
                           <select
                             aria-label="Bulk target department"
                             value={bulkDeptId}
                             onChange={(e) => setBulkDeptId(e.target.value)}
-                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172B4D] max-w-[170px]"
+                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033] max-w-[170px]"
                           >
                             {departments.map((d) => (
                               <option key={d.department_id} value={d.department_id}>
@@ -1039,7 +968,7 @@ export function StaffWorkbench({
                             onChange={(e) =>
                               setBulkPriority(e.target.value as "CRITICAL" | "HIGH" | "MEDIUM" | "LOW")
                             }
-                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172B4D]"
+                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033]"
                           >
                             <option value="CRITICAL">CRITICAL</option>
                             <option value="HIGH">HIGH</option>
@@ -1051,16 +980,16 @@ export function StaffWorkbench({
                           type="text"
                           value={bulkReason}
                           onChange={(e) => setBulkReason(e.target.value)}
-                          placeholder="Optional note..."
-                          className="h-8 flex-1 min-w-[120px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#172B4D]"
+                          placeholder="Mandatory audit reason..."
+                          className="h-8 flex-1 min-w-[140px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#172033]"
                         />
                         <button
                           type="button"
-                          disabled={busyAction}
+                          disabled={busyAction || !bulkReason.trim()}
                           onClick={() => setBulkConfirmOpen(true)}
-                          className="h-8 px-3 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                          className="h-8 px-3 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                         >
-                          Update All ({selectedIds.length})
+                          Apply ({selectedIds.length})
                         </button>
                       </div>
                     )}
@@ -1076,11 +1005,11 @@ export function StaffWorkbench({
                     key={item.grievance_id}
                     className={`flex items-start gap-2.5 px-4 ${viewMode === "list" ? "py-2.5" : "py-3.5"} transition hover:bg-[#F8FAFC] ${
                       active
-                        ? "bg-[#EFF6FF] border-l-[3px] border-l-[#2563EB]"
+                        ? "bg-[#F1F5F9]/70 border-l-[3px] border-l-[#142B4A]"
                         : "border-l-[3px] border-l-transparent"
                     }`}
                   >
-                    {(session.role === "ADMIN" || session.role === "DEPT_OFFICER" || session.role === "CATEGORY_OFFICER") && onBulkAction && (
+                    {session.role === "ADMIN" && onBulkAction && (
                       <input
                         type="checkbox"
                         aria-label={`Select ${item.grievance_id}`}
@@ -1092,7 +1021,7 @@ export function StaffWorkbench({
                               : prev.filter((id) => id !== item.grievance_id)
                           );
                         }}
-                        className="mt-1 rounded border-[#E2E8F0] text-[#142B49] shrink-0"
+                        className="mt-1 rounded border-[#E2E8F0] text-[#142B4A] shrink-0"
                       />
                     )}
                     <button
@@ -1102,7 +1031,7 @@ export function StaffWorkbench({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[13px] font-bold text-[#142B49] tabular-nums">
+                          <span className="text-[13px] font-bold text-[#142B4A] tabular-nums">
                             {item.grievance_id}
                           </span>
                           {item.sensitive && (
@@ -1118,7 +1047,7 @@ export function StaffWorkbench({
                       </div>
                       {viewMode === "list" ? (
                         <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
-                          <span className="font-medium text-[#172B4D] truncate max-w-[260px]">
+                          <span className="font-medium text-[#172033] truncate max-w-[260px]">
                             {item.subcategory}
                           </span>
                           <span className="truncate">
@@ -1127,7 +1056,7 @@ export function StaffWorkbench({
                         </div>
                       ) : (
                         <>
-                          <div className="text-[13px] font-semibold text-[#172B4D] mt-1.5 line-clamp-1">
+                          <div className="text-[13px] font-semibold text-[#172033] mt-1.5 line-clamp-1">
                             {item.subcategory}
                           </div>
                           <div className="text-xs text-[#64748B] mt-0.5 line-clamp-2 leading-relaxed">
@@ -1165,7 +1094,7 @@ export function StaffWorkbench({
                     aria-label="Previous page"
                     disabled={page <= 1}
                     onClick={() => onChangeFilters({ page: Math.max(1, page - 1) })}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] hover:bg-[#F1F5F9] disabled:opacity-40"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] hover:bg-[#F1F5F9] disabled:opacity-40"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -1174,7 +1103,7 @@ export function StaffWorkbench({
                     aria-label="Next page"
                     disabled={page >= Math.ceil(queueData.total / queueData.pageSize)}
                     onClick={() => onChangeFilters({ page: page + 1 })}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] hover:bg-[#F1F5F9] disabled:opacity-40"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] hover:bg-[#F1F5F9] disabled:opacity-40"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -1184,7 +1113,7 @@ export function StaffWorkbench({
           </div>
 
           {/* Case Detail Panel */}
-          <div className="xl:col-span-7 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+          <div className="xl:col-span-7 bg-white rounded-lg border border-[#E2E8F0] overflow-hidden">
             {loadingDetail ? (
               <div className="p-12 text-center text-[13px] text-[#64748B]">Loading case details...</div>
             ) : !detail ? (
@@ -1193,19 +1122,16 @@ export function StaffWorkbench({
               </div>
             ) : (
               <div>
-                <div className="sticky top-0 z-10 px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#2563EB] tabular-nums flex items-center gap-1.5">
-                      <span>Selected Complaint: {detail.grievance.grievance_id}</span>
-                      <span className="text-[#64748B] font-medium">
-                        • {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
-                      </span>
+                <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold text-[#64748B] tabular-nums">
+                      {detail.grievance.grievance_id} • {detail.grievance.data_origin}
                     </div>
-                    <h2 className="text-base font-bold text-[#172B4D] mt-0.5 truncate">
+                    <h2 className="text-base font-bold text-[#172033] mt-0.5">
                       {detail.grievance.category} — {detail.grievance.subcategory}
                     </h2>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2">
                     <PriorityBadge priority={detail.grievance.priority} />
                     <StatusBadge status={detail.grievance.status} />
                   </div>
@@ -1216,51 +1142,46 @@ export function StaffWorkbench({
                 </div>
 
                 <div className="px-5 py-4 space-y-4">
-                  <div className="border-l-[3px] border-[#142B49] bg-[#F8FAFC] rounded-r-[10px] px-4 py-3">
+                  <div className="border-l-[3px] border-[#142B4A] bg-[#F8FAFC] rounded-r-[10px] px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-[#142B49] uppercase tracking-wide">
+                      <span className="text-[11px] font-bold text-[#142B4A] uppercase tracking-wide">
                         Original Citizen Complaint ({LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language})
                       </span>
                       <span className="text-[11px] font-semibold text-[#64748B] tabular-nums">
                         AI Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
                       </span>
                     </div>
-                    <p className="text-[13px] sm:text-sm text-[#172B4D] mt-1.5 leading-relaxed">
+                    <p className="text-[13px] sm:text-sm text-[#172033] mt-1.5 leading-relaxed">
                       {detail.grievance.complaint_text}
                     </p>
                   </div>
 
                   <div className="text-[13px] text-[#334155] leading-relaxed">
-                    <span className="font-semibold text-[#172B4D]">AI Summary (Staff): </span>
+                    <span className="font-semibold text-[#172033]">AI Summary (Staff): </span>
                     {detail.grievance.ai_summary}
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-[#F1F5F9] text-xs">
                     <div>
                       <div className="text-[11px] text-[#64748B]">Department</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5">
+                      <div className="font-semibold text-[#172033] mt-0.5">
                         {detail.grievance.department_id} • {detail.grievance.department_name}
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] text-[#64748B]">Location</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5">
+                      <div className="font-semibold text-[#172033] mt-0.5">
                         {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
                       </div>
                     </div>
                     <div>
                       <div className="text-[11px] text-[#64748B]">SLA Deadline / Incident</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5">
+                      <div className="font-semibold text-[#172033] mt-0.5">
                         {detail.grievance.sla_days}d (Due {detail.grievance.sla_due_date ?? detail.grievance.submission_date}) • {detail.incident?.incident_id ?? "Standalone"}
                       </div>
                       {(detail.grievance.assigned_officer_name || detail.grievance.assigned_team) && (
-                        <div className="text-[11px] text-[#0D9488] font-semibold mt-0.5 space-y-0.5">
-                          {detail.grievance.assigned_officer_name && (
-                            <div>Officer: {detail.grievance.assigned_officer_name}</div>
-                          )}
-                          {detail.grievance.assigned_team && (
-                            <div>Field Staff: {detail.grievance.assigned_team}</div>
-                          )}
+                        <div className="text-[11px] text-[#0D9488] font-semibold mt-0.5">
+                          Assigned: {detail.grievance.assigned_officer_name ?? detail.grievance.assigned_team}
                         </div>
                       )}
                       <div className="hidden">
@@ -1268,7 +1189,7 @@ export function StaffWorkbench({
                     </div>
                     <div>
                       <div className="text-[11px] text-[#64748B]">Citizen Identity</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5 flex items-center gap-1">
+                      <div className="font-semibold text-[#172033] mt-0.5 flex items-center gap-1">
                         {detail.grievance.identity_hiding && <Lock className="w-3.5 h-3.5 text-rose-700" />}
                         {detail.grievance.citizen_name || "Citizen"}
                       </div>
@@ -1286,7 +1207,7 @@ export function StaffWorkbench({
 
                 {detail.attachments.length > 0 && (
                   <div className="px-5 py-3.5 border-t border-[#F1F5F9]">
-                    <div className="text-xs font-semibold text-[#142B49] mb-2">
+                    <div className="text-xs font-semibold text-[#142B4A] mb-2">
                       Attachments ({detail.attachments.length})
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -1296,7 +1217,7 @@ export function StaffWorkbench({
                           href={`/api/attachments/${att.attachment_id}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#142B49] hover:bg-[#F1F5F9]"
+                          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9]"
                         >
                           <FileText className="w-3.5 h-3.5" />
                           {att.original_name} ({Math.round(att.size_bytes / 1024)} KB)
@@ -1306,236 +1227,80 @@ export function StaffWorkbench({
                   </div>
                 )}
 
-                {/* Clean 1-Step Quick Update + Collapsible Advanced Actions */}
-                <div className="px-5 py-4 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-[#142B49] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
-                      Update Case: {detail.grievance.grievance_id} ({detail.grievance.subcategory})
+                {/* Grouped Role-Based Actions */}
+                <div className="px-5 py-4 border-t border-[#F1F5F9] bg-[#F8FAFC] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[#172033] flex items-center gap-1.5">
+                      <ShieldAlert className="w-4 h-4 text-[#142B4A]" />
+                      Staff Actions ({ROLE_LABELS[session.role] ?? session.role})
                     </span>
-                    <span className="text-[11px] text-[#64748B]">All changes saved at once</span>
+                    <span className="text-[11px] text-[#64748B]">Enforced on Server</span>
                   </div>
 
-                  {(session.role === "DEPT_OFFICER" ||
-                    session.role === "CATEGORY_OFFICER" ||
-                    session.role === "ADMIN") && (() => {
-                    const deptFieldStaff = teamStaff.filter(
-                      (st) => st.department_id === detail.grievance.department_id && st.status !== "Inactive"
-                    );
-                    const pickedStaff = deptFieldStaff.find((s) => s.staff_id === assignedFieldStaffId);
-                    return (
-                      <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 space-y-3">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                          <div>
-                            <label className="block font-semibold text-[#475569] mb-1">
-                              1. Change Status
-                            </label>
-                            <select
-                              aria-label="Update complaint status"
-                              value={nextStatusVal}
-                              onChange={(e) => setNextStatusVal(e.target.value)}
-                              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#172B4D]"
-                            >
-                              <option value="Under Operator Review">Under Review</option>
-                              <option value="In Progress">In Progress</option>
-                              <option value="Forwarded to Officer">Forwarded to Officer</option>
-                              <option value="Grievance Officer Review">Officer Review</option>
-                              <option value="Returned for Correction">Returned for Correction</option>
-                            </select>
-                          </div>
+                  <input
+                    type="text"
+                    aria-label="Officer note or resolution summary"
+                    value={actionNote}
+                    onChange={(e) => setActionNote(e.target.value)}
+                    placeholder="Optional officer note / resolution summary..."
+                    className="h-9 w-full rounded-md border border-[#E2E8F0] bg-white px-3 text-[13px] text-[#172033] placeholder:text-[#64748B]"
+                  />
 
-                          <div>
-                            <label className="block font-semibold text-[#475569] mb-1">
-                              2. Assign Field Staff ({deptFieldStaff.length} available)
-                            </label>
-                            <select
-                              aria-label="Assign department field staff"
-                              value={assignedFieldStaffId}
-                              onChange={(e) => setAssignedFieldStaffId(e.target.value)}
-                              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172B4D]"
-                            >
-                              <option value="">
-                                {detail.grievance.assigned_team
-                                  ? `Keep current (${detail.grievance.assigned_team})`
-                                  : "Optional: Select field staff..."}
-                              </option>
-                              {deptFieldStaff.map((st) => (
-                                <option key={st.staff_id} value={st.staff_id}>
-                                  {st.full_name} — {st.unit_name} ({st.assigned_taluka})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-[#475569] mb-1">
-                            3. Officer Note / Resolution Summary
-                          </label>
-                          <input
-                            type="text"
-                            aria-label="Officer note or resolution summary"
-                            value={actionNote}
-                            onChange={(e) => setActionNote(e.target.value)}
-                            placeholder="Write action taken or summary note (optional)..."
-                            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172B4D] placeholder:text-[#64748B]"
-                          />
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={async () => {
-                              await onRunAction("UPDATE_STATUS", {
-                                newStatus: nextStatusVal,
-                                assignedTeam: pickedStaff
-                                  ? `${pickedStaff.full_name} (${pickedStaff.unit_name})`
-                                  : undefined,
-                                note: actionNote.trim() || undefined,
-                              });
-                              if (pickedStaff) {
-                                await fetch("/api/staff/team", {
-                                  method: "PATCH",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({
-                                    staffId: pickedStaff.staff_id,
-                                    status: "On Field",
-                                    incrementActiveCases: 1,
-                                  }),
-                                }).catch(() => {});
-                                setAssignedFieldStaffId("");
-                              }
-                            }}
-                            className="h-9 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-40 transition"
-                          >
-                            Save &amp; Update Case
-                          </button>
-
-                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
-                            !detail.grievance.sensitive &&
-                            detail.grievance.status !== "Disputed" && (
-                              <button
-                                type="button"
-                                disabled={busyAction}
-                                onClick={() =>
-                                  setConfirmDialog({
-                                    action: "RESOLVE",
-                                    payload: { resolutionText: actionNote },
-                                    title: "Resolve Routine Case?",
-                                    description: `Mark ${detail.grievance.grievance_id} as Resolved. Citizens can still dispute or request reopening.`,
-                                    confirmLabel: "Resolve Case",
-                                    tone: "primary",
-                                  })
-                                }
-                                className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Mark Resolved
-                              </button>
-                            )}
-
-                          {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={busyAction}
-                                onClick={() =>
-                                  setConfirmDialog({
-                                    action: "RESOLVE",
-                                    payload: { resolutionText: actionNote },
-                                    title: "Resolve Case?",
-                                    description: `Record Grievance Officer resolution for ${detail.grievance.grievance_id}.`,
-                                    confirmLabel: "Resolve Case",
-                                    tone: "primary",
-                                  })
-                                }
-                                className="h-9 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Resolve
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyAction}
-                                onClick={() =>
-                                  setConfirmDialog({
-                                    action: "CLOSE",
-                                    payload: { resolutionText: actionNote },
-                                    title: "Close Case?",
-                                    description: `Mark ${detail.grievance.grievance_id} as Closed.`,
-                                    confirmLabel: "Close Case",
-                                    tone: "warning",
-                                  })
-                                }
-                                className="h-9 px-3.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold"
-                              >
-                                Close
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  <button
-                    type="button"
-                    onClick={() => setShowAdvancedActions((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline"
-                  >
-                    {showAdvancedActions ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                    {showAdvancedActions
-                      ? "Hide Advanced Escalation & Demo Tools"
-                      : "More Officer Options (Escalate, Request Info, Work Order, Quarantine)"}
-                  </button>
-
-                  {showAdvancedActions && (
-                    <div className="space-y-3 pt-2 border-t border-[#E2E8F0]">
-                      {/* Review */}
-                      <div className="flex flex-wrap gap-2">
-                        {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() => onRunAction("OPERATOR_REVIEW")}
-                            className="px-3 py-1.5 rounded-lg bg-white text-[#142B49] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#F1F5F9]"
-                          >
-                            Mark Intake Reviewed
-                          </button>
-                        )}
-                        {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
-                            className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
-                          >
-                            Return for Correction
-                          </button>
-                        )}
-                        {!detail.grievance.is_quarantined ? (
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() =>
-                              setConfirmDialog({
-                                action: "QUARANTINE_SPAM",
-                                title: "Quarantine Suspected Spam?",
-                                description: `Move ${detail.grievance.grievance_id} to Quarantined for Review.`,
-                                confirmLabel: "Quarantine Case",
-                                tone: "danger",
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 text-xs font-semibold hover:bg-rose-100"
-                          >
-                            Quarantine Spam
-                          </button>
-                        ) : (
+                  {/* Review */}
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Review</div>
+                    <div className="flex flex-wrap gap-2">
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("OPERATOR_REVIEW")}
+                          className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
+                        >
+                          Mark Intake Reviewed
+                        </button>
+                      )}
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
+                          className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
+                        >
+                          Return for Correction
+                        </button>
+                      )}
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => onRunAction("ACCEPT_CASE")}
+                          className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+                        >
+                          Accept Case
+                        </button>
+                      )}
+                      {!detail.grievance.is_quarantined ? (
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() =>
+                            setConfirmDialog({
+                              action: "QUARANTINE_SPAM",
+                              title: "Quarantine Suspected Spam?",
+                              description: `Move ${ detail.grievance.grievance_id } to Quarantined for Review.The record is preserved and never deleted.`,
+                              confirmLabel: "Quarantine Case",
+                              tone: "danger",
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 text-xs font-semibold hover:bg-rose-100"
+                        >
+                          Quarantine (Suspected Spam)
+                        </button>
+                      ) : (
+                        (session.role === "DEPT_OFFICER" ||
+                          session.role === "CATEGORY_OFFICER" ||
+                          session.role === "ADMIN") && (
                           <button
                             type="button"
                             disabled={busyAction}
@@ -1543,7 +1308,7 @@ export function StaffWorkbench({
                               setConfirmDialog({
                                 action: "RESTORE_FROM_QUARANTINE",
                                 title: "Restore from Quarantine?",
-                                description: `Restore ${detail.grievance.grievance_id} back to the active queue.`,
+                                description: `Restore ${ detail.grievance.grievance_id } back to the active review queue.`,
                                 confirmLabel: "Restore Case",
                                 tone: "primary",
                               })
@@ -1552,81 +1317,72 @@ export function StaffWorkbench({
                           >
                             Restore from Quarantine
                           </button>
-                        )}
-                        {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
-                            className="px-3 py-1.5 rounded-lg bg-white text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#F1F5F9]"
-                          >
-                            Create Mock Work Order
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() =>
-                            setConfirmDialog({
-                              action: "DEMO_DISPATCH",
-                              title: "Run Mock Department Dispatch?",
-                              description: `Simulate a synthetic demo webhook dispatch to ${detail.departmentDemo.mock_webhook_id}.`,
-                              confirmLabel: "Run Demo Dispatch",
-                              tone: "warning",
-                            })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold hover:bg-amber-100 inline-flex items-center gap-1"
-                        >
-                          <Send className="w-3.5 h-3.5" />
-                          Demo Dispatch
-                        </button>
-                      </div>
+                        )
+                      )}
+                    </div>
+                  </div>
 
-                      {/* Escalate / Reassign Officer */}
-                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (() => {
-                        const effectiveTargetDept = departments.some((d) => d.department_id === targetDept)
-                          ? targetDept
-                          : (detail.grievance.department_id || departments[0]?.department_id || "D001");
-                        return (
+                  {/* Assign or Escalate */}
+                  {(session.role === "DEPT_OFFICER" ||
+                    session.role === "CATEGORY_OFFICER" ||
+                    session.role === "ADMIN") && (
+                      <div className="pt-2 border-t border-[#F1F5F9] space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
+                          Assign or escalate
+                        </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <select
-                            aria-label="Target department for escalation"
-                            value={effectiveTargetDept}
-                            onChange={(e) => setTargetDept(e.target.value)}
-                            className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 text-xs"
-                          >
-                            {departments.map((d) => (
-                              <option key={d.department_id} value={d.department_id}>
-                                {d.department_id}: {d.department_name}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() =>
-                              onRunAction("FORWARD_TO_CATEGORY_OFFICER", {
-                                targetDepartmentId: effectiveTargetDept,
-                              })
-                            }
-                            className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
-                          >
-                            Escalate to Grievance Officer
-                          </button>
+                          {session.role === "ADMIN" && (
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => onRunAction("FORWARD_TO_OFFICER")}
+                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B4A]"
+                            >
+                              Forward to Dept Officer
+                            </button>
+                          )}
+                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <select
+                                aria-label="Target department for escalation"
+                                value={targetDept}
+                                onChange={(e) => setTargetDept(e.target.value)}
+                                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs"
+                              >
+                                {departments.map((d) => (
+                                  <option key={d.department_id} value={d.department_id}>
+                                    {d.department_id}: {d.department_name}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  onRunAction("FORWARD_TO_CATEGORY_OFFICER", {
+                                    targetDepartmentId: targetDept,
+                                  })
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+                              >
+                                Escalate to Grievance Officer
+                              </button>
+                            </div>
+                          )}
                           {officers.length > 0 && (
-                            <>
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <select
                                 aria-label="Assign or reassign officer"
                                 value={assignOfficerId || detail.grievance.assigned_to_user_id || ""}
                                 onChange={(e) => setAssignOfficerId(e.target.value)}
-                                className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 text-xs max-w-[200px]"
+                                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs max-w-[210px]"
                               >
-                                <option value="">Assign Officer...</option>
+                                <option value="">Select officer to assign...</option>
                                 {officers
                                   .filter((o) => o.is_active && (o.role === "DEPT_OFFICER" || o.role === "CATEGORY_OFFICER"))
                                   .map((o) => (
                                     <option key={o.user_id} value={o.user_id}>
-                                      {o.full_name}
+                                      {o.full_name} ({o.role === "CATEGORY_OFFICER" ? "Cat" : "Dept"})
                                     </option>
                                   ))}
                               </select>
@@ -1636,74 +1392,216 @@ export function StaffWorkbench({
                                 onClick={() =>
                                   onRunAction("ASSIGN_OPERATOR_TEAM", {
                                     assignedUserId: assignOfficerId || detail.grievance.assigned_to_user_id,
-                                    targetDepartmentId: effectiveTargetDept,
+                                    targetDepartmentId: targetDept,
                                     note: actionNote || undefined,
                                   })
                                 }
-                                className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                                className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                               >
-                                Assign Officer
+                                Assign / Reassign Officer
                               </button>
-                            </>
+                            </div>
+                          )}
+                          {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => onRunAction("DIRECT_DEPT_OFFICER")}
+                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B4A]"
+                            >
+                              Direct Dept Officer to Act
+                            </button>
                           )}
                         </div>
-                        );
-                      })()}
-
-                      {/* Request Info */}
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="text"
-                          value={infoQuestion}
-                          onChange={(e) => setInfoQuestion(e.target.value)}
-                          placeholder="Ask citizen for missing details..."
-                          className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs"
-                        />
-                        <button
-                          type="button"
-                          disabled={busyAction || !infoQuestion.trim()}
-                          onClick={() => {
-                            onRunAction("REQUEST_INFO", { question: infoQuestion });
-                            setInfoQuestion("");
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
-                        >
-                          Request Info
-                        </button>
                       </div>
-                    </div>
+                    )}
+
+                  {/* Update status (Resolve / Close / Demo Mock Actions) */}
+                  {(session.role === "DEPT_OFFICER" ||
+                    session.role === "CATEGORY_OFFICER" ||
+                    session.role === "ADMIN") && (
+                      <div className="pt-2 border-t border-[#F1F5F9] space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
+                          Update status (Demo actions clearly labelled)
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <select
+                              aria-label="Update complaint status"
+                              value={nextStatusVal}
+                              onChange={(e) => setNextStatusVal(e.target.value)}
+                              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs"
+                            >
+                              <option value="Under Operator Review">Under Operator Review</option>
+                              <option value="Forwarded to Officer">Forwarded to Officer</option>
+                              <option value="In Progress">In Progress</option>
+                              <option value="Grievance Officer Review">Grievance Officer Review</option>
+                              <option value="Returned for Correction">Returned for Correction</option>
+                            </select>
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() =>
+                                onRunAction("UPDATE_STATUS", {
+                                  newStatus: nextStatusVal,
+                                  note: actionNote || undefined,
+                                })
+                              }
+                              className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                            >
+                              Update Status
+                            </button>
+                          </div>
+                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
+                              className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
+                            >
+                              Create Mock Work Order (Demo)
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              setConfirmDialog({
+                                action: "DEMO_DISPATCH",
+                                title: "Run Mock Department Dispatch?",
+                                description: `Simulate a synthetic demo webhook dispatch to ${ detail.departmentDemo.mock_webhook_id } (${ detail.departmentDemo.contact_email_demo }).No real government system will be contacted.`,
+                  confirmLabel: "Run Demo Dispatch",
+                  tone: "warning",
+                              })
+                            }
+                  className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold hover:bg-amber-100 flex items-center gap-1"
+                          >
+                  <Send className="w-3.5 h-3.5" />
+                  Demo Dispatch ({detail.departmentDemo.mock_webhook_id})
+                </button>
+
+                {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
+                  !detail.grievance.sensitive &&
+                  detail.grievance.status !== "Disputed" && (
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() =>
+                        setConfirmDialog({
+                          action: "RESOLVE",
+                          payload: { resolutionText: actionNote },
+                          title: "Resolve Routine Case?",
+                          description: `Mark ${detail.grievance.grievance_id} as Resolved. Citizens can still dispute or request reopening.`,
+                          confirmLabel: "Resolve Case",
+                          tone: "primary",
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Resolve Routine Case
+                    </button>
                   )}
 
-                  {actionMsg && (
-                    <div
-                      className={`text-xs px-3 py-2 rounded-lg border ${
-                        actionMsg.type === "ok"
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                          : "bg-rose-50 border-rose-200 text-rose-900"
-                      }`}
+                {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() =>
+                        setConfirmDialog({
+                          action: "RESOLVE",
+                          payload: { resolutionText: actionNote },
+                          title: "Resolve Case?",
+                          description: `Record Grievance Officer resolution for ${detail.grievance.grievance_id}.`,
+                          confirmLabel: "Resolve Case",
+                          tone: "primary",
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
                     >
-                      {actionMsg.text}
-                    </div>
-                  )}
-                </div>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Resolve Case
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() =>
+                        setConfirmDialog({
+                          action: "CLOSE",
+                          payload: { resolutionText: actionNote },
+                          title: "Close Case?",
+                          description: `Mark ${detail.grievance.grievance_id} as Closed. Audit history remains preserved.`,
+                          confirmLabel: "Close Case",
+                          tone: "warning",
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-semibold hover:bg-slate-800"
+                    >
+                      Close Case
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Request information */}
+          <div className="pt-2 border-t border-[#F1F5F9] space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
+              Request information
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={infoQuestion}
+                onChange={(e) => setInfoQuestion(e.target.value)}
+                placeholder="Ask citizen for missing critical information..."
+                className="flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                disabled={busyAction || !infoQuestion.trim()}
+                onClick={() => {
+                  onRunAction("REQUEST_INFO", { question: infoQuestion });
+                  setInfoQuestion("");
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                Request Info
+              </button>
+            </div>
+          </div>
+
+          {actionMsg && (
+            <div
+              className={`text-xs px-3 py-2 rounded-lg border ${actionMsg.type === "ok"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                : "bg-rose-50 border-rose-200 text-rose-900"
+                }`}
+            >
+              {actionMsg.text}
+            </div>
+          )}
+        </div>
 
                 {/* Incident Grouping */}
       <div className="px-5 py-4 border-t border-[#F1F5F9] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-[#142B49]" />
+          <span className="text-sm font-semibold text-[#172033] flex items-center gap-1.5">
+            <Layers className="w-4 h-4 text-[#142B4A]" />
             Incident Grouping &amp; Cross-Language Linking
           </span>
           {detail.incident ? (
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-semibold">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-semibold">
               Confirmed Group: {detail.incident.incident_id} ({detail.incident.complaint_count} related reports)
             </span>
           ) : detail.grievance.incident_match_status === "POSSIBLE_MATCH" ? (
-            <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-semibold">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-semibold">
               Possible Match Awaiting Review
             </span>
           ) : (
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0] text-[11px] font-semibold">
+            <span className="px-2.5 py-0.5 rounded-[4px] bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0] text-[11px] font-semibold">
               Standalone Report
             </span>
           )}
@@ -1727,7 +1625,7 @@ export function StaffWorkbench({
           );
           return (
             <div className="space-y-2 pt-1">
-              <div className="border border-[#E2E8F0] rounded-[10px] divide-y divide-[#F1F5F9] overflow-hidden">
+              <div className="border border-[#E2E8F0] rounded-md divide-y divide-[#F1F5F9] overflow-hidden">
                 {visibleMembers.map((mem) => (
                   <button
                     key={mem.grievance_id}
@@ -1739,7 +1637,7 @@ export function StaffWorkbench({
                     className="w-full text-left px-3 py-2 bg-white hover:bg-[#F8FAFC] flex items-center justify-between gap-3 text-xs transition"
                   >
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="font-semibold text-[#142B49] tabular-nums shrink-0">
+                      <span className="font-semibold text-[#142B4A] tabular-nums shrink-0">
                         {mem.grievance_id}
                       </span>
                       <span className="px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[10px] font-semibold uppercase text-[#64748B] shrink-0">
@@ -1749,7 +1647,7 @@ export function StaffWorkbench({
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <StatusBadge status={mem.status} />
-                      <span className="text-[11px] font-semibold text-[#142B49] hidden sm:inline">View</span>
+                      <span className="text-[11px] font-semibold text-[#142B4A] hidden sm:inline">View</span>
                     </div>
                   </button>
                 ))}
@@ -1766,7 +1664,7 @@ export function StaffWorkbench({
                       type="button"
                       disabled={safeIncPage <= 1}
                       onClick={() => setIncidentPage((p) => Math.max(1, p - 1))}
-                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B49] font-semibold disabled:opacity-40"
+                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold disabled:opacity-40"
                     >
                       Prev
                     </button>
@@ -1774,7 +1672,7 @@ export function StaffWorkbench({
                       type="button"
                       disabled={safeIncPage >= totalIncPages}
                       onClick={() => setIncidentPage((p) => Math.min(totalIncPages, p + 1))}
-                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B49] font-semibold disabled:opacity-40"
+                      className="h-7 px-2 rounded border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold disabled:opacity-40"
                     >
                       Next
                     </button>
@@ -1791,10 +1689,10 @@ export function StaffWorkbench({
         <button
           type="button"
           onClick={() => setShowAiTechDetails((v) => !v)}
-          className="w-full flex items-center justify-between text-sm font-semibold text-[#172B4D] hover:text-[#142B49]"
+          className="w-full flex items-center justify-between text-sm font-semibold text-[#172033] hover:text-[#142B4A]"
         >
           <span className="flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-[#142B49]" />
+            <Sparkles className="w-4 h-4 text-[#142B4A]" />
             Technical details ({detail.agentRuns.length} agent steps • SLA {detail.grievance.sla_risk_level})
           </span>
           {showAiTechDetails ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1802,13 +1700,13 @@ export function StaffWorkbench({
 
         {showAiTechDetails && (
           <div className="pt-3 border-t border-[#F1F5F9] space-y-4">
-            <div className="rounded-[10px] border border-[#E2E8F0] p-3.5 space-y-2 bg-[#F8FAFC]">
+            <div className="rounded-md border border-[#E2E8F0] p-3.5 space-y-2 bg-[#F8FAFC]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#142B49] flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-[#142B4A] flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 text-amber-700" />
                   SLA Delay Risk Estimate (Not a Verified Fact)
                 </span>
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white border border-[#E2E8F0]">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-[4px] bg-white border border-[#E2E8F0]">
                   {detail.grievance.sla_risk_level} ({Math.round(detail.grievance.sla_risk_score * 100)}%)
                 </span>
               </div>
@@ -1824,7 +1722,7 @@ export function StaffWorkbench({
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#142B49]">
+                <span className="text-xs font-semibold text-[#142B4A]">
                   Agentic AI Triage Workflow ({detail.agentRuns.length} steps)
                 </span>
                 <div className="flex items-center gap-2">
@@ -1833,7 +1731,7 @@ export function StaffWorkbench({
                       href={detail.traceInfo.externalUrl || detail.traceInfo.localUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-[#142B49] border border-[#E2E8F0] text-[11px] font-semibold hover:bg-slate-200"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-[#142B4A] border border-slate-200 text-[11px] font-semibold hover:bg-slate-200"
                     >
                       Trace: {detail.traceInfo.traceId}
                       <ExternalLink className="w-3 h-3" />
@@ -1843,7 +1741,7 @@ export function StaffWorkbench({
                     type="button"
                     disabled={busyAction}
                     onClick={onRerunAgents}
-                    className="px-2.5 py-1 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-[11px] font-semibold disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-[11px] font-semibold disabled:opacity-50"
                   >
                     {detail.agentRuns.length > 0 ? "Re-run 6 Agents" : "Run 6-Agent Pipeline"}
                   </button>
@@ -1859,14 +1757,14 @@ export function StaffWorkbench({
 
             {(detail.workOrders.length > 0 || detail.notifications.length > 0) && (
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#142B49]">Mock Backend Actions (Synthetic Demo)</div>
+                <div className="text-xs font-semibold text-[#142B4A]">Mock Backend Actions (Synthetic Demo)</div>
                 {detail.workOrders.map((wo) => (
-                  <div key={wo.work_order_id} className="text-xs p-2 rounded-[10px] bg-[#F1F5F9] border border-[#E2E8F0]">
+                  <div key={wo.work_order_id} className="text-xs p-2 rounded-md bg-[#F1F5F9] border border-[#E2E8F0]">
                     <strong>{wo.work_order_id}</strong> • {wo.title} ({wo.status})
                   </div>
                 ))}
                 {detail.notifications.map((n) => (
-                  <div key={n.notification_id} className="text-xs p-2 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div key={n.notification_id} className="text-xs p-2 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
                     <strong>{n.notification_id}</strong> ({n.channel}): {n.message}
                   </div>
                 ))}
@@ -1875,7 +1773,7 @@ export function StaffWorkbench({
 
             {detail.similarCases.length > 0 && (
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#142B49] flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-[#142B4A] flex items-center gap-1.5">
                   <Building2 className="w-4 h-4" />
                   Case Memory (RAG Supporting Evidence)
                 </div>
@@ -1884,7 +1782,7 @@ export function StaffWorkbench({
                     key={sc.grievance_id}
                     type="button"
                     onClick={() => onSelectId(sc.grievance_id)}
-                    className="w-full text-left text-xs p-2.5 rounded-[10px] bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2"
+                    className="w-full text-left text-xs p-2.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2"
                   >
                     <span className="truncate">
                       <strong>{sc.grievance_id}</strong>: {sc.complaint_text}
@@ -1901,14 +1799,14 @@ export function StaffWorkbench({
       {/* Readable Audit Timeline */}
       <div className="px-5 py-4 border-t border-[#F1F5F9]">
         <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="text-sm font-semibold text-[#172B4D]">
+          <div className="text-sm font-semibold text-[#172033]">
             Audit Timeline ({detail.auditEvents.length})
           </div>
           {detail.auditEvents.length > 5 && (
             <button
               type="button"
               onClick={() => setShowAllAudit((v) => !v)}
-              className="text-xs font-semibold text-[#142B49] hover:underline"
+              className="text-xs font-semibold text-[#142B4A] hover:underline"
             >
               {showAllAudit ? "Show recent 5" : `Show all ${detail.auditEvents.length}`}
             </button>
@@ -1916,8 +1814,8 @@ export function StaffWorkbench({
         </div>
         <div className="space-y-2.5">
           {(showAllAudit ? detail.auditEvents : detail.auditEvents.slice(0, 5)).map((ev) => (
-            <div key={ev.event_id} className="text-xs border-l-2 border-[#142B49] pl-3 py-0.5">
-              <div className="font-semibold text-[#172B4D]">
+            <div key={ev.event_id} className="text-xs border-l-2 border-[#142B4A] pl-3 py-0.5">
+              <div className="font-semibold text-[#172033]">
                 {ev.action} • {ev.actor_name} ({ev.actor_role})
               </div>
               <div className="text-[#334155] mt-0.5">{ev.explanation}</div>
@@ -1952,7 +1850,7 @@ export function StaffWorkbench({
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-[#142B49] tabular-nums">
+                  <span className="text-sm font-bold text-[#142B4A] tabular-nums">
                     {detail?.grievance.grievance_id ?? selectedId ?? "Loading..."}
                   </span>
                   {detail && <PriorityBadge priority={detail.grievance.priority} />}
@@ -1968,7 +1866,7 @@ export function StaffWorkbench({
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close complaint drawer"
-                className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172B4D] shrink-0"
+                className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172033] shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1982,7 +1880,7 @@ export function StaffWorkbench({
                 <>
                   {actionMsg && (
                     <div
-                      className={`p-3 rounded-xl border ${
+                      className={`p-3 rounded-lg border ${
                         actionMsg.type === "ok"
                           ? "bg-emerald-50 border-emerald-200 text-emerald-900"
                           : "bg-rose-50 border-rose-200 text-rose-900"
@@ -1992,28 +1890,28 @@ export function StaffWorkbench({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-3.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-[#F8FAFC] rounded-lg border border-[#E2E8F0] p-3.5">
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Department</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5">
+                      <div className="font-semibold text-[#172033] mt-0.5">
                         {detail.grievance.department_name || detail.grievance.department_id}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Location</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5">
+                      <div className="font-semibold text-[#172033] mt-0.5">
                         {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Submitted</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5 tabular-nums">
+                      <div className="font-semibold text-[#172033] mt-0.5 tabular-nums">
                         {detail.grievance.submission_date} ({detail.grievance.sla_days}d SLA)
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Citizen</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5">
+                      <div className="font-semibold text-[#172033] mt-0.5">
                         {detail.grievance.identity_hiding
                           ? "Identity Protected"
                           : detail.grievance.citizen_name || "Citizen"}
@@ -2021,27 +1919,27 @@ export function StaffWorkbench({
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">SLA Risk</div>
-                      <div className="font-semibold text-[#172B4D] mt-0.5">{detail.grievance.sla_risk_level}</div>
+                      <div className="font-semibold text-[#172033] mt-0.5">{detail.grievance.sla_risk_level}</div>
                     </div>
                     <div>
                       <div className="text-[10px] font-semibold uppercase text-[#64748B]">Incident</div>
-                      <div className="font-semibold text-[#142B49] mt-0.5">
+                      <div className="font-semibold text-[#142B4A] mt-0.5">
                         {detail.grievance.incident_id ?? "Unlinked"}
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="font-bold text-[#142B49]">Citizen Complaint Text</div>
-                    <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-white text-[#172B4D] leading-relaxed">
+                    <div className="font-bold text-[#142B4A]">Citizen Complaint Text</div>
+                    <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-white text-[#172033] leading-relaxed">
                       {detail.grievance.complaint_text}
                     </div>
                   </div>
 
                   {detail.grievance.ai_summary && (
                     <div className="space-y-1.5">
-                      <div className="font-bold text-[#142B49]">AI Triage Summary</div>
-                      <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]">
+                      <div className="font-bold text-[#142B4A]">AI Triage Summary</div>
+                      <div className="p-3.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]">
                         {detail.grievance.ai_summary}
                       </div>
                     </div>
@@ -2049,20 +1947,20 @@ export function StaffWorkbench({
 
                   {/* Workflow Actions */}
                   <div className="space-y-2.5 pt-2 border-t border-[#F1F5F9]">
-                    <div className="font-bold text-[#142B49]">Administrative Actions</div>
+                    <div className="font-bold text-[#142B4A]">Administrative Actions</div>
                     <input
                       type="text"
                       value={actionNote}
                       onChange={(e) => setActionNote(e.target.value)}
                       placeholder="Optional note / resolution summary..."
-                      className="w-full h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172B4D]"
+                      className="w-full h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172033]"
                     />
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         disabled={busyAction}
                         onClick={() => onRunAction("ACCEPT_CASE", { note: actionNote || "Accepted from Incident Groups drawer" })}
-                        className="px-3 py-1.5 rounded-lg bg-[#142B49] text-white font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                        className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                       >
                         Move to In Progress
                       </button>
@@ -2074,7 +1972,7 @@ export function StaffWorkbench({
                             question: actionNote || "Please share landmark or photo verification.",
                           })
                         }
-                        className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#142B49] font-semibold hover:bg-[#F8FAFC] disabled:opacity-40"
+                        className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-[#142B4A] font-semibold hover:bg-[#F8FAFC] disabled:opacity-40"
                       >
                         Request Info
                       </button>
@@ -2107,7 +2005,7 @@ export function StaffWorkbench({
 
                   {/* Recent Audit Trail */}
                   <div className="space-y-2 pt-2 border-t border-[#F1F5F9]">
-                    <div className="font-bold text-[#142B49]">
+                    <div className="font-bold text-[#142B4A]">
                       Recent Audit Events ({detail.auditEvents.length})
                     </div>
                     <div className="space-y-1.5">
@@ -2117,7 +2015,7 @@ export function StaffWorkbench({
                           className="p-2.5 rounded-lg border border-[#F1F5F9] bg-[#F8FAFC] flex items-start justify-between gap-2"
                         >
                           <div>
-                            <div className="font-semibold text-[#172B4D]">
+                            <div className="font-semibold text-[#172033]">
                               {ev.action} ({ev.actor_role})
                             </div>
                             <div className="text-[11px] text-[#64748B]">{ev.explanation}</div>
@@ -2143,7 +2041,7 @@ export function StaffWorkbench({
                     onSelectId(detail.grievance.grievance_id);
                     onChangeFilters({ groupingFilter: "ALL", page: 1 });
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B49] hover:bg-[#F1F5F9]"
+                  className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#142B4A] hover:bg-[#F1F5F9]"
                 >
                   Open in Full Queue
                 </button>
@@ -2153,7 +2051,7 @@ export function StaffWorkbench({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="px-4 py-1.5 rounded-lg bg-[#142B49] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+                className="px-4 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
               >
                 Close
               </button>
