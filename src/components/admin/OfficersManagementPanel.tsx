@@ -462,13 +462,32 @@ export function OfficersManagementPanel({
               />
             </div>
             <div>
-              <label className="block font-semibold mb-1">Email (Demo) *</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold">Department Officer Email *</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nameSlug = (newForm.fullName || "officer")
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, ".")
+                      .replace(/^\.|\.$/g, "");
+                    const deptSlug = (newForm.departmentIds[0] || "staff").toLowerCase();
+                    setNewForm({
+                      ...newForm,
+                      emailDemo: `${nameSlug}.${deptSlug}@nanded.samadhansetu.in`,
+                    });
+                  }}
+                  className="text-[11px] font-semibold text-[#2563EB] hover:underline"
+                >
+                  Generate Email ID
+                </button>
+              </div>
               <input
                 type="email"
                 required
                 value={newForm.emailDemo}
                 onChange={(e) => setNewForm({ ...newForm, emailDemo: e.target.value })}
-                placeholder="officer@example.invalid"
+                placeholder="name.d001@nanded.samadhansetu.in"
                 className="h-9 w-full rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-3"
               />
             </div>

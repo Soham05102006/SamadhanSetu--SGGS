@@ -1229,7 +1229,15 @@ export function performWorkflowAction(
         return { ok: false as const, error: "newStatus is required.", httpStatus: 400 as const };
       }
       nextStatus = payload.newStatus;
-      explanation = explanation || `Status updated to ${nextStatus}.`;
+      if (payload.assignedTeam?.trim()) {
+        nextAssignedTeam = payload.assignedTeam.trim();
+      }
+      if (payload.assignedUserId) {
+        nextAssignedUser = payload.assignedUserId;
+      }
+      explanation =
+        explanation ||
+        `Status updated to ${nextStatus}${payload.assignedTeam?.trim() ? ` (Assigned: ${payload.assignedTeam.trim()})` : ""}.`;
       break;
     case "RESOLVE":
     case "CLOSE": {

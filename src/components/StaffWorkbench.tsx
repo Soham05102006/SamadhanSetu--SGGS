@@ -44,6 +44,7 @@ import type {
   AuditEventRecord,
   CategoryRecord,
   DepartmentRecord,
+  DepartmentStaffMemberRecord,
   GrievanceRecord,
   IncidentRecord,
   MockNotificationRecord,
@@ -106,6 +107,7 @@ interface StaffWorkbenchProps {
   categories: CategoryRecord[];
   talukas: string[];
   officers?: UserAccountRecord[];
+  teamStaff?: DepartmentStaffMemberRecord[];
   queueData: QueueResponse | null;
   loadingQueue: boolean;
   page: number;
@@ -123,9 +125,9 @@ interface StaffWorkbenchProps {
   sortBy?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
   onBulkAction?: (
     grievanceIds: string[],
-    action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
+    action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "SET_STATUS" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
     reason: string,
-    extra?: { departmentId?: string; priority?: string }
+    extra?: { departmentId?: string; priority?: string; newStatus?: string }
   ) => Promise<void>;
   clusterData?: {
     clusters: IncidentClusterSummary[];
@@ -174,6 +176,7 @@ export function StaffWorkbench({
   categories,
   talukas,
   officers = [],
+  teamStaff = [],
   queueData,
   loadingQueue,
   page,
@@ -210,16 +213,21 @@ export function StaffWorkbench({
   const [showAllAudit, setShowAllAudit] = useState(false);
   const [actionNote, setActionNote] = useState("");
   const [infoQuestion, setInfoQuestion] = useState("");
-  const [targetDept, setTargetDept] = useState("D001");
+  const [targetDept, setTargetDept] = useState(
+    session.departmentIds?.[0] ?? departments[0]?.department_id ?? "D001"
+  );
   const [assignOfficerId, setAssignOfficerId] = useState("");
+  const [assignedFieldStaffId, setAssignedFieldStaffId] = useState("");
   const [nextStatusVal, setNextStatusVal] = useState("In Progress");
+  const [showAdvancedActions, setShowAdvancedActions] = useState(false);
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkActionType, setBulkActionType] = useState<
-    "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "ACCEPT_CASE" | "QUARANTINE_SPAM"
-  >("ASSIGN_DEPARTMENT");
+    "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "SET_STATUS" | "ACCEPT_CASE" | "QUARANTINE_SPAM"
+  >(session.role === "ADMIN" ? "ASSIGN_DEPARTMENT" : "SET_STATUS");
   const [bulkDeptId, setBulkDeptId] = useState(departments[0]?.department_id ?? "D001");
   const [bulkPriority, setBulkPriority] = useState<"CRITICAL" | "HIGH" | "MEDIUM" | "LOW">("HIGH");
+  const [bulkStatusVal, setBulkStatusVal] = useState("In Progress");
   const [bulkReason, setBulkReason] = useState("");
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -262,7 +270,7 @@ export function StaffWorkbench({
     statusFilter !== "ALL" ||
     priorityFilter !== "ALL" ||
     slaRiskFilter !== "ALL" ||
-    deptFilter !== "ALL" ||
+    (session.role !== "DEPT_OFFICER" && deptFilter !== "ALL") ||
     catFilter !== "ALL" ||
     talukaFilter !== "ALL" ||
     languageFilter !== "ALL" ||
@@ -294,17 +302,19 @@ export function StaffWorkbench({
       <ConfirmDialog
         open={bulkConfirmOpen}
         title="Confirm Bulk Action"
-        description={`Apply ${bulkActionType.replace(/_/g, " ")} to ${selectedIds.length} selected complaint(s)? Reason: "${bulkReason.trim()}"`}
-        confirmLabel={`Apply to ${selectedIds.length}`}
+        description={`Apply ${bulkActionType.replace(/_/g, " ")}${bulkActionType === "SET_STATUS" ? ` (${bulkStatusVal})` : ""} to ${selectedIds.length} selected complaint(s)?`}
+        confirmLabel={`Update ${selectedIds.length} Complaint(s)`}
         tone={bulkActionType === "QUARANTINE_SPAM" ? "warning" : "primary"}
         busy={busyAction}
         onCancel={() => setBulkConfirmOpen(false)}
         onConfirm={async () => {
-          if (!onBulkAction || selectedIds.length === 0 || !bulkReason.trim()) return;
+          if (!onBulkAction || selectedIds.length === 0) return;
+          const reason = bulkReason.trim() || "Updated together from Complaint Queue";
           setBulkConfirmOpen(false);
-          await onBulkAction(selectedIds, bulkActionType, bulkReason.trim(), {
+          await onBulkAction(selectedIds, bulkActionType, reason, {
             departmentId: bulkActionType === "ASSIGN_DEPARTMENT" ? bulkDeptId : undefined,
             priority: bulkActionType === "SET_PRIORITY" ? bulkPriority : undefined,
+            newStatus: bulkActionType === "SET_STATUS" ? bulkStatusVal : undefined,
           });
           setSelectedIds([]);
           setBulkReason("");
@@ -610,7 +620,10 @@ export function StaffWorkbench({
                       statusFilter: "ALL",
                       priorityFilter: "ALL",
                       slaRiskFilter: "ALL",
-                      deptFilter: "ALL",
+                      deptFilter:
+                        session.role === "DEPT_OFFICER"
+                          ? (session.departmentIds?.[0] ?? "ALL")
+                          : "ALL",
                       catFilter: "ALL",
                       talukaFilter: "ALL",
                       languageFilter: "ALL",
@@ -629,19 +642,27 @@ export function StaffWorkbench({
 
             {showMoreFilters && (
               <div className="pt-3 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Filter by department"
-                  value={deptFilter}
-                  onChange={(e) => onChangeFilters({ deptFilter: e.target.value, page: 1 })}
-                  className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033] max-w-[210px]"
-                >
-                  <option value="ALL">All Departments</option>
-                  {departments.map((d) => (
-                    <option key={d.department_id} value={d.department_id}>
-                      {d.department_id}: {d.department_name}
-                    </option>
-                  ))}
-                </select>
+                {session.role === "DEPT_OFFICER" ? (
+                  <span className="h-9 inline-flex items-center px-3 rounded-[10px] border border-[#E2E8F0] bg-[#F1F5F9] text-xs font-semibold text-[#142B4A]">
+                    {departments[0]
+                      ? `${departments[0].department_id}: ${departments[0].department_name}`
+                      : `Dept: ${session.departmentIds?.join(", ") || deptFilter}`}
+                  </span>
+                ) : (
+                  <select
+                    aria-label="Filter by department"
+                    value={deptFilter}
+                    onChange={(e) => onChangeFilters({ deptFilter: e.target.value, page: 1 })}
+                    className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172033] max-w-[210px]"
+                  >
+                    <option value="ALL">All Departments</option>
+                    {departments.map((d) => (
+                      <option key={d.department_id} value={d.department_id}>
+                        {d.department_id}: {d.department_name}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <select
                   aria-label="Filter by category"
                   value={catFilter}
@@ -883,18 +904,50 @@ export function StaffWorkbench({
             /* Split Queue + Case Detail */
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
               <div className="xl:col-span-5 xl:sticky xl:top-4 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-                  <span className="text-sm font-semibold text-[#172033] flex items-center gap-2">
-                    <ClipboardList className="w-4 h-4 text-[#142B4A]" />
-                    {mode === "quarantine" ? "Quarantined Queue" : "Complaint Queue"}
-                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] text-xs font-semibold tabular-nums">
-                      {queueData?.total ?? 0}
+                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[#172033] flex items-center gap-2">
+                      <ClipboardList className="w-4 h-4 text-[#142B4A]" />
+                      {mode === "quarantine" ? "Quarantined Queue" : "Complaint Queue"}
+                      <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#142B4A] text-xs font-semibold tabular-nums">
+                        {queueData?.total ?? 0}
+                      </span>
                     </span>
-                  </span>
-                  {loadingQueue && <span className="text-xs text-[#64748B]">Loading...</span>}
+                    {loadingQueue && <span className="text-xs text-[#64748B]">Loading...</span>}
+                  </div>
+
+                  {mode === "queue" && (
+                    <div className="flex flex-wrap gap-1">
+                      {(
+                        [
+                          { id: "ALL", label: "All" },
+                          { id: "Submitted", label: "New / Submitted" },
+                          { id: "In Progress", label: "In Progress" },
+                          { id: "Resolved", label: "Resolved" },
+                          { id: "Closed", label: "Closed" },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => onChangeFilters({ statusFilter: tab.id, page: 1 })}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+                            statusFilter === tab.id
+                              ? "bg-[#142B4A] text-white"
+                              : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {session.role === "ADMIN" && onBulkAction && queueData && queueData.items.length > 0 && (
+                {(session.role === "ADMIN" || session.role === "DEPT_OFFICER" || session.role === "CATEGORY_OFFICER") &&
+                  onBulkAction &&
+                  queueData &&
+                  queueData.items.length > 0 && (
                   <div className="px-3.5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <label className="inline-flex items-center gap-2 font-semibold text-[#142B4A] cursor-pointer">
@@ -913,7 +966,7 @@ export function StaffWorkbench({
                           }}
                           className="rounded border-[#E2E8F0] text-[#142B4A]"
                         />
-                        Select page ({selectedIds.length} selected)
+                        Select multiple to update at once ({selectedIds.length} selected)
                       </label>
                       {selectedIds.length > 0 && (
                         <button
@@ -934,20 +987,38 @@ export function StaffWorkbench({
                           onChange={(e) =>
                             setBulkActionType(
                               e.target.value as
-                              | "ASSIGN_DEPARTMENT"
-                              | "SET_PRIORITY"
-                              | "ACCEPT_CASE"
-                              | "QUARANTINE_SPAM"
+                                | "ASSIGN_DEPARTMENT"
+                                | "SET_PRIORITY"
+                                | "SET_STATUS"
+                                | "ACCEPT_CASE"
+                                | "QUARANTINE_SPAM"
                             )
                           }
                           className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033]"
                         >
-                          <option value="ASSIGN_DEPARTMENT">Assign Department</option>
-                          <option value="SET_PRIORITY">Change Priority</option>
+                          <option value="SET_STATUS">Change Status</option>
                           <option value="ACCEPT_CASE">Move to In Progress</option>
+                          <option value="SET_PRIORITY">Change Priority</option>
+                          {session.role === "ADMIN" && (
+                            <option value="ASSIGN_DEPARTMENT">Assign Department</option>
+                          )}
                           <option value="QUARANTINE_SPAM">Quarantine Spam</option>
                         </select>
-                        {bulkActionType === "ASSIGN_DEPARTMENT" && (
+                        {bulkActionType === "SET_STATUS" && (
+                          <select
+                            aria-label="Bulk target status"
+                            value={bulkStatusVal}
+                            onChange={(e) => setBulkStatusVal(e.target.value)}
+                            className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 text-xs text-[#172033]"
+                          >
+                            <option value="In Progress">In Progress</option>
+                            <option value="Under Operator Review">Under Operator Review</option>
+                            <option value="Forwarded to Officer">Forwarded to Officer</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Closed">Closed</option>
+                          </select>
+                        )}
+                        {bulkActionType === "ASSIGN_DEPARTMENT" && session.role === "ADMIN" && (
                           <select
                             aria-label="Bulk target department"
                             value={bulkDeptId}
@@ -980,16 +1051,16 @@ export function StaffWorkbench({
                           type="text"
                           value={bulkReason}
                           onChange={(e) => setBulkReason(e.target.value)}
-                          placeholder="Mandatory audit reason..."
-                          className="h-8 flex-1 min-w-[140px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#172033]"
+                          placeholder="Optional note..."
+                          className="h-8 flex-1 min-w-[120px] rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#172033]"
                         />
                         <button
                           type="button"
-                          disabled={busyAction || !bulkReason.trim()}
+                          disabled={busyAction}
                           onClick={() => setBulkConfirmOpen(true)}
                           className="h-8 px-3 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
                         >
-                          Apply ({selectedIds.length})
+                          Update All ({selectedIds.length})
                         </button>
                       </div>
                     )}
@@ -1005,11 +1076,11 @@ export function StaffWorkbench({
                     key={item.grievance_id}
                     className={`flex items-start gap-2.5 px-4 ${viewMode === "list" ? "py-2.5" : "py-3.5"} transition hover:bg-[#F8FAFC] ${
                       active
-                        ? "bg-[#F1F5F9]/70 border-l-[3px] border-l-[#142B4A]"
+                        ? "bg-[#EFF6FF] border-l-[3px] border-l-[#2563EB]"
                         : "border-l-[3px] border-l-transparent"
                     }`}
                   >
-                    {session.role === "ADMIN" && onBulkAction && (
+                    {(session.role === "ADMIN" || session.role === "DEPT_OFFICER" || session.role === "CATEGORY_OFFICER") && onBulkAction && (
                       <input
                         type="checkbox"
                         aria-label={`Select ${item.grievance_id}`}
@@ -1122,16 +1193,19 @@ export function StaffWorkbench({
               </div>
             ) : (
               <div>
-                <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-semibold text-[#64748B] tabular-nums">
-                      {detail.grievance.grievance_id} • {detail.grievance.data_origin}
+                <div className="sticky top-0 z-10 px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#2563EB] tabular-nums flex items-center gap-1.5">
+                      <span>Selected Complaint: {detail.grievance.grievance_id}</span>
+                      <span className="text-[#64748B] font-medium">
+                        • {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
+                      </span>
                     </div>
-                    <h2 className="text-base font-bold text-[#172033] mt-0.5">
-                      {detail.grievance.category} — {detail.grievance.subcategory}
+                    <h2 className="text-base font-bold text-[#172033] mt-0.5 truncate">
+                      {detail.grievance.subcategory}
                     </h2>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <PriorityBadge priority={detail.grievance.priority} />
                     <StatusBadge status={detail.grievance.status} />
                   </div>
@@ -1227,80 +1301,236 @@ export function StaffWorkbench({
                   </div>
                 )}
 
-                {/* Grouped Role-Based Actions */}
-                <div className="px-5 py-4 border-t border-[#F1F5F9] bg-[#F8FAFC] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-[#172033] flex items-center gap-1.5">
-                      <ShieldAlert className="w-4 h-4 text-[#142B4A]" />
-                      Staff Actions ({ROLE_LABELS[session.role] ?? session.role})
+                {/* Clean 1-Step Quick Update + Collapsible Advanced Actions */}
+                <div className="px-5 py-4 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#142B4A] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
+                      Update Case: {detail.grievance.grievance_id} ({detail.grievance.subcategory})
                     </span>
-                    <span className="text-[11px] text-[#64748B]">Enforced on Server</span>
+                    <span className="text-[11px] text-[#64748B]">All changes saved at once</span>
                   </div>
 
-                  <input
-                    type="text"
-                    aria-label="Officer note or resolution summary"
-                    value={actionNote}
-                    onChange={(e) => setActionNote(e.target.value)}
-                    placeholder="Optional officer note / resolution summary..."
-                    className="h-9 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-[13px] text-[#172033] placeholder:text-[#64748B]"
-                  />
+                  {(session.role === "DEPT_OFFICER" ||
+                    session.role === "CATEGORY_OFFICER" ||
+                    session.role === "ADMIN") && (() => {
+                    const deptFieldStaff = teamStaff.filter(
+                      (st) => st.department_id === detail.grievance.department_id && st.status !== "Inactive"
+                    );
+                    const pickedStaff = deptFieldStaff.find((s) => s.staff_id === assignedFieldStaffId);
+                    return (
+                      <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                          <div>
+                            <label className="block font-semibold text-[#475569] mb-1">
+                              1. Change Status
+                            </label>
+                            <select
+                              aria-label="Update complaint status"
+                              value={nextStatusVal}
+                              onChange={(e) => setNextStatusVal(e.target.value)}
+                              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#172033]"
+                            >
+                              <option value="Under Operator Review">Under Review</option>
+                              <option value="In Progress">In Progress</option>
+                              <option value="Forwarded to Officer">Forwarded to Officer</option>
+                              <option value="Grievance Officer Review">Officer Review</option>
+                              <option value="Returned for Correction">Returned for Correction</option>
+                            </select>
+                          </div>
 
-                  {/* Review */}
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">Review</div>
-                    <div className="flex flex-wrap gap-2">
-                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => onRunAction("OPERATOR_REVIEW")}
-                          className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
-                        >
-                          Mark Intake Reviewed
-                        </button>
-                      )}
-                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
-                          className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
-                        >
-                          Return for Correction
-                        </button>
-                      )}
-                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => onRunAction("ACCEPT_CASE")}
-                          className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
-                        >
-                          Accept Case
-                        </button>
-                      )}
-                      {!detail.grievance.is_quarantined ? (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() =>
-                            setConfirmDialog({
-                              action: "QUARANTINE_SPAM",
-                              title: "Quarantine Suspected Spam?",
-                              description: `Move ${ detail.grievance.grievance_id } to Quarantined for Review.The record is preserved and never deleted.`,
-                              confirmLabel: "Quarantine Case",
-                              tone: "danger",
-                            })
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 text-xs font-semibold hover:bg-rose-100"
-                        >
-                          Quarantine (Suspected Spam)
-                        </button>
-                      ) : (
-                        (session.role === "DEPT_OFFICER" ||
-                          session.role === "CATEGORY_OFFICER" ||
-                          session.role === "ADMIN") && (
+                          <div>
+                            <label className="block font-semibold text-[#475569] mb-1">
+                              2. Assign Field Staff ({deptFieldStaff.length} available)
+                            </label>
+                            <select
+                              aria-label="Assign department field staff"
+                              value={assignedFieldStaffId}
+                              onChange={(e) => setAssignedFieldStaffId(e.target.value)}
+                              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172033]"
+                            >
+                              <option value="">
+                                {detail.grievance.assigned_team
+                                  ? `Keep current (${detail.grievance.assigned_team})`
+                                  : "Optional: Select field staff..."}
+                              </option>
+                              {deptFieldStaff.map((st) => (
+                                <option key={st.staff_id} value={st.staff_id}>
+                                  {st.full_name} — {st.unit_name} ({st.assigned_taluka})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[#475569] mb-1">
+                            3. Officer Note / Resolution Summary
+                          </label>
+                          <input
+                            type="text"
+                            aria-label="Officer note or resolution summary"
+                            value={actionNote}
+                            onChange={(e) => setActionNote(e.target.value)}
+                            placeholder="Write action taken or summary note (optional)..."
+                            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172033] placeholder:text-[#64748B]"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={async () => {
+                              await onRunAction("UPDATE_STATUS", {
+                                newStatus: nextStatusVal,
+                                assignedTeam: pickedStaff
+                                  ? `${pickedStaff.full_name} (${pickedStaff.unit_name})`
+                                  : undefined,
+                                note: actionNote.trim() || undefined,
+                              });
+                              if (pickedStaff) {
+                                await fetch("/api/staff/team", {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    staffId: pickedStaff.staff_id,
+                                    status: "On Field",
+                                    incrementActiveCases: 1,
+                                  }),
+                                }).catch(() => {});
+                                setAssignedFieldStaffId("");
+                              }
+                            }}
+                            className="h-9 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-40 transition"
+                          >
+                            Save &amp; Update Case
+                          </button>
+
+                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
+                            !detail.grievance.sensitive &&
+                            detail.grievance.status !== "Disputed" && (
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    action: "RESOLVE",
+                                    payload: { resolutionText: actionNote },
+                                    title: "Resolve Routine Case?",
+                                    description: `Mark ${detail.grievance.grievance_id} as Resolved. Citizens can still dispute or request reopening.`,
+                                    confirmLabel: "Resolve Case",
+                                    tone: "primary",
+                                  })
+                                }
+                                className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Mark Resolved
+                              </button>
+                            )}
+
+                          {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    action: "RESOLVE",
+                                    payload: { resolutionText: actionNote },
+                                    title: "Resolve Case?",
+                                    description: `Record Grievance Officer resolution for ${detail.grievance.grievance_id}.`,
+                                    confirmLabel: "Resolve Case",
+                                    tone: "primary",
+                                  })
+                                }
+                                className="h-9 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Resolve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() =>
+                                  setConfirmDialog({
+                                    action: "CLOSE",
+                                    payload: { resolutionText: actionNote },
+                                    title: "Close Case?",
+                                    description: `Mark ${detail.grievance.grievance_id} as Closed.`,
+                                    confirmLabel: "Close Case",
+                                    tone: "warning",
+                                  })
+                                }
+                                className="h-9 px-3.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold"
+                              >
+                                Close
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedActions((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:underline"
+                  >
+                    {showAdvancedActions ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                    {showAdvancedActions
+                      ? "Hide Advanced Escalation & Demo Tools"
+                      : "More Officer Options (Escalate, Request Info, Work Order, Quarantine)"}
+                  </button>
+
+                  {showAdvancedActions && (
+                    <div className="space-y-3 pt-2 border-t border-[#E2E8F0]">
+                      {/* Review */}
+                      <div className="flex flex-wrap gap-2">
+                        {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => onRunAction("OPERATOR_REVIEW")}
+                            className="px-3 py-1.5 rounded-lg bg-white text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#F1F5F9]"
+                          >
+                            Mark Intake Reviewed
+                          </button>
+                        )}
+                        {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
+                            className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
+                          >
+                            Return for Correction
+                          </button>
+                        )}
+                        {!detail.grievance.is_quarantined ? (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              setConfirmDialog({
+                                action: "QUARANTINE_SPAM",
+                                title: "Quarantine Suspected Spam?",
+                                description: `Move ${detail.grievance.grievance_id} to Quarantined for Review.`,
+                                confirmLabel: "Quarantine Case",
+                                tone: "danger",
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-900 border border-rose-200 text-xs font-semibold hover:bg-rose-100"
+                          >
+                            Quarantine Spam
+                          </button>
+                        ) : (
                           <button
                             type="button"
                             disabled={busyAction}
@@ -1308,7 +1538,7 @@ export function StaffWorkbench({
                               setConfirmDialog({
                                 action: "RESTORE_FROM_QUARANTINE",
                                 title: "Restore from Quarantine?",
-                                description: `Restore ${ detail.grievance.grievance_id } back to the active review queue.`,
+                                description: `Restore ${detail.grievance.grievance_id} back to the active queue.`,
                                 confirmLabel: "Restore Case",
                                 tone: "primary",
                               })
@@ -1317,72 +1547,82 @@ export function StaffWorkbench({
                           >
                             Restore from Quarantine
                           </button>
-                        )
-                      )}
-                    </div>
-                  </div>
+                        )}
+                        {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
+                            className="px-3 py-1.5 rounded-lg bg-white text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#F1F5F9]"
+                          >
+                            Create Mock Work Order
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() =>
+                            setConfirmDialog({
+                              action: "DEMO_DISPATCH",
+                              title: "Run Mock Department Dispatch?",
+                              description: `Simulate a synthetic demo webhook dispatch to ${detail.departmentDemo.mock_webhook_id}.`,
+                              confirmLabel: "Run Demo Dispatch",
+                              tone: "warning",
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold hover:bg-amber-100 inline-flex items-center gap-1"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          Demo Dispatch
+                        </button>
+                      </div>
 
-                  {/* Assign or Escalate */}
-                  {(session.role === "DEPT_OFFICER" ||
-                    session.role === "CATEGORY_OFFICER" ||
-                    session.role === "ADMIN") && (
-                      <div className="pt-2 border-t border-[#F1F5F9] space-y-1.5">
-                        <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
-                          Assign or escalate
-                        </div>
+                      {/* Escalate / Reassign Officer */}
+                      {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (() => {
+                        const effectiveTargetDept = departments.some((d) => d.department_id === targetDept)
+                          ? targetDept
+                          : (detail.grievance.department_id || departments[0]?.department_id || "D001");
+                        return (
                         <div className="flex flex-wrap items-center gap-2">
-                          {session.role === "ADMIN" && (
-                            <button
-                              type="button"
-                              disabled={busyAction}
-                              onClick={() => onRunAction("FORWARD_TO_OFFICER")}
-                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B4A]"
-                            >
-                              Forward to Dept Officer
-                            </button>
-                          )}
-                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <select
-                                aria-label="Target department for escalation"
-                                value={targetDept}
-                                onChange={(e) => setTargetDept(e.target.value)}
-                                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs"
-                              >
-                                {departments.map((d) => (
-                                  <option key={d.department_id} value={d.department_id}>
-                                    {d.department_id}: {d.department_name}
-                                  </option>
-                                ))}
-                              </select>
-                              <button
-                                type="button"
-                                disabled={busyAction}
-                                onClick={() =>
-                                  onRunAction("FORWARD_TO_CATEGORY_OFFICER", {
-                                    targetDepartmentId: targetDept,
-                                  })
-                                }
-                                className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
-                              >
-                                Escalate to Grievance Officer
-                              </button>
-                            </div>
-                          )}
+                          <select
+                            aria-label="Target department for escalation"
+                            value={effectiveTargetDept}
+                            onChange={(e) => setTargetDept(e.target.value)}
+                            className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 text-xs"
+                          >
+                            {departments.map((d) => (
+                              <option key={d.department_id} value={d.department_id}>
+                                {d.department_id}: {d.department_name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              onRunAction("FORWARD_TO_CATEGORY_OFFICER", {
+                                targetDepartmentId: effectiveTargetDept,
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63]"
+                          >
+                            Escalate to Grievance Officer
+                          </button>
+
                           {officers.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <>
                               <select
                                 aria-label="Assign or reassign officer"
                                 value={assignOfficerId || detail.grievance.assigned_to_user_id || ""}
                                 onChange={(e) => setAssignOfficerId(e.target.value)}
-                                className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs max-w-[210px]"
+                                className="rounded-lg border border-[#E2E8F0] bg-white px-2 py-1.5 text-xs max-w-[200px]"
                               >
-                                <option value="">Select officer to assign...</option>
+                                <option value="">Assign Officer...</option>
                                 {officers
                                   .filter((o) => o.is_active && (o.role === "DEPT_OFFICER" || o.role === "CATEGORY_OFFICER"))
                                   .map((o) => (
                                     <option key={o.user_id} value={o.user_id}>
-                                      {o.full_name} ({o.role === "CATEGORY_OFFICER" ? "Cat" : "Dept"})
+                                      {o.full_name}
                                     </option>
                                   ))}
                               </select>
@@ -1392,198 +1632,56 @@ export function StaffWorkbench({
                                 onClick={() =>
                                   onRunAction("ASSIGN_OPERATOR_TEAM", {
                                     assignedUserId: assignOfficerId || detail.grievance.assigned_to_user_id,
-                                    targetDepartmentId: targetDept,
+                                    targetDepartmentId: effectiveTargetDept,
                                     note: actionNote || undefined,
                                   })
                                 }
-                                className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
+                                className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-40"
                               >
-                                Assign / Reassign Officer
+                                Assign Officer
                               </button>
-                            </div>
-                          )}
-                          {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
-                            <button
-                              type="button"
-                              disabled={busyAction}
-                              onClick={() => onRunAction("DIRECT_DEPT_OFFICER")}
-                              className="px-3 py-1.5 rounded-lg bg-[#1D3B63] text-white text-xs font-semibold hover:bg-[#142B4A]"
-                            >
-                              Direct Dept Officer to Act
-                            </button>
+                            </>
                           )}
                         </div>
+                        );
+                      })()}
+
+                      {/* Request Info */}
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={infoQuestion}
+                          onChange={(e) => setInfoQuestion(e.target.value)}
+                          placeholder="Ask citizen for missing details..."
+                          className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={busyAction || !infoQuestion.trim()}
+                          onClick={() => {
+                            onRunAction("REQUEST_INFO", { question: infoQuestion });
+                            setInfoQuestion("");
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+                        >
+                          Request Info
+                        </button>
                       </div>
-                    )}
-
-                  {/* Update status (Resolve / Close / Demo Mock Actions) */}
-                  {(session.role === "DEPT_OFFICER" ||
-                    session.role === "CATEGORY_OFFICER" ||
-                    session.role === "ADMIN") && (
-                      <div className="pt-2 border-t border-[#F1F5F9] space-y-1.5">
-                        <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
-                          Update status (Demo actions clearly labelled)
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <select
-                              aria-label="Update complaint status"
-                              value={nextStatusVal}
-                              onChange={(e) => setNextStatusVal(e.target.value)}
-                              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1.5 text-xs"
-                            >
-                              <option value="Under Operator Review">Under Operator Review</option>
-                              <option value="Forwarded to Officer">Forwarded to Officer</option>
-                              <option value="In Progress">In Progress</option>
-                              <option value="Grievance Officer Review">Grievance Officer Review</option>
-                              <option value="Returned for Correction">Returned for Correction</option>
-                            </select>
-                            <button
-                              type="button"
-                              disabled={busyAction}
-                              onClick={() =>
-                                onRunAction("UPDATE_STATUS", {
-                                  newStatus: nextStatusVal,
-                                  note: actionNote || undefined,
-                                })
-                              }
-                              className="px-3 py-1.5 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] disabled:opacity-40"
-                            >
-                              Update Status
-                            </button>
-                          </div>
-                          {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
-                            <button
-                              type="button"
-                              disabled={busyAction}
-                              onClick={() => onRunAction("CREATE_MOCK_WORK_ORDER")}
-                              className="px-3 py-1.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-xs font-semibold hover:bg-[#E2E8F0]"
-                            >
-                              Create Mock Work Order (Demo)
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() =>
-                              setConfirmDialog({
-                                action: "DEMO_DISPATCH",
-                                title: "Run Mock Department Dispatch?",
-                                description: `Simulate a synthetic demo webhook dispatch to ${ detail.departmentDemo.mock_webhook_id } (${ detail.departmentDemo.contact_email_demo }).No real government system will be contacted.`,
-                  confirmLabel: "Run Demo Dispatch",
-                  tone: "warning",
-                              })
-                            }
-                  className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-300 text-xs font-semibold hover:bg-amber-100 flex items-center gap-1"
-                          >
-                  <Send className="w-3.5 h-3.5" />
-                  Demo Dispatch ({detail.departmentDemo.mock_webhook_id})
-                </button>
-
-                {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
-                  !detail.grievance.sensitive &&
-                  detail.grievance.status !== "Disputed" && (
-                    <button
-                      type="button"
-                      disabled={busyAction}
-                      onClick={() =>
-                        setConfirmDialog({
-                          action: "RESOLVE",
-                          payload: { resolutionText: actionNote },
-                          title: "Resolve Routine Case?",
-                          description: `Mark ${detail.grievance.grievance_id} as Resolved. Citizens can still dispute or request reopening.`,
-                          confirmLabel: "Resolve Case",
-                          tone: "primary",
-                        })
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Resolve Routine Case
-                    </button>
+                    </div>
                   )}
 
-                {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={busyAction}
-                      onClick={() =>
-                        setConfirmDialog({
-                          action: "RESOLVE",
-                          payload: { resolutionText: actionNote },
-                          title: "Resolve Case?",
-                          description: `Record Grievance Officer resolution for ${detail.grievance.grievance_id}.`,
-                          confirmLabel: "Resolve Case",
-                          tone: "primary",
-                        })
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1"
+                  {actionMsg && (
+                    <div
+                      className={`text-xs px-3 py-2 rounded-lg border ${
+                        actionMsg.type === "ok"
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                          : "bg-rose-50 border-rose-200 text-rose-900"
+                      }`}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Resolve Case
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyAction}
-                      onClick={() =>
-                        setConfirmDialog({
-                          action: "CLOSE",
-                          payload: { resolutionText: actionNote },
-                          title: "Close Case?",
-                          description: `Mark ${detail.grievance.grievance_id} as Closed. Audit history remains preserved.`,
-                          confirmLabel: "Close Case",
-                          tone: "warning",
-                        })
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-semibold hover:bg-slate-800"
-                    >
-                      Close Case
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Request information */}
-          <div className="pt-2 border-t border-[#F1F5F9] space-y-1.5">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-[#64748B]">
-              Request information
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={infoQuestion}
-                onChange={(e) => setInfoQuestion(e.target.value)}
-                placeholder="Ask citizen for missing critical information..."
-                className="flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs"
-              />
-              <button
-                type="button"
-                disabled={busyAction || !infoQuestion.trim()}
-                onClick={() => {
-                  onRunAction("REQUEST_INFO", { question: infoQuestion });
-                  setInfoQuestion("");
-                }}
-                className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
-              >
-                Request Info
-              </button>
-            </div>
-          </div>
-
-          {actionMsg && (
-            <div
-              className={`text-xs px-3 py-2 rounded-lg border ${actionMsg.type === "ok"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                : "bg-rose-50 border-rose-200 text-rose-900"
-                }`}
-            >
-              {actionMsg.text}
-            </div>
-          )}
-        </div>
+                      {actionMsg.text}
+                    </div>
+                  )}
+                </div>
 
                 {/* Incident Grouping */}
       <div className="px-5 py-4 border-t border-[#F1F5F9] space-y-2.5">

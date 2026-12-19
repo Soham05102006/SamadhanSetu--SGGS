@@ -362,3 +362,22 @@ export interface RolePermissionRecord {
   description: string;
   updated_at: string;
 }
+
+export interface DepartmentStaffMemberRecord {
+  staff_id: string;
+  department_id: string;
+  department_name?: string;
+  reporting_officer_id: string;
+  full_name: string;
+  designation: string;
+  unit_name: string;
+  email_demo: string;
+  mobile_demo: string;
+  assigned_taluka: string;
+  status: "Active" | "On Field" | "On Leave" | "Inactive";
+  verification_status: string;
+  active_cases: number;
+  is_team_lead: boolean;
+  joined_date: string;
+  created_at: string;
+}
