@@ -482,6 +482,26 @@ function createSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_leave_officer ON officer_leave_requests(officer_user_id, status);
     CREATE INDEX IF NOT EXISTS idx_reassign_grievance ON complaint_reassignments(grievance_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_dispatch_created ON communication_dispatches(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS department_staff_members (
+      staff_id TEXT PRIMARY KEY,
+      department_id TEXT NOT NULL REFERENCES departments(department_id) ON DELETE CASCADE,
+      reporting_officer_id TEXT NOT NULL,
+      full_name TEXT NOT NULL,
+      designation TEXT NOT NULL,
+      unit_name TEXT NOT NULL,
+      email_demo TEXT NOT NULL,
+      mobile_demo TEXT NOT NULL,
+      assigned_taluka TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Active',
+      verification_status TEXT NOT NULL DEFAULT 'Verified',
+      active_cases INTEGER NOT NULL DEFAULT 0,
+      is_team_lead INTEGER NOT NULL DEFAULT 0,
+      joined_date TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_dept_staff_dept ON department_staff_members(department_id, status);
   `);
 
   if (!userCols.some((c) => c.name === "assigned_region")) {
@@ -732,6 +752,166 @@ export function getDb(): DatabaseSync {
   return globalForDb.__samadhanDbInstance!;
 }
 
+function ensureAllDepartmentOfficers(db: DatabaseSync) {
+  const now = new Date().toISOString();
+  const officers: Array<{ userId: string; deptId: string; email: string; fullName: string }> = [
+    { userId: "USR-OFF-D001", deptId: "D001", email: "pwd.officer@nanded.samadhansetu.in", fullName: "Meera Joshi — PWD Dept Officer (Demo)" },
+    { userId: "USR-OFF-D002", deptId: "D002", email: "water.officer@nanded.samadhansetu.in", fullName: "Anil Patil — Water Dept Officer (Demo)" },
+    { userId: "USR-OFF-D003", deptId: "D003", email: "sanitation.officer@nanded.samadhansetu.in", fullName: "Kavita Shinde — Sanitation Dept Officer (Demo)" },
+    { userId: "USR-OFF-D004", deptId: "D004", email: "health.officer@nanded.samadhansetu.in", fullName: "Dr. Sneha Kulkarni — Public Health Officer (Demo)" },
+    { userId: "USR-OFF-D005", deptId: "D005", email: "electricity.officer@nanded.samadhansetu.in", fullName: "Vikram Jadhav — Electricity Dept Officer (Demo)" },
+    { userId: "USR-OFF-D006", deptId: "D006", email: "revenue.officer@nanded.samadhansetu.in", fullName: "Prashant Deshpande — Revenue Dept Officer (Demo)" },
+    { userId: "USR-OFF-D007", deptId: "D007", email: "rural.officer@nanded.samadhansetu.in", fullName: "Sunita Pawar — Rural Dev Officer (Demo)" },
+    { userId: "USR-OFF-D008", deptId: "D008", email: "municipal.officer@nanded.samadhansetu.in", fullName: "Nitin More — Municipal Admin Officer (Demo)" },
+    { userId: "USR-OFF-D009", deptId: "D009", email: "wcd.officer@nanded.samadhansetu.in", fullName: "Anjali Bhosale — WCD Dept Officer (Demo)" },
+    { userId: "USR-OFF-D010", deptId: "D010", email: "socialjustice.officer@nanded.samadhansetu.in", fullName: "Mahesh Kamble — Social Justice Officer (Demo)" },
+    { userId: "USR-OFF-D011", deptId: "D011", email: "education.officer@nanded.samadhansetu.in", fullName: "Vandana Gaikwad — Education Dept Officer (Demo)" },
+    { userId: "USR-OFF-D012", deptId: "D012", email: "transport.officer@nanded.samadhansetu.in", fullName: "Rameshwar Mane — Transport Dept Officer (Demo)" },
+    { userId: "USR-OFF-D013", deptId: "D013", email: "agriculture.officer@nanded.samadhansetu.in", fullName: "Sharad Wagh — Agriculture Dept Officer (Demo)" },
+    { userId: "USR-OFF-D014", deptId: "D014", email: "animal.officer@nanded.samadhansetu.in", fullName: "Dr. Pallavi Shastri — Animal Husbandry Officer (Demo)" },
+    { userId: "USR-OFF-D015", deptId: "D015", email: "foodsupply.officer@nanded.samadhansetu.in", fullName: "Sanjay Ingale — Food & Supplies Officer (Demo)" },
+    { userId: "USR-OFF-D016", deptId: "D016", email: "safety.officer@nanded.samadhansetu.in", fullName: "Inspector Ajay Rathod — Safety Liaison Officer (Demo)" },
+    { userId: "USR-OFF-D017", deptId: "D017", email: "womensupport.officer@nanded.samadhansetu.in", fullName: "Adv. Rohini Deshmukh — Women Support Officer (Demo)" },
+    { userId: "USR-OFF-D018", deptId: "D018", email: "childprotection.officer@nanded.samadhansetu.in", fullName: "Deepak Suryawanshi — Child Protection Officer (Demo)" },
+    { userId: "USR-OFF-D019", deptId: "D019", email: "disaster.officer@nanded.samadhansetu.in", fullName: "Kiran Kadam — Disaster Mgmt Officer (Demo)" },
+    { userId: "USR-OFF-D020", deptId: "D020", email: "coordination.officer@nanded.samadhansetu.in", fullName: "Ashwini Gokhale — Grievance Coordination Officer (Demo)" },
+  ];
+
+  const existing = db
+    .prepare("SELECT COUNT(*) as cnt FROM users WHERE user_id LIKE 'USR-OFF-D%' AND role = 'DEPT_OFFICER'")
+    .get() as { cnt: number };
+  const legacyEmails = db
+    .prepare("SELECT COUNT(*) as cnt FROM users WHERE user_id LIKE 'USR-OFF-D%' AND email_demo LIKE '%@example.invalid'")
+    .get() as { cnt: number };
+  if (existing.cnt >= 20 && legacyEmails.cnt === 0) return;
+
+  const insUser = db.prepare(
+    `INSERT OR IGNORE INTO users (
+       user_id, email_demo, full_name, role, preferred_language,
+       must_change_password, is_active, assigned_region, designation, created_at
+     ) VALUES (?, ?, ?, 'DEPT_OFFICER', 'en', 0, 1, 'All Talukas', 'Department Officer', ?)`
+  );
+  const updateLegacyEmail = db.prepare(
+    "UPDATE users SET email_demo = ? WHERE user_id = ? AND email_demo LIKE '%@example.invalid'"
+  );
+  const checkAssign = db.prepare(
+    "SELECT 1 FROM staff_assignments WHERE user_id = ? AND department_id = ? LIMIT 1"
+  );
+  const insAssign = db.prepare(
+    "INSERT OR IGNORE INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, NULL, 1, ?)"
+  );
+
+  db.exec("BEGIN TRANSACTION");
+  try {
+    for (const off of officers) {
+      insUser.run(off.userId, off.email, off.fullName, now);
+      updateLegacyEmail.run(off.email, off.userId);
+      const hasAssign = checkAssign.get(off.userId, off.deptId);
+      if (!hasAssign) {
+        insAssign.run(`ASN-OFF-${off.deptId}`, off.userId, off.deptId, now);
+      }
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+function ensureDepartmentStaffSeeded(db: DatabaseSync) {
+  db.prepare(
+    "UPDATE department_staff_members SET email_demo = replace(email_demo, '@example.invalid', '@nanded.samadhansetu.in') WHERE email_demo LIKE '%@example.invalid'"
+  ).run();
+
+  const existing = db
+    .prepare("SELECT COUNT(*) as cnt FROM department_staff_members")
+    .get() as { cnt: number };
+  if (existing.cnt >= 80) return;
+
+  const deptConfigs: Array<{
+    deptId: string;
+    unitA: string;
+    unitB: string;
+    names: [string, string, string, string];
+    talukas: [string, string, string, string];
+  }> = [
+    { deptId: "D001", unitA: "Road Maintenance Unit", unitB: "Bridge & Footpath Squad", names: ["Sagar Kulkarni", "Pratiksha Jadhav", "Omkar Shinde", "Vaishali More"], talukas: ["Nanded", "Loha", "Bhokar", "Kinwat"] },
+    { deptId: "D002", unitA: "Pipeline Repair Crew", unitB: "Water Quality Lab", names: ["Amol Deshmukh", "Pooja Suryawanshi", "Kunal Chavan", "Snehal Patil"], talukas: ["Nanded", "Mukhed", "Hadgaon", "Biloli"] },
+    { deptId: "D003", unitA: "Ward Sanitation Squad", unitB: "Drainage Desilting Team", names: ["Rohan Kamble", "Manisha Gaikwad", "Vishal Pawar", "Aarti Salunkhe"], talukas: ["Nanded", "Mudkhed", "Degloor", "Umri"] },
+    { deptId: "D004", unitA: "PHC Inspection Team", unitB: "Epidemic Response Unit", names: ["Dr. Akshay Joshi", "Priyanka Kale", "TusharBhosale", "Neha Kulkarni"], talukas: ["Nanded", "Kinwat", "Mahur", "Kandhar"] },
+    { deptId: "D005", unitA: "Substation & Line Crew", unitB: "Streetlight Maintenance", names: ["Shubham Mane", "Komal Thorat", "Deepak Ingale", "Rutuja Deshpande"], talukas: ["Nanded", "Kinwat", "Bhokar", "Ardhapur"] },
+    { deptId: "D006", unitA: "e-Ferfar & Land Records", unitB: "Certificate Verification", names: ["Ganesh Patwardhan", "Madhuri Gokhale", "Nikhil Wagh", "Swati Shelke"], talukas: ["Nanded", "Naigaon", "Dharmabad", "Loha"] },
+    { deptId: "D007", unitA: "Gram Panchayat Cell", unitB: "Rural Works Monitoring", names: ["Santosh Rathod", "Pallavi Chavan", "Harshal Kadam", "Kalyani Sawant"], talukas: ["Himayatnagar", "Kinwat", "Hadgaon", "Mukhed"] },
+    { deptId: "D008", unitA: "Municipal Civic Wing", unitB: "Urban Encroachment Unit", names: ["Abhijit Sonawane", "Sheetal Bhoir", "Mayur Jadhav", "Tejaswini Kulkarni"], talukas: ["Nanded", "Degloor", "Bhokar", "Dharmabad"] },
+    { deptId: "D009", unitA: "Anganwadi Monitoring", unitB: "Women Welfare Outreach", names: ["Sunanda Deshmukh", "Prajakta Nair", "Roshni Patkar", "Gauri Bhosale"], talukas: ["Nanded", "Kandhar", "Biloli", "Umri"] },
+    { deptId: "D010", unitA: "Scholarship & DBT Desk", unitB: "Inclusion & Hostel Cell", names: ["Milind Waghmare", "Ashwini Bansode", "Siddharth Kamble", "Kaveri More"], talukas: ["Nanded", "Loha", "Mudkhed", "Naigaon"] },
+    { deptId: "D011", unitA: "School Infra Inspection", unitB: "Mid-Day Meal Audit", names: ["Prof. Uday Kulkarni", "Meenakshi Joshi", "Sanket Patole", "Archana Shinde"], talukas: ["Nanded", "Ardhapur", "Hadgaon", "Kinwat"] },
+    { deptId: "D012", unitA: "Bus Stand & Route Ops", unitB: "Road Safety Enforcement", names: ["Rajendra Dabhade", "Shweta Deshpande", "Kishor Pawar", "Tanvi Chavan"], talukas: ["Nanded", "Bhokar", "Degloor", "Mukhed"] },
+    { deptId: "D013", unitA: "Crop & Seed Verification", unitB: "PM-KISAN & Insurance", names: ["Vilasrao Shinde", "Rohini Jadhav", "Nilesh Deshmukh", "Bhakti Patil"], talukas: ["Ardhapur", "Hadgaon", "Kandhar", "Biloli"] },
+    { deptId: "D014", unitA: "Mobile Veterinary Unit", unitB: "Livestock Care Squad", names: ["Dr.Sameer Kulkarni", "Yogita Mane", "Pravin Thorat", "Shraddha Kadam"], talukas: ["Mahur", "Kinwat", "Umri", "Naigaon"] },
+    { deptId: "D015", unitA: "Fair Price Shop Audit", unitB: "e-KYC & Ration Card", names: ["Satish Kulkarni", "Varsha Gaikwad", "Prasad Shelke", "Namrata Bhosale"], talukas: ["Nanded", "Dharmabad", "Himayatnagar", "Loha"] },
+    { deptId: "D016", unitA: "Rapid Field Liaison", unitB: "Civic Safety Desk", names: ["ASI Suresh Rathod", "PSI Kavita Mane", "Const. Aditya More", "Const. Sneha Jadhav"], talukas: ["Nanded", "Kinwat", "Bhokar", "Degloor"] },
+    { deptId: "D017", unitA: "Sakhi One-Stop Counseling", unitB: "Confidential Case Desk", names: ["Adv. Madhura Joshi", "Seema Deshpande", "Nandini Kulkarni", "Revati Chavan"], talukas: ["Nanded", "Loha", "Mukhed", "Hadgaon"] },
+    { deptId: "D018", unitA: "Childline Rapid Unit", unitB: "Juvenile Care & Followup", names: ["Pradeep Suryawanshi", "Kirti Patwardhan", "Swapnil Kamble", "Ankita Pawar"], talukas: ["Nanded", "Kinwat", "Biloli", "Kandhar"] },
+    { deptId: "D019", unitA: "Flood & Monsoon Ops", unitB: "24x7 Control Room", names: ["Capt. Mahesh Sawant", "Dipali Shinde", "Rakesh Chavan", "Pooja Deshmukh"], talukas: ["Nanded", "Mudkhed", "Dharmabad", "Mahur"] },
+    { deptId: "D020", unitA: "Cross-Dept Escalation", unitB: "SLA Audit & Followup", names: ["Chetan Kulkarni", "Rupali Deshpande", "Akash Jadhav", "Sonali Patil"], talukas: ["Nanded", "Bhokar", "Ardhapur", "Naigaon"] },
+  ];
+
+  const designations = [
+    "Senior Field Supervisor",
+    "Junior Field Engineer",
+    "Taluka Inspection Officer",
+    "Grievance Field Assistant",
+  ];
+  const statuses = ["Active", "Active", "On Field", "Active"];
+  const joinedDates = ["12/06/2026", "14/08/2026", "03/10/2026", "18/12/2026"];
+  const now = new Date().toISOString();
+
+  const ins = db.prepare(
+    `INSERT OR IGNORE INTO department_staff_members (
+       staff_id, department_id, reporting_officer_id, full_name, designation,
+       unit_name, email_demo, mobile_demo, assigned_taluka, status,
+       verification_status, active_cases, is_team_lead, joined_date, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Verified', ?, ?, ?, ?)`
+  );
+
+  db.exec("BEGIN TRANSACTION");
+  try {
+    let seq = 1;
+    for (const cfg of deptConfigs) {
+      for (let i = 0; i < 4; i++) {
+        const staffId = `STF-${cfg.deptId}-0${i + 1}`;
+        const rawName = cfg.names[i].replace(/([a-z])([A-Z])/g, "$1 $2");
+        const slug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "");
+        const email = `${slug}.${cfg.deptId.toLowerCase()}@nanded.samadhansetu.in`;
+        const mobile = `98${String(22100000 + seq++).slice(0, 8)}`;
+        const unit = i < 2 ? cfg.unitA : cfg.unitB;
+        const activeCases = (i === 0 ? 3 : i === 1 ? 2 : i === 2 ? 1 : 0);
+        ins.run(
+          staffId,
+          cfg.deptId,
+          `USR-OFF-${cfg.deptId}`,
+          rawName,
+          designations[i],
+          unit,
+          email,
+          mobile,
+          cfg.talukas[i],
+          statuses[i],
+          activeCases,
+          i === 0 ? 1 : 0,
+          joinedDates[i],
+          now
+        );
+      }
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
 function seedDemoUsersIfEmpty(db: DatabaseSync) {
   // Repeatable, non-destructive migration: convert any legacy DEPT_OPERATOR accounts
   // to DEPT_OFFICER (inactive in UI) while preserving staff_assignments and audit_events.
@@ -745,6 +925,9 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
          END
      WHERE role = 'DEPT_OPERATOR'`
   ).run();
+
+  ensureAllDepartmentOfficers(db);
+  ensureDepartmentStaffSeeded(db);
 
   const cnt = (db.prepare("SELECT COUNT(*) as cnt FROM users").get() as { cnt: number }).cnt;
   const hasSeededCitizen04 = db.prepare("SELECT 1 FROM users WHERE user_id = 'USR-CITIZEN-04' LIMIT 1").get();
@@ -788,7 +971,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     },
     {
       user_id: "USR-OFF-D001",
-      email_demo: "officer.pwd@example.invalid",
+      email_demo: "pwd.officer@nanded.samadhansetu.in",
       full_name: "Meera Joshi — PWD Dept Officer (Demo)",
       role: "DEPT_OFFICER",
       depts: ["D001"],
@@ -796,7 +979,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     },
     {
       user_id: "USR-OFF-D002",
-      email_demo: "officer.water@example.invalid",
+      email_demo: "water.officer@nanded.samadhansetu.in",
       full_name: "Anil Patil — Water Dept Officer (Demo)",
       role: "DEPT_OFFICER",
       depts: ["D002"],
@@ -804,7 +987,7 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     },
     {
       user_id: "USR-OFF-D003",
-      email_demo: "officer.sanitation@example.invalid",
+      email_demo: "sanitation.officer@nanded.samadhansetu.in",
       full_name: "Kavita Shinde — Sanitation Dept Officer (Demo)",
       role: "DEPT_OFFICER",
       depts: ["D003"],

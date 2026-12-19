@@ -248,9 +248,9 @@ function AllComplaintsContent() {
 
   async function handleBulkAction(
     grievanceIds: string[],
-    action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
+    action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "SET_STATUS" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
     reason: string,
-    extra?: { departmentId?: string; priority?: string }
+    extra?: { departmentId?: string; priority?: string; newStatus?: string }
   ) {
     if (busyAction) return;
     setBusyAction(true);
@@ -265,6 +265,7 @@ function AllComplaintsContent() {
           reason,
           departmentId: extra?.departmentId,
           priority: extra?.priority,
+          newStatus: extra?.newStatus,
         }),
       });
       const data = await res.json().catch(() => ({}));

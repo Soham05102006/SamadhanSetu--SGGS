@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from "lucide-react";
@@ -14,6 +14,10 @@ const DepartmentMapView = dynamic(
   () => import("@/components/DepartmentMapView").then((m) => m.DepartmentMapView),
   { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
 );
+const DepartmentTeamPanel = dynamic(
+  () => import("@/components/DepartmentTeamPanel").then((m) => m.DepartmentTeamPanel),
+  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
 import { AppShell } from "@/components/AppShell";
 const CommsPortalPanel = dynamic(
   () => import("@/components/CommsPortalPanel").then((m) => m.CommsPortalPanel),
@@ -25,7 +29,13 @@ import { StaffWorkbench, type DetailResponse, type QueueResponse } from "@/compo
 import type { EvalSuiteReport } from "@/lib/eval-runner";
 import type { IncidentClusterSummary } from "@/lib/grievance-service";
 import type { StaffNavSection } from "@/lib/navigation";
-import type { CategoryRecord, DepartmentRecord, SessionContext, UserAccountRecord } from "@/lib/types";
+import type {
+  CategoryRecord,
+  DepartmentRecord,
+  DepartmentStaffMemberRecord,
+  SessionContext,
+  UserAccountRecord,
+} from "@/lib/types";
 
 export default function StaffPortalPage() {
   const [navView, setNavView] = useState<StaffNavSection>("dashboard");
@@ -43,6 +53,7 @@ export default function StaffPortalPage() {
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [talukas, setTalukas] = useState<string[]>([]);
+  const [teamStaff, setTeamStaff] = useState<DepartmentStaffMemberRecord[]>([]);
 
   // Admin state
   const [adminAnalytics, setAdminAnalytics] = useState<AdminAnalyticsData | null>(null);
@@ -98,6 +109,10 @@ export default function StaffPortalPage() {
     if (res.ok) {
       const data = await res.json();
       setSession(data.session);
+      if (data.session.role === "DEPT_OFFICER" && data.session.departmentIds?.[0]) {
+        setDeptFilter(data.session.departmentIds[0]);
+        setCatFilter("ALL");
+      }
       if (data.session.role !== "ADMIN") {
         setNavView((prev) => (prev === "admin" ? "dashboard" : prev));
       }
@@ -108,6 +123,7 @@ export default function StaffPortalPage() {
     const urlParams = new URLSearchParams(window.location.search);
     const deptParam = urlParams.get("dept")?.toUpperCase() || "";
     const idParam = urlParams.get("id")?.toUpperCase() || "";
+    const viewParam = urlParams.get("view")?.toLowerCase() || "";
 
     Promise.all([
       fetch("/api/meta").then((r) => r.json()),
@@ -118,7 +134,7 @@ export default function StaffPortalPage() {
         setCategories(meta.categories ?? []);
         setTalukas(meta.talukas ?? []);
         setAccounts(meta.accounts ?? []);
-        let activeSess = sessData?.session as SessionContext | undefined;
+        const activeSess = sessData?.session as SessionContext | undefined;
         if (deptParam) {
           setNavView("queue");
           setDeptFilter(deptParam);
@@ -126,23 +142,29 @@ export default function StaffPortalPage() {
           if (
             !activeSess ||
             activeSess.role === "CITIZEN" ||
-            (activeSess.role !== "ADMIN" &&
-              activeSess.role !== "CATEGORY_OFFICER" &&
-              allowedDepts.length > 0 &&
-              !allowedDepts.includes(deptParam))
+            (!activeSess.isSupervisory &&
+              (activeSess.role !== "DEPT_OFFICER" || !allowedDepts.includes(deptParam)))
           ) {
-            await syncSessionToServer("USR-ADMIN-01");
+            const deptOfficer = ((meta.accounts ?? []) as UserAccountRecord[]).find(
+              (a) => a.role === "DEPT_OFFICER" && a.departmentIds.includes(deptParam)
+            );
+            await syncSessionToServer(deptOfficer ? deptOfficer.user_id : "USR-ADMIN-01");
           } else {
             setSession(activeSess);
           }
         } else if (activeSess) {
           setSession(activeSess);
+          if (activeSess.role === "DEPT_OFFICER" && activeSess.departmentIds?.[0]) {
+            setDeptFilter(activeSess.departmentIds[0]);
+          }
         } else {
           await syncSessionToServer("USR-OFF-D001");
         }
         if (idParam) {
           setNavView("queue");
           setSelectedId(idParam);
+        } else if (viewParam === "team") {
+          setNavView("team");
         }
       })
       .finally(() => setBooting(false));
@@ -283,6 +305,20 @@ export default function StaffPortalPage() {
   ]);
 
   useEffect(() => {
+    if (session.role === "CITIZEN") return;
+    const teamUrl =
+      deptFilter !== "ALL"
+        ? `/api/staff/team?departmentId=${encodeURIComponent(deptFilter)}`
+        : "/api/staff/team";
+    fetch(teamUrl)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.items) setTeamStaff(data.items);
+      })
+      .catch(() => {});
+  }, [session.role, session.userId, deptFilter]);
+
+  useEffect(() => {
     if (navView === "dashboard" || navView === "queue" || navView === "quarantine") {
       loadQueue();
     }
@@ -378,6 +414,48 @@ export default function StaffPortalPage() {
     }
   }
 
+  async function runBulkAction(
+    grievanceIds: string[],
+    action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "SET_STATUS" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
+    reason: string,
+    extra?: { departmentId?: string; priority?: string; newStatus?: string }
+  ) {
+    setBusyAction(true);
+    setActionMsg(null);
+    try {
+      const res = await fetch("/api/grievances/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          grievanceIds,
+          action,
+          reason,
+          departmentId: extra?.departmentId,
+          priority: extra?.priority,
+          newStatus: extra?.newStatus,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setActionMsg({ type: "err", text: data.error ?? "Bulk update failed." });
+      } else {
+        setActionMsg({
+          type: "ok",
+          text: `Updated ${data.updatedCount ?? grievanceIds.length} complaint(s) at once.`,
+        });
+        await loadQueue();
+        if (detail && grievanceIds.includes(detail.grievance.grievance_id)) {
+          const refreshed = await fetch(
+            `/api/grievances/${encodeURIComponent(detail.grievance.grievance_id)}`
+          );
+          if (refreshed.ok) setDetail(await refreshed.json());
+        }
+      }
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
   async function launchDemoScenario(
     scenarioId: "ROUTINE_AUTO" | "SENSITIVE_HOLD" | "INCIDENT_SLA_ESCALATION"
   ) {
@@ -459,6 +537,31 @@ export default function StaffPortalPage() {
                 ? "Administrative system health, assignments, and evaluation quality."
                 : "Review, filter, triage, and resolve citizen complaints in your authorized scope.";
 
+  const isDeptScoped =
+    session.role === "DEPT_OFFICER" && (session.departmentIds?.length ?? 0) > 0;
+
+  const scopedDepartments = useMemo(() => {
+    if (!isDeptScoped) return departments;
+    const allowed = new Set(session.departmentIds ?? []);
+    return departments.filter((d) => allowed.has(d.department_id));
+  }, [isDeptScoped, departments, session.departmentIds]);
+
+  const scopedCategories = useMemo(() => {
+    if (!isDeptScoped) return categories;
+    const allowed = new Set(session.departmentIds ?? []);
+    return categories.filter((c) => allowed.has(c.responsible_department_id));
+  }, [isDeptScoped, categories, session.departmentIds]);
+
+  const scopedAccounts = useMemo(() => {
+    if (!isDeptScoped) return accounts;
+    const allowed = new Set(session.departmentIds ?? []);
+    return accounts.filter(
+      (a) =>
+        a.user_id === session.userId ||
+        (a.role === "CATEGORY_OFFICER" && a.departmentIds.some((id) => allowed.has(id)))
+    );
+  }, [isDeptScoped, accounts, session.userId, session.departmentIds]);
+
   function handleNavbarSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     const term = navbarSearch.trim();
@@ -475,7 +578,8 @@ export default function StaffPortalPage() {
       title={pageTitle}
       subtitle={pageSubtitle}
       session={session}
-      accounts={accounts}
+      accounts={scopedAccounts}
+      departments={departments}
       activeNav={navView}
       quarantinedCount={queueData?.kpi.quarantined}
       loading={booting}
@@ -609,9 +713,11 @@ export default function StaffPortalPage() {
         <StaffWorkbench
           mode={navView}
           session={session}
-          departments={departments}
-          categories={categories}
+          departments={scopedDepartments}
+          categories={scopedCategories}
           talukas={talukas}
+          officers={scopedAccounts}
+          teamStaff={teamStaff}
           queueData={queueData}
           loadingQueue={loadingQueue}
           page={page}
@@ -649,6 +755,7 @@ export default function StaffPortalPage() {
           busyAction={busyAction}
           actionMsg={actionMsg}
           onRunAction={runAction}
+          onBulkAction={runBulkAction}
           onRerunAgents={rerunAgents}
         />
       )}
@@ -656,8 +763,8 @@ export default function StaffPortalPage() {
       {navView === "map" && (
         <DepartmentMapView
           session={session}
-          departments={departments}
-          categories={categories}
+          departments={scopedDepartments}
+          categories={scopedCategories}
           onOpenCase={(gid) => {
             setSelectedId(gid);
             setNavView("queue");
@@ -665,18 +772,29 @@ export default function StaffPortalPage() {
         />
       )}
 
+      {navView === "team" && (
+        <DepartmentTeamPanel
+          session={session}
+          departments={scopedDepartments}
+          talukas={talukas}
+          initialDepartmentId={deptFilter !== "ALL" ? deptFilter : undefined}
+        />
+      )}
+
       {navView === "comms" && (
-        <CommsPortalPanel session={session} accounts={accounts} />
+        <CommsPortalPanel session={session} accounts={scopedAccounts} />
       )}
 
       {navView === "directory" && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
             <h2 className="font-bold text-base text-[#142B4A] mb-3">
-              Department Directory ({departments.length} Departments — Synthetic Demo)
+              {isDeptScoped
+                ? `Department Information (${session.departmentIds?.join(", ")})`
+                : `Department Directory (${scopedDepartments.length} Departments — Synthetic Demo)`}
             </h2>
             <div className="space-y-2">
-              {departments.map((d) => (
+              {scopedDepartments.map((d) => (
                 <div key={d.department_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs flex items-start justify-between gap-3">
                   <div>
                     <div className="font-bold text-[#172033]">
@@ -684,6 +802,9 @@ export default function StaffPortalPage() {
                     </div>
                     <div className="text-[#334155] mt-0.5">{d.service_scope}</div>
                     <div className="text-[#64748B] mt-1">
+                      Jurisdiction: {d.jurisdiction_type} | Escalation SLA: {d.escalation_hours ?? 48}h
+                    </div>
+                    <div className="text-[#64748B] mt-0.5">
                       Demo Channel: {d.contact_email_demo} | {d.mock_webhook_id}
                     </div>
                   </div>
@@ -701,10 +822,12 @@ export default function StaffPortalPage() {
 
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
             <h2 className="font-bold text-base text-[#142B4A] mb-3">
-              Category Master ({categories.length} Categories — Source of Truth)
+              {isDeptScoped
+                ? `Department Categories (${scopedCategories.length} in ${session.departmentIds?.join(", ")})`
+                : `Category Master (${scopedCategories.length} Categories — Source of Truth)`}
             </h2>
             <div className="space-y-2">
-              {categories.map((c) => (
+              {scopedCategories.map((c) => (
                 <div key={c.category_id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[#172033]">
