@@ -30,6 +30,7 @@ export const REQUEST_STATUSES = [
 
 export interface SessionContext {
   userId?: string | null;
+  sessionId?: string | null;
   role: UserRole;
   actorName: string;
   departmentId?: string | null;
@@ -361,4 +362,96 @@ export interface RolePermissionRecord {
   locked: boolean;
   description: string;
   updated_at: string;
+}
+
+export interface StaffAssignedComplaintSummary {
+  grievance_id: string;
+  subcategory: string;
+  status: string;
+  priority: PriorityLevel;
+  broad_location_taluka: string;
+  broad_location_locality: string;
+  submission_date: string;
+  resolution_date: string | null;
+  sla_days: number;
+  is_overdue: boolean;
+}
+
+export interface DepartmentStaffMemberRecord {
+  staff_id: string;
+  department_id: string;
+  department_name?: string;
+  reporting_officer_id: string;
+  full_name: string;
+  designation: string;
+  unit_name: string;
+  email_demo: string;
+  mobile_demo: string;
+  assigned_taluka: string;
+  status: "Active" | "On Field" | "On Leave" | "Inactive";
+  verification_status: string;
+  active_cases: number;
+  is_team_lead: boolean;
+  joined_date: string;
+  created_at: string;
+  total_assigned?: number;
+  solved_count?: number;
+  pending_count?: number;
+  in_progress_count?: number;
+  overdue_count?: number;
+  solve_rate_pct?: number;
+  assigned_complaints?: StaffAssignedComplaintSummary[];
+}
+
+export interface DepartmentTeamSummary {
+  totalStaff: number;
+  activeCount: number;
+  onFieldCount: number;
+  onLeaveCount: number;
+  totalAssigned: number;
+  totalSolved: number;
+  totalPending: number;
+  totalOverdue: number;
+  unassignedCount: number;
+}
+
+export interface StaffProfileSessionRecord {
+  session_id: string;
+  browser_label: string;
+  device_label: string;
+  ip_hint: string;
+  status: "ACTIVE" | "REVOKED";
+  created_at: string;
+  last_active_at: string;
+  is_current: boolean;
+}
+
+export interface StaffProfileData {
+  user_id: string;
+  email_demo: string;
+  full_name: string;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  role: Exclude<UserRole, "CITIZEN">;
+  role_label: string;
+  designation: string;
+  department_label: string;
+  department_ids: string[];
+  department_names: string[];
+  category_ids: string[];
+  assigned_region: string | null;
+  account_status: string;
+  is_active: boolean;
+  preferred_language: "en" | "hi" | "mr";
+  avatar_url: string | null;
+  has_password_set: boolean;
+  must_change_password: boolean;
+  two_factor_enabled: boolean;
+  last_login_at: string | null;
+  password_updated_at: string | null;
+  created_at: string;
+  permissions: OfficerPermissions;
+  read_only_supervisory: boolean;
+  auth_mode: string;
 }

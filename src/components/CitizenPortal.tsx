@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, Info, X } from "lucide-react";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicNavbar } from "@/components/PublicNavbar";
 import { CitizenHero } from "@/components/citizen/CitizenHero";
@@ -57,6 +57,8 @@ export function CitizenPortal({
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const idParam = searchParams.get("id");
+  const deptParam = searchParams.get("dept")?.toUpperCase() ?? "";
+  const categoryParam = searchParams.get("category")?.toUpperCase() ?? "";
   const initialTab =
     tabParam === "track" ? "track" : tabParam === "help" ? "help" : "submit";
 
@@ -73,7 +75,8 @@ export function CitizenPortal({
   const [citizenName, setCitizenName] = useState("");
   const [citizenContact, setCitizenContact] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const [overrideCategoryId, setOverrideCategoryId] = useState("");
+  const [overrideCategoryId, setOverrideCategoryId] = useState(categoryParam);
+  const [preselectedDept, setPreselectedDept] = useState(deptParam);
 
   // Voice input state
   const [listening, setListening] = useState(false);
@@ -119,6 +122,7 @@ export function CitizenPortal({
     message: string;
   } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trackedResultRef = useRef<HTMLDivElement | null>(null);
 
   const t = UI_COPY[lang];
 
@@ -140,12 +144,18 @@ export function CitizenPortal({
     if (tabParam === "track" || tabParam === "help" || tabParam === "submit") {
       setActiveTab(tabParam);
     }
+    if (deptParam) {
+      setPreselectedDept(deptParam);
+    }
+    if (categoryParam) {
+      setOverrideCategoryId(categoryParam);
+    }
     if (idParam) {
       setActiveTab("track");
       lookupCase(idParam);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabParam, idParam]);
+  }, [tabParam, idParam, deptParam, categoryParam]);
 
   async function loadMyHistory(targetPage = 1) {
     setLoadingHistory(true);
@@ -439,14 +449,19 @@ export function CitizenPortal({
   }
 
   async function lookupCase(idToLookup: string) {
-    const cleanId = idToLookup.trim().toUpperCase();
+    let cleanId = idToLookup.trim().toUpperCase().replace(/\s+/g, "-");
+    if (/^\d+$/.test(cleanId)) {
+      cleanId = `GRV-${cleanId.padStart(5, "0")}`;
+    } else if (/^GRV\d+$/.test(cleanId)) {
+      cleanId = `GRV-${cleanId.slice(3).padStart(5, "0")}`;
+    }
     if (!cleanId) return;
     setTrackId(cleanId);
     setTrackError(null);
     setDisputeMsg(null);
     setTracking(true);
     try {
-      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}`);
+      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}?publicTrack=1`);
       const data = await res.json();
       if (!res.ok) {
         setTrackedCase(null);
@@ -462,6 +477,9 @@ export function CitizenPortal({
             : "info",
           `${data.grievance.grievance_id} loaded — Status: ${data.grievance.status}`
         );
+        setTimeout(() => {
+          trackedResultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 80);
       }
     } catch {
       setTrackError("Network error while fetching case.");
@@ -527,10 +545,10 @@ export function CitizenPortal({
   const submitStage: 1 | 2 | 3 = submittedReceipt ? 3 : preview ? 2 : 1;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172033]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172B4D]">
       <PublicNavbar activePath={activeTab} lang={lang} onChangeLang={setLang} />
 
-      <div className="bg-slate-100 border-b border-slate-200 text-[#334155] text-xs py-2 px-4 text-center font-medium no-print">
+      <div className="bg-slate-100 border-b border-[#E2E8F0] text-[#334155] text-xs py-2 px-4 text-center font-medium no-print">
         {t.demoBanner}
       </div>
 
@@ -543,10 +561,10 @@ export function CitizenPortal({
           <div
             className={`rounded-lg border px-4 py-3 shadow-lg flex items-center gap-3 text-xs sm:text-sm font-semibold ${
               toast.type === "success"
-                ? "bg-[#142B4A] text-white border-slate-700"
+                ? "bg-[#142B49] text-white border-slate-700"
                 : toast.type === "error"
                   ? "bg-rose-700 text-white border-rose-600"
-                  : "bg-white text-[#172033] border-slate-200"
+                  : "bg-white text-[#172B4D] border-[#E2E8F0]"
             }`}
           >
             {toast.type === "success" ? (
@@ -599,36 +617,69 @@ export function CitizenPortal({
                   onSubmitAnother={() => setSubmittedReceipt(null)}
                 />
               ) : !preview ? (
-                <SubmitComplaintForm
-                  t={t}
-                  lang={lang}
-                  onChangeLang={setLang}
-                  talukas={talukas}
-                  categories={categories}
-                  overrideCategoryId={overrideCategoryId}
-                  onChangeOverrideCategoryId={setOverrideCategoryId}
-                  complaintText={complaintText}
-                  onChangeComplaintText={setComplaintText}
-                  taluka={taluka}
-                  onChangeTaluka={setTaluka}
-                  locality={locality}
-                  onChangeLocality={setLocality}
-                  citizenName={citizenName}
-                  onChangeCitizenName={setCitizenName}
-                  citizenContact={citizenContact}
-                  onChangeCitizenContact={setCitizenContact}
-                  files={files}
-                  onChangeFiles={setFiles}
-                  listening={listening}
-                  voiceSupported={voiceSupported}
-                  voiceNotice={voiceNotice}
-                  onToggleVoice={toggleVoice}
-                  livePreview={livePreview}
-                  analyzingLive={analyzingLive}
-                  analyzing={analyzing}
-                  submitError={submitError}
-                  onSubmitAnalyze={handleAnalyze}
-                />
+                <div className="space-y-4">
+                  {(preselectedDept || overrideCategoryId) && (
+                    <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#142B4A]">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="w-4 h-4 shrink-0 text-[#2563EB]" />
+                        <span>
+                          Pre-selected context:{" "}
+                          {preselectedDept && <strong className="font-mono">{preselectedDept}</strong>}
+                          {(() => {
+                            const matchedCat = categories.find(
+                              (c) => c.category_id === overrideCategoryId
+                            );
+                            if (matchedCat) {
+                              return ` • ${matchedCat.category_id} (${matchedCat.subcategory}, ${matchedCat.sla_days}d SLA)`;
+                            }
+                            return overrideCategoryId ? ` • ${overrideCategoryId}` : "";
+                          })()}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreselectedDept("");
+                          setOverrideCategoryId("");
+                        }}
+                        className="font-semibold underline hover:text-[#2563EB]"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+
+                  <SubmitComplaintForm
+                    t={t}
+                    lang={lang}
+                    onChangeLang={setLang}
+                    talukas={talukas}
+                    categories={categories}
+                    overrideCategoryId={overrideCategoryId}
+                    onChangeOverrideCategoryId={setOverrideCategoryId}
+                    complaintText={complaintText}
+                    onChangeComplaintText={setComplaintText}
+                    taluka={taluka}
+                    onChangeTaluka={setTaluka}
+                    locality={locality}
+                    onChangeLocality={setLocality}
+                    citizenName={citizenName}
+                    onChangeCitizenName={setCitizenName}
+                    citizenContact={citizenContact}
+                    onChangeCitizenContact={setCitizenContact}
+                    files={files}
+                    onChangeFiles={setFiles}
+                    listening={listening}
+                    voiceSupported={voiceSupported}
+                    voiceNotice={voiceNotice}
+                    onToggleVoice={toggleVoice}
+                    livePreview={livePreview}
+                    analyzingLive={analyzingLive}
+                    analyzing={analyzing}
+                    submitError={submitError}
+                    onSubmitAnalyze={handleAnalyze}
+                  />
+                </div>
               ) : (
                 <ReviewConfirmCard
                   t={t}
@@ -671,28 +722,30 @@ export function CitizenPortal({
               onLookup={lookupCase}
             />
 
-            {tracking ? (
-              <ComplaintDetailSkeleton />
-            ) : (
-              trackedCase && (
-                <ComplaintDetailDashboard
-                  t={t}
-                  trackedCase={trackedCase}
-                  departments={departments}
-                  infoResponseText={infoResponseText}
-                  onChangeInfoResponse={(reqId, text) =>
-                    setInfoResponseText((prev) => ({ ...prev, [reqId]: text }))
-                  }
-                  onRespondInfo={handleRespondInfo}
-                  disputeReason={disputeReason}
-                  onChangeDisputeReason={setDisputeReason}
-                  disputeMsg={disputeMsg}
-                  onDisputeOrReopen={handleCitizenDisputeOrReopen}
-                  onSelectRelatedCase={lookupCase}
-                  onNotify={notify}
-                />
-              )
-            )}
+            <div ref={trackedResultRef}>
+              {tracking ? (
+                <ComplaintDetailSkeleton />
+              ) : (
+                trackedCase && (
+                  <ComplaintDetailDashboard
+                    t={t}
+                    trackedCase={trackedCase}
+                    departments={departments}
+                    infoResponseText={infoResponseText}
+                    onChangeInfoResponse={(reqId, text) =>
+                      setInfoResponseText((prev) => ({ ...prev, [reqId]: text }))
+                    }
+                    onRespondInfo={handleRespondInfo}
+                    disputeReason={disputeReason}
+                    onChangeDisputeReason={setDisputeReason}
+                    disputeMsg={disputeMsg}
+                    onDisputeOrReopen={handleCitizenDisputeOrReopen}
+                    onSelectRelatedCase={lookupCase}
+                    onNotify={notify}
+                  />
+                )
+              )}
+            </div>
 
             <MySubmittedCasesDashboard
               t={t}

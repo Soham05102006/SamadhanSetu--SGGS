@@ -1,24 +1,19 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Building2,
-  Construction,
-  Droplets,
-  Info,
+  Eye,
+  EyeOff,
+  KeyRound,
   Landmark,
-  Layers,
   Loader2,
   Lock,
   Mail,
-  Recycle,
-  RefreshCw,
-  Search,
   Shield,
   ShieldCheck,
   UserCheck,
@@ -26,171 +21,99 @@ import {
 } from "lucide-react";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PublicNavbar } from "@/components/PublicNavbar";
-import { ROLE_DESCRIPTIONS } from "@/lib/navigation";
-import type { DepartmentRecord, UserAccountRecord, UserRole } from "@/lib/types";
+import type { UserRole } from "@/lib/types";
 
-const ROLE_ORDER: Array<{
-  role: UserRole;
-  label: string;
-  ctaLabel: string;
-  badgeLabel: string;
+type PortalTab = "CITIZEN" | "OFFICER" | "ADMIN";
+
+const PORTAL_TABS: Array<{
+  id: PortalTab;
+  title: string;
+  subtitle: string;
+  placeholderEmail: string;
+  icon: typeof Users;
+  accentBg: string;
 }> = [
   {
-    role: "DEPT_OFFICER",
-    label: "Department Officers",
-    ctaLabel: "Continue as Officer",
-    badgeLabel: "Department Scope",
+    id: "CITIZEN",
+    title: "Citizen Login",
+    subtitle: "Submit complaints in EN/HI/MR, track status, and reply to officer queries.",
+    placeholderEmail: "citizen@nanded.samadhansetu.in",
+    icon: Users,
+    accentBg: "bg-[#0D9488]",
   },
   {
-    role: "CATEGORY_OFFICER",
-    label: "Category Grievance Officers",
-    ctaLabel: "Continue as Category Officer",
-    badgeLabel: "Category Scope",
+    id: "OFFICER",
+    title: "Officer Login",
+    subtitle: "Department Officers (D001–D020) and Category Grievance Officers.",
+    placeholderEmail: "officer@nanded.samadhansetu.in",
+    icon: UserCheck,
+    accentBg: "bg-[#2563EB]",
   },
   {
-    role: "ADMIN",
-    label: "System Administration",
-    ctaLabel: "Continue as Admin",
-    badgeLabel: "System Oversight",
-  },
-  {
-    role: "CITIZEN",
-    label: "Citizen Portal (Demo)",
-    ctaLabel: "Continue as Citizen",
-    badgeLabel: "Public Access",
+    id: "ADMIN",
+    title: "Admin Login",
+    subtitle: "System Administrator console for district-wide analytics, SLA, and RBAC.",
+    placeholderEmail: "admin@nanded.samadhansetu.in",
+    icon: Shield,
+    accentBg: "bg-[#142B4A]",
   },
 ];
 
-function getDepartmentIcon(departmentId?: string) {
-  switch (departmentId) {
-    case "D001":
-      return Construction;
-    case "D002":
-      return Droplets;
-    case "D003":
-      return Recycle;
-    default:
-      return Building2;
-  }
-}
-
-function getRoleIcon(role: UserRole, departmentId?: string) {
-  if (role === "DEPT_OFFICER") return getDepartmentIcon(departmentId);
-  if (role === "CATEGORY_OFFICER") return Layers;
-  if (role === "ADMIN") return Shield;
-  return Users;
-}
-
-function parseOfficerIdentity(fullName: string, role: UserRole): {
-  displayName: string;
-  designation: string;
-} {
-  const clean = fullName.replace(/\s*\(Demo\)\s*/gi, "").trim();
-  const parts = clean.split(/\s*[—–-]\s*/);
-  if (parts.length >= 2) {
-    return {
-      displayName: parts[0].trim(),
-      designation: parts.slice(1).join(" — ").trim(),
-    };
-  }
-  const fallbackDesignation =
-    role === "DEPT_OFFICER"
-      ? "Department Officer"
-      : role === "CATEGORY_OFFICER"
-        ? "Category Grievance Officer"
-        : role === "ADMIN"
-          ? "System Administrator"
-          : "Citizen Account";
-  return { displayName: clean, designation: fallbackDesignation };
-}
-
 export default function LoginPage() {
   const router = useRouter();
-  const [accounts, setAccounts] = useState<UserAccountRecord[]>([]);
-  const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [signingInId, setSigningInId] = useState<string | null>(null);
+  const [portalTab, setPortalTab] = useState<PortalTab>("CITIZEN");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [roleFilter, setRoleFilter] = useState<"ALL" | UserRole>("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  async function fetchAccounts() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/meta");
-      if (!res.ok) throw new Error("Failed to load accounts");
-      const data = await res.json();
-      setAccounts(data.accounts ?? []);
-      setDepartments(data.departments ?? []);
-    } catch {
-      setError("Unable to load synthetic demo accounts from the server.");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   useEffect(() => {
-    fetchAccounts();
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("tab")?.toUpperCase();
+    if (t === "CITIZEN" || t === "OFFICER" || t === "ADMIN") {
+      setPortalTab(t);
+    }
   }, []);
 
-  const departmentMap = useMemo(() => {
-    const map = new Map<string, DepartmentRecord>();
-    for (const d of departments) {
-      map.set(d.department_id, d);
-    }
-    return map;
-  }, [departments]);
+  const tabMeta = PORTAL_TABS.find((t) => t.id === portalTab) ?? PORTAL_TABS[0];
 
-  const filteredSections = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return ROLE_ORDER.filter((r) => roleFilter === "ALL" || r.role === roleFilter)
-      .map((section) => {
-        const items = accounts.filter((acc) => {
-          if (acc.role !== section.role) return false;
-          if (!q) return true;
-          const deptNames = acc.departmentIds
-            .map((id) => departmentMap.get(id)?.department_name ?? "")
-            .join(" ");
-          return (
-            acc.full_name.toLowerCase().includes(q) ||
-            acc.email_demo.toLowerCase().includes(q) ||
-            acc.departmentIds.join(" ").toLowerCase().includes(q) ||
-            acc.categoryIds.join(" ").toLowerCase().includes(q) ||
-            deptNames.toLowerCase().includes(q)
-          );
-        });
-        return { ...section, items };
-      })
-      .filter((s) => s.items.length > 0);
-  }, [accounts, roleFilter, searchQuery, departmentMap]);
+  function redirectAfterLogin(role: UserRole) {
+    if (role === "CITIZEN") router.push("/citizen");
+    else if (role === "ADMIN") router.push("/admin");
+    else router.push("/staff");
+    router.refresh();
+  }
 
-  async function signInAs(account: UserAccountRecord) {
+  async function handlePasswordLogin(e: React.FormEvent) {
+    e.preventDefault();
     setError(null);
-    setSigningInId(account.user_id);
+    if (!email.trim() || !password) {
+      setError("Please enter both Email / User ID and Password.");
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const res = await fetch("/api/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: account.user_id }),
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          portalRole: portalTab,
+        }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Failed to start demo session.");
+        setError(data.error ?? "Invalid credentials.");
         return;
       }
-      if (account.role === "CITIZEN") {
-        router.push("/citizen");
-      } else if (account.role === "ADMIN") {
-        router.push("/admin");
-      } else {
-        router.push("/staff");
-      }
-      router.refresh();
+      redirectAfterLogin((data.session?.role as UserRole) ?? "CITIZEN");
     } catch {
       setError("Network error while signing in. Please try again.");
     } finally {
-      setSigningInId(null);
+      setSubmitting(false);
     }
   }
 
@@ -198,330 +121,160 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172033]">
       <PublicNavbar activePath="login" />
 
-      <main className="relative flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs font-medium text-[#64748B]">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[#142B4A] font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
-              Role-Based Access Gateway
+      <main className="flex-1 flex flex-col items-center justify-center w-full px-4 sm:px-6 py-8 sm:py-12">
+        <div className="w-full max-w-md space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs text-[#142B4A] font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+              SamadhanSetu Login
             </span>
-            <span className="hidden sm:inline">•</span>
-            <span className="hidden sm:inline">Server-Enforced SQLite RBAC</span>
-          </div>
 
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Back to Homepage</span>
-          </Link>
-        </div>
-
-        {/* Enterprise Welcome Banner */}
-        <section
-          aria-label="Officer Welcome"
-          className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
-        >
-          <div className="h-1 bg-[#142B4A] w-full flex">
-            <div className="h-full w-28 bg-[#2563EB]" aria-hidden="true" />
-            <div className="h-full w-16 bg-[#0D9488]" aria-hidden="true" />
-          </div>
-
-          <div className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="flex items-start gap-4 max-w-2xl">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-[#142B4A] text-white flex items-center justify-center shrink-0">
-                <Landmark className="w-6 h-6 sm:w-7 sm:h-7 text-[#0D9488]" aria-hidden="true" />
-              </div>
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
-                  SamadhanSetu Administrative Portal
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] tracking-tight">
-                  Welcome Back, Officer
-                </h1>
-                <p className="text-sm text-[#64748B] leading-relaxed">
-                  Access your departmental, category, or executive oversight workspace to review and resolve citizen grievances.
-                </p>
-              </div>
-            </div>
-
-            <div className="lg:max-w-sm w-full rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 flex items-start gap-3">
-              <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
-                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              </div>
-              <div className="text-xs space-y-1">
-                <div className="font-bold text-[#142B4A] flex items-center gap-1.5">
-                  <span>Synthetic Demo Authentication</span>
-                </div>
-                <p className="text-[#64748B] leading-relaxed">
-                  Select a demo role below to start an authenticated session via <code className="text-[#142B4A]">/api/session</code>. Permissions &amp; department scopes are enforced server-side.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Filter & Search Bar */}
-        <section
-          aria-label="Filter staff accounts"
-          className="bg-white rounded-lg border border-slate-200 p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3"
-        >
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter by role">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={roleFilter === "ALL"}
-              onClick={() => setRoleFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                roleFilter === "ALL"
-                  ? "bg-[#142B4A] text-white"
-                  : "bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100 hover:text-[#172033]"
-              }`}
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 transition-colors"
             >
-              All Accounts ({accounts.length})
-            </button>
-            {ROLE_ORDER.map((r) => {
-              const count = accounts.filter((a) => a.role === r.role).length;
-              if (count === 0) return null;
-              const active = roleFilter === r.role;
-              return (
-                <button
-                  key={r.role}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setRoleFilter(r.role)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? "bg-[#142B4A] text-white"
-                      : "bg-[#F8FAFC] text-[#64748B] hover:bg-slate-100 hover:text-[#172033]"
-                  }`}
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Home</span>
+            </Link>
+          </div>
+
+          <section className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="bg-[#142B4A] px-5 py-4 text-white flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <Landmark className="w-5 h-5 text-[#5EEAD4]" />
+              </div>
+              <div>
+                <h1 className="text-base font-bold leading-tight">Sign In to SamadhanSetu</h1>
+                <p className="text-[11px] text-slate-300 mt-0.5">
+                  Select your portal and enter your credentials
+                </p>
+              </div>
+            </div>
+
+            {/* 3 Role Tabs */}
+            <div
+              className="grid grid-cols-3 border-b border-slate-200 bg-[#F8FAFC] p-1.5 gap-1.5"
+              role="tablist"
+              aria-label="Select login portal"
+            >
+              {PORTAL_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = portalTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setPortalTab(tab.id);
+                      setError(null);
+                      setEmail("");
+                      setPassword("");
+                    }}
+                    className={`py-2 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      active
+                        ? `${tab.accentBg} text-white shadow-2xs`
+                        : "text-[#475569] hover:bg-white hover:text-[#142B4A]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tab.title.replace(" Login", "")}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <form onSubmit={handlePasswordLogin} className="p-5 space-y-4">
+              <div className="rounded-md bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5 text-xs text-[#475569]">
+                <span className="font-bold text-[#142B4A]">{tabMeta.title}: </span>
+                {tabMeta.subtitle}
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-md bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-900 flex items-start gap-2"
                 >
-                  {r.label} ({count})
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative w-full md:w-72">
-            <Search
-              className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search officer, email, or dept..."
-              aria-label="Search accounts"
-              className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-9 pr-3 py-2 text-xs text-[#172033] placeholder:text-slate-400 focus:bg-white focus:border-[#2563EB] focus:outline-none"
-            />
-          </div>
-        </section>
-
-        {error && (
-          <div
-            role="alert"
-            className="bg-rose-50 border border-rose-200 text-rose-900 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3 text-sm"
-          >
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-5 h-5 text-rose-700 shrink-0" aria-hidden="true" />
-              <span className="font-medium">{error}</span>
-            </div>
-            <button
-              type="button"
-              onClick={fetchAccounts}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-              Retry
-            </button>
-          </div>
-        )}
-
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Loading accounts">
-            {[1, 2, 3].map((n) => (
-              <div
-                key={n}
-                className="bg-white rounded-lg border border-slate-200 p-5 space-y-4 animate-pulse"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-slate-100" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-4 w-32 rounded bg-slate-100" />
-                    <div className="h-3 w-24 rounded bg-slate-50" />
-                  </div>
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
+                  <span>{error}</span>
                 </div>
-                <div className="h-14 rounded-lg bg-slate-50" />
-                <div className="h-10 rounded-lg bg-slate-100" />
+              )}
+
+              <div className="space-y-1.5">
+                <label htmlFor="login-email" className="block text-xs font-semibold text-[#172033]">
+                  Email or User ID
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="login-email"
+                    type="text"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={tabMeta.placeholderEmail}
+                    className="w-full h-10 pl-9 pr-3 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none text-xs sm:text-sm"
+                  />
+                </div>
               </div>
-            ))}
-          </div>
-        ) : filteredSections.length === 0 ? (
-          <div className="bg-white rounded-lg border border-slate-200 p-10 text-center space-y-3">
-            <div className="mx-auto w-12 h-12 rounded-lg bg-[#F8FAFC] border border-slate-200 flex items-center justify-center text-[#142B4A]">
-              <UserCheck className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <h2 className="text-base font-bold text-[#172033]">No matching accounts found</h2>
-            <p className="text-xs text-[#64748B] max-w-md mx-auto">
-              No synthetic demo accounts matched your current role filter or search query.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setRoleFilter("ALL");
-                setSearchQuery("");
-              }}
-              className="px-4 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {filteredSections.map((section) => (
-              <section key={section.role} aria-label={section.label} className="space-y-3.5">
-                <div className="px-1">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base sm:text-lg font-bold text-[#172033]">
-                      {section.label}
-                    </h2>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#2563EB]">
-                      {section.badgeLabel}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#64748B] mt-0.5 max-w-3xl">
-                    {ROLE_DESCRIPTIONS[section.role]}
-                  </p>
+
+              <div className="space-y-1.5">
+                <label htmlFor="login-password" className="block text-xs font-semibold text-[#172033]">
+                  Password
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter password..."
+                    className="w-full h-10 pl-9 pr-10 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#2563EB] focus:outline-none text-xs sm:text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#64748B] hover:text-[#142B4A]"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {section.items.map((acc) => {
-                    const primaryDeptId = acc.departmentIds[0];
-                    const deptInfo = primaryDeptId
-                      ? departmentMap.get(primaryDeptId)
-                      : undefined;
-                    const Icon = getRoleIcon(acc.role, primaryDeptId);
-                    const { displayName, designation } = parseOfficerIdentity(
-                      acc.full_name,
-                      acc.role
-                    );
-                    const isSigningThis = signingInId === acc.user_id;
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-10 rounded-md bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>Sign In ({tabMeta.title})</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
 
-                    return (
-                      <article
-                        key={acc.user_id}
-                        className="group bg-white rounded-lg border border-slate-200 p-5 shadow-2xs hover:shadow-sm hover:border-[#2563EB]/50 transition-all flex flex-col justify-between gap-4"
-                      >
-                        <div className="space-y-3.5">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-3 min-w-0">
-                              <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 text-[#142B4A] group-hover:bg-[#142B4A] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
-                                <Icon className="w-5 h-5" aria-hidden="true" />
-                              </div>
-                              <div className="min-w-0">
-                                <h3 className="text-sm sm:text-base font-bold text-[#172033] leading-snug truncate">
-                                  {displayName}
-                                </h3>
-                                <p className="text-xs font-medium text-[#2563EB] truncate">
-                                  {designation}
-                                </p>
-                              </div>
-                            </div>
-
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border shrink-0 ${
-                                acc.is_active
-                                  ? "bg-teal-50 text-[#0D9488] border-teal-200"
-                                  : "bg-slate-100 text-slate-600 border-slate-200"
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  acc.is_active ? "bg-[#0D9488]" : "bg-slate-400"
-                                }`}
-                                aria-hidden="true"
-                              />
-                              {acc.is_active ? "Active" : "Inactive"}
-                            </span>
-                          </div>
-
-                          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3 space-y-2 text-xs">
-                            <div className="flex items-center gap-2 text-[#334155] min-w-0">
-                              <Mail
-                                className="w-3.5 h-3.5 text-[#64748B] shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span className="font-mono text-[11px] truncate">
-                                {acc.email_demo}
-                              </span>
-                            </div>
-
-                            {acc.departmentIds.length > 0 && (
-                              <div className="pt-1.5 border-t border-slate-200 space-y-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[11px] font-semibold text-[#64748B]">
-                                    Department
-                                  </span>
-                                  <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-[#142B4A]">
-                                    {acc.departmentIds.join(", ")}
-                                  </span>
-                                </div>
-                                {deptInfo?.department_name && (
-                                  <div className="text-xs font-semibold text-[#172033] truncate">
-                                    {deptInfo.department_name}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            {acc.categoryIds.length > 0 && (
-                              <div className="pt-1.5 border-t border-slate-200">
-                                <div className="text-[11px] font-semibold text-[#64748B] mb-0.5">
-                                  Assigned Categories ({acc.categoryIds.length})
-                                </div>
-                                <div className="font-mono text-[11px] text-[#142B4A] line-clamp-2">
-                                  {acc.categoryIds.join(", ")}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={signingInId !== null}
-                          onClick={() => signInAs(acc)}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-55 cursor-pointer"
-                        >
-                          {isSigningThis ? (
-                            <>
-                              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                              <span>Opening Workspace...</span>
-                            </>
-                          ) : (
-                            <>
-                              <span>{section.ctaLabel}</span>
-                              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                            </>
-                          )}
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
-        )}
-
-        <div className="rounded-lg bg-white border border-slate-200 p-4 flex items-center gap-3 text-xs text-[#64748B]">
-          <Info className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
-          <span>
-            Privacy Notice: Sensitive and identity-protected cases enforce automatic citizen identity masking across staff queues and district maps.
-          </span>
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+                <span>New citizen on SamadhanSetu?</span>
+                <Link
+                  href="/signup"
+                  className="font-semibold text-[#0D9488] hover:text-[#0F766E] hover:underline inline-flex items-center gap-1"
+                >
+                  Create Citizen Account →
+                </Link>
+              </div>
+            </form>
+          </section>
         </div>
       </main>
 

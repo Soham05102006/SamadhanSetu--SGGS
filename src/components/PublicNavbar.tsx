@@ -76,18 +76,18 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
               <span className="font-bold text-base tracking-tight leading-none text-white">
                 {navT.brand}
               </span>
-              <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#2563EB]/25 text-blue-200 border border-blue-400/30">
+              <span className="hidden 2xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#2563EB]/25 text-blue-200 border border-blue-400/30">
                 GovTech
               </span>
             </div>
-            <div className="text-[11px] text-slate-300 hidden sm:block mt-0.5 font-medium">
+            <div className="text-[11px] text-slate-300 hidden 2xl:block mt-0.5 font-medium">
               {navT.subtitle}
             </div>
           </div>
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Primary navigation">
+        <nav className="hidden lg:flex items-center gap-0.5" aria-label="Primary navigation">
           {navLinks.map((item) => {
             const isActive = activePath === item.id;
             const Icon = item.icon;
@@ -96,7 +96,7 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 inline-flex items-center gap-1.5 ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 inline-flex items-center gap-1.5 ${
                   isActive
                     ? "bg-white text-[#142B4A] shadow-xs"
                     : "text-slate-200 hover:text-white hover:bg-white/10"
@@ -114,8 +114,8 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
           })}
         </nav>
 
-        {/* Right Controls: Language + Citizen / Staff Login */}
-        <div className="flex items-center gap-2">
+        {/* Right Controls: Language + Citizen / Login */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <div
             className="inline-flex items-center rounded-lg bg-[#0B192C] p-0.5 border border-slate-700"
             role="group"

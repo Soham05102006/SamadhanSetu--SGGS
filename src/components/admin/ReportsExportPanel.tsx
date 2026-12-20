@@ -144,7 +144,7 @@ export function ReportsExportPanel() {
     <div className="space-y-5">
       <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#142B4A] flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[#142B49] flex items-center gap-2">
             <FileText className="w-5 h-5 text-[#2563EB]" />
             Reports &amp; Export Center
           </h1>
@@ -158,7 +158,7 @@ export function ReportsExportPanel() {
             type="button"
             disabled={downloading !== null || loading}
             onClick={() => void handleExport("csv")}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer disabled:opacity-60"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B49] cursor-pointer disabled:opacity-60"
           >
             <Download className="w-3.5 h-3.5 text-[#2563EB]" />
             {downloading === "csv" ? "Exporting..." : "Export CSV"}
@@ -167,7 +167,7 @@ export function ReportsExportPanel() {
             type="button"
             disabled={downloading !== null || loading}
             onClick={() => void handleExport("xlsx")}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] cursor-pointer disabled:opacity-60"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B49] cursor-pointer disabled:opacity-60"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-[#0D9488]" />
             {downloading === "xlsx" ? "Exporting..." : "Export Excel (.xlsx)"}
@@ -176,7 +176,7 @@ export function ReportsExportPanel() {
             type="button"
             disabled={downloading !== null || loading}
             onClick={() => void handleExport("pdf")}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
             <FileText className="w-3.5 h-3.5" />
             {downloading === "pdf" ? "Exporting..." : "Export PDF"}
@@ -203,8 +203,8 @@ export function ReportsExportPanel() {
               onClick={() => setReportType(rt.id)}
               className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
                 active
-                  ? "bg-blue-50/70 border-[#2563EB] text-[#142B4A]"
-                  : "bg-white border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#142B4A]"
+                  ? "bg-blue-50/70 border-[#2563EB] text-[#142B49]"
+                  : "bg-white border-[#E2E8F0] hover:bg-[#F8FAFC] text-[#142B49]"
               }`}
             >
               <div className="text-xs font-bold">{rt.label}</div>
@@ -304,7 +304,7 @@ export function ReportsExportPanel() {
       <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[#142B4A]">
+            <h2 className="text-sm font-bold text-[#142B49]">
               {preview?.title ?? "Report Data Preview"}
             </h2>
             <p className="text-xs text-[#64748B]">
@@ -314,7 +314,7 @@ export function ReportsExportPanel() {
           <button
             type="button"
             onClick={() => void loadPreview()}
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#142B4A] cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#142B49] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh Preview

@@ -1,6 +1,15 @@
 import type { UserRole } from "./types";
 
-export type StaffNavSection = "dashboard" | "queue" | "map" | "comms" | "quarantine" | "directory" | "admin";
+export type StaffNavSection =
+  | "dashboard"
+  | "queue"
+  | "map"
+  | "team"
+  | "comms"
+  | "quarantine"
+  | "directory"
+  | "admin"
+  | "profile";
 
 export interface StaffNavItem {
   id: StaffNavSection;
@@ -25,6 +34,11 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
   {
+    id: "team",
+    label: "Department Staff",
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+  },
+  {
     id: "comms",
     label: "Requests & Comms",
     roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
@@ -43,6 +57,11 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     id: "admin",
     label: "Admin Console",
     roles: ["ADMIN"],
+  },
+  {
+    id: "profile",
+    label: "My Profile",
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
 ];
 

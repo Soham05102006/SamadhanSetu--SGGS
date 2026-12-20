@@ -35,9 +35,9 @@ export function CitizenHero({
   citizenStats = { total: 0, pending: 0, resolved: 0 },
 }: CitizenHeroProps) {
   const stages = [
-    { step: 1, label: "1–4. Category, Details, Location & Docs" },
-    { step: 2, label: `5. ${t.stageReview.replace(/^\d+\.\s*/, "")}` },
-    { step: 3, label: t.stageDone },
+    { step: 1, label: "1. Category, Details & Docs" },
+    { step: 2, label: `2. ${t.stageReview.replace(/^\d+\.\s*/, "")}` },
+    { step: 3, label: `3. ${t.stageDone.replace(/^\d+\.\s*/, "")}` },
   ] as const;
 
   const stats = [

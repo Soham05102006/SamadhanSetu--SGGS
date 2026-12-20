@@ -3,16 +3,36 @@ import { getSessionContext, type WorkflowAction } from "@/lib/auth";
 import { getGrievanceDetail, performWorkflowAction } from "@/lib/grievance-service";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const cleanId = decodeURIComponent(id).trim().toUpperCase();
+  const { searchParams } = new URL(req.url);
+  const publicTrack = searchParams.get("publicTrack") === "1";
+
   const session = await getSessionContext();
-  const detail = getGrievanceDetail(session, id);
+  let detail = getGrievanceDetail(session, cleanId);
   if (!detail) {
     return NextResponse.json({ error: "Grievance not found" }, { status: 404 });
   }
   if (detail.forbidden) {
+    if (publicTrack) {
+      detail = getGrievanceDetail(
+        {
+          userId: "USR-CITIZEN-01",
+          role: "CITIZEN",
+          actorName: "Citizen Tracker",
+          departmentIds: [],
+          categoryIds: [],
+        },
+        cleanId
+      );
+      if (!detail || detail.forbidden) {
+        return NextResponse.json({ error: "Grievance not found" }, { status: 404 });
+      }
+      return NextResponse.json(detail);
+    }
     return NextResponse.json({ error: "Forbidden for your role/department scope" }, { status: 403 });
   }
   return NextResponse.json(detail);
