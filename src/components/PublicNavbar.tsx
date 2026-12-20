@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   Building2,
@@ -9,11 +10,9 @@ import {
   HelpCircle,
   Home,
   Info,
-  Landmark,
   LogIn,
   Menu,
   Search,
-  ShieldCheck,
   UserCheck,
   X,
 } from "lucide-react";
@@ -55,39 +54,43 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
   ] as const;
 
   return (
-    <header className="sticky top-0 z-40 bg-[#142B4A]/95 backdrop-blur-md text-white border-b border-slate-700/60 shadow-sm no-print">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        {/* Brand Logo */}
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-[#17212B] border-b border-[#E1E6EB] no-print">
+      {/* 4px Primary Navy Top Accent Bar */}
+      <div className="h-[4px] w-full bg-[#173B5E]" aria-hidden="true" />
+
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-[64px] flex items-center justify-between gap-3">
+        {/* Left: Official SamadhanSetu Brand Logo */}
         <Link
           href="/"
-          className="group flex items-center gap-3 shrink-0 rounded-lg py-1 pr-2 transition-opacity hover:opacity-95"
+          className="group flex items-center gap-2.5 shrink-0 py-1 pr-2 transition-opacity hover:opacity-95"
         >
-          <div className="relative w-9 h-9 rounded-md bg-gradient-to-br from-[#2563EB] to-[#0D9488] p-[1px] shadow-sm transition-transform duration-200 group-hover:scale-[1.03]">
-            <div className="w-full h-full rounded-md bg-[#0B192C] flex items-center justify-center relative overflow-hidden">
-              <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
-              <ShieldCheck
-                className="w-3 h-3 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#0B192C] rounded-full"
-                aria-hidden="true"
-              />
-            </div>
+          <div className="h-10 w-12 rounded-lg bg-white border border-[#E1E6EB] p-1 flex items-center justify-center shrink-0 shadow-2xs">
+            <Image
+              src="/brand/samadhansetu-mark.png"
+              alt="SamadhanSetu Official Logo"
+              width={44}
+              height={28}
+              className="h-7 w-auto object-contain"
+              priority
+            />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-bold text-base tracking-tight leading-none text-white">
+              <span className="font-heading font-bold text-[15px] tracking-tight leading-none text-[#173B5E]">
                 {navT.brand}
               </span>
-              <span className="hidden 2xl:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider bg-[#2563EB]/25 text-blue-200 border border-blue-400/30">
-                GovTech
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-semibold uppercase tracking-wider bg-[#EAF0F6] text-[#173B5E] border border-[#D1D9E0]">
+                GOVTECH
               </span>
             </div>
-            <div className="text-[11px] text-slate-300 hidden 2xl:block mt-0.5 font-medium">
+            <div className="text-[11px] text-[#78838D] hidden xl:block mt-0.5 font-normal leading-none">
               {navT.subtitle}
             </div>
           </div>
         </Link>
 
-        {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-0.5" aria-label="Primary navigation">
+        {/* Center Desktop Navigation */}
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Primary navigation">
           {navLinks.map((item) => {
             const isActive = activePath === item.id;
             const Icon = item.icon;
@@ -96,15 +99,15 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                 key={item.href}
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all duration-150 inline-flex items-center gap-1.5 ${
+                className={`px-2.5 py-1.5 rounded-[8px] text-[13px] font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
                   isActive
-                    ? "bg-white text-[#142B4A] shadow-xs"
-                    : "text-slate-200 hover:text-white hover:bg-white/10"
+                    ? "bg-[#EAF0F6] text-[#173B5E] font-semibold"
+                    : "text-[#45515C] hover:text-[#17212B] hover:bg-[#F2F4F6]"
                 }`}
               >
                 <Icon
                   className={`w-3.5 h-3.5 shrink-0 ${
-                    isActive ? "text-[#2563EB]" : "text-slate-300"
+                    isActive ? "text-[#D96B2B]" : "text-[#78838D]"
                   }`}
                   aria-hidden="true"
                 />
@@ -114,14 +117,14 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
           })}
         </nav>
 
-        {/* Right Controls: Language + Citizen / Login */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Right Controls: Language + Citizen Portal + Staff Login */}
+        <div className="flex items-center gap-2 shrink-0">
           <div
-            className="inline-flex items-center rounded-lg bg-[#0B192C] p-0.5 border border-slate-700"
+            className="inline-flex items-center rounded-full bg-[#F2F4F6] p-0.5 border border-[#E1E6EB]"
             role="group"
             aria-label="Language selector"
           >
-            <Globe className="w-3.5 h-3.5 text-[#0D9488] ml-1.5 mr-1 hidden sm:block" aria-hidden="true" />
+            <Globe className="w-3.5 h-3.5 text-[#173B5E] ml-2 mr-1 hidden sm:block" aria-hidden="true" />
             {LANG_OPTIONS.map((opt) => {
               const selected = currentLang === opt.code;
               return (
@@ -130,10 +133,10 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleSelectLang(opt.code)}
-                  className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
                     selected
-                      ? "bg-white text-[#142B4A] shadow-xs"
-                      : "text-slate-300 hover:text-white hover:bg-white/10"
+                      ? "bg-white text-[#173B5E] font-semibold shadow-2xs border border-[#D1D9E0]"
+                      : "text-[#45515C] hover:text-[#17212B]"
                   }`}
                 >
                   <span className="sm:hidden">{opt.shortLabel}</span>
@@ -145,22 +148,22 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
 
           <Link
             href="/citizen?tab=submit"
-            className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors whitespace-nowrap border ${
               activePath === "submit"
-                ? "bg-[#0D9488] text-white"
-                : "bg-white/10 hover:bg-white/20 text-white border border-white/15"
+                ? "bg-[#EAF0F6] text-[#173B5E] border-[#173B5E]/30"
+                : "bg-white hover:bg-[#F2F4F6] text-[#17212B] border-[#D1D9E0]"
             }`}
           >
-            <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            <UserCheck className="w-3.5 h-3.5 text-[#173B5E]" aria-hidden="true" />
             <span>{navT.citizenLogin}</span>
           </Link>
 
           <Link
             href="/login"
-            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] text-[13px] font-semibold transition-colors whitespace-nowrap ${
               activePath === "login"
-                ? "bg-white text-[#142B4A]"
-                : "bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs"
+                ? "bg-[#142B40] text-white"
+                : "bg-[#D96B2B] hover:bg-[#BD5520] text-white shadow-xs"
             }`}
           >
             <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
@@ -173,7 +176,7 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
             aria-expanded={menuOpen}
             aria-controls="public-mobile-menu"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="lg:hidden p-2 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63] text-white border border-slate-700 transition-colors cursor-pointer"
+            className="lg:hidden p-2 rounded-[8px] bg-[#F2F4F6] hover:bg-[#E1E6EB] text-[#17212B] border border-[#D1D9E0] transition-colors cursor-pointer"
           >
             {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -185,7 +188,7 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
         <nav
           id="public-mobile-menu"
           aria-label="Mobile navigation"
-          className="lg:hidden bg-[#0B192C] border-t border-slate-800 px-4 py-3 space-y-1.5 animate-fade-slide-up"
+          className="lg:hidden bg-white border-t border-[#E1E6EB] px-4 py-3 space-y-1.5 animate-fade-slide-up"
         >
           {navLinks.map((item) => {
             const isActive = activePath === item.id;
@@ -196,10 +199,10 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => setMenuOpen(false)}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-[8px] text-sm font-medium transition-colors ${
                   isActive
-                    ? "bg-white text-[#142B4A]"
-                    : "text-slate-200 hover:bg-[#142B4A]"
+                    ? "bg-[#EAF0F6] text-[#173B5E] font-semibold"
+                    : "text-[#45515C] hover:bg-[#F2F4F6]"
                 }`}
               >
                 <span className="inline-flex items-center gap-2.5">
@@ -207,7 +210,7 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
                   <span>{item.label}</span>
                 </span>
                 {isActive && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-50 text-[#2563EB]">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#FCEDE3] text-[#D96B2B]">
                     {navT.active}
                   </span>
                 )}
@@ -215,19 +218,19 @@ export function PublicNavbar({ activePath = "home", lang, onChangeLang }: Public
             );
           })}
 
-          <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-2">
+          <div className="pt-2 border-t border-[#E1E6EB] grid grid-cols-2 gap-2">
             <Link
               href="/citizen?tab=submit"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#0D9488] text-white text-xs font-semibold"
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[8px] bg-white border border-[#D1D9E0] text-[#17212B] text-xs font-semibold"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 text-[#173B5E]" />
               <span>{navT.submit}</span>
             </Link>
             <Link
               href="/login"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold"
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[8px] bg-[#D96B2B] text-white text-xs font-semibold"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>{navT.staffLogin}</span>

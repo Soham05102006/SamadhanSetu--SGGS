@@ -628,9 +628,9 @@ export function LeaveReassignmentPanel() {
             onAction={hasActiveFilters ? resetFilters : undefined}
           />
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
             {/* AnimatedList Leave Queue */}
-            <div className="xl:col-span-7 min-w-0 bg-white rounded-lg border border-slate-200 p-4 space-y-3">
+            <div className="xl:col-span-7 h-full min-w-0 bg-white rounded-lg border border-slate-200 p-4 flex flex-col space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="text-sm font-bold text-[#142B4A]">
@@ -764,7 +764,7 @@ export function LeaveReassignmentPanel() {
             {/* Leave Request Details & Administrative Actions Inspector */}
             <div
               ref={detailPanelRef}
-              className="xl:col-span-5 bg-white rounded-lg border border-slate-200 p-5 space-y-4 text-xs"
+              className="xl:col-span-5 h-full bg-white rounded-lg border border-slate-200 p-5 flex flex-col space-y-4 text-xs"
             >
               {!reviewingLeave ? (
                 <div className="py-12 text-center text-[#64748B]">

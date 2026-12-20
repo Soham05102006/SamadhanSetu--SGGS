@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { getDb } from "./db";
+import { getCached } from "./server-cache";
 import type { OfficerPermissions, SessionContext, UserAccountRecord, UserRole } from "./types";
 
 export function parseUserAgentMeta(ua: string): {
@@ -135,34 +137,44 @@ const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
 };
 
 export function listDemoAccounts(): UserAccountRecord[] {
-  const db = getDb();
-  const users = db
-    .prepare("SELECT * FROM users WHERE is_active = 1 ORDER BY role, user_id")
-    .all() as Record<string, unknown>[];
-  const assigns = db
-    .prepare("SELECT * FROM staff_assignments")
-    .all() as Record<string, unknown>[];
+  return getCached("meta:demo_accounts", 30_000, () => {
+    const db = getDb();
+    const users = db
+      .prepare("SELECT * FROM users WHERE is_active = 1 ORDER BY role, user_id")
+      .all() as Record<string, unknown>[];
+    const assigns = db
+      .prepare("SELECT * FROM staff_assignments")
+      .all() as Record<string, unknown>[];
 
-  return users.map((u) => {
-    const uid = String(u.user_id);
-    const myAssigns = assigns.filter((a) => String(a.user_id) === uid);
-    return {
-      user_id: uid,
-      email_demo: String(u.email_demo),
-      full_name: String(u.full_name),
-      role: (String(u.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : String(u.role)) as UserRole,
-      is_active: Boolean(u.is_active),
-      departmentIds: myAssigns
-        .map((a) => (a.department_id ? String(a.department_id) : null))
-        .filter((v): v is string => Boolean(v)),
-      categoryIds: myAssigns
-        .map((a) => (a.category_id ? String(a.category_id) : null))
-        .filter((v): v is string => Boolean(v)),
-      assigned_region: u.assigned_region ? String(u.assigned_region) : null,
-      designation: u.designation ? String(u.designation) : null,
-      permissions: parseOfficerPermissions(u.permissions_json),
-      created_at: String(u.created_at),
-    };
+    const assignMap = new Map<string, Record<string, unknown>[]>();
+    for (const a of assigns) {
+      const uid = String(a.user_id);
+      const list = assignMap.get(uid);
+      if (list) list.push(a);
+      else assignMap.set(uid, [a]);
+    }
+
+    return users.map((u) => {
+      const uid = String(u.user_id);
+      const myAssigns = assignMap.get(uid) ?? [];
+      return {
+        user_id: uid,
+        email_demo: String(u.email_demo),
+        full_name: String(u.full_name),
+        role: (String(u.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : String(u.role)) as UserRole,
+        is_active: Boolean(u.is_active),
+        departmentIds: myAssigns
+          .map((a) => (a.department_id ? String(a.department_id) : null))
+          .filter((v): v is string => Boolean(v)),
+        categoryIds: myAssigns
+          .map((a) => (a.category_id ? String(a.category_id) : null))
+          .filter((v): v is string => Boolean(v)),
+        assigned_region: u.assigned_region ? String(u.assigned_region) : null,
+        designation: u.designation ? String(u.designation) : null,
+        permissions: parseOfficerPermissions(u.permissions_json),
+        created_at: String(u.created_at),
+      };
+    });
   });
 }
 
@@ -264,7 +276,7 @@ function normalizeParsedSession(
   return null;
 }
 
-export async function getSessionContext(): Promise<SessionContext> {
+export const getSessionContext = cache(async (): Promise<SessionContext> => {
   const headerStore = await headers();
   const rawHeader = headerStore.get("x-samadhan-session");
   if (rawHeader) {
@@ -298,7 +310,7 @@ export async function getSessionContext(): Promise<SessionContext> {
     departmentIds: [],
     categoryIds: [],
   };
-}
+});
 
 export function isStaffRole(role: UserRole): boolean {
   return role !== "CITIZEN";

@@ -98,18 +98,16 @@ export function AdminProvider({
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [metaRes, sessRes, badgeRes] = await Promise.all([
+      const [metaRes, badgeRes] = await Promise.all([
         fetch("/api/meta"),
-        fetch("/api/session"),
         fetch("/api/admin/badge"),
       ]);
       const meta = metaRes.ok ? await metaRes.json() : {};
-      const sess = sessRes.ok ? await sessRes.json() : {};
       setDepartments(meta.departments ?? []);
       setCategories(meta.categories ?? []);
       setTalukas(meta.talukas ?? []);
       setAccounts(meta.accounts ?? []);
-      const activeSess = (sess?.session as SessionContext | undefined) ?? null;
+      const activeSess = (meta?.session as SessionContext | undefined) ?? null;
       setSession(activeSess);
       if (badgeRes.ok && activeSess && activeSess.role !== "CITIZEN") {
         const b = await badgeRes.json();

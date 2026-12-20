@@ -1871,11 +1871,13 @@ export function listIncidentClusters(
 
       const membersByInc = new Map<string, GrievanceRecord[]>();
       for (const row of allMemberRows) {
-        const mapped = mapGrievance(row, maskIdentity);
-        if (!mapped.incident_id) continue;
-        const arr = membersByInc.get(mapped.incident_id) ?? [];
-        arr.push(mapped);
-        membersByInc.set(mapped.incident_id, arr);
+        const incId = row.incident_id ? String(row.incident_id) : "";
+        if (!incId) continue;
+        const arr = membersByInc.get(incId) ?? [];
+        if (arr.length < 20) {
+          arr.push(mapGrievance(row, maskIdentity));
+          membersByInc.set(incId, arr);
+        }
       }
 
       for (const grp of groupRows) {
@@ -1883,7 +1885,9 @@ export function listIncidentClusters(
         const members = membersByInc.get(grp.incident_id) ?? [];
         if (members.length === 0) continue;
         const first = members[0];
-        const langs = Array.from(new Set(members.map((m) => m.language || "en")));
+        const langs = grp.langs
+          ? grp.langs.split(",").map((s) => s.trim()).filter(Boolean)
+          : Array.from(new Set(members.map((m) => m.language || "en")));
         const evidenceSet = new Set<string>();
         for (const m of members) {
           for (const ev of m.incident_match_evidence) evidenceSet.add(ev);
@@ -1903,7 +1907,7 @@ export function listIncidentClusters(
           locality: first.broad_location_locality,
           minDate: grp.min_date,
           maxDate: grp.max_date,
-          reportCount: incRow ? Math.max(Number(incRow.complaint_count ?? members.length), members.length) : members.length,
+          reportCount: Math.max(grp.member_count, incRow ? Number(incRow.complaint_count ?? 0) : 0),
           languages: langs,
           matchEvidence: Array.from(evidenceSet),
           possibleCandidateId: null,

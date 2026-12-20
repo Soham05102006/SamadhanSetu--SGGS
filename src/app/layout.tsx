@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Manrope, Noto_Sans_Devanagari } from "next/font/google";
+import { Inter, Noto_Sans_Devanagari, Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -9,10 +9,17 @@ const inter = Inter({
   display: "swap",
 });
 
-const manrope = Manrope({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-manrope",
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  variable: "--font-playfair",
   display: "swap",
 });
 
@@ -40,12 +47,12 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${manrope.variable} ${devanagari.variable}`}
+      className={`${inter.variable} ${jakarta.variable} ${playfair.variable} ${devanagari.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: OFFICER_THEME_BOOT_SCRIPT }} />
       </head>
-      <body className="min-h-screen bg-[#F8FAFC] text-[#172B4D] font-sans antialiased selection:bg-[#2563EB]/15 selection:text-[#142B49]">
+      <body className="min-h-screen bg-[#F7F8FA] text-[#17212B] font-sans antialiased selection:bg-[#173B5E]/15 selection:text-[#17212B]">
         {children}
       </body>
     </html>

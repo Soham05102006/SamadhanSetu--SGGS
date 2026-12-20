@@ -88,7 +88,7 @@ export function OfficerNavbar({
   const profileRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
+    const onOutsideClick = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (alertsRef.current && target && !alertsRef.current.contains(target)) {
         setAlertsOpen(false);
@@ -103,10 +103,10 @@ export function OfficerNavbar({
         setProfileOpen(false);
       }
     };
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("click", onOutsideClick);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("click", onOutsideClick);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
@@ -120,12 +120,12 @@ export function OfficerNavbar({
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] leading-none truncate">
           <span className="truncate">{portalLabel}</span>
           <span aria-hidden="true">/</span>
-          <span className="text-[#142B4A] font-semibold truncate">{title}</span>
+          <span className="text-[#173B5E] font-semibold truncate">{title}</span>
           {isLoadingRoute && (
-            <Loader2 className="w-3 h-3 animate-spin text-[#2563EB] shrink-0 ml-1" aria-hidden="true" />
+            <Loader2 className="w-3 h-3 animate-spin text-[#D96B2B] shrink-0 ml-1" aria-hidden="true" />
           )}
         </div>
-        <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#172033] leading-snug mt-0.5 truncate">
+        <h1 className="font-heading text-base sm:text-lg font-bold tracking-tight text-[#17212B] leading-snug mt-0.5 truncate">
           {title}
         </h1>
       </div>
@@ -163,7 +163,7 @@ export function OfficerNavbar({
               disabled={search.busy}
               aria-label="Run search"
               title="Search"
-              className="w-9 h-9 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-lg bg-[#173B5E] hover:bg-[#102D49] text-white disabled:opacity-60 transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
             >
               {search.busy ? (
                 <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
@@ -291,13 +291,13 @@ export function OfficerNavbar({
             aria-haspopup="menu"
             className="h-9 inline-flex items-center gap-1.5 pl-1.5 pr-2 rounded-lg border border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-xs transition-colors cursor-pointer max-w-[240px]"
           >
-            <span className="w-6 h-6 rounded-md bg-[#142B4A] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-md bg-[#173B5E] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
               {getInitials(session.actorName)}
             </span>
-            <span className="hidden xl:inline font-semibold text-[#172033] max-w-[110px] truncate">
+            <span className="hidden xl:inline font-semibold text-[#17212B] max-w-[110px] truncate">
               {displayName}
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#2563EB] border border-blue-200 text-[9.5px] font-bold uppercase tracking-wide shrink-0">
+            <span className="px-1.5 py-0.5 rounded bg-[#EAF0F6] text-[#173B5E] border border-[#D1D9E0] text-[9.5px] font-bold uppercase tracking-wide shrink-0">
               {roleLabel}
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-[#64748B] shrink-0" aria-hidden="true" />

@@ -65,20 +65,20 @@ export function SmartAiAssistanceCard({
   return (
     <section
       aria-label={t.aiCardTitle}
-      className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
+      className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] shadow-2xs overflow-hidden"
     >
-      <div className="bg-[#142B4A] px-5 py-4 text-white flex items-center justify-between gap-3">
+      <div className="bg-[#C24A18] px-5 py-4 text-white flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-[#0D9488]" aria-hidden="true" />
+          <div className="w-8 h-8 rounded-lg bg-[#FFFDFB]/10 border border-white/15 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4 text-[#2F6B4F]" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm font-bold leading-tight truncate">{t.aiCardTitle}</h2>
+            <h2 className="font-serif text-sm font-bold leading-tight truncate">{t.aiCardTitle}</h2>
             <p className="text-[11px] text-slate-300 truncate">{t.aiCardSubtitle}</p>
           </div>
         </div>
         {analyzingLive && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/15 text-[11px] font-medium text-blue-100 shrink-0">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFFDFB]/15 text-[11px] font-medium text-blue-100 shrink-0">
             <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
             Live
           </span>
@@ -87,50 +87,50 @@ export function SmartAiAssistanceCard({
 
       <div className="p-5 space-y-4">
         {livePreview ? (
-          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5 space-y-3 animate-fade-slide-up">
+          <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3.5 space-y-3 animate-fade-slide-up">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#142B4A]">
-                <span className="w-2 h-2 rounded-full bg-[#0D9488] animate-pulse" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#C24A18]">
+                <span className="w-2 h-2 rounded-full bg-[#2F6B4F] animate-pulse" aria-hidden="true" />
                 {t.liveAiBadge}
               </span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-[#142B4A]">
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#FFFDFB] border border-[#E9DDD0] text-[#C24A18]">
                 {Math.round(livePreview.confidence * 100)}% confidence
               </span>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="bg-white rounded-lg p-2.5 border border-slate-200">
-                <div className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+              <div className="bg-[#FFFDFB] rounded-lg p-2.5 border border-[#E9DDD0]">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B615A]">
                   Category &amp; Department
                 </div>
-                <div className="font-bold text-[#172033] mt-0.5">
+                <div className="font-bold text-[#15110E] mt-0.5">
                   {livePreview.category.category_id}: {livePreview.category.subcategory}
                 </div>
-                <div className="text-[#334155] mt-0.5">
+                <div className="text-[#2B2420] mt-0.5">
                   → {livePreview.department.department_name}
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 bg-white rounded-lg p-2.5 border border-slate-200">
+              <div className="flex items-center justify-between gap-2 bg-[#FFFDFB] rounded-lg p-2.5 border border-[#E9DDD0]">
                 <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B615A]">
                     Priority &amp; SLA
                   </div>
                   <div className="mt-1 flex items-center gap-2">
                     <PriorityBadge priority={livePreview.priority} />
-                    <span className="text-[11px] font-medium text-[#334155]">
+                    <span className="text-[11px] font-medium text-[#2B2420]">
                       {livePreview.category.sla_days} day(s)
                     </span>
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B615A]">
                     Completeness
                   </div>
                   <div
                     className={`mt-1 text-[11px] font-bold ${
                       livePreview.completenessStatus === "COMPLETE"
-                        ? "text-[#0D9488]"
+                        ? "text-[#2F6B4F]"
                         : "text-amber-700"
                     }`}
                   >
@@ -140,12 +140,12 @@ export function SmartAiAssistanceCard({
               </div>
 
               {(livePreview.incidentMatchStatus !== "NONE" || livePreview.similarCases.length > 0) && (
-                <div className="bg-white rounded-lg p-2.5 border border-slate-200 space-y-1">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                <div className="bg-[#FFFDFB] rounded-lg p-2.5 border border-[#E9DDD0] space-y-1">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-[#6B615A]">
                     Duplicate / Incident Check
                   </div>
                   {livePreview.incidentMatchStatus === "CONFIRMED_GROUP" ? (
-                    <div className="text-[11px] font-semibold text-[#0D9488] flex items-center gap-1.5">
+                    <div className="text-[11px] font-semibold text-[#2F6B4F] flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>
                         Matches{" "}
@@ -159,7 +159,7 @@ export function SmartAiAssistanceCard({
                       Possible match with {livePreview.possibleMatchGrievanceId} (for officer review)
                     </div>
                   ) : (
-                    <div className="text-[11px] text-[#64748B]">
+                    <div className="text-[11px] text-[#6B615A]">
                       {livePreview.similarCases.length} related past case(s) found in district memory
                     </div>
                   )}
@@ -176,7 +176,7 @@ export function SmartAiAssistanceCard({
             </div>
           </div>
         ) : (
-          <div className="rounded-lg bg-[#F8FAFC] border border-dashed border-slate-300 px-3.5 py-3 text-xs text-[#64748B] leading-relaxed">
+          <div className="rounded-lg bg-[#FDF8F3] border border-dashed border-slate-300 px-3.5 py-3 text-xs text-[#6B615A] leading-relaxed">
             {t.liveAiIdleHint}
           </div>
         )}
@@ -186,12 +186,12 @@ export function SmartAiAssistanceCard({
             const Icon = item.icon;
             return (
               <li key={item.title} className="flex items-start gap-2.5">
-                <div className="w-7 h-7 rounded-md bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0 mt-0.5">
-                  <Icon className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+                <div className="w-7 h-7 rounded-md bg-[#FCEEE5] border border-blue-100 flex items-center justify-center shrink-0 mt-0.5">
+                  <Icon className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#172033]">{item.title}</div>
-                  <p className="text-[11px] text-[#64748B] leading-snug mt-0.5">{item.desc}</p>
+                  <div className="text-xs font-semibold text-[#15110E]">{item.title}</div>
+                  <p className="text-[11px] text-[#6B615A] leading-snug mt-0.5">{item.desc}</p>
                 </div>
               </li>
             );

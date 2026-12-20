@@ -3,8 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle, Building2, CheckCircle2, Info, X } from "lucide-react";
-import { PublicFooter } from "@/components/PublicFooter";
-import { PublicNavbar } from "@/components/PublicNavbar";
+import { LandingFooter } from "@/components/landing/LandingFooter";
+import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { CitizenHero } from "@/components/citizen/CitizenHero";
 import {
   ComplaintDetailDashboard,
@@ -92,6 +92,8 @@ export function CitizenPortal({
   const [preview, setPreview] = useState<TriagePreviewResult | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const analyzingRef = useRef(false);
+  const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedReceipt, setSubmittedReceipt] = useState<{
     grievanceId: string;
@@ -334,12 +336,13 @@ export function CitizenPortal({
 
   async function handleAnalyze(e: React.FormEvent) {
     e.preventDefault();
-    if (analyzing) return;
+    if (analyzingRef.current || analyzing) return;
     setSubmitError(null);
     if (complaintText.trim().length < 5) {
       setSubmitError("Please enter at least 5 characters describing your grievance.");
       return;
     }
+    analyzingRef.current = true;
     setAnalyzing(true);
     try {
       const res = await fetch("/api/triage/preview", {
@@ -365,6 +368,7 @@ export function CitizenPortal({
     } catch {
       setSubmitError("Network error while analyzing complaint.");
     } finally {
+      analyzingRef.current = false;
       setAnalyzing(false);
     }
   }
@@ -396,8 +400,9 @@ export function CitizenPortal({
   }
 
   async function handleConfirmSubmit() {
-    if (submitting) return;
+    if (submittingRef.current || submitting) return;
     setSubmitError(null);
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const form = new FormData();
@@ -444,6 +449,7 @@ export function CitizenPortal({
     } catch {
       setSubmitError("Network error while submitting grievance.");
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -545,10 +551,10 @@ export function CitizenPortal({
   const submitStage: 1 | 2 | 3 = submittedReceipt ? 3 : preview ? 2 : 1;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172B4D]">
-      <PublicNavbar activePath={activeTab} lang={lang} onChangeLang={setLang} />
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
+      <LandingNavbar activePath={activeTab} lang={lang} onChangeLang={setLang} />
 
-      <div className="bg-slate-100 border-b border-[#E2E8F0] text-[#334155] text-xs py-2 px-4 text-center font-medium no-print">
+      <div className="bg-[#F7ECDF] border-b border-[#E8D7C3] text-[#4A423B] text-xs py-2 px-4 text-center font-medium no-print">
         {t.demoBanner}
       </div>
 
@@ -763,7 +769,7 @@ export function CitizenPortal({
         )}
       </main>
 
-      <PublicFooter />
+      <LandingFooter />
     </div>
   );
 }

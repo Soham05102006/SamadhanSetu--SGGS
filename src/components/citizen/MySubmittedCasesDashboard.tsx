@@ -122,13 +122,13 @@ export function MySubmittedCasesDashboard({
       label: "Total Complaints",
       value: counts.total,
       icon: FileText,
-      tone: "bg-[#F8FAFC] border-slate-200 text-[#142B4A]",
+      tone: "bg-[#FDF8F3] border-[#E9DDD0] text-[#C24A18]",
     },
     {
       label: "Pending / Submitted",
       value: counts.pending,
       icon: Clock,
-      tone: "bg-blue-50/70 border-blue-200 text-[#2563EB]",
+      tone: "bg-[#FCEEE5]/70 border-[#E8D7C3] text-[#C24A18]",
     },
     {
       label: "In Progress / Review",
@@ -140,26 +140,26 @@ export function MySubmittedCasesDashboard({
       label: "Resolved / Closed",
       value: counts.resolved,
       icon: CheckCircle2,
-      tone: "bg-teal-50/70 border-teal-200 text-[#0D9488]",
+      tone: "bg-[#E3EFE6]/70 border-[#CBE0D1] text-[#2F6B4F]",
     },
   ];
 
   return (
     <section
       aria-label={t.myCasesTitle}
-      className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5 no-print"
+      className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-5 no-print"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base sm:text-lg font-bold text-[#172033]">
+          <h3 className="font-serif text-base sm:text-lg font-bold text-[#15110E]">
             {t.myCasesTitle} ({counts.total})
           </h3>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <p className="text-xs text-[#6B615A] mt-0.5">
             Your session complaint history with live status &amp; quick case inspection.
           </p>
         </div>
         {loading && (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2563EB]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C24A18]">
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             Refreshing...
           </span>
@@ -182,20 +182,20 @@ export function MySubmittedCasesDashboard({
       </div>
 
       {items.length === 0 && !loading ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-[#F8FAFC] px-6 py-10 text-center space-y-3.5">
-          <div className="mx-auto w-12 h-12 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-[#142B4A]">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-[#FDF8F3] px-6 py-10 text-center space-y-3.5">
+          <div className="mx-auto w-12 h-12 rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] flex items-center justify-center text-[#C24A18]">
             <Inbox className="w-6 h-6" aria-hidden="true" />
           </div>
           <div className="space-y-1 max-w-md mx-auto">
-            <h4 className="text-sm sm:text-base font-bold text-[#172033]">{t.noCasesMsg}</h4>
-            <p className="text-xs text-[#64748B]">
+            <h4 className="text-sm sm:text-base font-bold text-[#15110E]">{t.noCasesMsg}</h4>
+            <p className="text-xs text-[#6B615A]">
               Once you submit a complaint in this session, it will appear here for instant tracking, status updates, and receipt downloads.
             </p>
           </div>
           <button
             type="button"
             onClick={onSubmitFirst}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
           >
             <FilePlus2 className="w-4 h-4" aria-hidden="true" />
             <span>{t.myCasesFirstCta}</span>
@@ -206,7 +206,7 @@ export function MySubmittedCasesDashboard({
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div className="sm:col-span-6 relative">
               <Search
-                className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-4 h-4 text-[#6B615A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -218,13 +218,13 @@ export function MySubmittedCasesDashboard({
                 }}
                 placeholder={t.myCasesFilterPlaceholder}
                 aria-label="Filter submitted complaints"
-                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-10 pr-3 py-2 text-xs text-[#172033] focus:bg-white focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] pl-10 pr-3 py-2 text-xs text-[#15110E] focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
               />
             </div>
 
             <div className="sm:col-span-3 relative">
               <Filter
-                className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="w-3.5 h-3.5 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
               <select
@@ -234,7 +234,7 @@ export function MySubmittedCasesDashboard({
                   setLocalPage(1);
                 }}
                 aria-label="Filter by status"
-                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] pl-8 pr-3 py-2 text-xs font-medium text-[#172033] focus:bg-white focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] pl-8 pr-3 py-2 text-xs font-medium text-[#15110E] focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
               >
                 <option value="ALL">{t.myCasesAllStatuses}</option>
                 {availableStatuses.map((st) => (
@@ -250,7 +250,7 @@ export function MySubmittedCasesDashboard({
                 value={sortOrder}
                 onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
                 aria-label="Sort complaints by date"
-                className="w-full rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#172033] focus:bg-white focus:border-[#2563EB] focus:outline-none"
+                className="w-full rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-3 py-2 text-xs font-medium text-[#15110E] focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
               >
                 <option value="newest">{t.myCasesSortNewest}</option>
                 <option value="oldest">{t.myCasesSortOldest}</option>
@@ -259,15 +259,15 @@ export function MySubmittedCasesDashboard({
           </div>
 
           {pagedItems.length === 0 ? (
-            <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] p-6 text-center space-y-2">
-              <p className="text-xs text-[#64748B]">No submitted cases match your current search or filter.</p>
+            <div className="rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] p-6 text-center space-y-2">
+              <p className="text-xs text-[#6B615A]">No submitted cases match your current search or filter.</p>
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
                   setStatusFilter("ALL");
                 }}
-                className="text-xs font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#C24A18] hover:underline cursor-pointer"
               >
                 Clear filters
               </button>
@@ -281,24 +281,24 @@ export function MySubmittedCasesDashboard({
                     key={item.grievance_id}
                     className={`rounded-lg border p-4 transition-all ${
                       isSelected
-                        ? "bg-blue-50/50 border-[#2563EB] ring-1 ring-[#2563EB]/20"
-                        : "bg-[#F8FAFC] border-slate-200 hover:bg-white hover:border-slate-300"
+                        ? "bg-[#FCEEE5]/50 border-[#C24A18] ring-1 ring-[#C24A18]/20"
+                        : "bg-[#FDF8F3] border-[#E9DDD0] hover:bg-[#FFFDFB] hover:border-slate-300"
                     }`}
                   >
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono font-bold text-xs text-[#142B4A] bg-white px-2 py-0.5 rounded border border-slate-200">
+                          <span className="font-mono font-bold text-xs text-[#C24A18] bg-[#FFFDFB] px-2 py-0.5 rounded border border-[#E9DDD0]">
                             {item.grievance_id}
                           </span>
-                          <span className="text-xs sm:text-sm font-bold text-[#172033]">
+                          <span className="text-xs sm:text-sm font-bold text-[#15110E]">
                             {item.subcategory}
                           </span>
                           <PriorityBadge priority={item.priority} />
                           <StatusBadge status={item.status} />
                         </div>
-                        <p className="text-xs text-[#334155] line-clamp-1">{item.complaint_text}</p>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#64748B]">
+                        <p className="text-xs text-[#2B2420] line-clamp-1">{item.complaint_text}</p>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#6B615A]">
                           <span className="inline-flex items-center gap-1">
                             <Building2 className="w-3 h-3" aria-hidden="true" />
                             {item.department_name ?? item.department_id}
@@ -313,7 +313,7 @@ export function MySubmittedCasesDashboard({
                       <button
                         type="button"
                         onClick={() => onSelectCase(item.grievance_id)}
-                        className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-white hover:bg-[#142B4A] text-[#142B4A] hover:text-white border border-slate-200 hover:border-[#142B4A] text-xs font-semibold transition-all shrink-0 cursor-pointer"
+                        className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#FFFDFB] hover:bg-[#C24A18] text-[#C24A18] hover:text-white border border-[#E9DDD0] hover:border-[#C24A18] text-xs font-semibold transition-all shrink-0 cursor-pointer"
                       >
                         <span>View Details</span>
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -326,8 +326,8 @@ export function MySubmittedCasesDashboard({
           )}
 
           {(totalLocalPages > 1 || (myHistory && myHistory.totalPages > 1)) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-slate-100">
-              <span className="text-[#64748B]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-[#EFE5DA]">
+              <span className="text-[#6B615A]">
                 Showing {pagedItems.length} of {filteredItems.length} case(s) • Page {safeLocalPage} of {totalLocalPages}
               </span>
               <div className="flex items-center gap-2">
@@ -335,7 +335,7 @@ export function MySubmittedCasesDashboard({
                   type="button"
                   disabled={safeLocalPage <= 1}
                   onClick={() => setLocalPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] hover:bg-[#FBF4EC] font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   Prev
                 </button>
@@ -343,7 +343,7 @@ export function MySubmittedCasesDashboard({
                   type="button"
                   disabled={safeLocalPage >= totalLocalPages}
                   onClick={() => setLocalPage((p) => Math.min(totalLocalPages, p + 1))}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] hover:bg-[#FBF4EC] font-semibold disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
@@ -352,7 +352,7 @@ export function MySubmittedCasesDashboard({
                     type="button"
                     disabled={myHistory.page >= myHistory.totalPages || loading}
                     onClick={() => onPageChange(myHistory.page + 1)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold disabled:opacity-40 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] hover:bg-[#FBF4EC] font-semibold disabled:opacity-40 cursor-pointer"
                   >
                     Load Server Batch {myHistory.page + 1}
                   </button>

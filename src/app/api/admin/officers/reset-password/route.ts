@@ -10,9 +10,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Forbidden: explicit Admin role required." }, { status: 403 });
   }
 
-  const body = (await req.json()) as { userId?: string; reason?: string };
+  const body = (await req.json()) as { userId?: string; reason?: string; newPassword?: string };
   if (!body.userId) {
     return NextResponse.json({ error: "userId is required." }, { status: 400 });
+  }
+  if (body.newPassword !== undefined && body.newPassword.length < 8) {
+    return NextResponse.json({ error: "New password must be at least 8 characters." }, { status: 400 });
   }
 
   const db = getDb();
@@ -24,8 +27,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Target officer account not found." }, { status: 404 });
   }
 
-  // Generate a one-time reset token, store only its SHA-256 hash (never plaintext)
-  const rawToken = `RST-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+  // Generate a one-time reset token or hash the provided password (never plaintext)
+  const rawToken = body.newPassword
+    ? body.newPassword
+    : `RST-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
   const resetId = `PWR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const now = new Date();
@@ -42,16 +47,18 @@ export async function POST(req: Request) {
     module: "OFFICER_ACCOUNTS",
     targetId: user.user_id,
     session,
-    action: "PASSWORD_RESET_INITIATED",
-    reason: body.reason?.trim() || `Admin initiated one-time password reset for ${user.full_name}`,
+    action: body.newPassword ? "PASSWORD_UPDATED_BY_ADMIN" : "PASSWORD_RESET_INITIATED",
+    reason: body.reason?.trim() || `Admin updated password/reset for ${user.full_name}`,
     details: { resetId, expiresAt, mustChangePassword: true },
   });
 
   return NextResponse.json({
     ok: true,
     resetId,
-    oneTimeResetCode: rawToken,
+    oneTimeResetCode: body.newPassword ? undefined : rawToken,
     expiresAt,
-    notice: "One-time reset code shown once (SHA-256 hashed in SQLite; existing passwords are never exposed).",
+    notice: body.newPassword
+      ? "Password updated securely (SHA-256 hashed in SQLite; plaintext is never stored or exposed)."
+      : "One-time reset code shown once (SHA-256 hashed in SQLite; existing passwords are never exposed).",
   });
 }

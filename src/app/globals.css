@@ -4,41 +4,96 @@
 
 @theme inline {
   --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-heading: var(--font-manrope), var(--font-devanagari), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-jakarta), var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), var(--font-devanagari), Georgia, serif;
 }
 
 :root {
-  /* Core Samadhan Setu Brand Tokens */
-  --navy-950: #0b192c;
-  --navy-900: #142b4a;
-  --navy-800: #1d3b63;
-  --royal-600: #2563eb;
-  --royal-700: #1d4ed8;
-  --teal-600: #0d9488;
-  --teal-50: #f0fdfa;
+  /* Official SamadhanSetu GovTech Design System (Derived from Official Logo) */
+  --ss-primary: #173b5e;
+  --ss-primary-hover: #102d49;
+  --ss-primary-light: #eaf0f6;
+  --ss-primary-tint: #f2f6fa;
+
+  --ss-accent: #d96b2b;
+  --ss-accent-hover: #bd5520;
+  --ss-accent-light: #fcede3;
+  --ss-accent-tint: #fff5ee;
+
+  --ss-success: #287a59;
+  --ss-success-bg: #e8f3ec;
+  --ss-success-border: #cde5d5;
+
+  --ss-gold: #c79a37;
+  --ss-gold-light: #f7f0df;
+
+  --ss-ink: #17212b;
+  --ss-text: #45515c;
+  --ss-muted: #78838d;
+  --ss-disabled: #a9b0b7;
+
+  --ss-background: #f7f8fa;
+  --ss-background-warm: #fbf8f3;
+  --ss-surface: #ffffff;
+  --ss-surface-alt: #f2f4f6;
+
+  --ss-border: #e1e6eb;
+  --ss-border-strong: #d1d9e0;
+  --ss-divider: #e9edf0;
+
+  --ss-dark: #142b40;
+  --ss-dark-secondary: #1c3a53;
+  --ss-dark-text: #f6f8fa;
+
+  /* Legacy & Portal Token Mapping */
+  --ss-primary-pill: #fcede3;
+  --ss-body: #45515c;
+  --ss-strong: #17212b;
+  --ss-black-bar: #102d49;
+  --ss-bg-top: #f7f8fa;
+  --ss-bg-bottom: #eef2f6;
+  --ss-navbar: #ffffff;
+  --ss-card: #ffffff;
+  --ss-alt-surface: #f2f4f6;
+  --ss-pill-bg: #f2f6fa;
+  --ss-card-border: #e1e6eb;
+  --ss-navbar-border: #e1e6eb;
+  --ss-button-border: #d1d9e0;
+  --ss-pill-border: #d1d9e0;
+  --ss-footer-bg: #142b40;
+  --ss-footer-text: #f6f8fa;
+
+  /* Core Samadhan Setu Brand & Command Center Tokens */
+  --navy-950: #102d49;
+  --navy-900: #173b5e;
+  --navy-800: #1c3a53;
+  --royal-600: #d96b2b;
+  --royal-700: #bd5520;
+  --teal-600: #287a59;
+  --teal-50: #e8f3ec;
 
   /* Command Center / Sidebar Tokens */
-  --sidebar-bg: #142b4a;
-  --sidebar-surface: #0b192c;
-  --sidebar-hover: rgba(255, 255, 255, 0.1);
-  --sidebar-active: #2563eb;
-  --sidebar-active-hover: #1d4ed8;
-  --sidebar-border: rgba(148, 163, 184, 0.22);
-  --sidebar-text: #f8fafc;
-  --sidebar-text-muted: #cbd5e1;
-  --sidebar-icon: #5eead4;
+  --sidebar-bg: #142b40;
+  --sidebar-surface: #102d49;
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-active: #d96b2b;
+  --sidebar-active-hover: #bd5520;
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+  --sidebar-text: #f6f8fa;
+  --sidebar-text-muted: #b8c7d6;
+  --sidebar-icon: #e59866;
 
   /* Canvas, Cards & Inputs */
-  --canvas-bg: #f8fafc;
+  --canvas-bg: #f7f8fa;
   --surface: #ffffff;
-  --surface-muted: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --ink-900: #172033;
-  --ink-700: #334155;
-  --ink-500: #64748b;
-  --map-canvas: #f0fdfa;
-  --map-label: #142b4a;
+  --surface-muted: #f2f4f6;
+  --border-subtle: #e1e6eb;
+  --border-strong: #d1d9e0;
+  --ink-900: #17212b;
+  --ink-700: #45515c;
+  --ink-500: #78838d;
+  --map-canvas: #f2f6fa;
+  --map-label: #17212b;
 
   /* Semantic Status Palette */
   --status-success-bg: #ecfdf5;
@@ -124,11 +179,13 @@ html[data-officer-theme="dark"] .officer-portal .officer-sidebar-footer {
   background-color: #070f1c;
 }
 
-html[data-officer-theme="dark"] .officer-portal .bg-\[\#142B4A\]:not(.officer-sidebar) {
+html[data-officer-theme="dark"] .officer-portal .bg-\[\#142B4A\]:not(.officer-sidebar),
+html[data-officer-theme="dark"] .officer-portal .bg-\[\#173B5E\]:not(.officer-sidebar) {
   background-color: #1e3f6e;
 }
 
-html[data-officer-theme="dark"] .officer-portal .hover\:bg-\[\#1D3B63\]:hover:not(.officer-sidebar) {
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-\[\#1D3B63\]:hover:not(.officer-sidebar),
+html[data-officer-theme="dark"] .officer-portal .hover\:bg-\[\#102D49\]:hover:not(.officer-sidebar) {
   background-color: #274f88;
 }
 
@@ -142,12 +199,14 @@ html[data-officer-theme="dark"] .officer-portal .hover\:bg-blue-50:hover {
 }
 
 html[data-officer-theme="dark"] .officer-portal .text-\[\#172033\],
+html[data-officer-theme="dark"] .officer-portal .text-\[\#17212B\],
 html[data-officer-theme="dark"] .officer-portal .text-slate-900,
 html[data-officer-theme="dark"] .officer-portal .text-slate-800 {
   color: #f1f5f9;
 }
 
-html[data-officer-theme="dark"] .officer-portal .text-\[\#142B4A\] {
+html[data-officer-theme="dark"] .officer-portal .text-\[\#142B4A\],
+html[data-officer-theme="dark"] .officer-portal .text-\[\#173B5E\] {
   color: #bfdbfe;
 }
 

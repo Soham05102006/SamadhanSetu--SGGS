@@ -313,25 +313,25 @@ export function InteractiveComplaintTimeline({
   return (
     <section
       aria-label={heading}
-      className="bg-white rounded-lg border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5"
+      className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base sm:text-lg font-bold text-[#172033]">{heading}</h3>
-          <p className="text-xs text-[#64748B] mt-0.5">
+          <h3 className="font-serif text-base sm:text-lg font-bold text-[#15110E]">{heading}</h3>
+          <p className="text-xs text-[#6B615A] mt-0.5">
             Generated directly from live database status, AI agent runs, and audit history.
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-blue-50 border border-blue-200 text-xs font-semibold text-[#142B4A]">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#FCEEE5] border border-[#E8D7C3] text-xs font-semibold text-[#C24A18]">
           <span>
             {completedCount} of {steps.length} milestones completed
           </span>
         </div>
       </div>
 
-      <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+      <div className="w-full h-2 rounded-full bg-[#F7ECDF] overflow-hidden" aria-hidden="true">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#0D9488] transition-all duration-500"
+          className="h-full rounded-full bg-gradient-to-r from-[#C24A18] to-[#2F6B4F] transition-all duration-500"
           style={{ width: `${Math.round((completedCount / steps.length) * 100)}%` }}
         />
       </div>
@@ -348,21 +348,21 @@ export function InteractiveComplaintTimeline({
 
           const badgeClass =
             step.state === "completed"
-              ? "bg-teal-50 text-[#0D9488] border-teal-200"
+              ? "bg-[#E3EFE6] text-[#2F6B4F] border-[#CBE0D1]"
               : step.state === "current"
-                ? "bg-[#2563EB] text-white border-[#2563EB]"
+                ? "bg-[#C24A18] text-white border-[#C24A18]"
                 : step.state === "attention"
                   ? "bg-amber-50 text-amber-800 border-amber-200"
-                  : "bg-slate-100 text-slate-600 border-slate-200";
+                  : "bg-[#F7ECDF] text-slate-600 border-[#E9DDD0]";
 
           const cardClass =
             step.state === "current"
-              ? "bg-blue-50/50 border-blue-300 ring-1 ring-[#2563EB]/15"
+              ? "bg-[#FCEEE5]/50 border-blue-300 ring-1 ring-[#C24A18]/15"
               : step.state === "attention"
                 ? "bg-amber-50/50 border-amber-300"
                 : step.state === "completed"
-                  ? "bg-white border-slate-200 hover:border-slate-300"
-                  : "bg-slate-50/70 border-slate-200 opacity-80";
+                  ? "bg-[#FFFDFB] border-[#E9DDD0] hover:border-slate-300"
+                  : "bg-[#FBF4EC]/70 border-[#E9DDD0] opacity-80";
 
           return (
             <li key={step.key} className="relative flex gap-3.5 sm:gap-4">
@@ -370,12 +370,12 @@ export function InteractiveComplaintTimeline({
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center border-2 z-10 transition-colors ${
                     step.state === "completed"
-                      ? "bg-[#0D9488] border-[#0D9488] text-white"
+                      ? "bg-[#2F6B4F] border-[#2F6B4F] text-white"
                       : step.state === "current"
-                        ? "bg-[#2563EB] border-[#2563EB] text-white ring-4 ring-blue-100"
+                        ? "bg-[#C24A18] border-[#C24A18] text-white ring-4 ring-blue-100"
                         : step.state === "attention"
                           ? "bg-amber-500 border-amber-500 text-white"
-                          : "bg-white border-slate-200 text-slate-400"
+                          : "bg-[#FFFDFB] border-[#E9DDD0] text-slate-400"
                   }`}
                 >
                   {step.state === "completed" ? (
@@ -391,7 +391,7 @@ export function InteractiveComplaintTimeline({
                 {!isLast && (
                   <div
                     className={`w-0.5 flex-1 my-1 ${
-                      step.state === "completed" ? "bg-[#0D9488]/60" : "bg-slate-200"
+                      step.state === "completed" ? "bg-[#2F6B4F]/60" : "bg-slate-200"
                     }`}
                     aria-hidden="true"
                   />
@@ -404,13 +404,13 @@ export function InteractiveComplaintTimeline({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#6B615A]">
                         Step {step.stepNumber}
                       </span>
-                      <h4 className="text-sm font-bold text-[#172033]">{step.title}</h4>
+                      <h4 className="text-sm font-bold text-[#15110E]">{step.title}</h4>
                     </div>
                     {step.timestamp ? (
-                      <div className="inline-flex items-center gap-1 text-[11px] text-[#64748B]">
+                      <div className="inline-flex items-center gap-1 text-[11px] text-[#6B615A]">
                         <Clock className="w-3 h-3" aria-hidden="true" />
                         <span>{step.timestamp}</span>
                       </div>
@@ -426,12 +426,12 @@ export function InteractiveComplaintTimeline({
                   </span>
                 </div>
 
-                <p className="mt-2 text-xs text-[#334155] leading-relaxed">{step.explanation}</p>
+                <p className="mt-2 text-xs text-[#2B2420] leading-relaxed">{step.explanation}</p>
 
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                   {step.department ? (
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#142B4A] bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
-                      <Building2 className="w-3 h-3 text-[#2563EB]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C24A18] bg-[#F7ECDF] px-2.5 py-1 rounded-md border border-[#E9DDD0]">
+                      <Building2 className="w-3 h-3 text-[#C24A18]" aria-hidden="true" />
                       {step.department}
                     </span>
                   ) : (
@@ -442,7 +442,7 @@ export function InteractiveComplaintTimeline({
                     <button
                       type="button"
                       onClick={() => setExpandedKey(isExpanded ? null : step.key)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C24A18] hover:underline cursor-pointer"
                     >
                       <span>{isExpanded ? "Hide audit details" : "Inspect audit details"}</span>
                       {isExpanded ? (
@@ -455,20 +455,20 @@ export function InteractiveComplaintTimeline({
                 </div>
 
                 {isExpanded && hasExtra && (
-                  <div className="mt-3 pt-2.5 border-t border-slate-200 space-y-1.5 text-[11px] text-[#334155] animate-fade-slide-up">
+                  <div className="mt-3 pt-2.5 border-t border-[#E9DDD0] space-y-1.5 text-[11px] text-[#2B2420] animate-fade-slide-up">
                     {step.actor && (
                       <div>
-                        <strong className="text-[#172033]">Recorded Actor:</strong> {step.actor}
+                        <strong className="text-[#15110E]">Recorded Actor:</strong> {step.actor}
                       </div>
                     )}
                     {step.policyRationale && (
                       <div>
-                        <strong className="text-[#172033]">Policy Rule:</strong> {step.policyRationale}
+                        <strong className="text-[#15110E]">Policy Rule:</strong> {step.policyRationale}
                       </div>
                     )}
                     {step.evidence && step.evidence.length > 0 && (
                       <div>
-                        <strong className="text-[#172033]">Evidence:</strong>{" "}
+                        <strong className="text-[#15110E]">Evidence:</strong>{" "}
                         {step.evidence.join(" • ")}
                       </div>
                     )}

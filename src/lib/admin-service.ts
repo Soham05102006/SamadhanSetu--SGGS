@@ -634,6 +634,8 @@ export interface SupervisedOfficerSummary {
   email_demo: string;
   role: string;
   is_active: boolean;
+  accountStatus?: string;
+  createdAt?: string | null;
   departmentIds: string[];
   categoryIds: string[];
   assignedCount: number;
@@ -685,7 +687,7 @@ export function listSupervisedOfficers(
   const db = getDb();
   const users = db
     .prepare(
-      `SELECT user_id, full_name, email_demo, role, is_active, assigned_region, designation, permissions_json
+      `SELECT user_id, full_name, email_demo, role, is_active, account_status, assigned_region, designation, permissions_json, created_at
        FROM users
        WHERE role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER')
        ORDER BY is_active DESC, role ASC, user_id ASC`
@@ -784,6 +786,8 @@ export function listSupervisedOfficers(
       email_demo: String(u.email_demo),
       role,
       is_active: Boolean(u.is_active),
+      accountStatus: String(u.account_status ?? (u.is_active ? "Active" : "Inactive")),
+      createdAt: u.created_at ? String(u.created_at) : null,
       departmentIds: asn.deptIds,
       categoryIds: asn.catIds,
       assignedCount: total,
@@ -898,6 +902,35 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
     created_at: string;
   }>;
 
+  const statusHistory = (
+    db
+      .prepare(
+        `SELECT event_id, action, actor_name, reason, details_json, created_at
+         FROM system_audit_events
+         WHERE target_id = ? AND module = 'OFFICER_ACCOUNTS'
+         ORDER BY created_at DESC
+         LIMIT 15`
+      )
+      .all(officerId) as Array<Record<string, unknown>>
+  ).map((ev) => {
+    let details: Record<string, unknown> = {};
+    try {
+      details = JSON.parse(String(ev.details_json ?? "{}"));
+    } catch {
+      details = {};
+    }
+    return {
+      event_id: String(ev.event_id),
+      action: String(ev.action),
+      actor_name: String(ev.actor_name),
+      reason: String(ev.reason ?? ""),
+      previousStatus: details.previousStatus ? String(details.previousStatus) : null,
+      newStatus: details.newStatus ? String(details.newStatus) : null,
+      lastWorkingDay: details.lastWorkingDay ? String(details.lastWorkingDay) : null,
+      created_at: String(ev.created_at),
+    };
+  });
+
   return {
     ok: true as const,
     supervisoryMode: "READ_ONLY" as const,
@@ -916,6 +949,7 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
     },
     cases,
     recentActivity,
+    statusHistory,
   };
 }
 

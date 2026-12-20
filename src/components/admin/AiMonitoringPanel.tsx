@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
   Bot,
   CheckCircle2,
-  ExternalLink,
+  Eye,
   Play,
   RefreshCw,
   ShieldCheck,
@@ -16,6 +15,7 @@ import {
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { ComplaintDetailModal } from "@/components/admin/ComplaintDetailModal";
 import { EmptyStateCard } from "@/components/ui/DesignSystem";
 import type { EvalSuiteReport } from "@/lib/eval-runner";
 
@@ -107,6 +107,18 @@ export function AiMonitoringPanel() {
 
   const [evalRunning, setEvalRunning] = useState(false);
   const [showAllEvalCases, setShowAllEvalCases] = useState(false);
+
+  const [selectedGrievanceId, setSelectedGrievanceId] = useState<string | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+
+  const openComplaintDetails = useCallback((grievanceId: string) => {
+    setSelectedGrievanceId(grievanceId);
+    setIsDetailModalOpen(true);
+  }, []);
+
+  const closeComplaintDetails = useCallback(() => {
+    setIsDetailModalOpen(false);
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -445,12 +457,13 @@ export function AiMonitoringPanel() {
                       </span>
                     )}
                   </div>
-                  <Link
-                    href={`/admin/complaints?grievanceId=${encodeURIComponent(g.grievance_id)}`}
-                    className="inline-flex items-center gap-1 text-[#2563EB] font-semibold hover:underline"
+                  <button
+                    type="button"
+                    onClick={() => openComplaintDetails(g.grievance_id)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#2563EB] font-semibold cursor-pointer"
                   >
-                    Full Detail <ExternalLink className="w-3 h-3" />
-                  </Link>
+                    <Eye className="w-3.5 h-3.5" /> Full Detail
+                  </button>
                 </div>
 
                 <div className="text-[#334155]">
@@ -610,7 +623,13 @@ export function AiMonitoringPanel() {
                   {filteredRuns.map((r) => (
                     <tr key={r.run_id} className="hover:bg-[#F8FAFC]">
                       <td className="p-2.5">
-                        <div className="font-mono font-bold text-[#142B4A]">{r.grievance_id}</div>
+                        <button
+                          type="button"
+                          onClick={() => openComplaintDetails(r.grievance_id)}
+                          className="font-mono font-bold text-[#2563EB] hover:underline cursor-pointer"
+                        >
+                          {r.grievance_id}
+                        </button>
                         <div className="font-mono text-[10px] text-[#64748B]">{r.trace_id}</div>
                       </td>
                       <td className="p-2.5 font-semibold text-[#142B4A]">
@@ -776,6 +795,17 @@ export function AiMonitoringPanel() {
           if (item) {
             void handleHumanOverride(item, "RESTORE_FROM_QUARANTINE");
           }
+        }}
+      />
+      <ComplaintDetailModal
+        grievanceId={selectedGrievanceId}
+        isOpen={isDetailModalOpen}
+        onClose={closeComplaintDetails}
+        categories={categories}
+        departments={departments}
+        showToast={showToast}
+        onActionSuccess={async () => {
+          await Promise.all([loadData(), refreshBadgeCounts()]);
         }}
       />
     </div>

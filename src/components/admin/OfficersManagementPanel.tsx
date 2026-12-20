@@ -6,10 +6,8 @@ import {
   Building2,
   CheckCircle2,
   ExternalLink,
-  Eye,
-  KeyRound,
   Lock,
-  Pencil,
+  MoreVertical,
   Plus,
   Search,
   ShieldCheck,
@@ -19,6 +17,13 @@ import {
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import {
+  OfficerActionMenu,
+  OfficerDetailsModal,
+  OfficerPasswordModal,
+  OfficerStatusBadge,
+  OfficerStatusModal,
+} from "@/components/admin/OfficerActionComponents";
 import { EmptyStateCard } from "@/components/ui/DesignSystem";
 import type { SupervisedOfficerSummary } from "@/lib/admin-service";
 import type { OfficerPermissions } from "@/lib/types";
@@ -114,6 +119,45 @@ export function OfficersManagementPanel({
 
   // Deactivate confirm
   const [toggleTarget, setToggleTarget] = useState<SupervisedOfficerSummary | null>(null);
+
+  // Contextual 3-dot / right-click menu & modals
+  const [menuState, setMenuState] = useState<{
+    officer: SupervisedOfficerSummary;
+    anchor: { x: number; y: number };
+  } | null>(null);
+  const [detailOfficer, setDetailOfficer] = useState<SupervisedOfficerSummary | null>(null);
+  const [statusOfficer, setStatusOfficer] = useState<SupervisedOfficerSummary | null>(null);
+  const [passwordOfficer, setPasswordOfficer] = useState<SupervisedOfficerSummary | null>(null);
+
+  function openMenuFromButton(e: React.MouseEvent<HTMLButtonElement>, officer: SupervisedOfficerSummary) {
+    e.stopPropagation();
+    if (menuState?.officer.user_id === officer.user_id) {
+      setMenuState(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMenuState({
+      officer,
+      anchor: { x: rect.right - 248, y: rect.bottom + 6 },
+    });
+  }
+
+  function openMenuFromContext(e: React.MouseEvent, officer: SupervisedOfficerSummary) {
+    e.preventDefault();
+    setMenuState({
+      officer,
+      anchor: { x: e.clientX, y: e.clientY },
+    });
+  }
+
+  async function copyOfficerId(officer: SupervisedOfficerSummary) {
+    try {
+      await navigator.clipboard.writeText(officer.user_id);
+      showToast("ok", `Copied Officer ID ${officer.user_id}`);
+    } catch {
+      showToast("ok", `Officer ID: ${officer.user_id}`);
+    }
+  }
 
   const loadOfficers = useCallback(async () => {
     setLoading(true);
@@ -680,11 +724,8 @@ export function OfficersManagementPanel({
                   <OfficerRowCard
                     key={`${grp.deptId}-${o.user_id}`}
                     officer={o}
-                    onEdit={() => openEditModal(o)}
-                    onInspect={() => inspectOfficer(o.user_id)}
-                    onToggleActive={() => setToggleTarget(o)}
-                    onResetPassword={() => handleResetPassword(o.user_id)}
-                    loadingInspect={loadingInspect}
+                    onOpenMenu={(e) => openMenuFromButton(e, o)}
+                    onContextMenu={(e) => openMenuFromContext(e, o)}
                   />
                 ))}
               </div>
@@ -703,12 +744,17 @@ export function OfficersManagementPanel({
                   <th className="px-4 py-3 font-semibold text-right">Pending</th>
                   <th className="px-4 py-3 font-semibold text-right">Resolved</th>
                   <th className="px-4 py-3 font-semibold text-right">Performance</th>
-                  <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-3 py-3 font-semibold text-right w-14">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {officers.map((o) => (
-                  <tr key={o.user_id} className="hover:bg-slate-50/70">
+                  <tr
+                    key={o.user_id}
+                    onContextMenu={(e) => openMenuFromContext(e, o)}
+                    className="hover:bg-slate-50/70"
+                  >
                     <td className="px-4 py-3">
                       <div className="font-semibold text-[#172033] flex items-center gap-1.5">
                         <span>{o.full_name}</span>
@@ -719,7 +765,7 @@ export function OfficersManagementPanel({
                         )}
                       </div>
                       <div className="text-[11px] text-[#64748B]">
-                        {o.user_id} • {o.email_demo} • {o.is_active ? "Active" : "Inactive"}
+                        {o.user_id} • {o.email_demo}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -740,39 +786,21 @@ export function OfficersManagementPanel({
                       </div>
                       <div className="text-[11px] text-[#64748B]">Avg {o.avgResolutionDays ?? 0}d</div>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(o)}
-                          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" /> Edit / Perms
-                        </button>
-                        <button
-                          type="button"
-                          disabled={loadingInspect}
-                          onClick={() => inspectOfficer(o.user_id)}
-                          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#172033] font-semibold cursor-pointer"
-                        >
-                          <Eye className="w-3 h-3" /> Cases
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleResetPassword(o.user_id)}
-                          className="h-8 inline-flex items-center gap-1 px-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold cursor-pointer"
-                          title="Issue one-time reset code"
-                        >
-                          <KeyRound className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setToggleTarget(o)}
-                          className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] font-semibold cursor-pointer"
-                        >
-                          {o.is_active ? "Deactivate" : "Activate"}
-                        </button>
-                      </div>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <OfficerStatusBadge officer={o} />
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <button
+                        type="button"
+                        data-officer-menu-trigger="true"
+                        aria-label={`Open actions menu for ${o.full_name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menuState?.officer.user_id === o.user_id}
+                        onClick={(e) => openMenuFromButton(e, o)}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-transparent hover:border-slate-200 hover:bg-slate-100 text-[#475569] cursor-pointer transition-colors"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -982,76 +1010,87 @@ export function OfficersManagementPanel({
           </form>
         </div>
       )}
+      {menuState && (
+        <OfficerActionMenu
+          officer={menuState.officer}
+          anchor={menuState.anchor}
+          onClose={() => setMenuState(null)}
+          onViewRecord={(o) => setDetailOfficer(o)}
+          onViewCases={(o) => void inspectOfficer(o.user_id)}
+          onEdit={(o) => openEditModal(o)}
+          onUpdatePassword={(o) => setPasswordOfficer(o)}
+          onUpdateStatus={(o) => setStatusOfficer(o)}
+          onCopyId={(o) => void copyOfficerId(o)}
+          onToggleActive={(o) => setToggleTarget(o)}
+        />
+      )}
+
+      <OfficerDetailsModal
+        officer={detailOfficer}
+        isOpen={Boolean(detailOfficer)}
+        onClose={() => setDetailOfficer(null)}
+        departments={departments}
+        categories={categories}
+        permissionLabels={PERMISSION_LABELS}
+      />
+
+      <OfficerStatusModal
+        officer={statusOfficer}
+        isOpen={Boolean(statusOfficer)}
+        onClose={() => setStatusOfficer(null)}
+        onSaved={async () => {
+          await Promise.all([loadOfficers(), refreshMeta()]);
+        }}
+        showToast={showToast}
+      />
+
+      <OfficerPasswordModal
+        officer={passwordOfficer}
+        isOpen={Boolean(passwordOfficer)}
+        onClose={() => setPasswordOfficer(null)}
+        showToast={showToast}
+      />
     </div>
   );
 }
 
 function OfficerRowCard({
   officer: o,
-  onEdit,
-  onInspect,
-  onToggleActive,
-  onResetPassword,
-  loadingInspect,
+  onOpenMenu,
+  onContextMenu,
 }: {
   officer: SupervisedOfficerSummary;
-  onEdit: () => void;
-  onInspect: () => void;
-  onToggleActive: () => void;
-  onResetPassword: () => void;
-  loadingInspect: boolean;
+  onOpenMenu: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onContextMenu: (e: React.MouseEvent) => void;
 }) {
   return (
-    <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs hover:bg-slate-50/70">
+    <div
+      onContextMenu={onContextMenu}
+      className="px-4 py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70"
+    >
       <div className="min-w-0 space-y-0.5">
-        <div className="font-semibold text-[#172033] flex items-center gap-2">
+        <div className="font-semibold text-[#172033] flex flex-wrap items-center gap-2">
           <span>{o.full_name}</span>
           <span className="px-2 py-0.5 rounded-[4px] bg-blue-50 text-[#142B4A] text-[10px] font-semibold">
             {o.assignedRegion || "All Talukas"}
           </span>
-          {!o.is_active && (
-            <span className="px-2 py-0.5 rounded-[4px] bg-slate-200 text-slate-700 text-[10px] font-semibold">
-              Inactive
-            </span>
-          )}
+          <OfficerStatusBadge officer={o} />
         </div>
         <div className="text-[11px] text-[#64748B]">
           {o.user_id} • {o.email_demo} • Responsibilities: {o.assignedCount} total ({o.pendingCount} pending,{" "}
           {o.resolvedCount} resolved, {o.slaCompliancePct ?? 100}% SLA)
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold"
-        >
-          <Pencil className="w-3 h-3" /> Edit &amp; Permissions
-        </button>
-        <button
-          type="button"
-          disabled={loadingInspect}
-          onClick={onInspect}
-          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#172033] font-semibold"
-        >
-          <Eye className="w-3 h-3" /> Assigned Cases
-        </button>
-        <button
-          type="button"
-          onClick={onResetPassword}
-          className="h-8 px-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold"
-          title="Issue one-time reset code"
-        >
-          <KeyRound className="w-3 h-3" />
-        </button>
-        <button
-          type="button"
-          onClick={onToggleActive}
-          className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#334155] font-semibold"
-        >
-          {o.is_active ? "Deactivate" : "Activate"}
-        </button>
-      </div>
+      <button
+        type="button"
+        data-officer-menu-trigger="true"
+        aria-label={`Open actions menu for ${o.full_name}`}
+        aria-haspopup="menu"
+        onClick={onOpenMenu}
+        className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-transparent hover:border-slate-200 hover:bg-slate-100 text-[#475569] shrink-0 cursor-pointer transition-colors"
+      >
+        <MoreVertical className="w-4 h-4" />
+      </button>
     </div>
   );
 }

@@ -562,6 +562,8 @@ function createSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_grievances_sla_status ON grievances(status, is_quarantined, sla_risk_level, submission_date DESC);
     CREATE INDEX IF NOT EXISTS idx_grievances_cat_quar ON grievances(category_id, is_quarantined, submission_date DESC);
     CREATE INDEX IF NOT EXISTS idx_grievances_taluka_quar ON grievances(broad_location_taluka, is_quarantined);
+    CREATE INDEX IF NOT EXISTS idx_grievances_quar_sub_id ON grievances(is_quarantined, submission_date DESC, grievance_id DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_quar_inc_sub ON grievances(is_quarantined, incident_id, submission_date DESC);
     CREATE INDEX IF NOT EXISTS idx_info_req_grv_created ON info_requests(grievance_id, created_at DESC);
   `);
 }

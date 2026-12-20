@@ -1,21 +1,38 @@
 "use client";
 
-import React from "react";
-import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 import { DepartmentMapView } from "@/components/DepartmentMapView";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { ComplaintDetailModal } from "@/components/admin/ComplaintDetailModal";
 
 export default function RegionalMapPage() {
-  const router = useRouter();
-  const { session, departments, categories } = useAdminContext();
+  const { session, departments, categories, showToast, refreshBadgeCounts } = useAdminContext();
+  const [selectedGrievanceId, setSelectedGrievanceId] = useState<string | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+
   if (!session) return null;
 
   return (
-    <DepartmentMapView
-      session={session}
-      departments={departments}
-      categories={categories}
-      onOpenCase={(gid) => router.push(`/admin/complaints?grievanceId=${encodeURIComponent(gid)}`)}
-    />
+    <>
+      <DepartmentMapView
+        session={session}
+        departments={departments}
+        categories={categories}
+        onOpenCase={(gid) => {
+          setSelectedGrievanceId(gid);
+          setIsDetailModalOpen(true);
+        }}
+      />
+
+      <ComplaintDetailModal
+        grievanceId={selectedGrievanceId}
+        isOpen={isDetailModalOpen}
+        onClose={() => setIsDetailModalOpen(false)}
+        categories={categories}
+        departments={departments}
+        showToast={showToast}
+        onActionSuccess={refreshBadgeCounts}
+      />
+    </>
   );
 }

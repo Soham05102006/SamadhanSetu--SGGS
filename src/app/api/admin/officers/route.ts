@@ -126,6 +126,9 @@ export async function PATCH(req: Request) {
     fullName?: string;
     emailDemo?: string;
     isActive?: boolean;
+    accountStatus?: "Active" | "Inactive" | "Suspended" | "On Leave" | "Deactivated";
+    lastWorkingDay?: string | null;
+    statusRemark?: string;
     assignedRegion?: string | null;
     designation?: string | null;
     departmentIds?: string[];
@@ -136,10 +139,20 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "userId is required." }, { status: 400 });
   }
 
+  const ALLOWED_STATUSES = new Set(["Active", "Inactive", "Suspended", "On Leave", "Deactivated"]);
+  if (body.accountStatus !== undefined) {
+    if (!ALLOWED_STATUSES.has(body.accountStatus)) {
+      return NextResponse.json({ error: "Invalid officer status value." }, { status: 400 });
+    }
+    if (!body.statusRemark || !body.statusRemark.trim()) {
+      return NextResponse.json({ error: "A remark is mandatory when updating officer status." }, { status: 400 });
+    }
+  }
+
   const db = getDb();
   const row = db
     .prepare(
-      "SELECT user_id, full_name, email_demo, role, is_active, assigned_region, designation, permissions_json FROM users WHERE user_id = ?"
+      "SELECT user_id, full_name, email_demo, role, is_active, account_status, assigned_region, designation, permissions_json FROM users WHERE user_id = ?"
     )
     .get(body.userId) as
     | {
@@ -148,6 +161,7 @@ export async function PATCH(req: Request) {
         email_demo: string;
         role: string;
         is_active: number;
+        account_status: string | null;
         assigned_region: string | null;
         designation: string | null;
         permissions_json: string | null;
@@ -158,9 +172,28 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Officer account not found." }, { status: 404 });
   }
 
+  const prevStatus = row.account_status || (row.is_active ? "Active" : "Inactive");
+  const nextAccountStatus =
+    body.accountStatus !== undefined
+      ? body.accountStatus
+      : body.isActive !== undefined
+        ? body.isActive
+          ? "Active"
+          : "Deactivated"
+        : prevStatus;
+
   const nextName = body.fullName?.trim() || row.full_name;
   const nextEmail = body.emailDemo?.trim().toLowerCase() || row.email_demo;
-  const nextActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : row.is_active;
+  const nextActive =
+    body.accountStatus !== undefined
+      ? body.accountStatus === "Active" || body.accountStatus === "On Leave"
+        ? 1
+        : 0
+      : body.isActive !== undefined
+        ? body.isActive
+          ? 1
+          : 0
+        : row.is_active;
   const nextRegion = body.assignedRegion !== undefined ? (body.assignedRegion?.trim() || null) : row.assigned_region;
   const nextDesignation = body.designation !== undefined ? (body.designation?.trim() || null) : row.designation;
   const existingPerms = parseOfficerPermissions(row.permissions_json);
@@ -173,12 +206,13 @@ export async function PATCH(req: Request) {
   try {
     db.prepare(
       `UPDATE users
-       SET full_name = ?, email_demo = ?, is_active = ?, assigned_region = ?, designation = ?, permissions_json = ?
+       SET full_name = ?, email_demo = ?, is_active = ?, account_status = ?, assigned_region = ?, designation = ?, permissions_json = ?
        WHERE user_id = ?`
     ).run(
       nextName,
       nextEmail,
       nextActive,
+      nextAccountStatus,
       nextRegion,
       nextDesignation,
       JSON.stringify(nextPerms),
@@ -215,10 +249,22 @@ export async function PATCH(req: Request) {
     module: "OFFICER_ACCOUNTS",
     targetId: body.userId,
     session,
-    action: nextActive !== row.is_active ? (nextActive ? "ACTIVATE_OFFICER" : "DEACTIVATE_OFFICER") : "UPDATE_OFFICER_PROFILE",
-    reason: `Updated officer ${body.userId} (active=${Boolean(nextActive)})`,
+    action:
+      body.accountStatus !== undefined
+        ? "UPDATE_OFFICER_STATUS"
+        : nextActive !== row.is_active
+          ? nextActive
+            ? "ACTIVATE_OFFICER"
+            : "DEACTIVATE_OFFICER"
+          : "UPDATE_OFFICER_PROFILE",
+    reason:
+      body.statusRemark?.trim() ||
+      `Updated officer ${body.userId} (status=${nextAccountStatus}, active=${Boolean(nextActive)})`,
     details: {
       fullName: nextName,
+      previousStatus: prevStatus,
+      newStatus: nextAccountStatus,
+      lastWorkingDay: body.lastWorkingDay?.trim() || null,
       assignedRegion: nextRegion,
       permissionsChanged: Boolean(body.permissions),
       assignmentsChanged: body.departmentIds !== undefined || body.categoryIds !== undefined,

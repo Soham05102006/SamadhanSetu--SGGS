@@ -38,34 +38,34 @@ export function SubmissionReceiptCard({
   }
 
   return (
-    <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden animate-fade-slide-up">
-      <div className="bg-[#142B4A] px-6 py-5 text-white flex items-start gap-3.5">
-        <div className="w-11 h-11 rounded-md bg-[#0D9488]/20 border border-[#0D9488]/40 flex items-center justify-center shrink-0">
-          <CheckCircle2 className="w-6 h-6 text-[#0D9488]" aria-hidden="true" />
+    <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] shadow-sm overflow-hidden animate-fade-slide-up">
+      <div className="bg-[#C24A18] px-6 py-5 text-white flex items-start gap-3.5">
+        <div className="w-11 h-11 rounded-md bg-[#2F6B4F]/20 border border-[#2F6B4F]/40 flex items-center justify-center shrink-0">
+          <CheckCircle2 className="w-6 h-6 text-[#2F6B4F]" aria-hidden="true" />
         </div>
         <div>
-          <h2 className="text-lg sm:text-xl font-bold leading-snug">{t.receiptTitle}</h2>
+          <h2 className="font-serif text-lg sm:text-xl font-bold leading-snug">{t.receiptTitle}</h2>
           <p className="text-xs sm:text-sm text-slate-300 mt-0.5">{t.receiptSubtitle}</p>
         </div>
       </div>
 
-      <div className="p-6 space-y-5 bg-[#F8FAFC]">
+      <div className="p-6 space-y-5 bg-[#FDF8F3]">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div className="bg-white rounded-lg p-4 border border-slate-200">
-            <div className="text-xs font-medium text-[#64748B]">{t.grievanceIdLabel}</div>
+          <div className="bg-[#FFFDFB] rounded-lg p-4 border border-[#E9DDD0]">
+            <div className="text-xs font-medium text-[#6B615A]">{t.grievanceIdLabel}</div>
             <div className="mt-1 flex items-center justify-between gap-2">
-              <span className="text-lg font-bold text-[#142B4A] tracking-tight font-mono">
+              <span className="text-lg font-bold text-[#C24A18] tracking-tight font-mono">
                 {receipt.grievanceId}
               </span>
               <button
                 type="button"
                 onClick={handleCopyId}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#172033] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#FBF4EC] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-[11px] font-semibold text-[#15110E] transition-colors cursor-pointer"
                 title={t.copyIdBtn}
               >
                 {copied ? (
                   <>
-                    <Check className="w-3 h-3 text-[#0D9488]" aria-hidden="true" />
+                    <Check className="w-3 h-3 text-[#2F6B4F]" aria-hidden="true" />
                     <span>{t.copiedIdBtn}</span>
                   </>
                 ) : (
@@ -78,20 +78,20 @@ export function SubmissionReceiptCard({
             </div>
           </div>
 
-          <div className="bg-white rounded-lg p-4 border border-slate-200">
-            <div className="text-xs font-medium text-[#64748B]">{t.statusLabel}</div>
+          <div className="bg-[#FFFDFB] rounded-lg p-4 border border-[#E9DDD0]">
+            <div className="text-xs font-medium text-[#6B615A]">{t.statusLabel}</div>
             <div className="mt-1.5">
               <StatusBadge status={receipt.status} />
             </div>
           </div>
 
-          <div className="bg-white rounded-lg p-4 border border-slate-200">
-            <div className="text-xs font-medium text-[#64748B]">{t.incidentGroupLabel}</div>
-            <div className="text-sm font-bold text-[#172033] mt-1.5">
+          <div className="bg-[#FFFDFB] rounded-lg p-4 border border-[#E9DDD0]">
+            <div className="text-xs font-medium text-[#6B615A]">{t.incidentGroupLabel}</div>
+            <div className="text-sm font-bold text-[#15110E] mt-1.5">
               {receipt.incidentId ?? "Standalone Case"}
             </div>
             {receipt.traceId && (
-              <div className="text-[11px] text-[#64748B] mt-1 font-mono truncate">
+              <div className="text-[11px] text-[#6B615A] mt-1 font-mono truncate">
                 {t.traceIdLabel}: {receipt.traceId}
               </div>
             )}
@@ -102,7 +102,7 @@ export function SubmissionReceiptCard({
           <button
             type="button"
             onClick={() => onTrackCase(receipt.grievanceId)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
             <span>
@@ -113,7 +113,7 @@ export function SubmissionReceiptCard({
           <button
             type="button"
             onClick={onSubmitAnother}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-white border border-slate-200 text-[#172033] text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] text-[#15110E] text-sm font-semibold hover:bg-[#FBF4EC] transition-colors cursor-pointer"
           >
             <FilePlus2 className="w-4 h-4" aria-hidden="true" />
             <span>{t.submitAnotherBtn}</span>

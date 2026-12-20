@@ -11,9 +11,59 @@ export function UiCard({
 }) {
   return (
     <div
-      className={`bg-white rounded-lg border border-slate-200/90 shadow-2xs ${className}`}
+      className={`bg-white rounded-xl border border-[#E1E6EB] shadow-2xs ${className}`}
     >
       {children}
+    </div>
+  );
+}
+
+export function GovButton({
+  variant = "primary",
+  size = "md",
+  className = "",
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "navy" | "secondary" | "destructive" | "ghost";
+  size?: "sm" | "md" | "lg";
+}) {
+  const variantCls = {
+    primary: "bg-[#D96B2B] hover:bg-[#BD5520] text-white border border-transparent shadow-xs",
+    navy: "bg-[#173B5E] hover:bg-[#102D49] text-white border border-transparent shadow-xs",
+    secondary: "bg-white hover:bg-[#F2F4F6] text-[#17212B] border border-[#D1D9E0]",
+    destructive: "bg-rose-600 hover:bg-rose-700 text-white border border-transparent shadow-xs",
+    ghost: "bg-transparent hover:bg-[#F2F4F6] text-[#45515C] border border-transparent",
+  }[variant];
+
+  const sizeCls = {
+    sm: "h-9 px-3 text-xs rounded-lg",
+    md: "h-10 px-4 text-[13px] rounded-[8px]",
+    lg: "h-11 px-5 text-sm rounded-[10px]",
+  }[size];
+
+  return (
+    <button
+      {...props}
+      className={`inline-flex items-center justify-center gap-2 font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#173B5E]/25 disabled:opacity-50 cursor-pointer ${variantCls} ${sizeCls} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function GovTableContainer({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`bg-white rounded-xl border border-[#E1E6EB] shadow-2xs overflow-hidden ${className}`}
+    >
+      <div className="overflow-x-auto">{children}</div>
     </div>
   );
 }
@@ -35,19 +85,19 @@ export function MetricTile({
 }) {
   const toneStyles: Record<string, { border: string; iconBg: string; valColor: string }> = {
     navy: {
-      border: "border-slate-200 hover:border-[#142B4A]/40",
-      iconBg: "bg-slate-100 text-[#142B4A] border-slate-200",
-      valColor: "text-[#142B4A]",
+      border: "border-[#E1E6EB] hover:border-[#173B5E]/40",
+      iconBg: "bg-[#EAF0F6] text-[#173B5E] border-[#D1D9E0]",
+      valColor: "text-[#173B5E]",
     },
     blue: {
-      border: "border-blue-200/80 hover:border-[#2563EB]",
-      iconBg: "bg-blue-50 text-[#2563EB] border-blue-200",
-      valColor: "text-[#172033]",
+      border: "border-[#E1E6EB] hover:border-[#173B5E]/50",
+      iconBg: "bg-[#F2F6FA] text-[#173B5E] border-[#D1D9E0]",
+      valColor: "text-[#17212B]",
     },
     teal: {
-      border: "border-teal-200/80 hover:border-[#0D9488]",
-      iconBg: "bg-teal-50 text-[#0D9488] border-teal-200",
-      valColor: "text-[#0D9488]",
+      border: "border-[#CDE5D5] hover:border-[#287A59]",
+      iconBg: "bg-[#E8F3EC] text-[#287A59] border-[#CDE5D5]",
+      valColor: "text-[#287A59]",
     },
     amber: {
       border: "border-amber-200 hover:border-amber-400",
@@ -123,18 +173,18 @@ export function EmptyStateCard({
   onAction?: () => void;
 }) {
   return (
-    <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center space-y-3">
-      <div className="mx-auto w-11 h-11 rounded-md bg-white border border-slate-200 flex items-center justify-center text-[#142B4A] shadow-2xs">
+    <div className="rounded-xl border border-dashed border-[#D1D9E0] bg-[#F7F8FA] px-6 py-10 text-center space-y-3">
+      <div className="mx-auto w-11 h-11 rounded-lg bg-white border border-[#E1E6EB] flex items-center justify-center text-[#173B5E] shadow-2xs">
         <Icon className="w-5 h-5" aria-hidden="true" />
       </div>
       <div className="space-y-1 max-w-md mx-auto">
-        <h4 className="text-sm font-semibold text-[#172033]">{title}</h4>
-        <p className="text-xs text-[#64748B] leading-relaxed">{description}</p>
+        <h4 className="text-sm font-semibold text-[#17212B]">{title}</h4>
+        <p className="text-xs text-[#78838D] leading-relaxed">{description}</p>
       </div>
       {actionLabel && actionHref && (
         <Link
           href={actionHref}
-          className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors"
+          className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#D96B2B] hover:bg-[#BD5520] text-white text-xs font-semibold transition-colors"
         >
           {actionLabel}
         </Link>
@@ -143,7 +193,7 @@ export function EmptyStateCard({
         <button
           type="button"
           onClick={onAction}
-          className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#D96B2B] hover:bg-[#BD5520] text-white text-xs font-semibold transition-colors cursor-pointer"
         >
           {actionLabel}
         </button>

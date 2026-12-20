@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import type { PriorityLevel, SessionContext } from "@/lib/types";
 import { getEffectiveCatScope, getEffectiveDeptScope, isStaffRole } from "@/lib/auth";
+import { getCached } from "@/lib/server-cache";
 
 export type SlaState = "BREACHED" | "APPROACHING" | "MODERATE" | "ON_TRACK" | "RESOLVED";
 
@@ -236,6 +237,17 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
     throw new Error("FORBIDDEN_MAP_ACCESS");
   }
 
+  const scopeKey =
+    session.role === "ADMIN"
+      ? "admin:map"
+      : `dept:map:${session.role}:${getEffectiveDeptScope(session).join(",")}:${getEffectiveCatScope(session).join(",")}`;
+  const cacheKey = `${scopeKey}:${JSON.stringify(filters)}`;
+
+  return getCached(cacheKey, 15_000, () => computeDepartmentMapData(session, filters));
+}
+
+function computeDepartmentMapData(session: SessionContext, filters: MapFilterInput) {
+
   const db = getDb();
   const whereClauses: string[] = ["g.is_quarantined = 0"];
   const params: Array<string | number> = [];
@@ -458,7 +470,7 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
       resolved_by: resolvedBy,
       resolution_date: isResolved ? row.resolution_date || null : null,
       final_decision: isResolved ? row.status : null,
-      resolution_remarks: resolutionRemarks,
+      resolution_remarks: resolutionRemarks ? resolutionRemarks.slice(0, 160) : null,
       sensitive: Boolean(row.sensitive),
       identity_hiding: Boolean(row.identity_hiding),
       incident_id: row.incident_id,
@@ -591,7 +603,7 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
         departmentDistribution: Array.from(b.departments.values())
           .sort((a, z) => z.total - a.total)
           .slice(0, 5),
-        cases: sortedCases,
+        cases: sortedCases.slice(0, 50),
       };
     })
     .sort((a, b) => b.breached - a.breached || b.open - a.open || b.total - a.total);

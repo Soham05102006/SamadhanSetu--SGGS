@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -61,7 +62,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 function NavIcon({ id, active }: { id: StaffNavSection; active: boolean }) {
-  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#5EEAD4]"}`;
+  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#E59866]"}`;
   switch (id) {
     case "dashboard":
       return <LayoutDashboard className={cls} />;
@@ -109,19 +110,21 @@ export function AppShell({
       <div className="p-4 space-y-5 overflow-y-auto flex-1">
         <div className="flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
-            <div className="w-9 h-9 rounded-xl bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 relative shadow-xs">
-              <Landmark className="w-4 h-4 text-white" aria-hidden="true" />
-              <ShieldCheck
-                className="w-2.5 h-2.5 text-[#0D9488] absolute bottom-0.5 right-0.5 bg-[#0F213A] rounded-full"
-                aria-hidden="true"
+            <div className="h-9 w-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+              <Image
+                src="/brand/samadhansetu-mark.png"
+                alt="SamadhanSetu"
+                width={36}
+                height={24}
+                className="h-6 w-auto object-contain"
               />
             </div>
             {!isCompact && (
               <div className="min-w-0">
-                <div className="font-bold text-sm leading-tight text-white truncate">
+                <div className="font-heading font-bold text-sm leading-tight text-white truncate">
                   SamadhanSetu
                 </div>
-                <div className="text-[11px] font-medium text-[#5EEAD4] truncate">
+                <div className="text-[11px] font-medium text-[#E59866] truncate">
                   Staff Workbench
                 </div>
               </div>
@@ -210,7 +213,7 @@ export function AppShell({
             const active = activeNav === item.id;
             const classes = `w-full flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               active
-                ? "bg-[#2563EB] text-white shadow-xs ring-1 ring-blue-400/40"
+                ? "bg-[#D96B2B] text-white shadow-xs ring-1 ring-[#E59866]/40"
                 : "text-slate-200 hover:bg-white/10 hover:text-white"
             }`;
 
@@ -368,7 +371,7 @@ export function AppShell({
       <div className="officer-portal min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
         {/* Desktop Left Sidebar */}
         <aside
-          className={`officer-sidebar hidden lg:block bg-[#142B4A] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-slate-800 transition-all duration-200 ${
+          className={`officer-sidebar hidden lg:block bg-[#142B40] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-white/10 transition-all duration-200 ${
             collapsed ? "lg:w-20" : "lg:w-68"
           }`}
         >
@@ -376,14 +379,20 @@ export function AppShell({
         </aside>
 
         {/* Mobile Header + Drawer */}
-        <div className="officer-sidebar-header lg:hidden h-14 bg-[#142B4A] text-white px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
+        <div className="officer-sidebar-header lg:hidden h-14 bg-[#142B40] text-white px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-white/10">
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center">
-              <Landmark className="w-4 h-4 text-white" />
+            <div className="h-8 w-9 rounded-lg bg-white p-1 flex items-center justify-center">
+              <Image
+                src="/brand/samadhansetu-mark.png"
+                alt="SamadhanSetu"
+                width={32}
+                height={20}
+                className="h-5 w-auto object-contain"
+              />
             </div>
             <div>
-              <div className="font-bold text-sm leading-tight">SamadhanSetu</div>
-              <div className="text-[11px] text-slate-300">
+              <div className="font-heading font-bold text-sm leading-tight">SamadhanSetu</div>
+              <div className="text-[11px] text-[#B8C7D6]">
                 {ROLE_LABELS[session.role] ?? session.role}
               </div>
             </div>

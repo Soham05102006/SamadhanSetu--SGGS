@@ -3,7 +3,7 @@
   "disclaimer": "Synthetic Evaluation Fixture Results Only — does not represent live operational performance or real citizen complaints.",
   "fixtureVersion": "2.0.0",
   "suiteName": "SamadhanSetu Synthetic AI Quality & Safety Evaluation",
-  "lastRunAt": "2026-12-19T07:04:31.544Z",
+  "lastRunAt": "2026-12-20T18:25:02.273Z",
   "totalCases": 19,
   "passedCount": 19,
   "failedCount": 0,
@@ -58,7 +58,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Central Bus Stand, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 3 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C009",
       "departmentId": "D005",
@@ -551,7 +551,7 @@
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: MEDIUM",
-        "RAG similar count: 3 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C009",
       "departmentId": "D005",

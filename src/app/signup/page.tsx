@@ -132,34 +132,34 @@ export default function CitizenSignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#172033]">
+    <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#17212B]">
       <PublicNavbar activePath="login" />
 
       <main className="flex-1 flex flex-col items-center justify-center w-full px-4 sm:px-6 py-8 sm:py-10">
         <div className="w-full max-w-lg space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs text-[#142B4A] font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#E1E6EB] text-xs text-[#173B5E] font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#287A59]" />
               Citizen Registration
             </span>
 
             <Link
               href="/login?tab=CITIZEN"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#142B4A] hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#D1D9E0] text-xs font-semibold text-[#173B5E] hover:bg-[#F2F4F6] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Login</span>
             </Link>
           </div>
 
-          <section className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="bg-[#142B4A] px-5 py-4 text-white flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-[#0D9488]/25 border border-[#5EEAD4]/30 flex items-center justify-center shrink-0">
-                <UserPlus className="w-5 h-5 text-[#5EEAD4]" />
+          <section className="bg-white rounded-2xl border border-[#E1E6EB] shadow-sm overflow-hidden">
+            <div className="bg-[#142B40] px-5 py-4 text-[#F6F8FA] flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                <UserPlus className="w-5 h-5 text-[#E59866]" />
               </div>
               <div>
-                <h1 className="text-base font-bold leading-tight">Create Citizen Account</h1>
-                <p className="text-[11px] text-slate-300 mt-0.5">
+                <h1 className="font-heading text-lg font-bold leading-tight text-white">Create Citizen Account</h1>
+                <p className="text-[11px] text-[#B8C7D6] mt-0.5">
                   Register for Nanded District SamadhanSetu to submit and track grievances
                 </p>
               </div>
@@ -189,7 +189,7 @@ export default function CitizenSignupPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g., Rahul Deshmukh"
-                    className="w-full h-10 pl-9 pr-3 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D9488] focus:outline-none text-xs sm:text-sm"
+                    className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#D1D9E0] bg-white focus:border-[#173B5E] focus:ring-2 focus:ring-[#173B5E]/15 focus:outline-none text-xs sm:text-sm"
                   />
                 </div>
               </div>
@@ -208,7 +208,7 @@ export default function CitizenSignupPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full h-10 pl-9 pr-3 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D9488] focus:outline-none text-xs sm:text-sm"
+                    className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#D1D9E0] bg-white focus:border-[#173B5E] focus:ring-2 focus:ring-[#173B5E]/15 focus:outline-none text-xs sm:text-sm"
                   />
                 </div>
               </div>
@@ -226,7 +226,7 @@ export default function CitizenSignupPage() {
                       value={mobile}
                       onChange={(e) => setMobile(e.target.value)}
                       placeholder="10-digit number (optional)"
-                      className="w-full h-10 pl-9 pr-3 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D9488] focus:outline-none text-xs sm:text-sm"
+                      className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#D1D9E0] bg-white focus:border-[#173B5E] focus:ring-2 focus:ring-[#173B5E]/15 focus:outline-none text-xs sm:text-sm"
                     />
                   </div>
                 </div>
@@ -241,7 +241,7 @@ export default function CitizenSignupPage() {
                       id="signup-taluka"
                       value={taluka}
                       onChange={(e) => setTaluka(e.target.value)}
-                      className="w-full h-10 pl-9 pr-3 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D9488] focus:outline-none text-xs sm:text-sm"
+                      className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#D1D9E0] bg-white focus:border-[#173B5E] focus:ring-2 focus:ring-[#173B5E]/15 focus:outline-none text-xs sm:text-sm"
                     >
                       {talukas.map((t) => (
                         <option key={t} value={t}>
@@ -263,7 +263,7 @@ export default function CitizenSignupPage() {
                     id="signup-lang"
                     value={preferredLanguage}
                     onChange={(e) => setPreferredLanguage(e.target.value as LangCode)}
-                    className="w-full h-10 pl-9 pr-3 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D9488] focus:outline-none text-xs sm:text-sm"
+                    className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#D1D9E0] bg-white focus:border-[#173B5E] focus:ring-2 focus:ring-[#173B5E]/15 focus:outline-none text-xs sm:text-sm"
                   >
                     <option value="en">English</option>
                     <option value="hi">हिंदी (Hindi)</option>
@@ -287,7 +287,7 @@ export default function CitizenSignupPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Create password..."
-                      className="w-full h-10 pl-9 pr-10 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D9488] focus:outline-none text-xs sm:text-sm"
+                      className="w-full h-11 pl-9 pr-10 rounded-lg border border-[#D1D9E0] bg-white focus:border-[#173B5E] focus:ring-2 focus:ring-[#173B5E]/15 focus:outline-none text-xs sm:text-sm"
                     />
                     <button
                       type="button"
@@ -314,7 +314,7 @@ export default function CitizenSignupPage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter password..."
-                      className="w-full h-10 pl-9 pr-10 rounded-md border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D9488] focus:outline-none text-xs sm:text-sm"
+                      className="w-full h-11 pl-9 pr-10 rounded-lg border border-[#D1D9E0] bg-white focus:border-[#173B5E] focus:ring-2 focus:ring-[#173B5E]/15 focus:outline-none text-xs sm:text-sm"
                     />
                     <button
                       type="button"
@@ -357,7 +357,7 @@ export default function CitizenSignupPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full h-10 rounded-md bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
+                className="w-full h-11 rounded-lg bg-[#D96B2B] hover:bg-[#BD5520] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? (
                   <>
@@ -373,11 +373,11 @@ export default function CitizenSignupPage() {
                 )}
               </button>
 
-              <div className="pt-2 border-t border-slate-100 text-center text-xs text-[#64748B]">
+              <div className="pt-2 border-t border-[#E9EDF0] text-center text-xs text-[#78838D]">
                 Already registered?{" "}
                 <Link
                   href="/login?tab=CITIZEN"
-                  className="font-semibold text-[#2563EB] hover:underline"
+                  className="font-semibold text-[#173B5E] hover:text-[#D96B2B] hover:underline"
                 >
                   Sign In as Citizen →
                 </Link>

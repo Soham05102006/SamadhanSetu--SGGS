@@ -83,23 +83,23 @@ interface ComplaintDetailDashboardProps {
 export function ComplaintDetailSkeleton() {
   return (
     <div className="space-y-5 animate-pulse" aria-live="polite" aria-label="Loading complaint details">
-      <div className="bg-white rounded-lg border border-slate-200 p-6 space-y-4">
+      <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-6 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="h-3.5 w-36 rounded bg-slate-100" />
-            <div className="h-6 w-64 rounded bg-slate-100" />
+            <div className="h-3.5 w-36 rounded bg-[#F7ECDF]" />
+            <div className="h-6 w-64 rounded bg-[#F7ECDF]" />
           </div>
           <div className="flex gap-2">
-            <div className="h-6 w-20 rounded-md bg-slate-100" />
-            <div className="h-6 w-28 rounded-md bg-slate-100" />
+            <div className="h-6 w-20 rounded-md bg-[#F7ECDF]" />
+            <div className="h-6 w-28 rounded-md bg-[#F7ECDF]" />
           </div>
         </div>
-        <div className="h-16 w-full rounded-lg bg-slate-50" />
+        <div className="h-16 w-full rounded-lg bg-[#FBF4EC]" />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="h-14 rounded-lg bg-slate-50" />
-          <div className="h-14 rounded-lg bg-slate-50" />
-          <div className="h-14 rounded-lg bg-slate-50" />
-          <div className="h-14 rounded-lg bg-slate-50" />
+          <div className="h-14 rounded-lg bg-[#FBF4EC]" />
+          <div className="h-14 rounded-lg bg-[#FBF4EC]" />
+          <div className="h-14 rounded-lg bg-[#FBF4EC]" />
+          <div className="h-14 rounded-lg bg-[#FBF4EC]" />
         </div>
       </div>
     </div>
@@ -219,13 +219,13 @@ export function ComplaintDetailDashboard({
 
   return (
     <div className="space-y-6 animate-fade-slide-up">
-      <div className="print-only border-b-2 border-[#142B4A] pb-4 mb-4">
+      <div className="print-only border-b-2 border-[#C24A18] pb-4 mb-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold text-[#172033]">
+            <h1 className="text-xl font-bold text-[#15110E]">
               SamadhanSetu — Citizen Grievance Tracking Receipt
             </h1>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#6B615A]">
               Nanded District Civic Grievance Redressal Portal (Hackathon Demo)
             </p>
           </div>
@@ -238,13 +238,13 @@ export function ComplaintDetailDashboard({
 
       <section
         aria-label="Complaint Details"
-        className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
+        className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] shadow-2xs overflow-hidden"
       >
-        <div className="bg-[#142B4A] px-5 sm:px-6 py-5 text-white">
+        <div className="bg-[#C24A18] px-5 sm:px-6 py-5 text-white">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                <span className="font-mono font-bold bg-white/10 px-2.5 py-0.5 rounded border border-white/15 text-white">
+                <span className="font-mono font-bold bg-[#FFFDFB]/10 px-2.5 py-0.5 rounded border border-white/15 text-white">
                   {grievance.grievance_id}
                 </span>
                 <span>•</span>
@@ -253,7 +253,7 @@ export function ComplaintDetailDashboard({
                   Submitted {grievance.submission_date}
                 </span>
                 {grievance.identity_hiding && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-500/20 border border-teal-400/30 text-teal-200 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#E3EFE6]0/20 border border-teal-400/30 text-teal-200 text-[11px] font-semibold">
                     <EyeOff className="w-3 h-3" aria-hidden="true" />
                     Identity Protected
                   </span>
@@ -275,14 +275,14 @@ export function ComplaintDetailDashboard({
         </div>
 
         <div className="p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-slate-100 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-[#EFE5DA] no-print">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowFullComplaint((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-[#142B4A] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FDF8F3] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+                <Eye className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
                 <span>
                   {showFullComplaint ? t.hideFullComplaintBtn : t.viewFullComplaintBtn}
                 </span>
@@ -291,11 +291,11 @@ export function ComplaintDetailDashboard({
               <button
                 type="button"
                 onClick={handleCopyId}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-[#142B4A] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FDF8F3] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors cursor-pointer"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+                    <Check className="w-3.5 h-3.5 text-[#2F6B4F]" aria-hidden="true" />
                     <span>{t.copiedIdBtn}</span>
                   </>
                 ) : (
@@ -309,7 +309,7 @@ export function ComplaintDetailDashboard({
               <button
                 type="button"
                 onClick={handlePrintReceipt}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <Printer className="w-3.5 h-3.5 hidden sm:inline" aria-hidden="true" />
@@ -317,71 +317,71 @@ export function ComplaintDetailDashboard({
               </button>
             </div>
 
-            <div className="text-[11px] text-[#64748B]">
-              Last updated: <span className="font-semibold text-[#172033]">{lastUpdatedFormatted}</span>
+            <div className="text-[11px] text-[#6B615A]">
+              Last updated: <span className="font-semibold text-[#15110E]">{lastUpdatedFormatted}</span>
             </div>
           </div>
 
-          <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+          <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B615A]">
               Citizen Complaint Description
             </div>
-            <p className="text-sm text-[#172033] leading-relaxed whitespace-pre-wrap">
+            <p className="text-sm text-[#15110E] leading-relaxed whitespace-pre-wrap">
               {grievance.complaint_text}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
-              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+            <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3.5">
+              <div className="text-[11px] font-semibold text-[#6B615A] flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
                 Assigned Department
               </div>
-              <div className="text-xs sm:text-sm font-bold text-[#172033] mt-1">
+              <div className="text-xs sm:text-sm font-bold text-[#15110E] mt-1">
                 {grievance.department_name ?? grievance.department_id}
               </div>
             </div>
 
-            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
-              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+            <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3.5">
+              <div className="text-[11px] font-semibold text-[#6B615A] flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
                 Location
               </div>
-              <div className="text-xs sm:text-sm font-bold text-[#172033] mt-1">
+              <div className="text-xs sm:text-sm font-bold text-[#15110E] mt-1">
                 {grievance.broad_location_locality}, {grievance.broad_location_taluka}
               </div>
             </div>
 
-            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
-              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+            <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3.5">
+              <div className="text-[11px] font-semibold text-[#6B615A] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#2F6B4F]" aria-hidden="true" />
                 Policy SLA &amp; Risk
               </div>
-              <div className="text-xs sm:text-sm font-bold text-[#172033] mt-1">
+              <div className="text-xs sm:text-sm font-bold text-[#15110E] mt-1">
                 {grievance.sla_days} day(s) • {grievance.sla_risk_level} risk
               </div>
             </div>
 
-            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3.5">
-              <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+            <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3.5">
+              <div className="text-[11px] font-semibold text-[#6B615A] flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
                 Language &amp; Category
               </div>
-              <div className="text-xs sm:text-sm font-bold text-[#172033] mt-1 truncate">
+              <div className="text-xs sm:text-sm font-bold text-[#15110E] mt-1 truncate">
                 {LANGUAGE_LABELS[grievance.language] ?? grievance.language}
               </div>
             </div>
           </div>
 
           {grievance.resolution_text && (
-            <div className="rounded-lg bg-teal-50 border border-teal-200 p-4 flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-[#0D9488] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="rounded-lg bg-[#E3EFE6] border border-[#CBE0D1] p-4 flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-[#2F6B4F] shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-1">
-                <div className="text-xs font-bold uppercase tracking-wide text-[#0D9488]">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#2F6B4F]">
                   Official Resolution Summary
                   {grievance.resolution_date ? ` (${grievance.resolution_date})` : ""}
                 </div>
-                <p className="text-sm text-[#172033]">{grievance.resolution_text}</p>
+                <p className="text-sm text-[#15110E]">{grievance.resolution_text}</p>
               </div>
             </div>
           )}
@@ -401,34 +401,34 @@ export function ComplaintDetailDashboard({
           )}
 
           {showFullComplaint && (
-            <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-4 sm:p-5 space-y-4 animate-fade-slide-up">
+            <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-4 sm:p-5 space-y-4 animate-fade-slide-up">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#142B4A]">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#C24A18]">
                   {t.fullComplaintHeading}
                 </h4>
                 {grievance.trace_id && (
-                  <span className="text-[11px] font-mono text-[#64748B]">
+                  <span className="text-[11px] font-mono text-[#6B615A]">
                     Trace: {grievance.trace_id}
                   </span>
                 )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="bg-white rounded-lg p-3 border border-slate-200">
-                  <div className="text-[#64748B]">Data Origin</div>
-                  <div className="font-semibold text-[#172033] mt-0.5">
+                <div className="bg-[#FFFDFB] rounded-lg p-3 border border-[#E9DDD0]">
+                  <div className="text-[#6B615A]">Data Origin</div>
+                  <div className="font-semibold text-[#15110E] mt-0.5">
                     {grievance.data_origin}
                   </div>
                 </div>
-                <div className="bg-white rounded-lg p-3 border border-slate-200">
-                  <div className="text-[#64748B]">Routing Mode</div>
-                  <div className="font-semibold text-[#172033] mt-0.5">
+                <div className="bg-[#FFFDFB] rounded-lg p-3 border border-[#E9DDD0]">
+                  <div className="text-[#6B615A]">Routing Mode</div>
+                  <div className="font-semibold text-[#15110E] mt-0.5">
                     {grievance.routing_mode.replace(/_/g, " ")}
                   </div>
                 </div>
-                <div className="bg-white rounded-lg p-3 border border-slate-200">
-                  <div className="text-[#64748B]">Recorded Citizen Feedback</div>
-                  <div className="font-semibold text-[#172033] mt-0.5">
+                <div className="bg-[#FFFDFB] rounded-lg p-3 border border-[#E9DDD0]">
+                  <div className="text-[#6B615A]">Recorded Citizen Feedback</div>
+                  <div className="font-semibold text-[#15110E] mt-0.5">
                     {grievance.citizen_feedback || "Not yet provided"}
                   </div>
                 </div>
@@ -436,7 +436,7 @@ export function ComplaintDetailDashboard({
 
               {attachments.length > 0 ? (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#142B4A] flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-[#C24A18] flex items-center gap-1.5">
                     <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
                     Submitted Attachments ({attachments.length})
                   </div>
@@ -447,21 +447,21 @@ export function ComplaintDetailDashboard({
                         href={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center justify-between gap-2 bg-white rounded-lg border border-slate-200 px-3 py-2.5 text-xs hover:border-[#2563EB] transition-colors"
+                        className="flex items-center justify-between gap-2 bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] px-3 py-2.5 text-xs hover:border-[#C24A18] transition-colors"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <FileText className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
-                          <span className="font-semibold text-[#172033] truncate">
+                          <FileText className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
+                          <span className="font-semibold text-[#15110E] truncate">
                             {att.original_name}
                           </span>
                         </div>
-                        <ExternalLink className="w-3.5 h-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+                        <ExternalLink className="w-3.5 h-3.5 text-[#6B615A] shrink-0" aria-hidden="true" />
                       </a>
                     ))}
                   </div>
                 </div>
               ) : (
-                <div className="text-xs text-[#64748B]">No files attached to this complaint.</div>
+                <div className="text-xs text-[#6B615A]">No files attached to this complaint.</div>
               )}
             </div>
           )}
@@ -479,16 +479,16 @@ export function ComplaintDetailDashboard({
           />
 
           {citizenInboxMessages.length > 0 && (
-            <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wide text-[#142B4A] flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
+            <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wide text-[#C24A18] flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
                 {t.notificationsTitle}
               </div>
               <div className="space-y-2">
                 {citizenInboxMessages.map((n) => (
                   <div
                     key={n.notification_id}
-                    className="text-xs rounded-lg bg-[#F8FAFC] border border-slate-200 px-3.5 py-2.5 text-[#172033]"
+                    className="text-xs rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] px-3.5 py-2.5 text-[#15110E]"
                   >
                     {n.message}
                   </div>
@@ -506,9 +506,9 @@ export function ComplaintDetailDashboard({
               {infoRequests.map((ir) => (
                 <div
                   key={ir.request_id}
-                  className="bg-white rounded-lg p-3.5 border border-amber-200 space-y-2.5"
+                  className="bg-[#FFFDFB] rounded-lg p-3.5 border border-amber-200 space-y-2.5"
                 >
-                  <div className="text-xs font-semibold text-[#172033]">
+                  <div className="text-xs font-semibold text-[#15110E]">
                     {ir.requested_by_name}: &ldquo;{ir.question}&rdquo;
                   </div>
                   {ir.status === "OPEN" ? (
@@ -518,7 +518,7 @@ export function ComplaintDetailDashboard({
                         value={infoResponseText[ir.request_id] ?? ""}
                         onChange={(e) => onChangeInfoResponse(ir.request_id, e.target.value)}
                         placeholder={t.replyPlaceholder}
-                        className="flex-1 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-xs focus:bg-white focus:border-[#2563EB] focus:outline-none"
+                        className="flex-1 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-3 py-2 text-xs focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
                       />
                       <button
                         type="button"
@@ -531,13 +531,13 @@ export function ComplaintDetailDashboard({
                             setReplyingId(null);
                           }
                         }}
-                        className="px-4 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        className="px-4 py-2 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                       >
                         {replyingId === ir.request_id ? "Sending..." : t.sendReplyBtn}
                       </button>
                     </div>
                   ) : (
-                    <div className="text-xs text-[#0D9488] bg-teal-50 rounded-md px-3 py-2 border border-teal-200">
+                    <div className="text-xs text-[#2F6B4F] bg-[#E3EFE6] rounded-md px-3 py-2 border border-[#CBE0D1]">
                       Your reply: &ldquo;{ir.citizen_response}&rdquo;
                     </div>
                   )}
@@ -547,15 +547,15 @@ export function ComplaintDetailDashboard({
           )}
 
           {["Resolved", "Closed"].includes(grievance.status) && (
-            <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3 no-print">
-              <div className="text-xs font-bold text-[#142B4A]">{t.disputeTitle}</div>
+            <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3 no-print">
+              <div className="text-xs font-bold text-[#C24A18]">{t.disputeTitle}</div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={disputeReason}
                   onChange={(e) => onChangeDisputeReason(e.target.value)}
                   placeholder={t.disputePlaceholder}
-                  className="flex-1 rounded-lg border border-slate-200 bg-[#F8FAFC] px-3.5 py-2 text-xs focus:bg-white focus:border-[#2563EB] focus:outline-none"
+                  className="flex-1 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-3.5 py-2 text-xs focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -589,7 +589,7 @@ export function ComplaintDetailDashboard({
                 </button>
               </div>
               {disputeMsg && (
-                <div className="text-xs text-[#142B4A] font-semibold bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                <div className="text-xs text-[#C24A18] font-semibold bg-[#FCEEE5] border border-[#E8D7C3] rounded-lg px-3 py-2">
                   {disputeMsg}
                 </div>
               )}
@@ -600,48 +600,48 @@ export function ComplaintDetailDashboard({
         <div className="lg:col-span-5 space-y-6">
           <section
             aria-label={t.aiInsightsHeading}
-            className="bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden"
+            className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] shadow-2xs overflow-hidden"
           >
-            <div className="bg-[#F8FAFC] border-b border-slate-200 px-5 py-3.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-bold text-sm text-[#142B4A]">
-                <Sparkles className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
+            <div className="bg-[#FDF8F3] border-b border-[#E9DDD0] px-5 py-3.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-sm text-[#C24A18]">
+                <Sparkles className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
                 <span>{t.aiInsightsHeading}</span>
               </div>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-white border border-slate-200 text-[#142B4A]">
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#FFFDFB] border border-[#E9DDD0] text-[#C24A18]">
                 {Math.round((grievance.ai_confidence ?? 0.85) * 100)}% confidence
               </span>
             </div>
 
             <div className="p-5 space-y-4 text-xs">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B615A]">
                   AI Structured Summary
                 </div>
-                <p className="mt-1 text-sm font-medium text-[#172033] leading-relaxed">
+                <p className="mt-1 text-sm font-medium text-[#15110E] leading-relaxed">
                   {grievance.ai_summary ||
                     `${grievance.subcategory} reported in ${grievance.broad_location_locality}, ${grievance.broad_location_taluka}.`}
                 </p>
               </div>
 
-              <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3 space-y-1">
-                <div className="font-bold text-[#142B4A]">Why This Department Was Assigned</div>
-                <p className="text-[#334155] leading-relaxed">{aiRoutingExplanation}</p>
+              <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3 space-y-1">
+                <div className="font-bold text-[#C24A18]">Why This Department Was Assigned</div>
+                <p className="text-[#2B2420] leading-relaxed">{aiRoutingExplanation}</p>
               </div>
 
-              <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3 space-y-1.5">
+              <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#142B4A] inline-flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+                  <span className="font-bold text-[#C24A18] inline-flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-[#2F6B4F]" aria-hidden="true" />
                     Priority &amp; SLA Risk Estimate
                   </span>
                   <PriorityBadge priority={grievance.priority} />
                 </div>
-                <div className="text-[#334155]">
+                <div className="text-[#2B2420]">
                   Estimated delay risk: <strong>{grievance.sla_risk_level}</strong> (score{" "}
                   {Math.round((grievance.sla_risk_score ?? 0.1) * 100)}%, {grievance.sla_days}-day SLA)
                 </div>
                 {grievance.sla_risk_factors.length > 0 && (
-                  <ul className="list-disc pl-4 text-[11px] text-[#64748B] space-y-0.5">
+                  <ul className="list-disc pl-4 text-[11px] text-[#6B615A] space-y-0.5">
                     {grievance.sla_risk_factors.slice(0, 3).map((f, i) => (
                       <li key={i}>{f}</li>
                     ))}
@@ -650,13 +650,13 @@ export function ComplaintDetailDashboard({
               </div>
 
               {(incident || similarCases.length > 0) && (
-                <div className="rounded-lg bg-[#F8FAFC] border border-slate-200 p-3 space-y-2">
-                  <div className="font-bold text-[#142B4A] inline-flex items-center gap-1.5">
-                    <GitMerge className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+                <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3 space-y-2">
+                  <div className="font-bold text-[#C24A18] inline-flex items-center gap-1.5">
+                    <GitMerge className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
                     Related &amp; Clustered Complaints
                   </div>
                   {incident && (
-                    <div className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-[#142B4A]">
+                    <div className="rounded-lg bg-[#FCEEE5] border border-[#E8D7C3] px-3 py-2 text-[#C24A18]">
                       Linked Incident Cluster: <strong>{incident.incident_id}</strong> (
                       {incident.complaint_count} related report(s) in {incident.locality})
                       {incidentMembers.length > 0 && (
@@ -666,7 +666,7 @@ export function ComplaintDetailDashboard({
                               key={m.grievance_id}
                               type="button"
                               onClick={() => onSelectRelatedCase(m.grievance_id)}
-                              className="px-2 py-0.5 rounded bg-white border border-blue-200 font-mono text-[11px] font-semibold hover:bg-slate-50 cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-[#FFFDFB] border border-[#E8D7C3] font-mono text-[11px] font-semibold hover:bg-[#FBF4EC] cursor-pointer"
                             >
                               {m.grievance_id}
                             </button>
@@ -678,7 +678,7 @@ export function ComplaintDetailDashboard({
 
                   {similarCases.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="text-[11px] text-[#64748B]">
+                      <div className="text-[11px] text-[#6B615A]">
                         Similar historical cases ({similarCases.length}):
                       </div>
                       {similarCases.slice(0, 3).map((sc) => (
@@ -686,17 +686,17 @@ export function ComplaintDetailDashboard({
                           key={sc.grievance_id}
                           type="button"
                           onClick={() => onSelectRelatedCase(sc.grievance_id)}
-                          className="w-full text-left rounded-lg bg-white border border-slate-200 hover:border-[#2563EB] px-2.5 py-2 transition-colors cursor-pointer"
+                          className="w-full text-left rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] hover:border-[#C24A18] px-2.5 py-2 transition-colors cursor-pointer"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-bold text-[#142B4A]">
+                            <span className="font-mono font-bold text-[#C24A18]">
                               {sc.grievance_id}
                             </span>
-                            <span className="text-[10px] font-semibold text-[#64748B]">
+                            <span className="text-[10px] font-semibold text-[#6B615A]">
                               {Math.round(sc.similarityScore * 100)}% match • {sc.status}
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#334155] truncate mt-0.5">
+                          <div className="text-[11px] text-[#2B2420] truncate mt-0.5">
                             {sc.similarityReason}
                           </div>
                         </button>
@@ -706,12 +706,12 @@ export function ComplaintDetailDashboard({
                 </div>
               )}
 
-              <div className="rounded-lg bg-teal-50/70 border border-teal-200 p-3 space-y-1">
-                <div className="font-bold text-[#0D9488] inline-flex items-center gap-1.5">
+              <div className="rounded-lg bg-[#E3EFE6]/70 border border-[#CBE0D1] p-3 space-y-1">
+                <div className="font-bold text-[#2F6B4F] inline-flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   Recommended Next Step
                 </div>
-                <p className="text-[#172033] leading-relaxed">{recommendedNextAction}</p>
+                <p className="text-[#15110E] leading-relaxed">{recommendedNextAction}</p>
               </div>
 
               {grievance.policy_flags.length > 0 && (
@@ -726,51 +726,51 @@ export function ComplaintDetailDashboard({
 
           <section
             aria-label={t.deptInfoHeading}
-            className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs space-y-3.5"
+            className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3.5"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-[#2563EB] shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-[#FCEEE5] border border-[#E8D7C3] flex items-center justify-center text-[#C24A18] shrink-0">
                   <Building2 className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#172033]">{t.deptInfoHeading}</h3>
-                  <div className="text-xs font-semibold text-[#142B4A] mt-0.5">
+                  <h3 className="text-sm font-bold text-[#15110E]">{t.deptInfoHeading}</h3>
+                  <div className="text-xs font-semibold text-[#C24A18] mt-0.5">
                     {grievance.department_name ?? grievance.department_id}
                   </div>
                 </div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[#142B4A]">
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#F7ECDF] border border-[#E9DDD0] text-[#C24A18]">
                 {grievance.department_id}
               </span>
             </div>
 
             {deptMeta?.service_scope && (
-              <p className="text-xs text-[#64748B] leading-relaxed">{deptMeta.service_scope}</p>
+              <p className="text-xs text-[#6B615A] leading-relaxed">{deptMeta.service_scope}</p>
             )}
 
-            <div className="space-y-2 text-xs bg-[#F8FAFC] rounded-lg border border-slate-200 p-3">
+            <div className="space-y-2 text-xs bg-[#FDF8F3] rounded-lg border border-[#E9DDD0] p-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#64748B]">Assignment Date</span>
-                <span className="font-semibold text-[#172033]">{assignmentDate}</span>
+                <span className="text-[#6B615A]">Assignment Date</span>
+                <span className="font-semibold text-[#15110E]">{assignmentDate}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#64748B]">Current Status</span>
+                <span className="text-[#6B615A]">Current Status</span>
                 <StatusBadge status={grievance.status} />
               </div>
               {grievance.assigned_team && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#64748B]">Assigned Team / Unit</span>
-                  <span className="font-semibold text-[#172033]">{grievance.assigned_team}</span>
+                  <span className="text-[#6B615A]">Assigned Team / Unit</span>
+                  <span className="font-semibold text-[#15110E]">{grievance.assigned_team}</span>
                 </div>
               )}
               {departmentDemo?.contact_email_demo && (
-                <div className="pt-1.5 border-t border-slate-200 space-y-1">
-                  <div className="text-[11px] font-semibold text-[#64748B] flex items-center gap-1">
+                <div className="pt-1.5 border-t border-[#E9DDD0] space-y-1">
+                  <div className="text-[11px] font-semibold text-[#6B615A] flex items-center gap-1">
                     <Mail className="w-3 h-3" aria-hidden="true" />
                     Synthetic Demo Channel (No real email sent)
                   </div>
-                  <div className="font-mono text-[11px] text-[#142B4A] break-all">
+                  <div className="font-mono text-[11px] text-[#C24A18] break-all">
                     {departmentDemo.contact_email_demo}
                   </div>
                 </div>
@@ -779,19 +779,19 @@ export function ComplaintDetailDashboard({
 
             <Link
               href={`/departments/${encodeURIComponent(grievance.department_id)}`}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-[#142B4A] transition-colors no-print"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#FDF8F3] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors no-print"
             >
               <span>Open Department Directory Page</span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </section>
 
-          <section className="bg-white rounded-lg border border-slate-200 p-5 shadow-2xs">
+          <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs">
             <button
               type="button"
               onClick={() => setShowAuditLog((v) => !v)}
               aria-expanded={showAuditLog}
-              className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#142B4A] cursor-pointer"
+              className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wide text-[#C24A18] cursor-pointer"
             >
               <span>
                 {t.auditTimelineTitle} ({auditEvents.length})
@@ -808,15 +808,15 @@ export function ComplaintDetailDashboard({
                 {auditEvents.map((ev) => (
                   <div
                     key={ev.event_id}
-                    className="text-xs border-l-2 border-[#2563EB] pl-3 py-0.5 space-y-0.5"
+                    className="text-xs border-l-2 border-[#C24A18] pl-3 py-0.5 space-y-0.5"
                   >
-                    <div className="font-semibold text-[#172033]">
+                    <div className="font-semibold text-[#15110E]">
                       {ev.action.replace(/_/g, " ")}{" "}
-                      <span className="text-[#64748B] font-normal">
+                      <span className="text-[#6B615A] font-normal">
                         • {ev.actor_name} ({new Date(ev.created_at).toLocaleString()})
                       </span>
                     </div>
-                    <div className="text-[#334155]">{ev.explanation}</div>
+                    <div className="text-[#2B2420]">{ev.explanation}</div>
                   </div>
                 ))}
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -37,7 +38,7 @@ import {
 } from "@/lib/admin-navigation";
 
 function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
-  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#5EEAD4]"}`;
+  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#E59866]"}`;
   switch (icon) {
     case "LayoutDashboard":
       return <LayoutDashboard className={cls} aria-hidden="true" />;
@@ -271,22 +272,28 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const firstPermittedHref = allowedNav[0]?.href ?? "/staff";
 
   const renderSidebarBody = (isCompact: boolean, isMobile = false) => (
-    <div className="officer-sidebar flex flex-col h-full bg-[#142B4A] text-white select-none">
+    <div className="officer-sidebar flex flex-col h-full bg-[#142B40] text-white select-none">
       {/* Sticky / Fixed Sidebar Header */}
-      <div className="officer-sidebar-header px-3.5 py-4 border-b border-slate-700/70 shrink-0 flex items-center justify-between gap-2 bg-[#0B192C]">
+      <div className="officer-sidebar-header px-3.5 py-3.5 border-b border-white/10 shrink-0 flex items-center justify-between gap-2 bg-[#102D49]">
         <Link
           href={session.role === "ADMIN" ? "/admin" : firstPermittedHref}
           className="flex items-center gap-2.5 min-w-0 group"
         >
-          <div className="w-9 h-9 rounded-lg bg-[#2563EB] border border-blue-400/40 flex items-center justify-center shrink-0 shadow-xs">
-            <span className="font-extrabold text-sm tracking-tight text-white">SS</span>
+          <div className="h-9 w-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+            <Image
+              src="/brand/samadhansetu-mark.png"
+              alt="SamadhanSetu"
+              width={36}
+              height={24}
+              className="h-6 w-auto object-contain"
+            />
           </div>
           {!isCompact && (
             <div className="min-w-0">
-              <div className="font-bold text-[15px] tracking-tight leading-tight text-white truncate">
-                Samadhan Setu
+              <div className="font-heading font-bold text-[15px] tracking-tight leading-tight text-white truncate">
+                SamadhanSetu
               </div>
-              <div className="text-[11px] font-medium text-[#5EEAD4] truncate mt-0.5">
+              <div className="text-[11px] font-medium text-[#E59866] truncate mt-0.5">
                 Super Admin Command Center
               </div>
             </div>
@@ -349,7 +356,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 isCompact ? "justify-center px-2" : "justify-between px-3"
               } h-10 rounded-md text-[13px] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
                 isActive
-                  ? "bg-[#2563EB] text-white font-semibold ring-1 ring-blue-400/40 shadow-xs"
+                  ? "bg-[#D96B2B] text-white font-semibold ring-1 ring-[#E59866]/40 shadow-xs"
                   : "text-slate-200 font-medium hover:bg-white/10 hover:text-white"
               }`}
             >
@@ -401,7 +408,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Sidebar Bottom Session Footer */}
-      <div className="officer-sidebar-footer p-3 border-t border-slate-800 bg-[#0B192C] shrink-0 space-y-2.5">
+      <div className="officer-sidebar-footer p-3 border-t border-white/10 bg-[#102D49] shrink-0 space-y-2.5">
         {!isCompact && (
           <div className="min-w-0 px-1">
             <div className="text-xs font-semibold text-white truncate">{session.actorName}</div>
@@ -422,7 +429,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/staff"
             title="Staff Workbench"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white transition-colors"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#D96B2B] hover:bg-[#BD5520] text-xs font-semibold text-white transition-colors"
           >
             {!isCompact && <span>Staff View</span>}
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -436,7 +443,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="officer-portal min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
       {/* Desktop Fixed Collapsible Sidebar */}
       <aside
-        className={`officer-sidebar hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-[#142B4A] border-r border-slate-800 transition-all duration-150 ${
+        className={`officer-sidebar hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-[#142B40] border-r border-white/10 transition-all duration-150 ${
           collapsed ? "lg:w-[76px]" : "lg:w-72"
         }`}
       >

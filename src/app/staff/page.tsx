@@ -133,16 +133,14 @@ export default function StaffPortalPage() {
       setNavView(viewParam as StaffNavSection);
     }
 
-    Promise.all([
-      fetch("/api/meta").then((r) => r.json()),
-      fetch("/api/session").then((r) => r.json()),
-    ])
-      .then(async ([meta, sessData]) => {
+    fetch("/api/meta")
+      .then((r) => r.json())
+      .then(async (meta) => {
         setDepartments(meta.departments ?? []);
         setCategories(meta.categories ?? []);
         setTalukas(meta.talukas ?? []);
         setAccounts(meta.accounts ?? []);
-        const activeSess = sessData?.session as SessionContext | undefined;
+        const activeSess = meta?.session as SessionContext | undefined;
         if (deptParam) {
           setNavView("queue");
           setDeptFilter(deptParam);

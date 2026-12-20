@@ -10,7 +10,7 @@ export default function CitizenPage() {
   const categories = listCategories();
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-sm text-[#334155]">Loading Citizen Portal...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] flex items-center justify-center text-sm text-[#4A423B]">Loading Citizen Portal...</div>}>
       <CitizenPortal
         initialDepartments={departments}
         initialCategories={categories}
