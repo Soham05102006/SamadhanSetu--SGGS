@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { CommsPortalPanel } from "@/components/CommsPortalPanel";
+import { LeaveReassignmentPanel } from "@/components/admin/LeaveReassignmentPanel";
 import { useAdminContext } from "@/components/admin/AdminContext";
 import { EmptyStateCard } from "@/components/ui/DesignSystem";
 
@@ -49,7 +50,24 @@ export function RequestsManagementPanel() {
   const { session, accounts, showToast } = useAdminContext();
   const isAdmin = session?.role === "ADMIN";
 
-  const [section, setSection] = useState<"officer_requests" | "citizen_requests">("officer_requests");
+  const [section, setSection] = useState<
+    "officer_requests" | "official_comms" | "citizen_requests"
+  >("officer_requests");
+  const [officerSubTab, setOfficerSubTab] = useState<"general" | "leave_reassignment">("general");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (tab === "leave" || tab === "reassignment") {
+        setSection("officer_requests");
+        setOfficerSubTab("leave_reassignment");
+      } else if (tab === "comms") {
+        setSection("official_comms");
+      } else if (tab === "citizen") {
+        setSection("citizen_requests");
+      }
+    }
+  }, []);
   const [loadingCitizen, setLoadingCitizen] = useState(false);
   const [citizenError, setCitizenError] = useState<string | null>(null);
   const [infoRequests, setInfoRequests] = useState<CitizenInfoRequestRow[]>([]);
@@ -171,7 +189,18 @@ export function RequestsManagementPanel() {
                 : "bg-white border border-[#E2E8F0] text-[#142B4A] hover:bg-[#F8FAFC]"
             }`}
           >
-            Officer &amp; Internal Requests
+            A. Officer &amp; Internal Requests
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection("official_comms")}
+            className={`h-9 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
+              section === "official_comms"
+                ? "bg-[#142B4A] text-white"
+                : "bg-white border border-[#E2E8F0] text-[#142B4A] hover:bg-[#F8FAFC]"
+            }`}
+          >
+            B. Official Communications
           </button>
           {isAdmin && (
             <button
@@ -183,14 +212,49 @@ export function RequestsManagementPanel() {
                   : "bg-white border border-[#E2E8F0] text-[#142B4A] hover:bg-[#F8FAFC]"
               }`}
             >
-              Citizen Clarifications &amp; Reopen Requests
+              C. Citizen Clarifications &amp; Reopen Requests
             </button>
           )}
         </div>
       </div>
 
       {section === "officer_requests" && (
-        <CommsPortalPanel session={session} accounts={accounts} initialTab="requests" />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 bg-white rounded-lg border border-[#E2E8F0] p-2.5">
+            <button
+              type="button"
+              onClick={() => setOfficerSubTab("general")}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold cursor-pointer ${
+                officerSubTab === "general"
+                  ? "bg-[#2563EB] text-white"
+                  : "bg-slate-50 text-[#142B4A] hover:bg-slate-100"
+              }`}
+            >
+              General &amp; Administrative Requests
+            </button>
+            <button
+              type="button"
+              onClick={() => setOfficerSubTab("leave_reassignment")}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold cursor-pointer ${
+                officerSubTab === "leave_reassignment"
+                  ? "bg-[#2563EB] text-white"
+                  : "bg-slate-50 text-[#142B4A] hover:bg-slate-100"
+              }`}
+            >
+              Leave Applications &amp; Reassignments
+            </button>
+          </div>
+
+          {officerSubTab === "general" ? (
+            <CommsPortalPanel session={session} accounts={accounts} initialTab="requests" />
+          ) : (
+            <LeaveReassignmentPanel />
+          )}
+        </div>
+      )}
+
+      {section === "official_comms" && (
+        <CommsPortalPanel session={session} accounts={accounts} initialTab="communications" />
       )}
 
       {section === "citizen_requests" && isAdmin && (

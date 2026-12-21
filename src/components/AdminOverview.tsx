@@ -273,8 +273,8 @@ export function AdminOverview({
       </div>
 
       {/* Intake & Resolution Trend + Policy & Routing Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <section className="lg:col-span-7 bg-white rounded-lg border border-slate-200 p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <section className="lg:col-span-7 min-w-0 h-full bg-white rounded-lg border border-slate-200 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-[#172033]">
@@ -516,8 +516,8 @@ export function AdminOverview({
       </div>
 
       {/* Urgent Review & Recent Audit Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <section className="lg:col-span-6 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <section className="lg:col-span-6 min-w-0 h-full bg-white rounded-lg border border-slate-200 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-[#172033] flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-amber-700" />

@@ -22,6 +22,7 @@ import {
   Map as MapIcon,
   Menu,
   MessageSquare,
+  Monitor,
   Settings,
   ShieldAlert,
   UserCheck,
@@ -68,6 +69,8 @@ function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
       return <Bot className={cls} aria-hidden="true" />;
     case "Settings":
       return <Settings className={cls} aria-hidden="true" />;
+    case "Monitor":
+      return <Monitor className={cls} aria-hidden="true" />;
   }
 }
 

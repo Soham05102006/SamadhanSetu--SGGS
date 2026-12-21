@@ -5,10 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   ExternalLink,
+  FileText,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -16,6 +18,7 @@ import {
   Mail,
   MapPin,
   Menu,
+  Monitor,
   ShieldAlert,
   ShieldCheck,
   UserCheck,
@@ -70,8 +73,14 @@ function NavIcon({ id, active }: { id: StaffNavSection; active: boolean }) {
       return <ClipboardList className={cls} />;
     case "map":
       return <MapPin className={cls} />;
+    case "analytics":
+      return <BarChart3 className={cls} />;
+    case "reports":
+      return <FileText className={cls} />;
     case "team":
       return <UserCheck className={cls} />;
+    case "grievance-officers":
+      return <ShieldCheck className={cls} />;
     case "comms":
       return <Mail className={cls} />;
     case "quarantine":
@@ -82,6 +91,8 @@ function NavIcon({ id, active }: { id: StaffNavSection; active: boolean }) {
       return <ShieldAlert className={cls} />;
     case "profile":
       return <UserCircle2 className={cls} />;
+    case "sessions":
+      return <Monitor className={cls} />;
   }
 }
 
@@ -421,7 +432,7 @@ export function AppShell({
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
                 <span>
-                  <strong>Admin Supervisory Mode (Read-Only)</strong> — Viewing{" "}
+                  <strong>Admin Inspection Mode (Read-Only)</strong> — Inspecting{" "}
                   <strong>{session.actorName}</strong> ({ROLE_LABELS[session.role] ?? session.role}). Initiated by{" "}
                   {session.supervisoryAdminName ?? "Admin"} (logged).
                 </span>
@@ -429,16 +440,22 @@ export function AppShell({
               <button
                 type="button"
                 onClick={async () => {
+                  const params = new URLSearchParams(window.location.search);
+                  const returnTo =
+                    params.get("returnTo") ||
+                    window.sessionStorage.getItem("ss_admin_inspection_return") ||
+                    "/admin";
+                  window.sessionStorage.removeItem("ss_admin_inspection_return");
                   await fetch("/api/session", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ action: "EXIT_SUPERVISORY" }),
                   });
-                  window.location.href = "/admin";
+                  window.location.href = returnTo.startsWith("/admin") ? returnTo : "/admin";
                 }}
                 className="h-8 px-3 rounded-lg bg-[#142B4A] text-white font-semibold hover:bg-[#1D3B63] cursor-pointer"
               >
-                Return to Admin
+                Exit Inspection
               </button>
             </div>
           )}

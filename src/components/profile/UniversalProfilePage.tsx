@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { ActiveSessionsCard } from "@/components/profile/ActiveSessionsCard";
 import { PasswordSecurityCard } from "@/components/profile/PasswordSecurityCard";
 import { PersonalInformationCard } from "@/components/profile/PersonalInformationCard";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
@@ -276,10 +275,6 @@ export function UniversalProfilePage({
         subtitle={t.pageSubtitle}
         roleLabel={profile.role_label}
         lang={lang}
-        onChangeLang={(code) => {
-          setLang(code);
-          onLanguageSync?.(code);
-        }}
       />
 
       {profile.read_only_supervisory && (
@@ -347,22 +342,6 @@ export function UniversalProfilePage({
           onUpdatePassword={handleUpdatePassword}
         />
       </div>
-
-      {/* E. Active Sessions Card */}
-      <ActiveSessionsCard
-        sessions={sessions}
-        readOnly={profile.read_only_supervisory}
-        labels={{
-          sessionsTitle: t.sessionsTitle,
-          sessionsSubtitle: t.sessionsSubtitle,
-          currentSessionBadge: t.currentSessionBadge,
-          signOutOthers: t.signOutOthers,
-          revokeSession: t.revokeSession,
-          noOtherSessions: t.noOtherSessions,
-        }}
-        onRevokeOne={handleRevokeOne}
-        onRevokeAllOthers={handleRevokeAllOthers}
-      />
 
       {/* F. Additional Account Security Information & Permissions */}
       <section

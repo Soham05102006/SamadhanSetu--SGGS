@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Archive, CheckCircle2, Mail, MessageSquare, Plus, Send } from "lucide-react";
+import { Archive, CalendarCheck, CheckCircle2, Lock, Mail, MessageSquare, Plus, Reply, Send, ShieldCheck } from "lucide-react";
+import { StaffLeavePanel } from "@/components/StaffLeavePanel";
+import {
+  decryptPrivateDirectMessage,
+  encryptPrivateDirectMessage,
+  ensureDeviceE2eeIdentity,
+  type DeviceE2eeIdentity,
+  type RemotePublicKeyRecord,
+} from "@/lib/e2ee-crypto";
 import { REQUEST_CATEGORIES, REQUEST_STATUSES, type SessionContext, type UserAccountRecord } from "@/lib/types";
 
 export function CommsPortalPanel({
@@ -11,9 +19,9 @@ export function CommsPortalPanel({
 }: {
   session: SessionContext;
   accounts: UserAccountRecord[];
-  initialTab?: "requests" | "communications";
+  initialTab?: "requests" | "communications" | "leave";
 }) {
-  const [tab, setTab] = useState<"requests" | "communications">(initialTab);
+  const [tab, setTab] = useState<"requests" | "communications" | "leave">(initialTab);
   const [reqBox, setReqBox] = useState<"all" | "inbox" | "sent">(
     session.role === "ADMIN" ? "all" : "inbox"
   );
@@ -40,6 +48,9 @@ export function CommsPortalPanel({
   const [commSearch, setCommSearch] = useState("");
   const [comms, setComms] = useState<Record<string, unknown>[]>([]);
   const [selectedComm, setSelectedComm] = useState<Record<string, unknown> | null>(null);
+  const [e2eeIdentity, setE2eeIdentity] = useState<DeviceE2eeIdentity | null>(null);
+  const [decryptedMap, setDecryptedMap] = useState<Record<string, { subject: string; body: string; error?: string }>>({});
+  const [commReplyText, setCommReplyText] = useState("");
   const [showNewComm, setShowNewComm] = useState(false);
   const [newComm, setNewComm] = useState({
     commType: "DIRECT" as "DIRECT" | "ANNOUNCEMENT",
@@ -142,9 +153,55 @@ export function CommsPortalPanel({
     const res = await fetch(`/api/communications?${params.toString()}`);
     if (res.ok) {
       const data = await res.json();
-      setComms(data.items ?? []);
+      const rows = (data.items ?? []) as Record<string, unknown>[];
+      setComms(rows);
+      if (e2eeIdentity) {
+        const nextMap: Record<string, { subject: string; body: string; error?: string }> = {};
+        await Promise.all(
+          rows.map(async (row) => {
+            if (Number(row.is_e2ee) === 1 && row.ciphertext && row.iv && row.encrypted_keys_json) {
+              const dec = await decryptPrivateDirectMessage({
+                identity: e2eeIdentity,
+                ciphertext: String(row.ciphertext),
+                iv: String(row.iv),
+                encryptedKeysJson: String(row.encrypted_keys_json),
+              });
+              nextMap[String(row.comm_id)] = dec.ok
+                ? { subject: dec.subject, body: dec.body }
+                : { subject: "[Encrypted Private Message]", body: dec.error, error: dec.error };
+            }
+          })
+        );
+        setDecryptedMap(nextMap);
+      }
     }
-  }, [commBox, commSearch]);
+  }, [commBox, commSearch, e2eeIdentity]);
+
+  useEffect(() => {
+    let active = true;
+    async function initE2ee() {
+      if (!session.userId || session.role === "CITIZEN") return;
+      const id = await ensureDeviceE2eeIdentity(session.userId);
+      if (!active || !id) return;
+      setE2eeIdentity(id);
+      if (!(session.isSupervisory && session.readOnly)) {
+        await fetch("/api/comms/e2ee/keys", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            keyId: id.keyId,
+            deviceLabel: id.deviceLabel,
+            publicKeyJwk: id.publicKeyJwk,
+            fingerprint: id.fingerprint,
+          }),
+        });
+      }
+    }
+    void initE2ee();
+    return () => {
+      active = false;
+    };
+  }, [session.userId, session.role, session.isSupervisory, session.readOnly]);
 
   useEffect(() => {
     if (tab === "requests") loadRequests();
@@ -218,29 +275,148 @@ export function CommsPortalPanel({
     }
   }
 
+  async function sendEncryptedDirectMessage(params: {
+    recipientUserId: string;
+    subject: string;
+    body: string;
+    parentCommId?: string;
+  }) {
+    const activeIdentity =
+      e2eeIdentity ?? (session.userId ? await ensureDeviceE2eeIdentity(session.userId) : null);
+    if (!activeIdentity) {
+      return { ok: false as const, error: "Web Crypto E2EE is unavailable in this browser." };
+    }
+    const keysRes = await fetch(
+      `/api/comms/e2ee/keys?userIds=${encodeURIComponent(`${params.recipientUserId},${session.userId}`)}`
+    );
+    const keysData = await keysRes.json();
+    const allKeys = (keysData.keys ?? []) as RemotePublicKeyRecord[];
+    const recipientKeys = allKeys.filter((k) => k.user_id === params.recipientUserId);
+    if (recipientKeys.length === 0) {
+      return {
+        ok: false as const,
+        error:
+          "Recipient has not enrolled an E2EE device key yet. Ask them to open Requests & Comms once to initialize end-to-end encryption.",
+      };
+    }
+
+    const senderHasCurrent = allKeys.some((k) => k.key_id === activeIdentity.keyId);
+    const targetKeys: RemotePublicKeyRecord[] = senderHasCurrent
+      ? allKeys
+      : [
+          ...allKeys,
+          {
+            key_id: activeIdentity.keyId,
+            user_id: String(session.userId),
+            device_label: activeIdentity.deviceLabel,
+            public_key_jwk: JSON.stringify(activeIdentity.publicKeyJwk),
+            fingerprint: activeIdentity.fingerprint,
+          },
+        ];
+
+    const encrypted = await encryptPrivateDirectMessage({
+      subject: params.subject,
+      body: params.body,
+      targetKeys,
+    });
+
+    const res = await fetch("/api/communications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        commType: "DIRECT",
+        recipientUserId: params.recipientUserId,
+        parentCommId: params.parentCommId,
+        isE2ee: true,
+        subject: "[Encrypted Private Message]",
+        body: "[END-TO-END ENCRYPTED]",
+        ciphertext: encrypted.ciphertext,
+        iv: encrypted.iv,
+        encryptedKeysJson: encrypted.encryptedKeysJson,
+        senderFingerprint: activeIdentity.fingerprint,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return { ok: false as const, error: data.error || "Failed to send encrypted message." };
+    }
+    return { ok: true as const, commId: String(data.commId) };
+  }
+
   async function handleSendComm(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setMsg(null);
     try {
+      if (newComm.commType === "DIRECT") {
+        const targetId = newComm.recipientUserId || staffRecipients[0]?.user_id || "";
+        if (!targetId) {
+          setMsg({ type: "err", text: "Please select a recipient." });
+          return;
+        }
+        const sent = await sendEncryptedDirectMessage({
+          recipientUserId: targetId,
+          subject: newComm.subject.trim(),
+          body: newComm.body.trim(),
+        });
+        if (!sent.ok) {
+          setMsg({ type: "err", text: sent.error });
+        } else {
+          setMsg({ type: "ok", text: `End-to-end encrypted message ${sent.commId} sent.` });
+          setShowNewComm(false);
+          setNewComm({ commType: "DIRECT", subject: "", body: "", recipientUserId: "" });
+          await loadComms();
+        }
+        return;
+      }
+
       const res = await fetch("/api/communications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...newComm,
-          recipientUserId:
-            newComm.commType === "DIRECT"
-              ? newComm.recipientUserId || staffRecipients[0]?.user_id || ""
-              : undefined,
+          recipientUserId: undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setMsg({ type: "err", text: data.error || "Failed to send message." });
+        setMsg({ type: "err", text: data.error || "Failed to send announcement." });
       } else {
-        setMsg({ type: "ok", text: `Communication ${data.commId} sent.` });
+        setMsg({ type: "ok", text: `Announcement ${data.commId} published.` });
         setShowNewComm(false);
         setNewComm({ commType: "DIRECT", subject: "", body: "", recipientUserId: "" });
+        await loadComms();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReplyComm() {
+    if (!selectedComm || !commReplyText.trim()) return;
+    const isIncoming = String(selectedComm.sender_user_id) !== session.userId;
+    const targetUserId = isIncoming
+      ? String(selectedComm.sender_user_id)
+      : String(selectedComm.recipient_user_id || "");
+    if (!targetUserId) return;
+
+    setBusy(true);
+    setMsg(null);
+    try {
+      const dec = decryptedMap[String(selectedComm.comm_id)];
+      const baseSubject = dec ? dec.subject : String(selectedComm.subject);
+      const replySubject = baseSubject.startsWith("Re:") ? baseSubject : `Re: ${baseSubject}`;
+      const sent = await sendEncryptedDirectMessage({
+        recipientUserId: targetUserId,
+        subject: replySubject,
+        body: commReplyText.trim(),
+        parentCommId: String(selectedComm.comm_id),
+      });
+      if (!sent.ok) {
+        setMsg({ type: "err", text: sent.error });
+      } else {
+        setCommReplyText("");
+        setMsg({ type: "ok", text: `Encrypted reply ${sent.commId} sent.` });
         await loadComms();
       }
     } finally {
@@ -285,6 +461,20 @@ export function CommsPortalPanel({
             <Mail className="w-3.5 h-3.5" />
             Official Communications
           </button>
+          {(session.role === "DEPT_OFFICER" || session.role === "CATEGORY_OFFICER") && (
+            <button
+              type="button"
+              onClick={() => setTab("leave")}
+              className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-md text-xs font-semibold ${
+                tab === "leave"
+                  ? "bg-[#142B4A] text-white"
+                  : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0]"
+              }`}
+            >
+              <CalendarCheck className="w-3.5 h-3.5" />
+              Leave Applications
+            </button>
+          )}
         </div>
 
         {tab === "requests" ? (
@@ -297,7 +487,7 @@ export function CommsPortalPanel({
             <Plus className="w-3.5 h-3.5" />
             New Request
           </button>
-        ) : (
+        ) : tab === "communications" ? (
           <button
             type="button"
             disabled={session.isSupervisory && session.readOnly}
@@ -307,7 +497,7 @@ export function CommsPortalPanel({
             <Plus className="w-3.5 h-3.5" />
             Compose Message
           </button>
-        )}
+        ) : null}
       </div>
 
       {msg && (
@@ -445,7 +635,19 @@ export function CommsPortalPanel({
 
       {tab === "communications" && showNewComm && (
         <form onSubmit={handleSendComm} className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
-          <div className="font-semibold text-sm text-[#172033]">Send Official Communication</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold text-sm text-[#172033]">
+              {newComm.commType === "DIRECT"
+                ? "Send End-to-End Encrypted Private Message"
+                : "Publish Official Announcement"}
+            </div>
+            {newComm.commType === "DIRECT" && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                <Lock className="w-3 h-3" />
+                E2EE: ECDH P-256 + AES-256-GCM
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <select
               aria-label="Communication type"
@@ -498,7 +700,9 @@ export function CommsPortalPanel({
         </form>
       )}
 
-      {tab === "requests" ? (
+      {tab === "leave" ? (
+        <StaffLeavePanel session={session} />
+      ) : tab === "requests" ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
           <div className={`${selectedReq ? "xl:col-span-6" : "xl:col-span-12"} bg-white rounded-lg border border-[#E2E8F0] overflow-hidden`}>
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
@@ -664,71 +868,141 @@ export function CommsPortalPanel({
               {comms.length === 0 ? (
                 <div className="p-8 text-center text-[#64748B]">No messages in this folder.</div>
               ) : (
-                comms.map((c) => (
-                  <button
-                    key={String(c.comm_id)}
-                    type="button"
-                    onClick={() => {
-                      setSelectedComm(c);
-                      if (!c.is_read) updateCommFlag(String(c.comm_id), { is_read: true });
-                    }}
-                    className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[#142B4A] flex items-center gap-1.5">
-                        {!c.is_read && <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />}
-                        <span className="truncate">{String(c.subject)}</span>
+                comms.map((c) => {
+                  const id = String(c.comm_id);
+                  const isE2ee = Number(c.is_e2ee) === 1;
+                  const dec = decryptedMap[id];
+                  const displaySubject = isE2ee ? (dec?.subject ?? "[Encrypted Private Message]") : String(c.subject);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedComm(c);
+                        if (!c.is_read && String(c.recipient_user_id) === session.userId) {
+                          updateCommFlag(id, { is_read: true });
+                        }
+                      }}
+                      className="w-full text-left px-4 py-3 hover:bg-[#F8FAFC] flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#142B4A] flex items-center gap-1.5">
+                          {!c.is_read && <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />}
+                          <span className="truncate">{displaySubject}</span>
+                          {String(c.comm_type) === "ANNOUNCEMENT" ? (
+                            <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold shrink-0">
+                              Announcement
+                            </span>
+                          ) : isE2ee ? (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold shrink-0">
+                              <Lock className="w-2.5 h-2.5" />
+                              E2EE
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold shrink-0">
+                              Legacy Plaintext
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#64748B]">
+                          From {String(c.sender_name)} ({String(c.sender_role)})
+                          {c.recipient_name ? ` → To ${String(c.recipient_name)}` : ""}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#64748B]">
-                        {String(c.comm_type)} • From {String(c.sender_name)} ({String(c.sender_role)})
-                      </div>
-                    </div>
-                    <span className="text-[11px] text-[#64748B] shrink-0">
-                      {new Date(String(c.created_at)).toLocaleDateString()}
-                    </span>
-                  </button>
-                ))
+                      <span className="text-[11px] text-[#64748B] shrink-0">
+                        {new Date(String(c.created_at)).toLocaleDateString()}
+                      </span>
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>
 
-          {selectedComm && (
-            <div className="xl:col-span-6 bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
-              <div className="flex items-start justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
-                <div>
-                  <div className="font-bold text-sm text-[#172033]">{String(selectedComm.subject)}</div>
-                  <div className="text-[11px] text-[#64748B]">
-                    From {String(selectedComm.sender_name)} • {new Date(String(selectedComm.created_at)).toLocaleString()}
+          {selectedComm && (() => {
+            const selId = String(selectedComm.comm_id);
+            const isE2ee = Number(selectedComm.is_e2ee) === 1;
+            const dec = decryptedMap[selId];
+            const displaySubject = isE2ee
+              ? (dec?.subject ?? "[Encrypted Private Message]")
+              : String(selectedComm.subject);
+            const displayBody = isE2ee
+              ? (dec?.body ?? "Decrypting...")
+              : String(selectedComm.body);
+
+            return (
+              <div className="xl:col-span-6 bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
+                  <div>
+                    <div className="font-bold text-sm text-[#172033] flex flex-wrap items-center gap-2">
+                      <span>{displaySubject}</span>
+                      {isE2ee && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold">
+                          <ShieldCheck className="w-3 h-3" />
+                          End-to-End Encrypted
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-[#64748B] mt-0.5">
+                      From {String(selectedComm.sender_name)} ({String(selectedComm.sender_role)})
+                      {selectedComm.recipient_name ? ` → To ${String(selectedComm.recipient_name)}` : ""} •{" "}
+                      {new Date(String(selectedComm.created_at)).toLocaleString()}
+                    </div>
+                    {selectedComm.sender_fingerprint ? (
+                      <div className="text-[10px] text-emerald-700 font-mono mt-0.5">
+                        Sender Key Fingerprint: {String(selectedComm.sender_fingerprint)}
+                      </div>
+                    ) : null}
                   </div>
+                  <button type="button" onClick={() => setSelectedComm(null)} className="text-[#64748B] font-semibold">
+                    Close
+                  </button>
                 </div>
-                <button type="button" onClick={() => setSelectedComm(null)} className="text-[#64748B] font-semibold">
-                  Close
-                </button>
+                <p className="text-[#172033] leading-relaxed whitespace-pre-wrap">{displayBody}</p>
+                {String(selectedComm.comm_type) === "DIRECT" && !(session.isSupervisory && session.readOnly) && (
+                  <div className="pt-2 border-t border-[#F1F5F9] flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Reply securely (E2EE)..."
+                      value={commReplyText}
+                      onChange={(e) => setCommReplyText(e.target.value)}
+                      className="flex-1 h-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || !commReplyText.trim()}
+                      onClick={() => void handleReplyComm()}
+                      className="h-8 px-3 rounded-lg bg-[#142B4A] text-white font-semibold disabled:opacity-40 inline-flex items-center gap-1"
+                    >
+                      <Reply className="w-3 h-3" />
+                      Reply
+                    </button>
+                  </div>
+                )}
+                <div className="flex gap-2 pt-2 border-t border-[#F1F5F9]">
+                  <button
+                    type="button"
+                    onClick={() => updateCommFlag(selId, { is_read: true })}
+                    className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] font-semibold inline-flex items-center gap-1"
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    Mark Read
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateCommFlag(selId, { is_archived: true });
+                      setSelectedComm(null);
+                    }}
+                    className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B4A] font-semibold inline-flex items-center gap-1"
+                  >
+                    <Archive className="w-3 h-3" />
+                    Archive
+                  </button>
+                </div>
               </div>
-              <p className="text-[#172033] leading-relaxed whitespace-pre-wrap">{String(selectedComm.body)}</p>
-              <div className="flex gap-2 pt-2 border-t border-[#F1F5F9]">
-                <button
-                  type="button"
-                  onClick={() => updateCommFlag(String(selectedComm.comm_id), { is_read: true })}
-                  className="h-7 px-2.5 rounded-lg bg-[#F1F5F9] text-[#142B4A] font-semibold inline-flex items-center gap-1"
-                >
-                  <CheckCircle2 className="w-3 h-3" />
-                  Mark Read
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateCommFlag(String(selectedComm.comm_id), { is_archived: true });
-                    setSelectedComm(null);
-                  }}
-                  className="h-7 px-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#142B4A] font-semibold inline-flex items-center gap-1"
-                >
-                  <Archive className="w-3 h-3" />
-                  Archive
-                </button>
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
     </div>

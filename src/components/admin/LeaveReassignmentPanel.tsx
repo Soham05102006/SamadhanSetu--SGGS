@@ -602,7 +602,7 @@ export function LeaveReassignmentPanel() {
             </button>
           </div>
         ) : loading && leaveRequests.length === 0 ? (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start animate-pulse">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch animate-pulse">
             <div className="xl:col-span-7 bg-white rounded-lg border border-slate-200 p-4 space-y-3">
               <div className="h-5 w-48 rounded bg-slate-200" />
               {[1, 2, 3, 4].map((n) => (
@@ -946,8 +946,8 @@ export function LeaveReassignmentPanel() {
 
       {/* Tab 2: Pending Reassignments & Manual Transfer (Admin Only) */}
       {tab === "reassign" && isAdmin && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="lg:col-span-7 min-w-0 space-y-4">
             <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
               <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-xs font-bold text-[#142B4A]">
                 Open Complaints Assigned to Officers on Leave ({pendingLeaveCases.length})

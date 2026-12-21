@@ -136,7 +136,13 @@ export default function LeafletSlaMap({
 
     mapRef.current = map;
 
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(containerRef.current);
+
     return () => {
+      resizeObserver.disconnect();
       if (clusterTooltipRef.current) {
         map.closeTooltip(clusterTooltipRef.current);
         clusterTooltipRef.current = null;
@@ -419,7 +425,7 @@ export default function LeafletSlaMap({
 
   return (
     <div
-      className={`relative w-full h-[460px] rounded-lg overflow-hidden border border-[#E2E8F0] dark:border-slate-700 ${
+      className={`relative w-full h-full min-h-[460px] rounded-lg overflow-hidden border border-[#E2E8F0] dark:border-slate-700 ${
         isDark ? "officer-map-dark" : ""
       }`}
     >

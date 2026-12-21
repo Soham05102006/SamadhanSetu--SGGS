@@ -1,8 +1,12 @@
 "use client";
 
-import React from "react";
-import { LeaveReassignmentPanel } from "@/components/admin/LeaveReassignmentPanel";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function LeaveReassignmentPage() {
-  return <LeaveReassignmentPanel />;
+export default function LeaveReassignmentRedirectPage() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/admin/requests?tab=leave");
+  }, [router]);
+  return null;
 }

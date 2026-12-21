@@ -1,0 +1,879 @@
+import crypto from "node:crypto";
+import { computeCrossLanguageSimilarity } from "./concepts";
+import { getDb } from "./db";
+import type { PriorityLevel, SessionContext } from "./types";
+
+export interface StructuredComplaintAnalysis {
+  main_problem: string;
+  location_context: string;
+  affected_population_or_infra: string;
+  urgency_assessment: string;
+  possible_consequences: string;
+  key_facts: string[];
+  suggested_sla_days: number;
+  risk_and_escalation_assessment: string;
+  provider_name: string;
+  model_identifier: string;
+  data_sources_used: string[];
+  confidence_basis: string;
+}
+
+export interface AiRecommendationRecord {
+  recommendation_id: string;
+  grievance_id: string;
+  model_version: string;
+  problem_summary: string;
+  recommended_department_id: string | null;
+  recommended_department_name: string | null;
+  recommended_officer_id: string | null;
+  recommended_officer_name: string | null;
+  suggested_action: string;
+  required_evidence: string[];
+  field_inspection_recommended: boolean;
+  historical_resolution_approach: string;
+  estimated_resolution_days: number | null;
+  escalation_recommended: boolean;
+  duplicate_or_related_ids: string[];
+  recommended_priority: PriorityLevel;
+  confidence_score: number;
+  explanation: string;
+  similar_cases: Array<{
+    grievance_id: string;
+    subcategory: string;
+    department_id: string;
+    department_name: string;
+    taluka: string;
+    status: string;
+    resolution_days: number | null;
+    resolution_excerpt: string;
+    was_successful: boolean;
+    similarity_score: number;
+  }>;
+  structured_analysis: StructuredComplaintAnalysis;
+  source_engine: string;
+  status: "PENDING" | "ACCEPTED" | "MODIFIED" | "REJECTED";
+  reviewed_by_user_id: string | null;
+  reviewed_by_name: string | null;
+  review_reason: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function tokenize(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3)
+  );
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const w of a) if (b.has(w)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
+function getActiveModelVersion(): { version_id: string; model_name: string } {
+  const db = getDb();
+  const row = db
+    .prepare(
+      "SELECT version_id, model_name FROM ai_model_versions WHERE status = 'ACTIVE' ORDER BY created_at DESC LIMIT 1"
+    )
+    .get() as { version_id: string; model_name: string } | undefined;
+  return row ?? { version_id: "MDL-V1.0", model_name: "v1.0-hybrid-rag-dss" };
+}
+
+function mapRecommendationRow(row: Record<string, unknown>): AiRecommendationRecord {
+  const safeParseArray = <T,>(raw: unknown): T[] => {
+    if (!raw || typeof raw !== "string") return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  const safeParseObj = (raw: unknown): Partial<StructuredComplaintAnalysis> => {
+    if (!raw || typeof raw !== "string") return {};
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const parsedStruct = safeParseObj(row.structured_analysis_json);
+  const structured_analysis: StructuredComplaintAnalysis = {
+    main_problem: parsedStruct.main_problem || String(row.problem_summary || ""),
+    location_context: parsedStruct.location_context || "District / Taluka record",
+    affected_population_or_infra:
+      parsedStruct.affected_population_or_infra || "Local residents / civic infrastructure",
+    urgency_assessment:
+      parsedStruct.urgency_assessment || `Priority ${String(row.recommended_priority || "MEDIUM")}`,
+    possible_consequences:
+      parsedStruct.possible_consequences || "Continued service disruption if unaddressed within SLA.",
+    key_facts: Array.isArray(parsedStruct.key_facts) ? parsedStruct.key_facts : [],
+    suggested_sla_days:
+      typeof parsedStruct.suggested_sla_days === "number" ? parsedStruct.suggested_sla_days : 3,
+    risk_and_escalation_assessment:
+      parsedStruct.risk_and_escalation_assessment ||
+      (row.escalation_recommended ? "Escalation recommended for officer review." : "Standard departmental workflow."),
+    provider_name: parsedStruct.provider_name || String(row.source_engine || "HISTORICAL_RAG"),
+    model_identifier: parsedStruct.model_identifier || String(row.model_version || "v1.0-hybrid-rag-dss"),
+    data_sources_used: Array.isArray(parsedStruct.data_sources_used)
+      ? parsedStruct.data_sources_used
+      : ["SQLite Grievance Record", "Department & SLA Master"],
+    confidence_basis:
+      parsedStruct.confidence_basis || "Computed from historical case similarity and triage confidence.",
+  };
+
+  return {
+    recommendation_id: String(row.recommendation_id),
+    grievance_id: String(row.grievance_id),
+    model_version: String(row.model_version),
+    problem_summary: String(row.problem_summary),
+    recommended_department_id: row.recommended_department_id ? String(row.recommended_department_id) : null,
+    recommended_department_name: row.recommended_department_name ? String(row.recommended_department_name) : null,
+    recommended_officer_id: row.recommended_officer_id ? String(row.recommended_officer_id) : null,
+    recommended_officer_name: row.recommended_officer_name ? String(row.recommended_officer_name) : null,
+    suggested_action: String(row.suggested_action),
+    required_evidence: safeParseArray<string>(row.required_evidence_json),
+    field_inspection_recommended: Boolean(row.field_inspection_recommended),
+    historical_resolution_approach: String(row.historical_resolution_approach ?? ""),
+    estimated_resolution_days:
+      row.estimated_resolution_days !== null && row.estimated_resolution_days !== undefined
+        ? Number(row.estimated_resolution_days)
+        : null,
+    escalation_recommended: Boolean(row.escalation_recommended),
+    duplicate_or_related_ids: safeParseArray<string>(row.duplicate_or_related_ids_json),
+    recommended_priority: (String(row.recommended_priority || "MEDIUM") as PriorityLevel),
+    confidence_score: Number(row.confidence_score ?? 0.7),
+    explanation: String(row.explanation ?? ""),
+    similar_cases: safeParseArray(row.similar_cases_json),
+    structured_analysis,
+    source_engine: String(row.source_engine ?? "HISTORICAL_RAG"),
+    status: (String(row.status || "PENDING") as AiRecommendationRecord["status"]),
+    reviewed_by_user_id: row.reviewed_by_user_id ? String(row.reviewed_by_user_id) : null,
+    reviewed_by_name: row.reviewed_by_name ? String(row.reviewed_by_name) : null,
+    review_reason: row.review_reason ? String(row.review_reason) : null,
+    reviewed_at: row.reviewed_at ? String(row.reviewed_at) : null,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+async function tryGeminiSynthesis(promptPayload: {
+  complaintTextAnonymized: string;
+  category: string;
+  subcategory: string;
+  departmentName: string;
+  taluka: string;
+  locality: string;
+  slaDays: number;
+  historicalApproaches: string[];
+  avgResolutionDays: number | null;
+}): Promise<{
+  modelUsed: string;
+  problem_summary?: string;
+  main_problem?: string;
+  affected_population_or_infra?: string;
+  urgency_assessment?: string;
+  possible_consequences?: string;
+  key_facts?: string[];
+  suggested_action?: string;
+  historical_resolution_approach?: string;
+  explanation?: string;
+  risk_and_escalation_assessment?: string;
+  required_evidence?: string[];
+  field_inspection_recommended?: boolean;
+  recommended_priority?: PriorityLevel;
+  suggested_sla_days?: number;
+} | null> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const prompt = [
+      "You are the SamadhanSetu Civic Grievance Decision Support Assistant.",
+      "Analyze this anonymized citizen grievance and historical resolution context. Respond ONLY with valid JSON.",
+      "Never include personal names, phone numbers, or PII. Human officers retain final decision authority.",
+      JSON.stringify(promptPayload),
+      'Required JSON keys: {"problem_summary": string, "main_problem": string, "affected_population_or_infra": string, "urgency_assessment": string, "possible_consequences": string, "key_facts": string[], "suggested_action": string, "historical_resolution_approach": string, "explanation": string, "risk_and_escalation_assessment": string, "required_evidence": string[], "field_inspection_recommended": boolean, "recommended_priority": "CRITICAL"|"HIGH"|"MEDIUM"|"LOW", "suggested_sla_days": number}',
+    ].join("\n");
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json",
+          },
+        }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return null;
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object") return null;
+    return { ...parsed, modelUsed: model };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function generateDecisionSupportRecommendation(
+  grievanceId: string,
+  forceRegenerate = false
+): Promise<AiRecommendationRecord | null> {
+  const db = getDb();
+
+  if (!forceRegenerate) {
+    const existing = db
+      .prepare("SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
+      .get(grievanceId) as Record<string, unknown> | undefined;
+    if (existing) {
+      return mapRecommendationRow(existing);
+    }
+  }
+
+  const grv = db
+    .prepare(
+      `SELECT g.*, d.department_name, c.sensitive as cat_sensitive, c.sla_days as cat_sla_days
+       FROM grievances g
+       LEFT JOIN departments d ON g.department_id = d.department_id
+       LEFT JOIN categories c ON g.category_id = c.category_id
+       WHERE g.grievance_id = ?`
+    )
+    .get(grievanceId) as Record<string, unknown> | undefined;
+
+  if (!grv) return null;
+
+  const activeModel = getActiveModelVersion();
+  const complaintText = String(grv.complaint_text ?? "");
+  // Strip any phone/email patterns before sending to external LLM
+  const anonymizedText = complaintText
+    .replace(/\b\d{10}\b/g, "[REDACTED_PHONE]")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]");
+
+  const categoryId = String(grv.category_id ?? "");
+  const category = String(grv.category ?? "");
+  const subcategory = String(grv.subcategory ?? "");
+  const deptId = String(grv.department_id ?? "");
+  const deptName = String(grv.department_name ?? deptId);
+  const taluka = String(grv.broad_location_taluka ?? "");
+  const locality = String(grv.broad_location_locality ?? "");
+  const slaDays = Number(grv.sla_days ?? grv.cat_sla_days ?? 3);
+  const sensitive = Boolean(grv.sensitive || grv.cat_sensitive);
+  const currentPriority = (String(grv.priority || "MEDIUM") as PriorityLevel);
+  const queryTokens = tokenize(complaintText);
+
+  // 1. Historical resolved/closed cases in same category or department
+  const histRows = db
+    .prepare(
+      `SELECT g.grievance_id, g.complaint_text, g.subcategory, g.department_id, d.department_name,
+              g.broad_location_taluka, g.status, g.resolution_text, g.submission_date, g.resolution_date,
+              g.reopen_count,
+              CASE WHEN g.resolution_date IS NOT NULL THEN ROUND(julianday(g.resolution_date) - julianday(g.submission_date), 1) ELSE NULL END as res_days
+       FROM grievances g
+       LEFT JOIN departments d ON g.department_id = d.department_id
+       WHERE g.grievance_id != ?
+         AND g.is_quarantined = 0
+         AND g.status IN ('Resolved', 'Closed')
+         AND (g.category_id = ? OR g.department_id = ?)
+       ORDER BY g.submission_date DESC
+       LIMIT 60`
+    )
+    .all(grievanceId, categoryId, deptId) as Array<Record<string, unknown>>;
+
+  const scoredHistory = histRows
+    .map((h) => {
+      const text = String(h.complaint_text ?? "");
+      const jac = jaccard(queryTokens, tokenize(text));
+      const concept = computeCrossLanguageSimilarity(complaintText, text).score;
+      const sameSub = String(h.subcategory) === subcategory ? 0.25 : 0;
+      const sameTaluka = String(h.broad_location_taluka) === taluka ? 0.1 : 0;
+      const score = Math.min(0.99, Number((jac * 0.45 + concept * 0.35 + sameSub + sameTaluka).toFixed(2)));
+      return {
+        grievance_id: String(h.grievance_id),
+        subcategory: String(h.subcategory),
+        department_id: String(h.department_id ?? deptId),
+        department_name: String(h.department_name ?? deptName),
+        taluka: String(h.broad_location_taluka),
+        status: String(h.status),
+        resolution_days: h.res_days !== null ? Math.max(0.5, Number(h.res_days)) : null,
+        resolution_excerpt: String(h.resolution_text ?? "Resolved following departmental verification.").slice(0, 180),
+        was_successful: Number(h.reopen_count ?? 0) === 0,
+        similarity_score: score,
+      };
+    })
+    .filter((s) => s.similarity_score >= 0.2)
+    .sort((a, b) => b.similarity_score - a.similarity_score)
+    .slice(0, 4);
+
+  const validDays = scoredHistory
+    .map((s) => s.resolution_days)
+    .filter((d): d is number => d !== null && Number.isFinite(d));
+  const estimatedDays =
+    validDays.length > 0
+      ? Math.max(1, Math.round(validDays.reduce((sum, d) => sum + d, 0) / validDays.length))
+      : null;
+
+  // 2. Learn from validated historical officer feedback
+  const successfulFeedback = db
+    .prepare(
+      `SELECT workflow_action, reason, COUNT(*) as cnt
+       FROM ai_decision_feedback
+       WHERE validated_for_training = 1
+         AND (citizen_reopened = 0 OR citizen_reopened IS NULL)
+         AND outcome_status IN ('Resolved', 'Closed', 'In Progress', 'Forwarded to Officer')
+       GROUP BY workflow_action, reason
+       ORDER BY cnt DESC
+       LIMIT 5`
+    )
+    .all() as Array<{ workflow_action: string | null; reason: string | null; cnt: number }>;
+
+  // 3. Find eligible department officer with lowest active load
+  const officerRow = db
+    .prepare(
+      `SELECT u.user_id, u.full_name, u.assigned_region,
+              (SELECT COUNT(*) FROM grievances g2 WHERE g2.assigned_to_user_id = u.user_id AND g2.status NOT IN ('Resolved', 'Closed')) as active_load
+       FROM users u
+       JOIN staff_assignments sa ON sa.user_id = u.user_id
+       WHERE u.is_active = 1
+         AND u.role = 'DEPT_OFFICER'
+         AND sa.department_id = ?
+       ORDER BY CASE WHEN u.assigned_region = ? THEN 0 ELSE 1 END, active_load ASC
+       LIMIT 1`
+    )
+    .get(deptId, taluka) as { user_id: string; full_name: string; active_load: number } | undefined;
+
+  // 4. Duplicate or related open grievances in same taluka/category
+  const relatedRows = db
+    .prepare(
+      `SELECT grievance_id, complaint_text
+       FROM grievances
+       WHERE grievance_id != ?
+         AND is_quarantined = 0
+         AND status NOT IN ('Resolved', 'Closed')
+         AND category_id = ?
+         AND broad_location_taluka = ?
+       ORDER BY submission_date DESC
+       LIMIT 15`
+    )
+    .all(grievanceId, categoryId, taluka) as Array<{ grievance_id: string; complaint_text: string }>;
+
+  const duplicateOrRelatedIds = relatedRows
+    .filter((r) => {
+      const jac = jaccard(queryTokens, tokenize(r.complaint_text));
+      const con = computeCrossLanguageSimilarity(complaintText, r.complaint_text).score;
+      return jac >= 0.25 || con >= 0.45;
+    })
+    .slice(0, 4)
+    .map((r) => r.grievance_id);
+
+  // 5. Rule + historical synthesis
+  const textLower = complaintText.toLowerCase();
+  const needsInspection =
+    /road|pothole|pipe|leak|drain|wire|pole|bridge|water|garbage|school|hospital|building|damage|flood/i.test(
+      textLower
+    ) || scoredHistory.some((h) => /inspect|site|field|repair|verify/i.test(h.resolution_excerpt));
+
+  const escalationRecommended =
+    sensitive ||
+    currentPriority === "CRITICAL" ||
+    Boolean(grv.reopen_count && Number(grv.reopen_count) > 0) ||
+    String(grv.status) === "Disputed" ||
+    String(grv.sla_risk_level) === "HIGH";
+
+  const requiredEvidence: string[] = [];
+  if (needsInspection) requiredEvidence.push("Geo-tagged field inspection photo & site verification note");
+  if (sensitive) requiredEvidence.push("Confidential officer verification memo (identity-masked)");
+  if (duplicateOrRelatedIds.length > 0) requiredEvidence.push("Cluster cross-check against related open grievances");
+  if (requiredEvidence.length === 0) requiredEvidence.push("Departmental action confirmation & resolution remark");
+
+  const topSuccessPattern =
+    scoredHistory[0]?.resolution_excerpt ||
+    (successfulFeedback[0]?.workflow_action
+      ? `Validated workflow pattern: ${successfulFeedback[0].workflow_action}`
+      : `Route to ${deptName} for verification and time-bound resolution.`);
+
+  let problemSummary =
+    String(grv.ai_summary || "").trim() ||
+    `${subcategory} issue reported in ${locality || taluka || "district"} requiring ${deptName} review.`;
+  let suggestedAction = needsInspection
+    ? `Arrange a field inspection via ${deptName}${officerRow ? ` (${officerRow.full_name})` : ""} and initiate corrective action.`
+    : `Assign to ${deptName}${officerRow ? ` (${officerRow.full_name})` : ""} for verification and structured resolution.`;
+  let historicalResolutionApproach = topSuccessPattern;
+  let recommendedPriority: PriorityLevel = currentPriority;
+  let explanation =
+    scoredHistory.length > 0
+      ? `Retrieved ${scoredHistory.length} similar resolved ${category} case(s) from SQLite${
+          estimatedDays ? ` (avg ${estimatedDays}d resolution)` : ""
+        }${duplicateOrRelatedIds.length > 0 ? ` and detected ${duplicateOrRelatedIds.length} related open report(s)` : ""}.`
+      : `No closely matching resolved historical records found in SQLite for this query; synthesized from department SLA policy (${slaDays}d) and grievance text.`;
+  let sourceEngine = "HISTORICAL_RAG";
+
+  const structuredAnalysis: StructuredComplaintAnalysis = {
+    main_problem: `${subcategory} (${category})`,
+    location_context: `${locality ? `${locality}, ` : ""}${taluka || "Nanded District"}`,
+    affected_population_or_infra: needsInspection
+      ? "Local civic infrastructure & area residents"
+      : "Affected citizen / public service delivery",
+    urgency_assessment: `${currentPriority} priority • SLA ${slaDays} day(s) • Risk ${String(grv.sla_risk_level || "LOW")}`,
+    possible_consequences: escalationRecommended
+      ? "Elevated risk of public disruption, safety hazard, or SLA breach if delayed."
+      : "Service delay or citizen dissatisfaction if not addressed within SLA.",
+    key_facts: [
+      `Category: ${category} / ${subcategory}`,
+      `Jurisdiction: ${locality ? `${locality}, ` : ""}${taluka}`,
+      `Configured SLA: ${slaDays} day(s)`,
+      ...(duplicateOrRelatedIds.length > 0
+        ? [`${duplicateOrRelatedIds.length} related open complaint(s) in same taluka`]
+        : []),
+    ],
+    suggested_sla_days: slaDays,
+    risk_and_escalation_assessment: escalationRecommended
+      ? "Escalation or priority officer review advised due to sensitivity, SLA risk, or priority level."
+      : "Standard departmental handling within configured SLA.",
+    provider_name: "SamadhanSetu Local RAG + Rule Engine",
+    model_identifier: activeModel.model_name,
+    data_sources_used: [
+      `SQLite Grievance (${grievanceId})`,
+      `SQLite Historical Resolved Cases (${scoredHistory.length} matched)`,
+      `Department & Category SLA Master (${deptId})`,
+      ...(successfulFeedback.length > 0 ? [`Validated Officer Decisions (${successfulFeedback.length} patterns)`] : []),
+    ],
+    confidence_basis: "Weighted combination of triage confidence and SQLite historical similarity.",
+  };
+
+  const geminiOut = await tryGeminiSynthesis({
+    complaintTextAnonymized: anonymizedText,
+    category,
+    subcategory,
+    departmentName: deptName,
+    taluka,
+    locality,
+    slaDays,
+    historicalApproaches: scoredHistory.map((s) => s.resolution_excerpt),
+    avgResolutionDays: estimatedDays,
+  });
+
+  if (geminiOut) {
+    sourceEngine = "GEMINI_HISTORICAL_RAG";
+    if (geminiOut.problem_summary) problemSummary = geminiOut.problem_summary;
+    if (geminiOut.suggested_action) suggestedAction = geminiOut.suggested_action;
+    if (geminiOut.historical_resolution_approach) {
+      historicalResolutionApproach = geminiOut.historical_resolution_approach;
+    }
+    if (geminiOut.explanation) explanation = geminiOut.explanation;
+    if (Array.isArray(geminiOut.required_evidence) && geminiOut.required_evidence.length > 0) {
+      requiredEvidence.splice(0, requiredEvidence.length, ...geminiOut.required_evidence.slice(0, 4));
+    }
+    if (
+      geminiOut.recommended_priority &&
+      ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(geminiOut.recommended_priority)
+    ) {
+      recommendedPriority = geminiOut.recommended_priority;
+    }
+    if (geminiOut.main_problem) structuredAnalysis.main_problem = geminiOut.main_problem;
+    if (geminiOut.affected_population_or_infra) {
+      structuredAnalysis.affected_population_or_infra = geminiOut.affected_population_or_infra;
+    }
+    if (geminiOut.urgency_assessment) structuredAnalysis.urgency_assessment = geminiOut.urgency_assessment;
+    if (geminiOut.possible_consequences) {
+      structuredAnalysis.possible_consequences = geminiOut.possible_consequences;
+    }
+    if (Array.isArray(geminiOut.key_facts) && geminiOut.key_facts.length > 0) {
+      structuredAnalysis.key_facts = geminiOut.key_facts.slice(0, 5);
+    }
+    if (typeof geminiOut.suggested_sla_days === "number" && geminiOut.suggested_sla_days > 0) {
+      structuredAnalysis.suggested_sla_days = Math.round(geminiOut.suggested_sla_days);
+    }
+    if (geminiOut.risk_and_escalation_assessment) {
+      structuredAnalysis.risk_and_escalation_assessment = geminiOut.risk_and_escalation_assessment;
+    }
+    structuredAnalysis.provider_name = "Google Gemini API + SQLite RAG";
+    structuredAnalysis.model_identifier = geminiOut.modelUsed;
+    structuredAnalysis.data_sources_used.push(`Google Gemini (${geminiOut.modelUsed})`);
+  }
+
+  const baseConf = Number(grv.ai_confidence ?? 0.72);
+  const histBoost = scoredHistory.length > 0 ? Math.min(0.18, scoredHistory[0].similarity_score * 0.2) : 0;
+  const confidenceScore = Number(Math.min(0.96, Math.max(0.45, baseConf * 0.8 + histBoost)).toFixed(2));
+
+  const recId = `REC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const nowIso = new Date().toISOString();
+
+  db.prepare(
+    `INSERT INTO ai_recommendations (
+      recommendation_id, grievance_id, model_version, problem_summary,
+      recommended_department_id, recommended_department_name,
+      recommended_officer_id, recommended_officer_name,
+      suggested_action, required_evidence_json, field_inspection_recommended,
+      historical_resolution_approach, estimated_resolution_days,
+      escalation_recommended, duplicate_or_related_ids_json,
+      recommended_priority, confidence_score, explanation, similar_cases_json,
+      structured_analysis_json, source_engine, status, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`
+  ).run(
+    recId,
+    grievanceId,
+    structuredAnalysis.model_identifier,
+    problemSummary,
+    deptId,
+    deptName,
+    officerRow?.user_id ?? null,
+    officerRow?.full_name ?? null,
+    suggestedAction,
+    JSON.stringify(requiredEvidence),
+    needsInspection ? 1 : 0,
+    historicalResolutionApproach,
+    estimatedDays,
+    escalationRecommended ? 1 : 0,
+    JSON.stringify(duplicateOrRelatedIds),
+    recommendedPriority,
+    confidenceScore,
+    explanation,
+    JSON.stringify(scoredHistory),
+    JSON.stringify(structuredAnalysis),
+    sourceEngine,
+    nowIso,
+    nowIso
+  );
+
+  const saved = db
+    .prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ?")
+    .get(recId) as Record<string, unknown>;
+  return mapRecommendationRow(saved);
+}
+
+export function recordRecommendationFeedback(
+  session: SessionContext,
+  grievanceId: string,
+  input: {
+    recommendationId?: string;
+    decision: "ACCEPT" | "MODIFY" | "REJECT";
+    reason?: string;
+    actualDepartmentId?: string;
+    actualPriority?: PriorityLevel;
+  }
+) {
+  const db = getDb();
+  const rec = input.recommendationId
+    ? (db.prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ? AND grievance_id = ?").get(
+        input.recommendationId,
+        grievanceId
+      ) as Record<string, unknown> | undefined)
+    : (db
+        .prepare("SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
+        .get(grievanceId) as Record<string, unknown> | undefined);
+
+  if (!rec) {
+    return { ok: false as const, error: "AI recommendation not found for this grievance.", httpStatus: 404 as const };
+  }
+
+  const grv = db
+    .prepare("SELECT department_id, priority, status, sensitive, identity_hiding, submission_date, resolution_date, reopen_count FROM grievances WHERE grievance_id = ?")
+    .get(grievanceId) as Record<string, unknown> | undefined;
+  if (!grv) {
+    return { ok: false as const, error: "Grievance not found.", httpStatus: 404 as const };
+  }
+
+  const nextStatus =
+    input.decision === "ACCEPT"
+      ? "ACCEPTED"
+      : input.decision === "MODIFY"
+        ? "MODIFIED"
+        : "REJECTED";
+  const nowIso = new Date().toISOString();
+
+  db.prepare(
+    `UPDATE ai_recommendations
+     SET status = ?, reviewed_by_user_id = ?, reviewed_by_name = ?, review_reason = ?, reviewed_at = ?, updated_at = ?
+     WHERE recommendation_id = ?`
+  ).run(
+    nextStatus,
+    session.userId ?? null,
+    session.actorName,
+    input.reason?.trim() || null,
+    nowIso,
+    nowIso,
+    String(rec.recommendation_id)
+  );
+
+  const safeForTraining = !grv.identity_hiding ? 1 : 0;
+
+  db.prepare(
+    `INSERT INTO ai_decision_feedback (
+      feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
+      decision_type, workflow_action, recommended_department_id, actual_department_id,
+      recommended_priority, actual_priority, reason, outcome_status,
+      citizen_reopened, validated_for_training, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    String(rec.recommendation_id),
+    grievanceId,
+    session.userId ?? null,
+    session.role,
+    session.actorName,
+    input.decision,
+    `AI_RECOMMENDATION_${nextStatus}`,
+    rec.recommended_department_id ? String(rec.recommended_department_id) : null,
+    input.actualDepartmentId ?? String(grv.department_id),
+    rec.recommended_priority ? String(rec.recommended_priority) : null,
+    input.actualPriority ?? String(grv.priority),
+    input.reason?.trim() || null,
+    String(grv.status),
+    Number(grv.reopen_count ?? 0) > 0 ? 1 : 0,
+    safeForTraining,
+    nowIso
+  );
+
+  db.prepare(
+    `INSERT INTO audit_events (
+      event_id, grievance_id, actor_type, actor_role, actor_name,
+      model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
+    ) VALUES (?, ?, 'HUMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    grievanceId,
+    session.role,
+    session.actorName,
+    String(rec.model_version),
+    Number(rec.confidence_score),
+    `AI_RECOMMENDATION_${nextStatus}`,
+    `Officer ${nextStatus.toLowerCase()} AI decision support recommendation.${input.reason ? ` Reason: ${input.reason}` : ""}`,
+    JSON.stringify([String(rec.recommendation_id)]),
+    "Human officer retains final decision-making authority over AI recommendations.",
+    nowIso
+  );
+
+  const updated = db
+    .prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ?")
+    .get(String(rec.recommendation_id)) as Record<string, unknown>;
+
+  return { ok: true as const, recommendation: mapRecommendationRow(updated) };
+}
+
+export function recordWorkflowDecisionForLearning(params: {
+  grievanceId: string;
+  session: SessionContext;
+  workflowAction: string;
+  actualDepartmentId: string;
+  actualPriority: string;
+  outcomeStatus: string;
+  reason?: string;
+  resolutionDays?: number | null;
+  citizenReopened?: boolean;
+  officerAcceptedResolution?: boolean | null;
+}) {
+  try {
+    const db = getDb();
+    const rec = db
+      .prepare("SELECT recommendation_id, recommended_department_id, recommended_priority FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
+      .get(params.grievanceId) as
+      | { recommendation_id: string; recommended_department_id: string | null; recommended_priority: string | null }
+      | undefined;
+
+    const grvMeta = db
+      .prepare("SELECT identity_hiding FROM grievances WHERE grievance_id = ?")
+      .get(params.grievanceId) as { identity_hiding?: number } | undefined;
+
+    const validated =
+      !grvMeta?.identity_hiding &&
+      ["Resolved", "Closed"].includes(params.outcomeStatus) &&
+      !params.citizenReopened
+        ? 1
+        : 0;
+
+    db.prepare(
+      `INSERT INTO ai_decision_feedback (
+        feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
+        decision_type, workflow_action, recommended_department_id, actual_department_id,
+        recommended_priority, actual_priority, reason, outcome_status, resolution_days,
+        citizen_reopened, officer_accepted_resolution, validated_for_training, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'WORKFLOW_ACTION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      rec?.recommendation_id ?? null,
+      params.grievanceId,
+      params.session.userId ?? null,
+      params.session.role,
+      params.session.actorName,
+      params.workflowAction,
+      rec?.recommended_department_id ?? null,
+      params.actualDepartmentId,
+      rec?.recommended_priority ?? null,
+      params.actualPriority,
+      params.reason ?? null,
+      params.outcomeStatus,
+      params.resolutionDays ?? null,
+      params.citizenReopened ? 1 : 0,
+      params.officerAcceptedResolution === undefined || params.officerAcceptedResolution === null
+        ? null
+        : params.officerAcceptedResolution
+          ? 1
+          : 0,
+      validated,
+      new Date().toISOString()
+    );
+  } catch {
+    // Silent telemetry guard
+  }
+}
+
+export function getDecisionSupportMonitoringSummary() {
+  const db = getDb();
+  const recCounts = db
+    .prepare(
+      `SELECT
+         COUNT(*) as total_recommendations,
+         COUNT(DISTINCT grievance_id) as total_analyzed,
+         SUM(CASE WHEN status = 'ACCEPTED' THEN 1 ELSE 0 END) as accepted_count,
+         SUM(CASE WHEN status = 'MODIFIED' THEN 1 ELSE 0 END) as modified_count,
+         SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END) as rejected_count,
+         SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) as pending_count
+       FROM ai_recommendations`
+    )
+    .get() as Record<string, number | null>;
+
+  const outcomeRow = db
+    .prepare(
+      `SELECT
+         COUNT(*) as evaluated_outcomes,
+         SUM(CASE WHEN g.status IN ('Resolved', 'Closed') AND g.reopen_count = 0 AND r.recommended_department_id = g.department_id THEN 1 ELSE 0 END) as accurate_outcomes
+       FROM ai_recommendations r
+       JOIN grievances g ON g.grievance_id = r.grievance_id
+       WHERE r.status IN ('ACCEPTED', 'MODIFIED')
+         AND g.status IN ('Resolved', 'Closed', 'Disputed', 'Reopened')`
+    )
+    .get() as { evaluated_outcomes: number | null; accurate_outcomes: number | null };
+
+  const evaluatedOutcomes = Number(outcomeRow?.evaluated_outcomes ?? 0);
+  const accurateOutcomes = Number(outcomeRow?.accurate_outcomes ?? 0);
+  const outcomeAccuracy =
+    evaluatedOutcomes > 0 ? Number(((accurateOutcomes / evaluatedOutcomes) * 100).toFixed(1)) : null;
+
+  const frequentDepts = db
+    .prepare(
+      `SELECT COALESCE(recommended_department_name, recommended_department_id, 'Unassigned') as department, COUNT(*) as count
+       FROM ai_recommendations
+       GROUP BY recommended_department_id, recommended_department_name
+       ORDER BY count DESC
+       LIMIT 6`
+    )
+    .all() as Array<{ department: string; count: number }>;
+
+  const commonCategories = db
+    .prepare(
+      `SELECT g.category, COUNT(*) as count
+       FROM ai_recommendations r
+       JOIN grievances g ON g.grievance_id = r.grievance_id
+       GROUP BY g.category
+       ORDER BY count DESC
+       LIMIT 6`
+    )
+    .all() as Array<{ category: string; count: number }>;
+
+  const resolutionPatterns = db
+    .prepare(
+      `SELECT workflow_action, outcome_status, COUNT(*) as count,
+              ROUND(AVG(resolution_days), 1) as avg_days
+       FROM ai_decision_feedback
+       WHERE validated_for_training = 1 AND workflow_action IS NOT NULL
+       GROUP BY workflow_action, outcome_status
+       ORDER BY count DESC
+       LIMIT 8`
+    )
+    .all() as Array<{ workflow_action: string; outcome_status: string; count: number; avg_days: number | null }>;
+
+  const validatedTrainingCount = (
+    db.prepare("SELECT COUNT(*) as c FROM ai_decision_feedback WHERE validated_for_training = 1").get() as { c: number }
+  ).c;
+
+  const modelVersions = db
+    .prepare("SELECT * FROM ai_model_versions ORDER BY created_at DESC LIMIT 10")
+    .all() as Array<Record<string, unknown>>;
+
+  return {
+    totalAnalyzed: Number(recCounts?.total_analyzed ?? 0),
+    totalRecommendations: Number(recCounts?.total_recommendations ?? 0),
+    acceptedCount: Number(recCounts?.accepted_count ?? 0),
+    modifiedCount: Number(recCounts?.modified_count ?? 0),
+    rejectedCount: Number(recCounts?.rejected_count ?? 0),
+    pendingCount: Number(recCounts?.pending_count ?? 0),
+    evaluatedOutcomes,
+    accurateOutcomes,
+    outcomeAccuracy,
+    validatedTrainingCount,
+    frequentDepts,
+    commonCategories,
+    resolutionPatterns,
+    modelVersions,
+    activeModel: getActiveModelVersion(),
+  };
+}
+
+export function approveControlledModelUpdate(session: SessionContext, notes?: string) {
+  if (session.role !== "ADMIN") {
+    return { ok: false as const, error: "Forbidden: Admin role required.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const summary = getDecisionSupportMonitoringSummary();
+  const reviewedTotal = summary.acceptedCount + summary.modifiedCount + summary.rejectedCount;
+  const acceptanceRate =
+    reviewedTotal > 0 ? Number(((summary.acceptedCount / reviewedTotal) * 100).toFixed(1)) : null;
+
+  const count = (db.prepare("SELECT COUNT(*) as c FROM ai_model_versions").get() as { c: number }).c;
+  const nextVerNum = `1.${count}`;
+  const versionId = `MDL-V${nextVerNum}`;
+  const modelName = `v${nextVerNum}-validated-dss`;
+  const nowIso = new Date().toISOString();
+
+  db.exec("BEGIN TRANSACTION");
+  try {
+    db.prepare("UPDATE ai_model_versions SET status = 'ARCHIVED' WHERE status = 'ACTIVE'").run();
+    db.prepare(
+      `INSERT INTO ai_model_versions (
+        version_id, model_name, status, training_sample_count, accuracy_score, acceptance_rate,
+        notes, approved_by, approved_at, created_at
+      ) VALUES (?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      versionId,
+      modelName,
+      summary.validatedTrainingCount,
+      summary.outcomeAccuracy,
+      acceptanceRate,
+      notes?.trim() || `Controlled model update approved with ${summary.validatedTrainingCount} validated non-sensitive outcome records.`,
+      session.actorName,
+      nowIso,
+      nowIso
+    );
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+
+  return { ok: true as const, versionId, modelName, summary: getDecisionSupportMonitoringSummary() };
+}

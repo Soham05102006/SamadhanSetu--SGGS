@@ -5,6 +5,7 @@ data/samadhansetu.db
 data/samadhansetu.db-wal
 data/samadhansetu.db-shm
 data/uploads/
+data/email_attachments/
 .env*.local
 tsconfig.tsbuildinfo
 

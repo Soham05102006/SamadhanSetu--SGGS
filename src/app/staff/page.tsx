@@ -18,6 +18,25 @@ const DepartmentTeamPanel = dynamic(
   () => import("@/components/DepartmentTeamPanel").then((m) => m.DepartmentTeamPanel),
   { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
 );
+const DepartmentGrievanceOfficersPanel = dynamic(
+  () =>
+    import("@/components/DepartmentGrievanceOfficersPanel").then(
+      (m) => m.DepartmentGrievanceOfficersPanel
+    ),
+  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
+const ActiveSessionsPageView = dynamic(
+  () => import("@/components/profile/ActiveSessionsPageView").then((m) => m.ActiveSessionsPageView),
+  { ssr: false, loading: () => <div className="h-64 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
+const StaffAnalyticsPanel = dynamic(
+  () => import("@/components/StaffAnalyticsPanel").then((m) => m.StaffAnalyticsPanel),
+  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
+const StaffReportsPanel = dynamic(
+  () => import("@/components/StaffReportsPanel").then((m) => m.StaffReportsPanel),
+  { ssr: false, loading: () => <div className="h-72 rounded-2xl bg-white border border-slate-200 animate-pulse" /> }
+);
 import { AppShell } from "@/components/AppShell";
 const CommsPortalPanel = dynamic(
   () => import("@/components/CommsPortalPanel").then((m) => m.CommsPortalPanel),
@@ -26,6 +45,7 @@ const CommsPortalPanel = dynamic(
 import { PriorityBadge, PolicyFlagBadge } from "@/components/Badges";
 import { RoleDashboard } from "@/components/RoleDashboards";
 import { StaffWorkbench, type DetailResponse, type QueueResponse } from "@/components/StaffWorkbench";
+import { cachedFetchJson, invalidateClientCache, useDebouncedValue } from "@/lib/client-cache";
 import type { EvalSuiteReport } from "@/lib/eval-runner";
 import type { IncidentClusterSummary } from "@/lib/grievance-service";
 import type { StaffNavSection } from "@/lib/navigation";
@@ -79,6 +99,7 @@ export default function StaffPortalPage() {
     "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES"
   >("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 280);
   const [navbarSearch, setNavbarSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
@@ -122,11 +143,12 @@ export default function StaffPortalPage() {
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const deptParam = urlParams.get("dept")?.toUpperCase() || "";
+    const catParam = urlParams.get("cat")?.toUpperCase() || "";
     const idParam = urlParams.get("id")?.toUpperCase() || "";
     const viewParam = urlParams.get("view")?.toLowerCase() || "";
     if (
       viewParam &&
-      ["dashboard", "queue", "map", "team", "comms", "quarantine", "directory", "admin"].includes(
+      ["dashboard", "queue", "map", "analytics", "reports", "team", "grievance-officers", "comms", "quarantine", "directory", "admin", "sessions"].includes(
         viewParam
       )
     ) {
@@ -160,6 +182,9 @@ export default function StaffPortalPage() {
           }
         } else if (activeSess) {
           setSession(activeSess);
+          if (catParam) {
+            setCatFilter(catParam);
+          }
           if (activeSess.role === "DEPT_OFFICER" && activeSess.departmentIds?.[0]) {
             setDeptFilter(activeSess.departmentIds[0]);
           }
@@ -169,8 +194,10 @@ export default function StaffPortalPage() {
         if (idParam) {
           setNavView("queue");
           setSelectedId(idParam);
-        } else if (viewParam === "team") {
+        } else if (viewParam === "team" && activeSess?.role !== "CATEGORY_OFFICER") {
           setNavView("team");
+        } else if (viewParam === "grievance-officers" && activeSess?.role === "DEPT_OFFICER") {
+          setNavView("grievance-officers");
         }
       })
       .finally(() => setBooting(false));
@@ -241,18 +268,17 @@ export default function StaffPortalPage() {
       if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
       if (languageFilter !== "ALL") params.set("language", languageFilter);
       if (groupingFilter !== "ALL") params.set("groupingFilter", groupingFilter);
-      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      if (debouncedSearchQuery.trim()) params.set("search", debouncedSearchQuery.trim());
 
-      const res = await fetch(`/api/grievances?${params.toString()}`);
-      if (res.ok) {
-        const data: QueueResponse = await res.json();
-        setQueueData(data);
-        setSelectedId((prev) =>
-          data.items.some((i) => i.grievance_id === prev)
-            ? prev
-            : data.items[0]?.grievance_id ?? null
-        );
-      }
+      const data = await cachedFetchJson<QueueResponse>(`/api/grievances?${params.toString()}`, 12_000);
+      setQueueData(data);
+      setSelectedId((prev) =>
+        data.items.some((i) => i.grievance_id === prev)
+          ? prev
+          : data.items[0]?.grievance_id ?? null
+      );
+    } catch {
+      // Ignore transient/aborted fetches
     } finally {
       setLoadingQueue(false);
     }
@@ -269,7 +295,7 @@ export default function StaffPortalPage() {
     talukaFilter,
     languageFilter,
     groupingFilter,
-    searchQuery,
+    debouncedSearchQuery,
   ]);
 
   const loadClusters = useCallback(async () => {
@@ -286,17 +312,23 @@ export default function StaffPortalPage() {
     if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
     if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
     if (languageFilter !== "ALL") params.set("language", languageFilter);
-    if (searchQuery.trim()) params.set("search", searchQuery.trim());
+    if (debouncedSearchQuery.trim()) params.set("search", debouncedSearchQuery.trim());
 
-    const res = await fetch(`/api/incidents?${params.toString()}`);
-    if (res.ok) {
-      const data = await res.json();
+    try {
+      const data = await cachedFetchJson<{
+        clusters: IncidentClusterSummary[];
+        total: number;
+        page: number;
+        pageSize: number;
+      }>(`/api/incidents?${params.toString()}`, 12_000);
       setClusterData(data);
       setSelectedClusterKey((prev) =>
         data.clusters?.some((c: IncidentClusterSummary) => c.clusterKey === prev)
           ? prev
           : data.clusters?.[0]?.clusterKey ?? null
       );
+    } catch {
+      // Ignore transient errors
     }
   }, [
     session.role,
@@ -307,11 +339,23 @@ export default function StaffPortalPage() {
     priorityFilter,
     talukaFilter,
     languageFilter,
-    searchQuery,
+    debouncedSearchQuery,
   ]);
 
   useEffect(() => {
-    if (session.role === "CITIZEN") return;
+    if (session.role === "CATEGORY_OFFICER" && navView === "team") {
+      setNavView("dashboard");
+    }
+    if (session.role !== "DEPT_OFFICER" && navView === "grievance-officers") {
+      setNavView("dashboard");
+    }
+  }, [session.role, navView]);
+
+  useEffect(() => {
+    if (session.role === "CITIZEN" || session.role === "CATEGORY_OFFICER") {
+      setTeamStaff([]);
+      return;
+    }
     const teamUrl =
       deptFilter !== "ALL"
         ? `/api/staff/team?departmentId=${encodeURIComponent(deptFilter)}`
@@ -408,6 +452,7 @@ export default function StaffPortalPage() {
       if (!res.ok) {
         setActionMsg({ type: "err", text: data.error ?? "Action denied." });
       } else {
+        invalidateClientCache("/api/grievances");
         setActionMsg({ type: "ok", text: `Action '${action}' recorded (${data.status}).` });
         await loadQueue();
         const refreshed = await fetch(
@@ -445,6 +490,7 @@ export default function StaffPortalPage() {
       if (!res.ok) {
         setActionMsg({ type: "err", text: data.error ?? "Bulk update failed." });
       } else {
+        invalidateClientCache("/api/grievances");
         setActionMsg({
           type: "ok",
           text: `Updated ${data.updatedCount ?? grievanceIds.length} complaint(s) at once.`,
@@ -517,9 +563,17 @@ export default function StaffPortalPage() {
     navView === "dashboard"
       ? "Role Dashboard"
       : navView === "map"
-        ? "Department Map"
+        ? session.role === "CATEGORY_OFFICER"
+          ? "Category Map"
+          : "Department Map"
+        : navView === "analytics"
+          ? "Role Analytics"
+          : navView === "reports"
+            ? "Reports & Export"
         : navView === "team"
           ? "Department Staff"
+          : navView === "grievance-officers"
+            ? "Grievance Officers"
           : navView === "comms"
             ? "Requests & Communications"
             : navView === "quarantine"
@@ -528,15 +582,25 @@ export default function StaffPortalPage() {
                 ? "Department & Category Guide"
                 : navView === "admin"
                   ? "Admin Console"
-                  : "Complaint Queue";
+                  : navView === "sessions"
+                    ? "Active Sessions"
+                    : "Complaint Queue";
 
   const pageSubtitle =
     navView === "dashboard"
       ? `Operational overview and priority workload for ${session.actorName}.`
       : navView === "map"
-        ? "Regional 2D distribution and taluka hotspots across assigned departments."
+        ? session.role === "CATEGORY_OFFICER"
+          ? "Regional 2D distribution and taluka hotspots across your assigned categories."
+          : "Regional 2D distribution and taluka hotspots across your assigned department."
+        : navView === "analytics"
+          ? "Role-scoped complaint statistics, SLA performance, and time trends."
+          : navView === "reports"
+            ? "Generate and export role-scoped reports in CSV, Excel, or PDF."
         : navView === "team"
           ? "Monitor field staff workload, units, and case progress across your department."
+          : navView === "grievance-officers"
+            ? "View and manage Grievance Officers scoped to your department and jurisdiction."
           : navView === "comms"
             ? "Manage internal departmental requests, clarifications, and announcements."
             : navView === "quarantine"
@@ -545,7 +609,9 @@ export default function StaffPortalPage() {
                 ? "Reference SLA policies, escalation rules, and department scopes."
                 : navView === "admin"
                   ? "Administrative system health, assignments, and evaluation quality."
-                  : "Review, filter, triage, and resolve citizen complaints in your authorized scope.";
+                  : navView === "sessions"
+                    ? "Monitor active devices signed into your account and revoke unfamiliar sessions."
+                    : "Review, filter, triage, and resolve citizen complaints in your authorized scope.";
 
   const isDeptScoped =
     session.role === "DEPT_OFFICER" && (session.departmentIds?.length ?? 0) > 0;
@@ -782,7 +848,25 @@ export default function StaffPortalPage() {
         />
       )}
 
-      {navView === "team" && (
+      {navView === "analytics" && (
+        <StaffAnalyticsPanel
+          session={session}
+          departments={scopedDepartments}
+          categories={scopedCategories}
+          talukas={talukas}
+        />
+      )}
+
+      {navView === "reports" && (
+        <StaffReportsPanel
+          session={session}
+          departments={scopedDepartments}
+          categories={scopedCategories}
+          talukas={talukas}
+        />
+      )}
+
+      {navView === "team" && session.role !== "CATEGORY_OFFICER" && (
         <DepartmentTeamPanel
           session={session}
           departments={scopedDepartments}
@@ -795,13 +879,21 @@ export default function StaffPortalPage() {
         />
       )}
 
+      {navView === "grievance-officers" && session.role === "DEPT_OFFICER" && (
+        <DepartmentGrievanceOfficersPanel session={session} talukas={talukas} />
+      )}
+
       {navView === "comms" && (
         <CommsPortalPanel session={session} accounts={scopedAccounts} />
       )}
 
+      {navView === "sessions" && (
+        <ActiveSessionsPageView readOnly={Boolean(session.isSupervisory && session.readOnly)} />
+      )}
+
       {navView === "directory" && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
+          <div className="min-w-0 h-full bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm">
             <h2 className="font-bold text-base text-[#142B49] mb-3">
               {isDeptScoped
                 ? `Department Information (${session.departmentIds?.join(", ")})`

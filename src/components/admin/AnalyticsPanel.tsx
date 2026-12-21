@@ -291,8 +291,8 @@ export function AnalyticsPanel() {
       </div>
 
       {/* Department & Officer Performance Tables */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
-        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
+        <div className="min-w-0 h-full bg-white rounded-lg border border-slate-200 overflow-hidden flex flex-col">
           <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-sm font-bold text-[#142B4A]">
             Department Performance ({data.departmentPerformance.length})
           </div>

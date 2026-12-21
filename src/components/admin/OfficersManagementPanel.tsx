@@ -738,14 +738,14 @@ export function OfficersManagementPanel({
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Officer</th>
-                  <th className="px-4 py-3 font-semibold">Departments / Categories &amp; Region</th>
-                  <th className="px-4 py-3 font-semibold text-right">Assigned</th>
-                  <th className="px-4 py-3 font-semibold text-right">Pending</th>
-                  <th className="px-4 py-3 font-semibold text-right">Resolved</th>
-                  <th className="px-4 py-3 font-semibold text-right">Performance</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-3 py-3 font-semibold text-right w-14">Actions</th>
+                  <th className="px-3 py-2.5 font-semibold">Officer</th>
+                  <th className="px-3 py-2.5 font-semibold hidden md:table-cell">Departments / Region</th>
+                  <th className="px-3 py-2.5 font-semibold text-right">Assigned</th>
+                  <th className="px-3 py-2.5 font-semibold text-right hidden sm:table-cell">Pending</th>
+                  <th className="px-3 py-2.5 font-semibold text-right hidden lg:table-cell">Resolved</th>
+                  <th className="px-3 py-2.5 font-semibold text-right hidden lg:table-cell">Perf.</th>
+                  <th className="px-3 py-2.5 font-semibold">Status</th>
+                  <th className="px-3 py-2.5 font-semibold text-right w-12">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -764,32 +764,32 @@ export function OfficersManagementPanel({
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-[#64748B]">
+                      <div className="text-[11px] text-[#64748B] truncate max-w-[200px]">
                         {o.user_id} • {o.email_demo}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-[#142B4A]">
+                    <td className="px-3 py-2.5 hidden md:table-cell max-w-[220px]">
+                      <div className="font-medium text-[#142B4A] truncate">
                         {o.departmentIds.length > 0 ? `Depts: ${o.departmentIds.join(", ")}` : "No dept"}
-                        {o.categoryIds.length > 0 ? ` • Cats: ${o.categoryIds.slice(0, 5).join(", ")}${o.categoryIds.length > 5 ? ` (+${o.categoryIds.length - 5})` : ""}` : ""}
+                        {o.categoryIds.length > 0 ? ` • Cats: ${o.categoryIds.slice(0, 3).join(", ")}${o.categoryIds.length > 3 ? ` (+${o.categoryIds.length - 3})` : ""}` : ""}
                       </div>
-                      <div className="text-[11px] text-[#64748B]">
+                      <div className="text-[11px] text-[#64748B] truncate">
                         Region: {o.assignedRegion || "All Talukas"}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums">{o.assignedCount}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-amber-900 tabular-nums">{o.pendingCount}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-emerald-800 tabular-nums">{o.resolvedCount}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{o.assignedCount}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold text-amber-900 tabular-nums hidden sm:table-cell">{o.pendingCount}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold text-emerald-800 tabular-nums hidden lg:table-cell">{o.resolvedCount}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums hidden lg:table-cell">
                       <div className="font-semibold text-[#142B4A]">
                         {o.resolutionRatePct ?? 0}% res • {o.slaCompliancePct ?? 100}% SLA
                       </div>
                       <div className="text-[11px] text-[#64748B]">Avg {o.avgResolutionDays ?? 0}d</div>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <OfficerStatusBadge officer={o} />
                     </td>
-                    <td className="px-3 py-3 text-right">
+                    <td className="px-3 py-2.5 text-right">
                       <button
                         type="button"
                         data-officer-menu-trigger="true"

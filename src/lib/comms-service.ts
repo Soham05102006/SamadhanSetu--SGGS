@@ -260,32 +260,53 @@ export function listOfficialCommunications(
   const conds: string[] = [];
   const params: (string | number)[] = [];
 
+  const deptFilterSql =
+    session.role === "ADMIN"
+      ? "1=1"
+      : session.departmentIds && session.departmentIds.length > 0
+      ? `(c.department_id IS NULL OR c.department_id IN (${session.departmentIds.map(() => "?").join(", ")}))`
+      : "c.department_id IS NULL";
+  const deptParams =
+    session.role !== "ADMIN" && session.departmentIds && session.departmentIds.length > 0
+      ? session.departmentIds
+      : [];
+
   if (opts?.box === "sent") {
-    conds.push("sender_user_id = ?");
+    conds.push("c.comm_type = 'DIRECT' AND c.sender_user_id = ?");
     params.push(session.userId);
   } else if (opts?.box === "announcements") {
-    conds.push("comm_type = 'ANNOUNCEMENT'");
+    conds.push(`c.comm_type = 'ANNOUNCEMENT' AND c.is_archived = 0 AND ${deptFilterSql}`);
+    params.push(...deptParams);
   } else if (opts?.box === "archived") {
-    conds.push("is_archived = 1 AND (recipient_user_id = ? OR sender_user_id = ? OR comm_type = 'ANNOUNCEMENT')");
-    params.push(session.userId, session.userId);
+    conds.push(
+      `c.is_archived = 1 AND ((c.comm_type = 'DIRECT' AND (c.recipient_user_id = ? OR c.sender_user_id = ?)) OR (c.comm_type = 'ANNOUNCEMENT' AND ${deptFilterSql}))`
+    );
+    params.push(session.userId, session.userId, ...deptParams);
   } else if (opts?.box === "unread") {
-    conds.push("is_read = 0 AND is_archived = 0 AND (recipient_user_id = ? OR comm_type = 'ANNOUNCEMENT')");
+    conds.push("c.comm_type = 'DIRECT' AND c.is_read = 0 AND c.is_archived = 0 AND c.recipient_user_id = ?");
     params.push(session.userId);
   } else {
-    // inbox
-    conds.push("is_archived = 0 AND (recipient_user_id = ? OR comm_type = 'ANNOUNCEMENT')");
+    // Private Direct Inbox (strictly separated from announcements)
+    conds.push("c.comm_type = 'DIRECT' AND c.is_archived = 0 AND c.recipient_user_id = ?");
     params.push(session.userId);
   }
 
   if (opts?.q?.trim()) {
     const term = `%${opts.q.trim()}%`;
-    conds.push("(subject LIKE ? OR body LIKE ? OR sender_name LIKE ?)");
-    params.push(term, term, term);
+    conds.push("(c.subject LIKE ? OR c.body LIKE ? OR c.sender_name LIKE ? OR COALESCE(ru.full_name, '') LIKE ?)");
+    params.push(term, term, term, term);
   }
 
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
   const items = db
-    .prepare(`SELECT * FROM official_communications ${where} ORDER BY created_at DESC LIMIT 100`)
+    .prepare(
+      `SELECT c.*, COALESCE(ru.full_name, c.recipient_user_id) AS recipient_name
+       FROM official_communications c
+       LEFT JOIN users ru ON ru.user_id = c.recipient_user_id
+       ${where}
+       ORDER BY c.created_at DESC
+       LIMIT 100`
+    )
     .all(...params) as Record<string, unknown>[];
 
   return { ok: true as const, items };
@@ -300,6 +321,11 @@ export function sendOfficialCommunication(
     recipientUserId?: string;
     departmentId?: string;
     parentCommId?: string;
+    isE2ee?: boolean;
+    ciphertext?: string;
+    iv?: string;
+    encryptedKeysJson?: string;
+    senderFingerprint?: string;
   }
 ) {
   if (session.role === "CITIZEN" || !session.userId) {
@@ -312,9 +338,20 @@ export function sendOfficialCommunication(
       httpStatus: 403 as const,
     };
   }
-  const subject = input.subject.trim();
-  const body = input.body.trim();
-  if (!subject || !body) {
+
+  const isE2ee = Boolean(input.isE2ee && input.commType === "DIRECT");
+  const subject = isE2ee ? "[Encrypted Private Message]" : input.subject.trim();
+  const body = isE2ee ? "[END-TO-END ENCRYPTED]" : input.body.trim();
+
+  if (isE2ee) {
+    if (!input.ciphertext?.trim() || !input.iv?.trim() || !input.encryptedKeysJson?.trim()) {
+      return {
+        ok: false as const,
+        error: "Encrypted payload (ciphertext, iv, encryptedKeysJson) is required for E2EE messages.",
+        httpStatus: 400 as const,
+      };
+    }
+  } else if (!subject || !body) {
     return { ok: false as const, error: "Subject and message body are required.", httpStatus: 400 as const };
   }
 
@@ -354,8 +391,10 @@ export function sendOfficialCommunication(
       comm_id, comm_type, subject, body,
       sender_user_id, sender_role, sender_name,
       recipient_user_id, recipient_role, department_id,
-      is_read, is_archived, parent_comm_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`
+      is_read, is_archived, parent_comm_id,
+      is_e2ee, ciphertext, iv, encrypted_keys_json, sender_fingerprint,
+      created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     commId,
     input.commType,
@@ -368,6 +407,11 @@ export function sendOfficialCommunication(
     recipientRole,
     input.departmentId?.trim() || null,
     input.parentCommId?.trim() || null,
+    isE2ee ? 1 : 0,
+    isE2ee ? input.ciphertext?.trim() ?? null : null,
+    isE2ee ? input.iv?.trim() ?? null : null,
+    isE2ee ? input.encryptedKeysJson?.trim() ?? null : null,
+    isE2ee ? input.senderFingerprint?.trim() ?? null : null,
     now
   );
 
@@ -375,8 +419,10 @@ export function sendOfficialCommunication(
     module: "OFFICIAL_COMMUNICATIONS",
     targetId: commId,
     session,
-    action: input.commType === "ANNOUNCEMENT" ? "PUBLISH_ANNOUNCEMENT" : "SEND_DIRECT_COMM",
-    reason: `Sent ${input.commType}: ${subject}`,
+    action: input.commType === "ANNOUNCEMENT" ? "PUBLISH_ANNOUNCEMENT" : isE2ee ? "SEND_E2EE_DIRECT_COMM" : "SEND_DIRECT_COMM",
+    reason: isE2ee
+      ? `Sent E2EE private message to ${recipientUserId}`
+      : `Sent ${input.commType}: ${subject}`,
   });
 
   return { ok: true as const, commId };
@@ -398,13 +444,12 @@ export function updateCommunicationFlags(
     return { ok: false as const, error: "Communication not found.", httpStatus: 404 as const };
   }
 
-  const allowed =
-    String(row.recipient_user_id) === session.userId ||
-    String(row.sender_user_id) === session.userId ||
-    String(row.comm_type) === "ANNOUNCEMENT" ||
-    session.role === "ADMIN";
+  const isDirect = String(row.comm_type) === "DIRECT";
+  const allowed = isDirect
+    ? String(row.recipient_user_id) === session.userId || String(row.sender_user_id) === session.userId
+    : String(row.comm_type) === "ANNOUNCEMENT";
   if (!allowed) {
-    return { ok: false as const, error: "Forbidden.", httpStatus: 403 as const };
+    return { ok: false as const, error: "Forbidden: private conversation access denied.", httpStatus: 403 as const };
   }
 
   const nextRead = input.is_read !== undefined ? (input.is_read ? 1 : 0) : Number(row.is_read);

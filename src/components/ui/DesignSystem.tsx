@@ -11,8 +11,30 @@ export function UiCard({
 }) {
   return (
     <div
-      className={`bg-white rounded-xl border border-[#E1E6EB] shadow-2xs ${className}`}
+      className={`bg-white rounded-xl border border-[#E1E6EB] shadow-2xs h-full flex flex-col min-w-0 ${className}`}
     >
+      {children}
+    </div>
+  );
+}
+
+export function EqualGrid({
+  children,
+  cols = 2,
+  className = "",
+}: {
+  children: React.ReactNode;
+  cols?: 2 | 3 | 4;
+  className?: string;
+}) {
+  const colCls =
+    cols === 4
+      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+      : cols === 3
+        ? "grid-cols-1 md:grid-cols-3"
+        : "grid-cols-1 lg:grid-cols-2";
+  return (
+    <div className={`grid ${colCls} gap-4 items-stretch ${className}`}>
       {children}
     </div>
   );
@@ -143,7 +165,7 @@ export function MetricTile({
       <button
         type="button"
         onClick={onClick}
-        className={`w-full text-left bg-white rounded-lg border p-4 shadow-2xs transition-all cursor-pointer ${s.border}`}
+        className={`w-full h-full flex flex-col justify-between text-left bg-white rounded-lg border p-4 shadow-2xs transition-all cursor-pointer ${s.border}`}
       >
         {content}
       </button>
@@ -151,7 +173,7 @@ export function MetricTile({
   }
 
   return (
-    <div className={`bg-white rounded-lg border p-4 shadow-2xs ${s.border}`}>
+    <div className={`h-full flex flex-col justify-between bg-white rounded-lg border p-4 shadow-2xs ${s.border}`}>
       {content}
     </div>
   );

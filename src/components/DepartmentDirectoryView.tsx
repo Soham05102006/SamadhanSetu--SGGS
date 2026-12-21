@@ -6,7 +6,6 @@ import {
   ArrowRight,
   ArrowUpDown,
   Building2,
-  FileText,
   LayoutGrid,
   Search,
   ShieldAlert,
@@ -99,22 +98,6 @@ export function DepartmentDirectoryView({
           <p className="text-sm text-[#475569]">
             Choose a department to view covered services, track complaints, or file a new grievance.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/citizen?tab=submit"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold shadow-sm transition"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            Submit Complaint
-          </Link>
-          <Link
-            href="/staff"
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-[#EFF6FF] text-[#142B4A] border border-[#CBD5E1] text-xs font-semibold transition"
-          >
-            Staff Workbench
-          </Link>
         </div>
       </section>
 

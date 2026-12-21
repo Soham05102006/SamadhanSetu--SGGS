@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Bot,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -10,13 +11,16 @@ import {
   ChevronRight,
   ChevronUp,
   ClipboardList,
+  Clock,
   ExternalLink,
   FileText,
   Filter,
+  History,
   Layers,
   LayoutGrid,
   List,
   Lock,
+  MoreVertical,
   Send,
   ShieldAlert,
   SlidersHorizontal,
@@ -30,6 +34,7 @@ const AgentPipelineVisualizer = dynamic(
   { ssr: false, loading: () => <div className="h-28 rounded-xl bg-slate-100 animate-pulse" /> }
 );
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
+import { AiRecommendationPanel } from "@/components/AiRecommendationPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 const IncidentClusterPanel = dynamic(
   () => import("@/components/IncidentClusterPanel").then((m) => m.IncidentClusterPanel),
@@ -60,6 +65,7 @@ import type {
 
 export interface QueueResponse {
   items: GrievanceRecord[];
+  criticalItems?: GrievanceRecord[];
   total: number;
   page: number;
   pageSize: number;
@@ -208,6 +214,11 @@ export function StaffWorkbench({
   onRerunAgents,
 }: StaffWorkbenchProps) {
   const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [criticalExpanded, setCriticalExpanded] = useState(false);
+  const [criticalCollapsed, setCriticalCollapsed] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [detailTab, setDetailTab] = useState<"overview" | "ai" | "audit">("overview");
+  const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [showAiTechDetails, setShowAiTechDetails] = useState(false);
   const [incidentPage, setIncidentPage] = useState(1);
   const [showAllAudit, setShowAllAudit] = useState(false);
@@ -322,26 +333,29 @@ export function StaffWorkbench({
       />
       {mode === "queue" && queueData?.kpi && (
 
-          <div className={`grid gap-3 ${isIncidentView ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8"}`} aria-label="Complaint overview statistics">
+          <div className={`grid gap-2.5 ${isIncidentView ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8"}`} aria-label="Complaint overview statistics">
             <button
               type="button"
-
               onClick={() => onChangeFilters({ statusFilter: "ALL", priorityFilter: "ALL", slaRiskFilter: "ALL", overdueOnly: false, page: 1 })}
-              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B49]/40 transition"
+              className="h-full text-left bg-white rounded-lg border border-[#E2E8F0] px-3 py-2.5 hover:border-[#142B49]/40 transition flex flex-col justify-between"
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Total Complaints</div>
-              <div className="mt-1 text-2xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.total}</div>
-              <div className="mt-0.5 text-[11px] text-[#64748B]">All scoped records</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                <span>Total</span>
+                <ClipboardList className="w-3.5 h-3.5 text-[#142B49]" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.total}</div>
             </button>
 
             <button
               type="button"
-              onClick={() => onChangeFilters({ statusFilter: "ALL", slaRiskFilter: "ALL", page: 1 })}
-              className="text-left bg-white rounded-xl border border-[#E2E8F0] p-4 hover:border-[#142B49]/40 transition"
+              onClick={() => onChangeFilters({ statusFilter: "ALL", slaRiskFilter: "ALL", overdueOnly: false, page: 1 })}
+              className="h-full text-left bg-white rounded-lg border border-[#E2E8F0] px-3 py-2.5 hover:border-[#142B49]/40 transition flex flex-col justify-between"
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-800">Pending / Open</div>
-              <div className="mt-1 text-2xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.open}</div>
-              <div className="mt-0.5 text-[11px] text-[#64748B]">Awaiting resolution</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-sky-800">
+                <span>Pending / Open</span>
+                <Clock className="w-3.5 h-3.5 text-sky-700" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.open}</div>
             </button>
 
             {!isIncidentView && (
@@ -354,14 +368,16 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-3.5 transition ${statusFilter === "In Progress"
+              className={`h-full text-left rounded-lg border px-3 py-2.5 transition flex flex-col justify-between ${statusFilter === "In Progress"
                   ? "bg-teal-50 border-teal-300"
                   : "bg-white border-[#E2E8F0] hover:border-teal-300"
                 }`}
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-teal-800">In Progress</div>
-              <div className="mt-1 text-2xl font-bold text-teal-950 tabular-nums">{queueData.kpi.inProgress ?? 0}</div>
-              <div className="mt-0.5 text-[11px] text-teal-800/80">Active handling</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-teal-800">
+                <span>In Progress</span>
+                <Sparkles className="w-3.5 h-3.5 text-teal-700" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-teal-950 tabular-nums">{queueData.kpi.inProgress ?? 0}</div>
           </button>
           )}
 
@@ -373,14 +389,16 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-4 transition ${priorityFilter === "CRITICAL"
+              className={`h-full text-left rounded-lg border px-3 py-2.5 transition flex flex-col justify-between ${priorityFilter === "CRITICAL"
                   ? "bg-rose-50 border-rose-300"
                   : "bg-white border-[#E2E8F0] hover:border-rose-300"
                 }`}
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-rose-800">Critical / Sensitive</div>
-              <div className="mt-1 text-2xl font-bold text-rose-900 tabular-nums">{queueData.kpi.criticalSensitive}</div>
-              <div className="mt-0.5 text-[11px] text-rose-700/80">Priority &amp; policy hold</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-rose-800">
+                <span>Critical</span>
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-700" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-rose-900 tabular-nums">{queueData.kpi.criticalSensitive}</div>
             </button>
 
             <button
@@ -391,14 +409,16 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-4 transition ${slaRiskFilter === "HIGH"
+              className={`h-full text-left rounded-lg border px-3 py-2.5 transition flex flex-col justify-between ${slaRiskFilter === "HIGH"
                   ? "bg-amber-50 border-amber-300"
                   : "bg-white border-[#E2E8F0] hover:border-amber-300"
                 }`}
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">High SLA Risk</div>
-              <div className="mt-1 text-2xl font-bold text-amber-900 tabular-nums">{queueData.kpi.urgentSla}</div>
-              <div className="mt-0.5 text-[11px] text-amber-800/80">Delay estimate alert</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                <span>High SLA Risk</span>
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-700" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-amber-900 tabular-nums">{queueData.kpi.urgentSla}</div>
             </button>
 
           {!isIncidentView && (
@@ -411,14 +431,16 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-3.5 transition ${overdueOnly
+              className={`h-full text-left rounded-lg border px-3 py-2.5 transition flex flex-col justify-between ${overdueOnly
                   ? "bg-orange-50 border-orange-300"
                   : "bg-white border-[#E2E8F0] hover:border-orange-300"
                 }`}
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-orange-800">Overdue</div>
-              <div className="mt-1 text-2xl font-bold text-orange-950 tabular-nums">{queueData.kpi.overdue ?? 0}</div>
-              <div className="mt-0.5 text-[11px] text-orange-800/80">Past SLA days</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-orange-800">
+                <span>Overdue</span>
+                <Clock className="w-3.5 h-3.5 text-orange-700" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-orange-950 tabular-nums">{queueData.kpi.overdue ?? 0}</div>
             </button>
 
             <button
@@ -430,14 +452,16 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-3.5 transition ${statusFilter === "Disputed"
+              className={`h-full text-left rounded-lg border px-3 py-2.5 transition flex flex-col justify-between ${statusFilter === "Disputed"
                   ? "bg-purple-50 border-purple-300"
                   : "bg-white border-[#E2E8F0] hover:border-purple-300"
                 }`}
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-purple-800">Disputed</div>
-              <div className="mt-1 text-2xl font-bold text-purple-950 tabular-nums">{queueData.kpi.disputed ?? 0}</div>
-              <div className="mt-0.5 text-[11px] text-purple-800/80">Citizen disputes</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-purple-800">
+                <span>Disputed</span>
+                <History className="w-3.5 h-3.5 text-purple-700" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-purple-950 tabular-nums">{queueData.kpi.disputed ?? 0}</div>
           </button>
           </>
           )}
@@ -450,14 +474,16 @@ export function StaffWorkbench({
                   page: 1,
                 })
               }
-              className={`text-left rounded-xl border p-4 transition col-span-2 sm:col-span-1 ${statusFilter === "Resolved"
+              className={`h-full text-left rounded-lg border px-3 py-2.5 transition flex flex-col justify-between ${statusFilter === "Resolved"
                   ? "bg-emerald-50 border-emerald-300"
                   : "bg-white border-[#E2E8F0] hover:border-emerald-300"
                 }`}
             >
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Resolved</div>
-              <div className="mt-1 text-2xl font-bold text-emerald-900 tabular-nums">{queueData.kpi.resolved}</div>
-              <div className="mt-0.5 text-[11px] text-emerald-800/80">Completed cases</div>
+              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-800">
+                <span>Resolved</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+              </div>
+              <div className="mt-1 text-xl font-bold text-emerald-900 tabular-nums">{queueData.kpi.resolved}</div>
             </button>
           </div>
       )}
@@ -901,9 +927,120 @@ export function StaffWorkbench({
               </div>
             </div>
           ) : (
-            /* Split Queue + Case Detail */
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-              <div className="xl:col-span-5 xl:sticky xl:top-4 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+            <div className="space-y-4">
+              {/* Compact Critical Attention Panel */}
+              {mode === "queue" && (queueData?.criticalItems?.length ?? 0) > 0 && (
+                <div className="bg-white rounded-xl border border-rose-200 shadow-2xs overflow-hidden">
+                  <div className="px-4 py-2.5 bg-rose-50/70 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
+                      <span className="text-xs sm:text-sm font-bold text-rose-950">Critical Complaints</span>
+                      <span className="px-2 py-0.5 rounded-full bg-rose-700 text-white text-[11px] font-bold tabular-nums">
+                        {queueData?.criticalItems?.length ?? 0}
+                      </span>
+                      <span className="text-[11px] text-rose-800 hidden md:inline">
+                        Urgent priority, sensitive, disputed, or high-SLA attention
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => onChangeFilters({ priorityFilter: p, page: 1 })}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition ${
+                            priorityFilter === p
+                              ? "bg-rose-700 text-white"
+                              : "bg-white text-rose-900 border border-rose-200 hover:bg-rose-100"
+                          }`}
+                        >
+                          {p === "ALL" ? "All" : p}
+                        </button>
+                      ))}
+                      {(queueData?.criticalItems?.length ?? 0) > 4 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCriticalCollapsed(false);
+                            setCriticalExpanded((v) => !v);
+                          }}
+                          className="px-2.5 py-0.5 rounded-md bg-white border border-rose-300 text-[11px] font-semibold text-rose-900 hover:bg-rose-100"
+                        >
+                          {criticalExpanded ? "Show Top 4" : `View All (${queueData?.criticalItems?.length ?? 0})`}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setCriticalCollapsed((v) => !v)}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
+                      >
+                        {criticalCollapsed ? "Expand" : "Minimize"}
+                      </button>
+                    </div>
+                  </div>
+                  {!criticalCollapsed && (
+                    <div className="divide-y divide-rose-100">
+                      {(criticalExpanded
+                        ? queueData?.criticalItems ?? []
+                        : (queueData?.criticalItems ?? []).slice(0, 4)
+                      ).map((c) => {
+                        const active = workspaceOpen && c.grievance_id === selectedId;
+                        const isOverdue =
+                          c.sla_due_date && c.sla_due_date < new Date().toISOString().slice(0, 10);
+                        return (
+                          <button
+                            key={c.grievance_id}
+                            type="button"
+                            onClick={() => {
+                              onSelectId(c.grievance_id);
+                              setDetailTab("overview");
+                              setWorkspaceOpen(true);
+                            }}
+                            className={`w-full text-left px-4 py-2 flex flex-wrap items-center justify-between gap-2 hover:bg-rose-50/50 transition ${
+                              active ? "bg-rose-50 border-l-4 border-l-rose-700" : ""
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
+                              <span className="font-bold text-rose-800 tabular-nums shrink-0">
+                                {c.grievance_id}
+                              </span>
+                              <span className="font-semibold text-[#172B4D] truncate max-w-[260px]">
+                                {c.subcategory}
+                              </span>
+                              <span className="text-[11px] text-[#64748B] truncate">
+                                {c.broad_location_locality}, {c.broad_location_taluka}
+                              </span>
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                  isOverdue
+                                    ? "bg-orange-100 text-orange-900"
+                                    : c.sla_risk_level === "HIGH"
+                                      ? "bg-amber-100 text-amber-900"
+                                      : "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {isOverdue ? "Overdue" : `SLA ${c.sla_risk_level}`} ({c.sla_days}d)
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <PriorityBadge priority={c.priority} />
+                              <StatusBadge status={c.status} />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Main Complaint Queue Table + Optional Selected Complaint Workspace */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+              <div
+                className={`${
+                  workspaceOpen ? "xl:col-span-5" : "xl:col-span-12"
+                } min-w-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden flex flex-col`}
+              >
                 <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-2">
@@ -1067,92 +1204,261 @@ export function StaffWorkbench({
                   </div>
                 )}
 
-                <div className="divide-y divide-[#F1F5F9] max-h-[calc(100vh-14rem)] overflow-y-auto">
-                  {queueData?.items.map((item) => {
-                    const active = item.grievance_id === selectedId;
-                const checked = selectedIds.includes(item.grievance_id);
-                return (
-                  <div
-                    key={item.grievance_id}
-                    className={`flex items-start gap-2.5 px-4 ${viewMode === "list" ? "py-2.5" : "py-3.5"} transition hover:bg-[#F8FAFC] ${
-                      active
-                        ? "bg-[#EFF6FF] border-l-[3px] border-l-[#2563EB]"
-                        : "border-l-[3px] border-l-transparent"
-                    }`}
-                  >
-                    {(session.role === "ADMIN" || session.role === "DEPT_OFFICER" || session.role === "CATEGORY_OFFICER") && onBulkAction && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${item.grievance_id}`}
-                        checked={checked}
-                        onChange={(e) => {
-                          setSelectedIds((prev) =>
-                            e.target.checked
-                              ? [...prev, item.grievance_id]
-                              : prev.filter((id) => id !== item.grievance_id)
-                          );
-                        }}
-                        className="mt-1 rounded border-[#E2E8F0] text-[#142B49] shrink-0"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onSelectId(item.grievance_id)}
-                      className="flex-1 min-w-0 text-left"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[13px] font-bold text-[#142B49] tabular-nums">
-                            {item.grievance_id}
-                          </span>
-                          {item.sensitive && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">
-                              SENSITIVE
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <PriorityBadge priority={item.priority} />
-                          <StatusBadge status={item.status} />
-                        </div>
-                      </div>
-                      {viewMode === "list" ? (
-                        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
-                          <span className="font-medium text-[#172B4D] truncate max-w-[260px]">
-                            {item.subcategory}
-                          </span>
-                          <span className="truncate">
-                            {item.broad_location_locality}, {item.broad_location_taluka} • {item.department_id} • {item.submission_date}
-                          </span>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="text-[13px] font-semibold text-[#172B4D] mt-1.5 line-clamp-1">
-                            {item.subcategory}
-                          </div>
-                          <div className="text-xs text-[#64748B] mt-0.5 line-clamp-2 leading-relaxed">
-                            {item.complaint_text}
-                          </div>
-                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
-                            <span className="truncate">
-                              {item.broad_location_locality}, {item.broad_location_taluka}
-                            </span>
-                            <span className="shrink-0 tabular-nums">
-                              {item.department_id} • {item.submission_date}
-                            </span>
-                          </div>
-                        </>
-                      )}
-                    </button>
+                {loadingQueue ? (
+                  <div className="p-4 space-y-2.5">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="h-11 rounded-lg bg-slate-100 animate-pulse" />
+                    ))}
                   </div>
-                );
-              })}
-              {queueData && queueData.items.length === 0 && (
-                <div className="p-10 text-center text-[13px] text-[#64748B]">
-                  No grievances match your current role scope and filters.
-                </div>
-              )}
-            </div>
+                ) : (
+                  <div className="overflow-x-auto flex-1">
+                    <table className="w-full table-fixed text-left border-collapse text-xs">
+                      <thead className="bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wide text-[#64748B] border-b border-[#E2E8F0] sticky top-0 z-10">
+                        <tr>
+                          <th className="py-2.5 px-2 w-8">
+                            <span className="sr-only">Select</span>
+                          </th>
+                          <th className={`py-2.5 px-2 whitespace-nowrap ${workspaceOpen ? "w-[88px]" : "w-[92px]"}`}>
+                            ID
+                          </th>
+                          <th className="py-2.5 px-2">Complaint Title</th>
+                          {!workspaceOpen && (
+                            <>
+                              <th className="py-2.5 px-2 whitespace-nowrap w-[130px] hidden xl:table-cell">Category</th>
+                              <th className="py-2.5 px-2 whitespace-nowrap w-[120px] hidden lg:table-cell">Location</th>
+                            </>
+                          )}
+                          <th className={`py-2.5 px-2 whitespace-nowrap ${workspaceOpen ? "w-[74px]" : "w-[82px]"}`}>
+                            Priority
+                          </th>
+                          {!workspaceOpen && (
+                            <>
+                              <th className="py-2.5 px-2 whitespace-nowrap w-[110px] hidden 2xl:table-cell">Officer</th>
+                              <th className="py-2.5 px-2 whitespace-nowrap w-[115px] hidden md:table-cell">SLA / Date</th>
+                            </>
+                          )}
+                          {!workspaceOpen && (
+                            <th className="py-2.5 px-2 whitespace-nowrap w-[112px]">Status</th>
+                          )}
+                          <th className="py-2.5 px-2 text-right whitespace-nowrap w-[44px]">Act.</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1F5F9]">
+                        {queueData?.items.map((item) => {
+                          const active = workspaceOpen && item.grievance_id === selectedId;
+                          const checked = selectedIds.includes(item.grievance_id);
+                          const isOverdue =
+                            item.status !== "Resolved" &&
+                            item.status !== "Closed" &&
+                            item.sla_due_date &&
+                            item.sla_due_date < new Date().toISOString().slice(0, 10);
+                          return (
+                            <tr
+                              key={item.grievance_id}
+                              onClick={() => {
+                                onSelectId(item.grievance_id);
+                                setDetailTab("overview");
+                                setWorkspaceOpen(true);
+                                setOpenRowMenuId(null);
+                              }}
+                              className={`cursor-pointer transition hover:bg-[#F8FAFC] ${
+                                active ? "bg-[#EFF6FF]" : ""
+                              }`}
+                            >
+                              <td
+                                className="py-2.5 px-2"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {(session.role === "ADMIN" ||
+                                  session.role === "DEPT_OFFICER" ||
+                                  session.role === "CATEGORY_OFFICER") &&
+                                  onBulkAction && (
+                                    <input
+                                      type="checkbox"
+                                      aria-label={`Select ${item.grievance_id}`}
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        setSelectedIds((prev) =>
+                                          e.target.checked
+                                            ? [...prev, item.grievance_id]
+                                            : prev.filter((id) => id !== item.grievance_id)
+                                        );
+                                      }}
+                                      className="rounded border-[#E2E8F0] text-[#142B49]"
+                                    />
+                                  )}
+                              </td>
+                              <td className="py-2.5 px-2 whitespace-nowrap">
+                                <div className="font-bold text-[#142B49] tabular-nums truncate">
+                                  {item.grievance_id}
+                                </div>
+                                {item.sensitive && (
+                                  <span className="inline-block mt-0.5 text-[9px] font-bold px-1 py-0.2 rounded bg-rose-50 text-rose-800 border border-rose-200">
+                                    SENSITIVE
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-2 min-w-0">
+                                <div className="font-semibold text-[#172B4D] truncate">
+                                  {item.subcategory}
+                                </div>
+                                <div className="text-[11px] text-[#64748B] truncate">
+                                  {item.complaint_text}
+                                </div>
+                                {workspaceOpen && (
+                                  <div className="text-[10px] text-[#64748B] mt-0.5 truncate">
+                                    {item.status} • {item.broad_location_taluka}
+                                  </div>
+                                )}
+                              </td>
+                              {!workspaceOpen && (
+                                <>
+                                  <td className="py-2.5 px-2 text-[#334155] hidden xl:table-cell">
+                                    <div className="font-medium truncate">{item.category}</div>
+                                    <div className="text-[10px] text-[#64748B] truncate">{item.department_id}</div>
+                                  </td>
+                                  <td className="py-2.5 px-2 text-[#334155] hidden lg:table-cell truncate">
+                                    {item.broad_location_locality}, {item.broad_location_taluka}
+                                  </td>
+                                </>
+                              )}
+                              <td className="py-2.5 px-2 whitespace-nowrap">
+                                <PriorityBadge priority={item.priority} />
+                              </td>
+                              {!workspaceOpen && (
+                                <>
+                                  <td className="py-2.5 px-2 text-[#334155] hidden 2xl:table-cell truncate">
+                                    {item.assigned_officer_name || (
+                                      <span className="text-[#94A3B8]">Unassigned</span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-2 tabular-nums hidden md:table-cell">
+                                    <div
+                                      className={`font-semibold truncate ${
+                                        isOverdue ? "text-rose-700" : "text-[#334155]"
+                                      }`}
+                                    >
+                                      {item.sla_due_date ?? `${item.sla_days}d`}{isOverdue ? " (Late)" : ""}
+                                    </div>
+                                    <div className="text-[10px] text-[#64748B]">{item.submission_date}</div>
+                                  </td>
+                                </>
+                              )}
+                              {!workspaceOpen && (
+                                <td className="py-2.5 px-2 whitespace-nowrap overflow-hidden">
+                                  <StatusBadge status={item.status} />
+                                </td>
+                              )}
+                              <td
+                                className="py-2.5 px-2 text-right relative"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  aria-label={`Actions for ${item.grievance_id}`}
+                                  onClick={() =>
+                                    setOpenRowMenuId(
+                                      openRowMenuId === item.grievance_id ? null : item.grievance_id
+                                    )
+                                  }
+                                  className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#142B49]"
+                                >
+                                  <MoreVertical className="w-3.5 h-3.5" />
+                                </button>
+                                {openRowMenuId === item.grievance_id && (
+                                  <div className="absolute right-3 top-10 z-30 w-48 rounded-xl border border-slate-200 bg-white shadow-lg py-1 text-left text-xs">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onSelectId(item.grievance_id);
+                                        setDetailTab("overview");
+                                        setWorkspaceOpen(true);
+                                        setOpenRowMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
+                                    >
+                                      View Complaint
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onSelectId(item.grievance_id);
+                                        setDetailTab("ai");
+                                        setWorkspaceOpen(true);
+                                        setOpenRowMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
+                                    >
+                                      AI Decision Support
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onSelectId(item.grievance_id);
+                                        setDetailTab("overview");
+                                        setWorkspaceOpen(true);
+                                        setOpenRowMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
+                                    >
+                                      Assign Officer / Priority
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onSelectId(item.grievance_id);
+                                        setDetailTab("overview");
+                                        setWorkspaceOpen(true);
+                                        setOpenRowMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
+                                    >
+                                      Request Info / Resolve
+                                    </button>
+                                    {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          onSelectId(item.grievance_id);
+                                          setDetailTab("overview");
+                                          setShowAdvancedActions(true);
+                                          setWorkspaceOpen(true);
+                                          setOpenRowMenuId(null);
+                                        }}
+                                        className="w-full px-3 py-1.5 hover:bg-slate-50 text-amber-800 font-medium"
+                                      >
+                                        Escalate Complaint
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onSelectId(item.grievance_id);
+                                        setDetailTab("audit");
+                                        setWorkspaceOpen(true);
+                                        setOpenRowMenuId(null);
+                                      }}
+                                      className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#475569] font-medium"
+                                    >
+                                      View Audit History
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {queueData && queueData.items.length === 0 && (
+                          <tr>
+                            <td colSpan={11} className="p-10 text-center text-[13px] text-[#64748B]">
+                              No grievances match your current role scope and filters.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
             {queueData && queueData.total > queueData.pageSize && (
               <div className="px-4 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between text-xs">
@@ -1183,22 +1489,31 @@ export function StaffWorkbench({
             )}
           </div>
 
-          {/* Case Detail Panel */}
-          <div className="xl:col-span-7 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+          {/* Selected Complaint Investigation Workspace */}
+          {workspaceOpen && (
+          <div className="xl:col-span-7 min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-xs flex flex-col">
             {loadingDetail ? (
-              <div className="p-12 text-center text-[13px] text-[#64748B]">Loading case details...</div>
+              <div className="p-8 space-y-3">
+                <div className="h-6 w-48 bg-slate-200 rounded animate-pulse" />
+                <div className="h-24 bg-slate-100 rounded-lg animate-pulse" />
+                <div className="h-32 bg-slate-100 rounded-lg animate-pulse" />
+              </div>
             ) : !detail ? (
               <div className="p-12 text-center text-[13px] text-[#64748B]">
                 Select a grievance from the queue to inspect details and permitted workflow actions.
               </div>
             ) : (
-              <div>
+              <div className="flex flex-col h-full min-h-0">
+                {/* A. Sticky Complaint Header + Close */}
                 <div className="sticky top-0 z-10 px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#2563EB] tabular-nums flex items-center gap-1.5">
-                      <span>Selected Complaint: {detail.grievance.grievance_id}</span>
+                    <div className="text-xs font-bold text-[#2563EB] tabular-nums flex flex-wrap items-center gap-1.5">
+                      <span>{detail.grievance.grievance_id}</span>
                       <span className="text-[#64748B] font-medium">
                         • {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
+                      </span>
+                      <span className="text-[#64748B] font-medium">
+                        • SLA Due: {detail.grievance.sla_due_date ?? `${detail.grievance.sla_days}d`}
                       </span>
                     </div>
                     <h2 className="text-base font-bold text-[#172B4D] mt-0.5 truncate">
@@ -1208,21 +1523,69 @@ export function StaffWorkbench({
                   <div className="flex items-center gap-2 shrink-0">
                     <PriorityBadge priority={detail.grievance.priority} />
                     <StatusBadge status={detail.grievance.status} />
+                    <button
+                      type="button"
+                      onClick={() => setWorkspaceOpen(false)}
+                      aria-label="Close complaint workspace"
+                      className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-[#142B49] inline-flex items-center gap-1"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      Close
+                    </button>
                   </div>
                 </div>
 
-                <div className="px-5 py-3.5 border-b border-[#F1F5F9]">
+                {/* B. Complaint Progress Tracker */}
+                <div className="px-5 py-3 border-b border-[#F1F5F9]">
                   <StatusTimeline status={detail.grievance.status} />
                 </div>
 
+                {/* Structured Investigation Workspace Tabs */}
+                <div className="px-5 pt-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["overview", "Overview & Officer Actions", ClipboardList],
+                      ["ai", "AI Decision Support", Bot],
+                      ["audit", `Incident & Audit (${detail.auditEvents.length})`, History],
+                    ] as const
+                  ).map(([id, label, Icon]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setDetailTab(id)}
+                      className={`px-3.5 py-2 rounded-t-lg text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 transition ${
+                        detailTab === id
+                          ? "bg-white text-[#142B4A] border-b-[#E06D2B] border-x border-t border-[#E2E8F0]"
+                          : "text-[#64748B] border-b-transparent hover:text-[#142B4A]"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex-1 overflow-y-auto min-h-0">
+                {detailTab === "ai" && (
+                  <div className="p-5">
+                    <AiRecommendationPanel
+                      grievanceId={detail.grievance.grievance_id}
+                      readOnly={Boolean(session.isSupervisory && session.readOnly)}
+                    />
+                  </div>
+                )}
+
+                {detailTab === "overview" && (
+                <>
                 <div className="px-5 py-4 space-y-4">
+                  {/* C. Original Citizen Complaint */}
                   <div className="border-l-[3px] border-[#142B49] bg-[#F8FAFC] rounded-r-[10px] px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-[#142B49] uppercase tracking-wide">
                         Original Citizen Complaint ({LANGUAGE_LABELS[detail.grievance.language] ?? detail.grievance.language})
                       </span>
                       <span className="text-[11px] font-semibold text-[#64748B] tabular-nums">
-                        AI Confidence: {Math.round(detail.grievance.ai_confidence * 100)}%
+                        Submitted: {detail.grievance.submission_date}
                       </span>
                     </div>
                     <p className="text-[13px] sm:text-sm text-[#172B4D] mt-1.5 leading-relaxed">
@@ -1230,12 +1593,27 @@ export function StaffWorkbench({
                     </p>
                   </div>
 
-                  <div className="text-[13px] text-[#334155] leading-relaxed">
-                    <span className="font-semibold text-[#172B4D]">AI Summary (Staff): </span>
-                    {detail.grievance.ai_summary}
+                  {/* D. AI-Generated Complaint Summary */}
+                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 px-4 py-3 text-xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-[#142B4A] uppercase tracking-wide text-[11px]">
+                        AI-Generated Complaint Summary (AI-Inferred • Subject to Verification)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDetailTab("ai")}
+                        className="text-[11px] font-semibold text-[#2563EB] hover:underline"
+                      >
+                        Open Full AI Decision Support →
+                      </button>
+                    </div>
+                    <p className="text-[13px] text-[#334155] leading-relaxed">
+                      {detail.grievance.ai_summary}
+                    </p>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-[#F1F5F9] text-xs">
+                  {/* E. Complaint Information */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#F1F5F9] text-xs">
                     <div>
                       <div className="text-[11px] text-[#64748B]">Department</div>
                       <div className="font-semibold text-[#172B4D] mt-0.5">
@@ -1243,34 +1621,28 @@ export function StaffWorkbench({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#64748B]">Location</div>
+                      <div className="text-[11px] text-[#64748B]">Category / Subcategory</div>
                       <div className="font-semibold text-[#172B4D] mt-0.5">
-                        {detail.grievance.broad_location_locality}, {detail.grievance.broad_location_taluka}
+                        {detail.grievance.category} / {detail.grievance.subcategory}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#64748B]">SLA Deadline / Incident</div>
+                      <div className="text-[11px] text-[#64748B]">Assigned Officers</div>
                       <div className="font-semibold text-[#172B4D] mt-0.5">
-                        {detail.grievance.sla_days}d (Due {detail.grievance.sla_due_date ?? detail.grievance.submission_date}) • {detail.incident?.incident_id ?? "Standalone"}
-                      </div>
-                      {(detail.grievance.assigned_officer_name || detail.grievance.assigned_team) && (
-                        <div className="text-[11px] text-[#0D9488] font-semibold mt-0.5 space-y-0.5">
-                          {detail.grievance.assigned_officer_name && (
-                            <div>Officer: {detail.grievance.assigned_officer_name}</div>
-                          )}
-                          {detail.grievance.assigned_team && (
-                            <div>Field Staff: {detail.grievance.assigned_team}</div>
-                          )}
-                        </div>
-                      )}
-                      <div className="hidden">
+                        {detail.grievance.assigned_officer_name || "Unassigned"}
+                        {detail.grievance.assigned_team && (
+                          <div className="text-[11px] text-[#0D9488]">Field: {detail.grievance.assigned_team}</div>
+                        )}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#64748B]">Citizen Identity</div>
+                      <div className="text-[11px] text-[#64748B]">SLA &amp; Citizen Ref</div>
                       <div className="font-semibold text-[#172B4D] mt-0.5 flex items-center gap-1">
                         {detail.grievance.identity_hiding && <Lock className="w-3.5 h-3.5 text-rose-700" />}
-                        {detail.grievance.citizen_name || "Citizen"}
+                        {detail.grievance.sla_days}d • {detail.grievance.citizen_name || "Citizen"}
+                      </div>
+                      <div className="text-[10px] text-[#64748B]">
+                        Updated: {detail.grievance.updated_at.slice(0, 10)}
                       </div>
                     </div>
                   </div>
@@ -1650,6 +2022,38 @@ export function StaffWorkbench({
                         );
                       })()}
 
+                      {/* Priority Review (Category Grievance Officer / Admin) */}
+                      {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                          <span className="text-[11px] font-semibold text-[#475569]">Review Priority:</span>
+                          {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const).map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              disabled={busyAction || detail.grievance.priority === p}
+                              onClick={() => {
+                                const reasonText =
+                                  actionNote.trim() ||
+                                  window.prompt(`Enter reason for setting priority to ${p}:`) ||
+                                  "";
+                                if (!reasonText.trim()) return;
+                                void onRunAction("REVIEW_PRIORITY", {
+                                  newPriority: p,
+                                  note: reasonText.trim(),
+                                });
+                              }}
+                              className={`px-2 py-1 rounded text-[11px] font-semibold border transition ${
+                                detail.grievance.priority === p
+                                  ? "bg-[#142B49] text-white border-[#142B49]"
+                                  : "bg-white text-[#172B4D] border-slate-200 hover:bg-slate-50"
+                              } disabled:opacity-50`}
+                            >
+                              {p}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
                       {/* Request Info */}
                       <div className="flex flex-col sm:flex-row gap-2">
                         <input
@@ -1686,7 +2090,11 @@ export function StaffWorkbench({
                     </div>
                   )}
                 </div>
+                </>
+                )}
 
+                {detailTab === "audit" && (
+                <>
                 {/* Incident Grouping */}
       <div className="px-5 py-4 border-t border-[#F1F5F9] space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1928,11 +2336,16 @@ export function StaffWorkbench({
           ))}
         </div>
       </div>
+    </>
+    )}
+    </div>
     </div>
   )
 }
           </div >
+          )}
         </div >
+            </div>
       )}
 
       {/* Complaint Detail Slide-Over Drawer for Incident Groups */}
