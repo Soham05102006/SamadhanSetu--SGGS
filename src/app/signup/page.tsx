@@ -18,6 +18,7 @@ import {
   MapPin,
   Phone,
   ShieldCheck,
+  Smartphone,
   User,
   UserPlus,
 } from "lucide-react";
@@ -70,6 +71,24 @@ export default function CitizenSignupPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Double OTP verification states
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtpCode, setEmailOtpCode] = useState("");
+  const [emailOtpSending, setEmailOtpSending] = useState(false);
+  const [emailOtpVerifying, setEmailOtpVerifying] = useState(false);
+  const [emailVerificationToken, setEmailVerificationToken] = useState<string | null>(null);
+  const [emailCooldown, setEmailCooldown] = useState(0);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
+
+  const [mobileOtpSent, setMobileOtpSent] = useState(false);
+  const [mobileOtpCode, setMobileOtpCode] = useState("");
+  const [mobileOtpSending, setMobileOtpSending] = useState(false);
+  const [mobileOtpVerifying, setMobileOtpVerifying] = useState(false);
+  const [mobileVerificationToken, setMobileVerificationToken] = useState<string | null>(null);
+  const [mobileCooldown, setMobileCooldown] = useState(0);
+  const [mobileDemoOtp, setMobileDemoOtp] = useState<string | null>(null);
+  const [mobileNotice, setMobileNotice] = useState<string | null>(null);
+
   useEffect(() => {
     fetch("/api/meta")
       .then((r) => (r.ok ? r.json() : null))
@@ -81,8 +100,141 @@ export default function CitizenSignupPage() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const t = setTimeout(() => setEmailCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [emailCooldown]);
+
+  useEffect(() => {
+    if (mobileCooldown <= 0) return;
+    const t = setTimeout(() => setMobileCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [mobileCooldown]);
+
   const remainingIssues = validatePasswordComplexity(password);
   const remainingSet = new Set(remainingIssues);
+  const bothVerified = Boolean(emailVerificationToken && mobileVerificationToken);
+
+  async function handleSendOtp(channel: "EMAIL" | "MOBILE") {
+    setError(null);
+    if (channel === "EMAIL") {
+      if (!email.trim()) {
+        setError("Please enter your email address first.");
+        return;
+      }
+      setEmailOtpSending(true);
+      setEmailNotice(null);
+      try {
+        const res = await fetch("/api/auth/otp/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "EMAIL", target: email.trim() }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(data.error ?? "Unable to send Email OTP.");
+          return;
+        }
+        setEmailOtpSent(true);
+        setEmailVerificationToken(null);
+        setEmailOtpCode("");
+        setEmailCooldown(30);
+        setEmailNotice(`6-digit verification OTP sent to ${data.target}. Check your inbox.`);
+      } catch {
+        setError("Network error while sending Email OTP.");
+      } finally {
+        setEmailOtpSending(false);
+      }
+    } else {
+      if (!mobile.trim()) {
+        setError("Please enter your 10-digit mobile number first.");
+        return;
+      }
+      setMobileOtpSending(true);
+      setMobileNotice(null);
+      try {
+        const res = await fetch("/api/auth/otp/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ channel: "MOBILE", target: mobile.trim() }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(data.error ?? "Unable to send Mobile OTP.");
+          return;
+        }
+        setMobileOtpSent(true);
+        setMobileVerificationToken(null);
+        setMobileOtpCode("");
+        setMobileCooldown(30);
+        setMobileDemoOtp(data.demoOtp ?? null);
+        setMobileNotice(
+          data.deliveryMode === "TWILIO_SMS"
+            ? `6-digit verification SMS sent to +91 ${data.target}. Check your messages.`
+            : `6-digit Mobile OTP generated for +91 ${data.target} (Demo SMS mode).`
+        );
+      } catch {
+        setError("Network error while sending Mobile OTP.");
+      } finally {
+        setMobileOtpSending(false);
+      }
+    }
+  }
+
+  async function handleVerifyOtp(channel: "EMAIL" | "MOBILE") {
+    setError(null);
+    if (channel === "EMAIL") {
+      setEmailOtpVerifying(true);
+      try {
+        const res = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            channel: "EMAIL",
+            target: email.trim(),
+            code: emailOtpCode.trim(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.verificationToken) {
+          setError(data.error ?? "Invalid Email OTP.");
+          return;
+        }
+        setEmailVerificationToken(data.verificationToken);
+        setEmailNotice(null);
+      } catch {
+        setError("Network error while verifying Email OTP.");
+      } finally {
+        setEmailOtpVerifying(false);
+      }
+    } else {
+      setMobileOtpVerifying(true);
+      try {
+        const res = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            channel: "MOBILE",
+            target: mobile.trim(),
+            code: mobileOtpCode.trim(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.verificationToken) {
+          setError(data.error ?? "Invalid Mobile OTP.");
+          return;
+        }
+        setMobileVerificationToken(data.verificationToken);
+        setMobileDemoOtp(null);
+        setMobileNotice(null);
+      } catch {
+        setError("Network error while verifying Mobile OTP.");
+      } finally {
+        setMobileOtpVerifying(false);
+      }
+    }
+  }
 
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault();
@@ -94,6 +246,18 @@ export default function CitizenSignupPage() {
     }
     if (!email.trim()) {
       setError("Please enter a valid email address.");
+      return;
+    }
+    if (!mobile.trim()) {
+      setError("Please enter your 10-digit mobile number.");
+      return;
+    }
+    if (!emailVerificationToken) {
+      setError("Please verify your Email OTP before creating your account.");
+      return;
+    }
+    if (!mobileVerificationToken) {
+      setError("Please verify your Mobile Number OTP before creating your account.");
       return;
     }
     if (remainingIssues.length > 0) {
@@ -114,6 +278,8 @@ export default function CitizenSignupPage() {
           fullName: fullName.trim(),
           email: email.trim(),
           mobile: mobile.trim(),
+          emailVerificationToken,
+          mobileVerificationToken,
           taluka,
           preferredLanguage,
           password,
@@ -151,7 +317,7 @@ export default function CitizenSignupPage() {
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-xs text-[#15110E] font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
-              Citizen Registration
+              Double-Verified Citizen Registration
             </span>
 
             <Link
@@ -185,7 +351,7 @@ export default function CitizenSignupPage() {
                   Create Citizen Account
                 </h1>
                 <p className="text-[11px] text-[#C8BDB2] mt-0.5">
-                  Register for Nanded District SamadhanSetu to submit and track grievances
+                  Verify both Email OTP &amp; Mobile OTP for secure SamadhanSetu access
                 </p>
               </div>
             </div>
@@ -200,6 +366,36 @@ export default function CitizenSignupPage() {
                   <span>{error}</span>
                 </div>
               )}
+
+              {/* Verification Status Strip */}
+              <div className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-[#15110E] flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
+                  Double Security Check:
+                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${
+                      emailVerificationToken
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-[#F7ECDF] text-[#6B615A] border border-[#E8D7C3]"
+                    }`}
+                  >
+                    {emailVerificationToken && <CheckCircle2 className="w-3 h-3" />}
+                    Email OTP {emailVerificationToken ? "Verified" : "Pending"}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${
+                      mobileVerificationToken
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-[#F7ECDF] text-[#6B615A] border border-[#E8D7C3]"
+                    }`}
+                  >
+                    {mobileVerificationToken && <CheckCircle2 className="w-3 h-3" />}
+                    Mobile OTP {mobileVerificationToken ? "Verified" : "Pending"}
+                  </span>
+                </div>
+              </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="signup-name" className="block text-xs font-semibold text-[#15110E]">
@@ -219,43 +415,182 @@ export default function CitizenSignupPage() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="signup-email" className="block text-xs font-semibold text-[#15110E]">
-                  Email Address <span className="text-rose-600">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                  <input
-                    id="signup-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
-                  />
+              {/* Email + Email OTP Verification */}
+              <div className="space-y-2 rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="signup-email" className="block text-xs font-semibold text-[#15110E]">
+                    Email Address <span className="text-rose-600">*</span>
+                  </label>
+                  {emailVerificationToken && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Verified
+                    </span>
+                  )}
                 </div>
+
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Mail className="w-4 h-4 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <input
+                      id="signup-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setEmailVerificationToken(null);
+                        setEmailOtpSent(false);
+                        setEmailOtpCode("");
+                        setEmailNotice(null);
+                      }}
+                      placeholder="you@example.com"
+                      className="w-full h-10 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={emailOtpSending || emailCooldown > 0 || Boolean(emailVerificationToken)}
+                    onClick={() => handleSendOtp("EMAIL")}
+                    className="h-10 px-3.5 rounded-[10px] bg-[#1B1612] hover:bg-[#2E251E] disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {emailOtpSending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>
+                      {emailVerificationToken
+                        ? "Verified"
+                        : emailCooldown > 0
+                          ? `Resend (${emailCooldown}s)`
+                          : emailOtpSent
+                            ? "Resend OTP"
+                            : "Send OTP"}
+                    </span>
+                  </button>
+                </div>
+
+                {emailNotice && (
+                  <p className="text-[11px] text-[#4A423B]">{emailNotice}</p>
+                )}
+
+                {emailOtpSent && !emailVerificationToken && (
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={emailOtpCode}
+                      onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="Enter 6-digit Email OTP"
+                      aria-label="Email OTP code"
+                      className="flex-1 h-9 px-3 rounded-lg border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:outline-none text-xs font-mono tracking-widest"
+                    />
+                    <button
+                      type="button"
+                      disabled={emailOtpVerifying || emailOtpCode.length !== 6}
+                      onClick={() => handleVerifyOtp("EMAIL")}
+                      className="h-9 px-3.5 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {emailOtpVerifying && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Verify Email</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+              {/* Mobile + Mobile OTP Verification */}
+              <div className="space-y-2 rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] p-3.5">
+                <div className="flex items-center justify-between gap-2">
                   <label htmlFor="signup-mobile" className="block text-xs font-semibold text-[#15110E]">
-                    Mobile Number
+                    Mobile Number <span className="text-rose-600">*</span>
                   </label>
-                  <div className="relative">
+                  {mobileVerificationToken && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Verified
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
                     <Phone className="w-4 h-4 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                     <input
                       id="signup-mobile"
                       type="tel"
+                      required
+                      maxLength={14}
                       value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
-                      placeholder="10-digit number (optional)"
-                      className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
+                      onChange={(e) => {
+                        setMobile(e.target.value);
+                        setMobileVerificationToken(null);
+                        setMobileOtpSent(false);
+                        setMobileOtpCode("");
+                        setMobileDemoOtp(null);
+                        setMobileNotice(null);
+                      }}
+                      placeholder="10-digit mobile number"
+                      className="w-full h-10 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
                     />
                   </div>
+                  <button
+                    type="button"
+                    disabled={mobileOtpSending || mobileCooldown > 0 || Boolean(mobileVerificationToken)}
+                    onClick={() => handleSendOtp("MOBILE")}
+                    className="h-10 px-3.5 rounded-[10px] bg-[#1B1612] hover:bg-[#2E251E] disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {mobileOtpSending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>
+                      {mobileVerificationToken
+                        ? "Verified"
+                        : mobileCooldown > 0
+                          ? `Resend (${mobileCooldown}s)`
+                          : mobileOtpSent
+                            ? "Resend OTP"
+                            : "Send OTP"}
+                    </span>
+                  </button>
                 </div>
 
+                {mobileNotice && (
+                  <p className="text-[11px] text-[#4A423B]">{mobileNotice}</p>
+                )}
+
+                {mobileDemoOtp && !mobileVerificationToken && (
+                  <div className="rounded-lg bg-[#FCEEE5] border border-[#E5B89B] px-3 py-2 text-[11px] text-[#8F310C] flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Smartphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      Demo SMS Preview OTP:
+                    </span>
+                    <strong className="font-mono text-xs tracking-widest">{mobileDemoOtp}</strong>
+                  </div>
+                )}
+
+                {mobileOtpSent && !mobileVerificationToken && (
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={mobileOtpCode}
+                      onChange={(e) => setMobileOtpCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="Enter 6-digit Mobile OTP"
+                      aria-label="Mobile OTP code"
+                      className="flex-1 h-9 px-3 rounded-lg border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:outline-none text-xs font-mono tracking-widest"
+                    />
+                    <button
+                      type="button"
+                      disabled={mobileOtpVerifying || mobileOtpCode.length !== 6}
+                      onClick={() => handleVerifyOtp("MOBILE")}
+                      className="h-9 px-3.5 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {mobileOtpVerifying && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Verify Mobile</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label htmlFor="signup-taluka" className="block text-xs font-semibold text-[#15110E]">
                     Taluka (Nanded District)
@@ -276,24 +611,24 @@ export default function CitizenSignupPage() {
                     </select>
                   </div>
                 </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="signup-lang" className="block text-xs font-semibold text-[#15110E]">
-                  Preferred Language
-                </label>
-                <div className="relative">
-                  <Globe className="w-4 h-4 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                  <select
-                    id="signup-lang"
-                    value={preferredLanguage}
-                    onChange={(e) => setPreferredLanguage(e.target.value as LangCode)}
-                    className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
-                  >
-                    <option value="en">English</option>
-                    <option value="hi">हिंदी (Hindi)</option>
-                    <option value="mr">मराठी (Marathi)</option>
-                  </select>
+                <div className="space-y-1.5">
+                  <label htmlFor="signup-lang" className="block text-xs font-semibold text-[#15110E]">
+                    Preferred Language
+                  </label>
+                  <div className="relative">
+                    <Globe className="w-4 h-4 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                    <select
+                      id="signup-lang"
+                      value={preferredLanguage}
+                      onChange={(e) => setPreferredLanguage(e.target.value as LangCode)}
+                      className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
+                    >
+                      <option value="en">English</option>
+                      <option value="hi">हिंदी (Hindi)</option>
+                      <option value="mr">मराठी (Marathi)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
@@ -382,7 +717,7 @@ export default function CitizenSignupPage() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !bothVerified}
                 className="w-full h-11 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? (
@@ -393,7 +728,11 @@ export default function CitizenSignupPage() {
                 ) : (
                   <>
                     <UserPlus className="w-4 h-4" aria-hidden="true" />
-                    <span>Create Citizen Account</span>
+                    <span>
+                      {bothVerified
+                        ? "Create Citizen Account"
+                        : "Verify Email & Mobile OTP to Continue"}
+                    </span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </>
                 )}

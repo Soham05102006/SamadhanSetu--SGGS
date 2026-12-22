@@ -24,6 +24,7 @@ interface TrackSearchPanelProps {
   onClearRecent: () => void;
   myCases: GrievanceRecord[];
   onLookup: (id: string) => void;
+  isAuthenticated?: boolean;
 }
 
 export function TrackSearchPanel({
@@ -36,6 +37,7 @@ export function TrackSearchPanel({
   onClearRecent,
   myCases,
   onLookup,
+  isAuthenticated = true,
 }: TrackSearchPanelProps) {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -45,10 +47,10 @@ export function TrackSearchPanel({
     [myCases]
   );
 
-  // Only suggest complaints owned by the logged-in citizen
-  const ownRecentIds = useMemo(
-    () => recentIds.filter((rid) => myCaseIdSet.has(rid)),
-    [recentIds, myCaseIdSet]
+  // When authenticated, filter recent IDs to own cases; when guest, keep public session searches
+  const visibleRecentIds = useMemo(
+    () => (isAuthenticated ? recentIds.filter((rid) => myCaseIdSet.has(rid)) : recentIds),
+    [isAuthenticated, recentIds, myCaseIdSet]
   );
 
   const suggestions = useMemo(() => {
@@ -93,15 +95,17 @@ export function TrackSearchPanel({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E]">
-            Track My Submitted Complaints
+            {isAuthenticated ? "Track My Submitted Complaints" : t.trackTitle}
           </h2>
           <p className="text-xs sm:text-sm text-[#6B615A] mt-1">
-            Enter a Grievance ID from your own submitted complaints to view real-time status and updates.
+            {isAuthenticated
+              ? "Enter a Grievance ID from your own submitted complaints to view real-time status and updates."
+              : "Enter your Grievance ID (e.g. GRV-00801) to view real-time status, department routing, and audit updates."}
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F]">
           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-          Own Cases Only
+          {isAuthenticated ? "Own Cases Only" : "Public ID Lookup"}
         </span>
       </div>
 
@@ -210,20 +214,22 @@ export function TrackSearchPanel({
             <span className="font-semibold">{validationError ?? trackError}</span>
             {trackError && (
               <p className="text-xs text-rose-700 mt-0.5">
-                Verify the Grievance ID from your submitted cases below. You can only track complaints submitted from your account.
+                {isAuthenticated
+                  ? "Verify the Grievance ID from your submitted cases below. You can only track complaints submitted from your account."
+                  : "Verify the Grievance ID (e.g. GRV-00801) and try again."}
               </p>
             )}
           </div>
         </div>
       )}
 
-      {ownRecentIds.length > 0 && (
+      {visibleRecentIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EFE5DA] text-xs">
           <span className="inline-flex items-center gap-1 text-[#6B615A] font-semibold">
             <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             {t.recentSearchesLabel}:
           </span>
-          {ownRecentIds.map((rid) => (
+          {visibleRecentIds.map((rid) => (
             <button
               key={rid}
               type="button"

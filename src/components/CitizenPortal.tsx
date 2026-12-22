@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Building2, CheckCircle2, Info, Lock, LogIn, UserPlus, X } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, FileText, HelpCircle, Info, Lock, LogIn, Search, ShieldCheck, UserPlus, X } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { CitizenHero } from "@/components/citizen/CitizenHero";
@@ -71,7 +71,7 @@ export function CitizenPortal({
   const isCitizenAuthenticated = isAuthenticated && session.role === "CITIZEN";
 
   const initialTab =
-    tabParam === "track" && isAuthenticated
+    tabParam === "track"
       ? "track"
       : tabParam === "help"
         ? "help"
@@ -160,9 +160,7 @@ export function CitizenPortal({
   }, []);
 
   useEffect(() => {
-    if (tabParam === "track" && isAuthenticated) {
-      setActiveTab("track");
-    } else if (tabParam === "help" || tabParam === "guide" || tabParam === "submit") {
+    if (tabParam === "track" || tabParam === "help" || tabParam === "guide" || tabParam === "submit") {
       setActiveTab(tabParam);
     }
     if (deptParam) {
@@ -171,7 +169,7 @@ export function CitizenPortal({
     if (categoryParam) {
       setOverrideCategoryId(categoryParam);
     }
-    if (idParam && isAuthenticated) {
+    if (idParam) {
       setActiveTab("track");
       lookupCase(idParam);
     }
@@ -501,7 +499,8 @@ export function CitizenPortal({
     setDisputeMsg(null);
     setTracking(true);
     try {
-      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}`);
+      const qs = isAuthenticated ? "" : "?publicTrack=1";
+      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}${qs}`);
       const data = await res.json();
       if (!res.ok) {
         setTrackedCase(null);
@@ -582,6 +581,64 @@ export function CitizenPortal({
   }
 
   const submitStage: 1 | 2 | 3 = submittedReceipt ? 3 : preview ? 2 : 1;
+  const isGuestGate = !isAuthenticated && activeTab === "submit";
+
+  const guestGateCopy = {
+    en: {
+      badge: "Nanded District • Citizen Portal",
+      titleTrack: "Sign In to Track Your Complaints",
+      titleSubmit: "Sign In Required to Submit a Complaint",
+      descTrack:
+        "For citizen privacy, you can view and track only complaints submitted from your own verified citizen account.",
+      descSubmit:
+        "Sign in or create a free citizen account to submit your grievance, attach evidence, and track live officer updates.",
+      highlights: [
+        "Private Citizen Profile",
+        "Live Officer Updates",
+        "English · हिंदी · मराठी",
+      ],
+      loginBtn: "Login to Continue",
+      signupBtn: "Create Citizen Account",
+      guideLink: "Help & Guide",
+      howLink: "How It Works",
+    },
+    hi: {
+      badge: "नांदेड़ जिला • नागरिक पोर्टल",
+      titleTrack: "अपनी शिकायतें ट्रैक करने के लिए लॉगिन करें",
+      titleSubmit: "शिकायत दर्ज करने के लिए लॉगिन आवश्यक है",
+      descTrack:
+        "नागरिक गोपनीयता के लिए, आप केवल अपने सत्यापित नागरिक खाते से दर्ज शिकायतें देख और ट्रैक कर सकते हैं।",
+      descSubmit:
+        "शिकायत दर्ज करने, फ़ोटो/दस्तावेज़ जोड़ने और अधिकारी अपडेट ट्रैक करने के लिए लॉगिन करें या नया नागरिक खाता बनाएँ।",
+      highlights: [
+        "सुरक्षित नागरिक प्रोफ़ाइल",
+        "लाइव अधिकारी अपडेट",
+        "English · हिंदी · मराठी",
+      ],
+      loginBtn: "आगे बढ़ने के लिए लॉगिन करें",
+      signupBtn: "नागरिक खाता बनाएँ",
+      guideLink: "सहायता व गाइड",
+      howLink: "यह कैसे काम करता है",
+    },
+    mr: {
+      badge: "नांदेड जिल्हा • नागरी पोर्टल",
+      titleTrack: "तुमच्या तक्रारी ट्रॅक करण्यासाठी लॉगिन करा",
+      titleSubmit: "तक्रार नोंदवण्यासाठी लॉगिन आवश्यक आहे",
+      descTrack:
+        "नागरिक गोपनीयतेसाठी, तुम्ही फक्त तुमच्या पडताळलेल्या नागरिक खात्यातून नोंदवलेल्या तक्रारी पाहू आणि ट्रॅक करू शकता.",
+      descSubmit:
+        "तक्रार नोंदवण्यासाठी, पुरावे जोडण्यासाठी आणि अधिकाऱ्यांचे थेट अपडेट पाहण्यासाठी लॉगिन करा किंवा नवीन नागरिक खाते तयार करा.",
+      highlights: [
+        "सुरक्षित नागरिक प्रोफाइल",
+        "थेट अधिकारी अपडेट",
+        "English · हिंदी · मराठी",
+      ],
+      loginBtn: "पुढे जाण्यासाठी लॉगिन करा",
+      signupBtn: "नागरिक खाते तयार करा",
+      guideLink: "मदत व मार्गदर्शक",
+      howLink: "हे कसे कार्य करते",
+    },
+  }[lang];
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
@@ -627,7 +684,7 @@ export function CitizenPortal({
         </div>
       )}
 
-      {activeTab !== "help" && (
+      {activeTab !== "help" && !isGuestGate && (
         <CitizenHero
           t={t}
           activeTab={activeTab}
@@ -639,16 +696,22 @@ export function CitizenPortal({
         />
       )}
 
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1">
+      <main
+        className={
+          isGuestGate
+            ? "flex-1 flex items-center justify-center max-w-7xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14"
+            : `max-w-7xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1 ${
+                activeTab === "guide" && !isAuthenticated ? "pt-6" : ""
+              }`
+        }
+      >
         {activeTab === "help" ? (
           <HelpSupportSection
             t={t}
             lang={lang}
             isAuthenticated={isAuthenticated}
             categories={categories}
-            onSwitchToTrack={() =>
-              isAuthenticated ? setActiveTab("track") : router.push("/login")
-            }
+            onSwitchToTrack={() => setActiveTab("track")}
             onSwitchToSubmit={() => setActiveTab("submit")}
           />
         ) : activeTab === "guide" ? (
@@ -656,47 +719,91 @@ export function CitizenPortal({
             lang={lang}
             isAuthenticated={isAuthenticated}
             onSwitchToSubmit={() => setActiveTab("submit")}
-            onSwitchToTrack={() =>
-              isAuthenticated ? setActiveTab("track") : router.push("/login")
-            }
+            onSwitchToTrack={() => setActiveTab("track")}
           />
-        ) : !isAuthenticated ? (
-          <section className="max-w-lg mx-auto rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-6 sm:p-8 text-center space-y-4 shadow-2xs">
-            <div className="w-12 h-12 rounded-2xl bg-[#FCEEE5] border border-[#E8D7C3] text-[#C24A18] flex items-center justify-center mx-auto">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h2 className="font-serif text-xl font-bold text-[#15110E]">
-              {activeTab === "track"
-                ? "Sign In to Track Your Complaints"
-                : "Sign In Required to Submit a Complaint"}
-            </h2>
-            <p className="text-xs sm:text-sm text-[#6B615A] leading-relaxed">
-              {activeTab === "track"
-                ? "For citizen privacy, you can track only complaints submitted from your own verified citizen account."
-                : "Please sign in or create a citizen account first so your complaint is linked to your Citizen Profile and you can track live updates."}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <Link
-                href={
-                  activeTab === "track"
-                    ? "/login?next=%2Fcitizen%3Ftab%3Dtrack"
-                    : "/login?next=%2Fcitizen%3Ftab%3Dsubmit"
-                }
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold"
+        ) : isGuestGate ? (
+          <section className="w-full max-w-xl mx-auto rounded-[24px] border border-[#E9DDD0] bg-[#FFFDFB] p-7 sm:p-10 text-center space-y-5 shadow-[0_14px_36px_rgba(120,80,40,0.10)] animate-fade-slide-up">
+            {/* Quick Submit / Track Switch */}
+            <div className="inline-flex items-center p-1 rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab("submit")}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer bg-[#C24A18] text-white shadow-2xs"
               >
-                <LogIn className="w-4 h-4" />
-                <span>Login to Continue →</span>
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.submitCta}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("track")}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer text-[#4A423B] hover:text-[#15110E] hover:bg-[#F7ECDF]"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.trackCta}</span>
+              </button>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[11px] font-semibold text-[#15110E]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
+              <span>{guestGateCopy.badge}</span>
+            </div>
+
+            <div className="w-14 h-14 rounded-2xl bg-[#FCEEE5] border border-[#E8D7C3] text-[#C24A18] flex items-center justify-center mx-auto">
+              <Lock className="w-6 h-6" aria-hidden="true" />
+            </div>
+
+            <div className="space-y-2">
+              <h1 className="font-serif text-2xl sm:text-[28px] font-bold text-[#15110E] leading-tight">
+                {guestGateCopy.titleSubmit}
+              </h1>
+              <p className="text-xs sm:text-sm text-[#6B615A] leading-relaxed max-w-md mx-auto">
+                {guestGateCopy.descSubmit}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {guestGateCopy.highlights.map((item) => (
+                <span
+                  key={item}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF8F3] border border-[#E9DDD0] text-[11px] font-medium text-[#4A423B]"
+                >
+                  <CheckCircle2 className="w-3 h-3 text-[#1F7A52]" aria-hidden="true" />
+                  <span>{item}</span>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <Link
+                href="/login?next=%2Fcitizen%3Ftab%3Dsubmit"
+                className="h-11 inline-flex items-center justify-center gap-2 px-5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_16px_rgba(217,86,31,0.24)] transition-colors"
+              >
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+                <span>{guestGateCopy.loginBtn} →</span>
               </Link>
               <Link
-                href={
-                  activeTab === "track"
-                    ? "/signup?next=%2Fcitizen%3Ftab%3Dtrack"
-                    : "/signup?next=%2Fcitizen%3Ftab%3Dsubmit"
-                }
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold"
+                href="/signup?next=%2Fcitizen%3Ftab%3Dsubmit"
+                className="h-11 inline-flex items-center justify-center gap-2 px-5 rounded-[10px] border border-[#E5D6C6] bg-[#FFFDFB] hover:bg-[#FBF4EC] hover:border-[#C24A18] text-[#2B2420] text-xs sm:text-sm font-semibold transition-colors"
               >
-                <UserPlus className="w-4 h-4 text-[#C24A18]" />
-                <span>Create Citizen Account</span>
+                <UserPlus className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
+                <span>{guestGateCopy.signupBtn}</span>
+              </Link>
+            </div>
+
+            <div className="pt-3 border-t border-[#EFE5DA] flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-[#6B615A]">
+              <button
+                type="button"
+                onClick={() => setActiveTab("guide")}
+                className="inline-flex items-center gap-1.5 hover:text-[#C24A18] transition-colors cursor-pointer"
+              >
+                <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{guestGateCopy.guideLink}</span>
+              </button>
+              <Link
+                href="/citizen?tab=help"
+                className="hover:text-[#C24A18] transition-colors"
+              >
+                {guestGateCopy.howLink} →
               </Link>
             </div>
           </section>
@@ -810,34 +917,6 @@ export function CitizenPortal({
               <SafetyPrivacyCard t={t} />
             </aside>
           </div>
-        ) : !isAuthenticated ? (
-          <section className="max-w-lg mx-auto rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-6 sm:p-8 text-center space-y-4 shadow-2xs">
-            <div className="w-12 h-12 rounded-2xl bg-[#FCEEE5] border border-[#E8D7C3] text-[#C24A18] flex items-center justify-center mx-auto">
-              <Lock className="w-5 h-5" />
-            </div>
-            <h2 className="font-serif text-xl font-bold text-[#15110E]">
-              Sign In to Track Your Complaints
-            </h2>
-            <p className="text-xs sm:text-sm text-[#6B615A] leading-relaxed">
-              For citizen privacy, you can track only complaints submitted from your own verified citizen account.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Login</span>
-              </Link>
-              <Link
-                href="/signup"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold"
-              >
-                <UserPlus className="w-4 h-4 text-[#C24A18]" />
-                <span>Create Citizen Account</span>
-              </Link>
-            </div>
-          </section>
         ) : (
           <div className="space-y-6">
             <TrackSearchPanel
@@ -850,6 +929,7 @@ export function CitizenPortal({
               onClearRecent={clearRecentSearches}
               myCases={myHistory?.items ?? []}
               onLookup={lookupCase}
+              isAuthenticated={isAuthenticated}
             />
 
             <div ref={trackedResultRef}>
@@ -872,23 +952,53 @@ export function CitizenPortal({
                     onDisputeOrReopen={handleCitizenDisputeOrReopen}
                     onSelectRelatedCase={lookupCase}
                     onNotify={notify}
+                    isAuthenticated={isAuthenticated}
                   />
                 )
               )}
             </div>
 
-            <MySubmittedCasesDashboard
-              t={t}
-              myHistory={myHistory}
-              loading={loadingHistory}
-              selectedId={trackedCase?.grievance.grievance_id ?? ""}
-              onSelectCase={(id) => {
-                lookupCase(id);
-                window.scrollTo({ top: 180, behavior: "smooth" });
-              }}
-              onPageChange={loadMyHistory}
-              onSubmitFirst={() => setActiveTab("submit")}
-            />
+            {isAuthenticated ? (
+              <MySubmittedCasesDashboard
+                t={t}
+                myHistory={myHistory}
+                loading={loadingHistory}
+                selectedId={trackedCase?.grievance.grievance_id ?? ""}
+                onSelectCase={(id) => {
+                  lookupCase(id);
+                  window.scrollTo({ top: 180, behavior: "smooth" });
+                }}
+                onPageChange={loadMyHistory}
+                onSubmitFirst={() => setActiveTab("submit")}
+              />
+            ) : (
+              <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+                <div className="space-y-1">
+                  <div className="text-sm font-bold text-[#15110E]">
+                    Want to see all your submitted complaints in one place?
+                  </div>
+                  <p className="text-xs text-[#6B615A]">
+                    Sign in to your Citizen Profile to view your complaint history, reply to officer queries, or dispute resolutions.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link
+                    href="/login?next=%2Fcitizen%3Ftab%3Dtrack"
+                    className="h-9 px-4 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Login</span>
+                  </Link>
+                  <Link
+                    href="/signup?next=%2Fcitizen%3Ftab%3Dtrack"
+                    className="h-9 px-4 rounded-lg bg-[#FFFDFB] hover:bg-[#FBF4EC] border border-[#E5D6C6] text-[#2B2420] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
+                    <span>Sign Up</span>
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>

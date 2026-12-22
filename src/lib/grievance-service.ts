@@ -553,7 +553,11 @@ export function listCitizenGrievances(
   };
 }
 
-export function getGrievanceDetail(session: SessionContext, grievanceId: string) {
+export function getGrievanceDetail(
+  session: SessionContext,
+  grievanceId: string,
+  options?: { publicTrack?: boolean }
+) {
   const db = getDb();
   const row = db
     .prepare(
@@ -567,8 +571,12 @@ export function getGrievanceDetail(session: SessionContext, grievanceId: string)
 
   if (!row) return null;
 
-  const grievance = mapGrievance(row, session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78));
-  if (!canAccessGrievance(session, grievance)) {
+  const isPublicLookup = Boolean(options?.publicTrack);
+  const grievance = mapGrievance(
+    row,
+    isPublicLookup || session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78)
+  );
+  if (!isPublicLookup && !canAccessGrievance(session, grievance)) {
     return { forbidden: true as const };
   }
 

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createUserSessionRecord, resolveAccountSession } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
+import { validateAndConsumeDoubleOtp } from "@/lib/otp-service";
 import { validatePasswordComplexity } from "@/lib/password-rules";
 import { hashPasswordScrypt } from "@/lib/password-utils";
 import type { LangCode } from "@/lib/i18n";
@@ -11,6 +12,8 @@ interface SignupBody {
   fullName?: string;
   email?: string;
   mobile?: string;
+  emailVerificationToken?: string;
+  mobileVerificationToken?: string;
   taluka?: string;
   preferredLanguage?: string;
   password?: string;
@@ -73,17 +76,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
   }
 
-  let normalizedMobile: string | null = null;
-  if (mobileRaw) {
-    const digits = mobileRaw.replace(/[\s\-()]/g, "").replace(/^\+91/, "");
-    if (!/^\d{10}$/.test(digits)) {
-      return NextResponse.json(
-        { error: "Mobile number must be a valid 10-digit Indian mobile number." },
-        { status: 400 }
-      );
-    }
-    normalizedMobile = digits;
+  const digits = mobileRaw.replace(/[\s\-()]/g, "").replace(/^\+91/, "");
+  if (!/^\d{10}$/.test(digits)) {
+    return NextResponse.json(
+      { error: "Please enter a valid 10-digit mobile number for OTP verification." },
+      { status: 400 }
+    );
   }
+  const normalizedMobile = digits;
 
   const issues = validatePasswordComplexity(password);
   if (issues.length > 0) {
@@ -111,6 +111,29 @@ export async function POST(req: Request) {
     );
   }
 
+  const existingMobile = db
+    .prepare(
+      "SELECT user_id FROM users WHERE REPLACE(REPLACE(REPLACE(COALESCE(mobile_demo, ''), '+91', ''), ' ', ''), '-', '') = ? LIMIT 1"
+    )
+    .get(normalizedMobile) as { user_id: string } | undefined;
+
+  if (existingMobile) {
+    return NextResponse.json(
+      { error: "An account with this mobile number already exists. Please sign in instead." },
+      { status: 409 }
+    );
+  }
+
+  const otpCheck = validateAndConsumeDoubleOtp({
+    email,
+    emailVerificationToken: String(body.emailVerificationToken ?? ""),
+    mobile: normalizedMobile,
+    mobileVerificationToken: String(body.mobileVerificationToken ?? ""),
+  });
+  if (!otpCheck.ok) {
+    return NextResponse.json({ error: otpCheck.error }, { status: 400 });
+  }
+
   const userId = generateCitizenUserId();
   const now = new Date().toISOString();
   const { firstName, lastName } = splitFullName(fullName);
@@ -122,7 +145,7 @@ export async function POST(req: Request) {
       preferred_language, mobile_demo, assigned_region,
       verification_status, account_status, password_hash, password_updated_at,
       must_change_password, last_login_at, is_active, created_at
-    ) VALUES (?, ?, ?, ?, ?, 'CITIZEN', ?, ?, ?, 'Pending Verification', 'Active', ?, ?, 0, ?, 1, ?)`
+    ) VALUES (?, ?, ?, ?, ?, 'CITIZEN', ?, ?, ?, 'Verified', 'Active', ?, ?, 0, ?, 1, ?)`
   ).run(
     userId,
     email,
@@ -156,8 +179,8 @@ export async function POST(req: Request) {
     targetId: userId,
     session,
     action: "CITIZEN_SELF_SIGNUP",
-    reason: `New citizen account registered: ${fullName} (${email})`,
-    details: { taluka, preferredLanguage },
+    reason: `New citizen account registered with Email + Mobile double OTP: ${fullName} (${email})`,
+    details: { taluka, preferredLanguage, doubleOtpVerified: true },
   });
 
   const res = NextResponse.json(

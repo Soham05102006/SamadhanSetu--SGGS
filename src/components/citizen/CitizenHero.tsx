@@ -105,20 +105,18 @@ export function CitizenHero({
                 {t.submitCta}
               </button>
 
-              {isAuthenticated && (
-                <button
-                  type="button"
-                  onClick={() => onSelectTab("track")}
-                  className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
-                    activeTab === "track"
-                      ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
-                      : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
-                  }`}
-                >
-                  <Search className="w-4 h-4" aria-hidden="true" />
-                  <span>My Complaints &amp; Track</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => onSelectTab("track")}
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                  activeTab === "track"
+                    ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
+                    : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
+                }`}
+              >
+                <Search className="w-4 h-4" aria-hidden="true" />
+                <span>{isAuthenticated ? "My Complaints & Track" : t.trackCta}</span>
+              </button>
 
               <button
                 type="button"

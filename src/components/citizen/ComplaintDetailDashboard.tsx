@@ -78,6 +78,7 @@ interface ComplaintDetailDashboardProps {
   onDisputeOrReopen: (action: "CITIZEN_DISPUTE" | "CITIZEN_REOPEN") => Promise<void>;
   onSelectRelatedCase: (grievanceId: string) => void;
   onNotify: (type: "success" | "info" | "error", msg: string) => void;
+  isAuthenticated?: boolean;
 }
 
 export function ComplaintDetailSkeleton() {
@@ -119,6 +120,7 @@ export function ComplaintDetailDashboard({
   onDisputeOrReopen,
   onSelectRelatedCase,
   onNotify,
+  isAuthenticated = true,
 }: ComplaintDetailDashboardProps) {
   const {
     grievance,
@@ -512,30 +514,36 @@ export function ComplaintDetailDashboard({
                     {ir.requested_by_name}: &ldquo;{ir.question}&rdquo;
                   </div>
                   {ir.status === "OPEN" ? (
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="text"
-                        value={infoResponseText[ir.request_id] ?? ""}
-                        onChange={(e) => onChangeInfoResponse(ir.request_id, e.target.value)}
-                        placeholder={t.replyPlaceholder}
-                        className="flex-1 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-3 py-2 text-xs focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={replyingId === ir.request_id || !(infoResponseText[ir.request_id] ?? "").trim()}
-                        onClick={async () => {
-                          setReplyingId(ir.request_id);
-                          try {
-                            await onRespondInfo(ir.request_id);
-                          } finally {
-                            setReplyingId(null);
-                          }
-                        }}
-                        className="px-4 py-2 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                      >
-                        {replyingId === ir.request_id ? "Sending..." : t.sendReplyBtn}
-                      </button>
-                    </div>
+                    isAuthenticated ? (
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={infoResponseText[ir.request_id] ?? ""}
+                          onChange={(e) => onChangeInfoResponse(ir.request_id, e.target.value)}
+                          placeholder={t.replyPlaceholder}
+                          className="flex-1 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-3 py-2 text-xs focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={replyingId === ir.request_id || !(infoResponseText[ir.request_id] ?? "").trim()}
+                          onClick={async () => {
+                            setReplyingId(ir.request_id);
+                            try {
+                              await onRespondInfo(ir.request_id);
+                            } finally {
+                              setReplyingId(null);
+                            }
+                          }}
+                          className="px-4 py-2 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        >
+                          {replyingId === ir.request_id ? "Sending..." : t.sendReplyBtn}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[#6B615A] bg-[#FDF8F3] rounded-md px-3 py-2 border border-[#E9DDD0]">
+                        Sign in with the submitting citizen account to send a reply to this officer request.
+                      </div>
+                    )
                   ) : (
                     <div className="text-xs text-[#2F6B4F] bg-[#E3EFE6] rounded-md px-3 py-2 border border-[#CBE0D1]">
                       Your reply: &ldquo;{ir.citizen_response}&rdquo;
@@ -546,7 +554,7 @@ export function ComplaintDetailDashboard({
             </section>
           )}
 
-          {["Resolved", "Closed"].includes(grievance.status) && (
+          {["Resolved", "Closed"].includes(grievance.status) && isAuthenticated && (
             <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3 no-print">
               <div className="text-xs font-bold text-[#C24A18]">{t.disputeTitle}</div>
               <div className="flex flex-col sm:flex-row gap-2">

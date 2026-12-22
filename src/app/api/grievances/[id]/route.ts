@@ -3,25 +3,27 @@ import { getSessionContext, type WorkflowAction } from "@/lib/auth";
 import { getGrievanceDetail, performWorkflowAction } from "@/lib/grievance-service";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
   const cleanId = decodeURIComponent(id).trim().toUpperCase();
+  const { searchParams } = new URL(req.url);
+  const publicTrack = searchParams.get("publicTrack") === "1";
   const session = await getSessionContext();
 
-  if (!session.isAuthenticated || !session.userId) {
+  if (!publicTrack && (!session.isAuthenticated || !session.userId)) {
     return NextResponse.json(
       { error: "Please sign in to track your submitted complaints." },
       { status: 401 }
     );
   }
 
-  const detail = getGrievanceDetail(session, cleanId);
+  const detail = getGrievanceDetail(session, cleanId, { publicTrack });
   if (!detail) {
     return NextResponse.json({ error: "Grievance not found" }, { status: 404 });
   }
-  if (detail.forbidden) {
+  if ("forbidden" in detail && detail.forbidden) {
     return NextResponse.json(
       {
         error:

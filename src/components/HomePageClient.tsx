@@ -2,12 +2,12 @@
 
 import React from "react";
 import Link from "next/link";
-import { Clock, FileText, LogIn, Search, User, UserPlus } from "lucide-react";
+import { Clock, FileText, Search } from "lucide-react";
 import { GovernanceHubCard } from "@/components/landing/GovernanceHubCard";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { SkylineSection } from "@/components/landing/SkylineSection";
-import { HOME_COPY, NAV_COPY, type LangCode } from "@/lib/i18n";
+import { HOME_COPY, type LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
 import type { PublicLatestUpdateItem } from "@/lib/grievance-service";
@@ -30,20 +30,13 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
   const [lang, setLang] = usePortalLang();
   const { session } = usePortalSession(initialSession);
   const copy = HOME_COPY[lang];
-  const navT = NAV_COPY[lang];
 
-  const EXTRA_HOME_LABELS: Record<
-    LangCode,
-    { createAccount: string; categoriesWord: string }
-  > = {
-    en: { createAccount: "Create Citizen Account", categoriesWord: "Categories" },
-    hi: { createAccount: "नागरिक खाता बनाएँ", categoriesWord: "श्रेणियाँ" },
-    mr: { createAccount: "नागरिक खाते तयार करा", categoriesWord: "श्रेणी" },
+  const EXTRA_HOME_LABELS: Record<LangCode, { categoriesWord: string }> = {
+    en: { categoriesWord: "Categories" },
+    hi: { categoriesWord: "श्रेणियाँ" },
+    mr: { categoriesWord: "श्रेणी" },
   };
   const extra = EXTRA_HOME_LABELS[lang];
-
-  const isAuthenticated = Boolean(session.isAuthenticated && session.userId);
-  const isCitizen = isAuthenticated && session.role === "CITIZEN";
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
@@ -74,8 +67,8 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
               {copy.heroDesc}
             </p>
 
-            {/* Primary Hero Actions (Departments & public Track Complaint removed) */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            {/* Primary Hero Actions: Separate Submit & Cream-Themed Track Buttons */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href="/citizen?tab=submit"
                 className="h-[42px] px-4 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-[14px] font-semibold shadow-[0_8px_20px_rgba(217,86,31,0.30)] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
@@ -84,42 +77,13 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
                 <span>{copy.ctaSubmit} →</span>
               </Link>
 
-              {isCitizen ? (
-                <>
-                  <Link
-                    href="/citizen?tab=track"
-                    className="h-[42px] px-3.5 rounded-[10px] bg-[#FBF4EC] border border-[#E5D6C6] hover:border-[#C24A18] text-[#2B2420] text-[14px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap"
-                  >
-                    <Search className="w-4 h-4 text-[#6B615A] shrink-0" aria-hidden="true" />
-                    <span>{copy.ctaTrack}</span>
-                  </Link>
-                  <Link
-                    href="/citizen/profile"
-                    className="h-[42px] px-3.5 rounded-[10px] bg-[#FFFDFB] border border-[#E5D6C6] hover:border-[#C24A18] text-[#2B2420] text-[14px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap"
-                  >
-                    <User className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
-                    <span>{navT.citizenProfile}</span>
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className="h-[42px] px-3.5 rounded-[10px] bg-[#FBF4EC] border border-[#E5D6C6] hover:border-[#C24A18] text-[#2B2420] text-[14px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap"
-                  >
-                    <LogIn className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
-                    <span>{navT.staffLogin}</span>
-                  </Link>
-
-                  <Link
-                    href="/signup"
-                    className="h-[42px] px-3.5 rounded-[10px] bg-[#FFFDFB] border border-[#E5D6C6] hover:border-[#C24A18] text-[#2B2420] text-[14px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap"
-                  >
-                    <UserPlus className="w-4 h-4 text-[#6B615A] shrink-0" aria-hidden="true" />
-                    <span>{extra.createAccount}</span>
-                  </Link>
-                </>
-              )}
+              <Link
+                href="/citizen?tab=track"
+                className="h-[42px] px-4 rounded-[10px] bg-transparent hover:bg-[#F7ECDF]/70 border border-[#DFCBB5] hover:border-[#C24A18] text-[#2B2420] text-[14px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <Search className="w-4 h-4 text-[#6B615A] shrink-0" aria-hidden="true" />
+                <span>{copy.ctaTrack}</span>
+              </Link>
             </div>
 
             {/* Stats Line */}
