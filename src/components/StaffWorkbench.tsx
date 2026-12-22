@@ -128,6 +128,7 @@ interface StaffWorkbenchProps {
   languageFilter: string;
   groupingFilter: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
   overdueOnly?: boolean;
+  wrongRoutedOnly?: boolean;
   sortBy?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
   onBulkAction?: (
     grievanceIds: string[],
@@ -157,6 +158,7 @@ interface StaffWorkbenchProps {
     languageFilter?: string;
     groupingFilter?: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
     overdueOnly?: boolean;
+    wrongRoutedOnly?: boolean;
     sortBy?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
   }) => void;
   selectedId: string | null;
@@ -197,6 +199,7 @@ export function StaffWorkbench({
   languageFilter,
   groupingFilter,
   overdueOnly = false,
+  wrongRoutedOnly = false,
   sortBy = "priority_desc",
   onBulkAction,
   clusterData,
@@ -1067,9 +1070,9 @@ export function StaffWorkbench({
                         <button
                           key={tab.id}
                           type="button"
-                          onClick={() => onChangeFilters({ statusFilter: tab.id, page: 1 })}
+                          onClick={() => onChangeFilters({ statusFilter: tab.id, wrongRoutedOnly: false, page: 1 })}
                           className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
-                            statusFilter === tab.id
+                            !wrongRoutedOnly && statusFilter === tab.id
                               ? "bg-[#142B4A] text-white"
                               : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
                           }`}
@@ -1077,6 +1080,24 @@ export function StaffWorkbench({
                           {tab.label}
                         </button>
                       ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeFilters({
+                            wrongRoutedOnly: !wrongRoutedOnly,
+                            statusFilter: "ALL",
+                            page: 1,
+                          })
+                        }
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition inline-flex items-center gap-1 ${
+                          wrongRoutedOnly
+                            ? "bg-[#C24A18] text-white"
+                            : "bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100"
+                        }`}
+                      >
+                        <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                        Wrong Routed
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1844,6 +1865,22 @@ export function StaffWorkbench({
                               >
                                 Close
                               </button>
+                              {(detail.grievance.category_id === "C028" || wrongRoutedOnly) && (
+                                <button
+                                  type="button"
+                                  disabled={busyAction}
+                                  onClick={() =>
+                                    onRunAction("RETURN_FOR_CORRECTION", {
+                                      note:
+                                        actionNote.trim() ||
+                                        "Your complaint was routed to the wrong department due to unclear wording. Please update your description and location.",
+                                    })
+                                  }
+                                  className="h-9 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1"
+                                >
+                                  Send Back to Citizen (Update)
+                                </button>
+                              )}
                             </>
                           )}
                         </div>
@@ -1880,14 +1917,14 @@ export function StaffWorkbench({
                             Mark Intake Reviewed
                           </button>
                         )}
-                        {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") && (
+                        {(session.role === "DEPT_OFFICER" || session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
                           <button
                             type="button"
                             disabled={busyAction}
                             onClick={() => onRunAction("RETURN_FOR_CORRECTION")}
                             className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-xs font-semibold hover:bg-amber-100"
                           >
-                            Return for Correction
+                            Send Back to Citizen (Update)
                           </button>
                         )}
                         {!detail.grievance.is_quarantined ? (

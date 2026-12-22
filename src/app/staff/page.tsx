@@ -98,6 +98,7 @@ export default function StaffPortalPage() {
   const [groupingFilter, setGroupingFilter] = useState<
     "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES"
   >("ALL");
+  const [wrongRoutedOnly, setWrongRoutedOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 280);
   const [navbarSearch, setNavbarSearch] = useState("");
@@ -268,6 +269,7 @@ export default function StaffPortalPage() {
       if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
       if (languageFilter !== "ALL") params.set("language", languageFilter);
       if (groupingFilter !== "ALL") params.set("groupingFilter", groupingFilter);
+      if (wrongRoutedOnly) params.set("wrongRoutedOnly", "true");
       if (debouncedSearchQuery.trim()) params.set("search", debouncedSearchQuery.trim());
 
       const data = await cachedFetchJson<QueueResponse>(`/api/grievances?${params.toString()}`, 12_000);
@@ -295,6 +297,7 @@ export default function StaffPortalPage() {
     talukaFilter,
     languageFilter,
     groupingFilter,
+    wrongRoutedOnly,
     debouncedSearchQuery,
   ]);
 
@@ -807,6 +810,7 @@ export default function StaffPortalPage() {
           talukaFilter={talukaFilter}
           languageFilter={languageFilter}
           groupingFilter={groupingFilter}
+          wrongRoutedOnly={wrongRoutedOnly}
           clusterData={clusterData}
           selectedClusterKey={selectedClusterKey}
           onSelectClusterKey={setSelectedClusterKey}
@@ -823,6 +827,7 @@ export default function StaffPortalPage() {
             if (next.talukaFilter !== undefined) setTalukaFilter(next.talukaFilter);
             if (next.languageFilter !== undefined) setLanguageFilter(next.languageFilter);
             if (next.groupingFilter !== undefined) setGroupingFilter(next.groupingFilter);
+            if (next.wrongRoutedOnly !== undefined) setWrongRoutedOnly(next.wrongRoutedOnly);
           }}
           selectedId={selectedId}
           onSelectId={setSelectedId}

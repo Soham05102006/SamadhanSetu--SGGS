@@ -251,6 +251,7 @@ export async function listGrievances(
     humanReviewOnly?: boolean;
     search?: string;
     overdueOnly?: boolean;
+    wrongRoutedOnly?: boolean;
     sort?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
     page?: number;
     pageSize?: number;
@@ -263,15 +264,22 @@ export async function listGrievances(
   // Role scoping (assignment-based)
   const catScope = getEffectiveCatScope(session);
   const deptScope = getEffectiveDeptScope(session);
-  if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
+  if (session.role === "CATEGORY_OFFICER" && catScope.length > 0 && !filters.wrongRoutedOnly) {
     conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     params.push(...catScope);
   } else if (
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
-    deptScope.length > 0
+    deptScope.length > 0 &&
+    !filters.wrongRoutedOnly
   ) {
     conditions.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
     params.push(...deptScope);
+  }
+
+  if (filters.wrongRoutedOnly) {
+    conditions.push(
+      "(g.category_id = 'C028' OR g.subcategory LIKE '%wrong department%' OR (g.routing_mode = 'HUMAN_REVIEW' AND g.ai_confidence < 0.65))"
+    );
   }
 
   if (filters.quarantined !== undefined) {
@@ -1946,6 +1954,7 @@ export async function listIncidentClusters(
     taluka?: string;
     search?: string;
     overdueOnly?: boolean;
+    wrongRoutedOnly?: boolean;
     sort?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
     page?: number;
     pageSize?: number;

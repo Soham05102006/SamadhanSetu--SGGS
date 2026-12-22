@@ -380,6 +380,9 @@ export function canAccessGrievance(
   grievance: {
     department_id: string;
     category_id: string;
+    subcategory?: string;
+    routing_mode?: string;
+    ai_confidence?: number;
     sensitive: boolean;
     citizen_user_id?: string | null;
   }
@@ -394,6 +397,11 @@ export function canAccessGrievance(
     );
   }
   if (session.role === "CATEGORY_OFFICER") {
+    const isWrongRouted =
+      grievance.category_id === "C028" ||
+      Boolean(grievance.subcategory?.toLowerCase().includes("wrong department")) ||
+      (grievance.routing_mode === "HUMAN_REVIEW" && (grievance.ai_confidence ?? 1) < 0.65);
+    if (isWrongRouted) return true;
     const cats = getEffectiveCatScope(session);
     return cats.length === 0 ? true : cats.includes(grievance.category_id);
   }

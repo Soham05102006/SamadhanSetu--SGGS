@@ -26,6 +26,7 @@ import {
   Settings,
   ShieldAlert,
   UserCheck,
+  UserCircle,
   Users,
   X,
 } from "lucide-react";
@@ -69,6 +70,8 @@ function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
       return <Bot className={cls} aria-hidden="true" />;
     case "Settings":
       return <Settings className={cls} aria-hidden="true" />;
+    case "UserCircle":
+      return <UserCircle className={cls} aria-hidden="true" />;
     case "Monitor":
       return <Monitor className={cls} aria-hidden="true" />;
   }

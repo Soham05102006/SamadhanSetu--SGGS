@@ -40,6 +40,7 @@ export async function GET(req: Request) {
     humanReviewOnly: searchParams.get("humanReviewOnly") === "true" ? true : undefined,
     search: searchParams.get("search") ?? undefined,
     overdueOnly: searchParams.get("overdueOnly") === "true" ? true : undefined,
+    wrongRoutedOnly: searchParams.get("wrongRoutedOnly") === "true" ? true : undefined,
     sort: (searchParams.get("sort") as "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first" | null) ?? undefined,
     page: Number(searchParams.get("page") ?? 1),
     pageSize: Number(searchParams.get("pageSize") ?? 20),
