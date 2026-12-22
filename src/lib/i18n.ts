@@ -570,7 +570,10 @@ export const NAV_COPY: Record<
     submit: string;
     track: string;
     citizenLogin: string;
+    citizenProfile: string;
+    signUp: string;
     staffLogin: string;
+    logout: string;
     active: string;
   }
 > = {
@@ -584,7 +587,10 @@ export const NAV_COPY: Record<
     submit: "Submit Complaint",
     track: "Track Complaint",
     citizenLogin: "Citizen Portal",
+    citizenProfile: "Citizen Profile",
+    signUp: "Sign Up",
     staffLogin: "Login",
+    logout: "Logout",
     active: "Active",
   },
   hi: {
@@ -597,7 +603,10 @@ export const NAV_COPY: Record<
     submit: "शिकायत दर्ज करें",
     track: "शिकायत ट्रैक करें",
     citizenLogin: "नागरिक पोर्टल",
+    citizenProfile: "नागरिक प्रोफ़ाइल",
+    signUp: "साइन अप",
     staffLogin: "लॉगिन",
+    logout: "लॉगआउट",
     active: "सक्रिय",
   },
   mr: {
@@ -610,7 +619,10 @@ export const NAV_COPY: Record<
     submit: "तक्रार नोंदवा",
     track: "तक्रार ट्रॅक करा",
     citizenLogin: "नागरिक पोर्टल",
+    citizenProfile: "नागरिक प्रोफाइल",
+    signUp: "साइन अप",
     staffLogin: "लॉगिन",
+    logout: "लॉगआउट",
     active: "सक्रिय",
   },
 };

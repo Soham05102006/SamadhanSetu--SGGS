@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { AlertCircle, Building2, CheckCircle2, Info, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertCircle, Building2, CheckCircle2, Info, Lock, LogIn, UserPlus, X } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { CitizenHero } from "@/components/citizen/CitizenHero";
@@ -12,6 +13,7 @@ import {
   type TrackedCaseData,
 } from "@/components/citizen/ComplaintDetailDashboard";
 import { HelpSupportSection } from "@/components/citizen/HelpSupportSection";
+import { CitizenGuideSection } from "@/components/citizen/CitizenGuideSection";
 import { MySubmittedCasesDashboard } from "@/components/citizen/MySubmittedCasesDashboard";
 import { ReviewConfirmCard } from "@/components/citizen/ReviewConfirmCard";
 import { SafetyPrivacyCard } from "@/components/citizen/SafetyPrivacyCard";
@@ -21,10 +23,12 @@ import { SubmitComplaintForm } from "@/components/citizen/SubmitComplaintForm";
 import { TrackSearchPanel } from "@/components/citizen/TrackSearchPanel";
 import { UI_COPY } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
+import { usePortalSession } from "@/lib/use-portal-session";
 import type {
   CategoryRecord,
   DepartmentRecord,
   GrievanceRecord,
+  SessionContext,
   TriagePreviewResult,
 } from "@/lib/types";
 
@@ -49,21 +53,34 @@ export function CitizenPortal({
   initialDepartments = [],
   initialCategories = [],
   initialTalukas = [],
+  initialSession = null,
 }: {
   initialDepartments?: DepartmentRecord[];
   initialCategories?: CategoryRecord[];
   initialTalukas?: string[];
+  initialSession?: SessionContext | null;
 } = {}) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const idParam = searchParams.get("id");
   const deptParam = searchParams.get("dept")?.toUpperCase() ?? "";
   const categoryParam = searchParams.get("category")?.toUpperCase() ?? "";
+  const { session } = usePortalSession(initialSession);
+  const isAuthenticated = Boolean(session.isAuthenticated && session.userId);
+  const isCitizenAuthenticated = isAuthenticated && session.role === "CITIZEN";
+
   const initialTab =
-    tabParam === "track" ? "track" : tabParam === "help" ? "help" : "submit";
+    tabParam === "track" && isAuthenticated
+      ? "track"
+      : tabParam === "help"
+        ? "help"
+        : tabParam === "guide"
+          ? "guide"
+          : "submit";
 
   const [lang, setLang] = usePortalLang();
-  const [activeTab, setActiveTab] = useState<"submit" | "track" | "help">(initialTab);
+  const [activeTab, setActiveTab] = useState<"submit" | "track" | "help" | "guide">(initialTab);
   const [talukas, setTalukas] = useState<string[]>(initialTalukas);
   const [categories, setCategories] = useState<CategoryRecord[]>(initialCategories);
   const [departments, setDepartments] = useState<DepartmentRecord[]>(initialDepartments);
@@ -143,7 +160,9 @@ export function CitizenPortal({
   }, []);
 
   useEffect(() => {
-    if (tabParam === "track" || tabParam === "help" || tabParam === "submit") {
+    if (tabParam === "track" && isAuthenticated) {
+      setActiveTab("track");
+    } else if (tabParam === "help" || tabParam === "guide" || tabParam === "submit") {
       setActiveTab(tabParam);
     }
     if (deptParam) {
@@ -152,14 +171,30 @@ export function CitizenPortal({
     if (categoryParam) {
       setOverrideCategoryId(categoryParam);
     }
-    if (idParam) {
+    if (idParam && isAuthenticated) {
       setActiveTab("track");
       lookupCase(idParam);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabParam, idParam, deptParam, categoryParam]);
+  }, [tabParam, idParam, deptParam, categoryParam, isAuthenticated]);
+
+  useEffect(() => {
+    if (!isCitizenAuthenticated) return;
+    fetch("/api/citizen/profile", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.profile) return;
+        setCitizenName((prev) => prev || data.profile.fullName || "");
+        setCitizenContact((prev) => prev || data.profile.mobile || data.profile.email || "");
+      })
+      .catch(() => {});
+  }, [isCitizenAuthenticated]);
 
   async function loadMyHistory(targetPage = 1) {
+    if (!isAuthenticated) {
+      setMyHistory({ items: [], total: 0, page: 1, totalPages: 1 });
+      return;
+    }
     setLoadingHistory(true);
     try {
       const res = await fetch(`/api/grievances/my?page=${targetPage}&pageSize=50`);
@@ -212,10 +247,9 @@ export function CitizenPortal({
   }, []);
 
   useEffect(() => {
-    if (activeTab === "track") {
-      loadMyHistory(1);
-    }
-  }, [activeTab]);
+    loadMyHistory(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isAuthenticated]);
 
   useEffect(() => {
     if (activeTab !== "submit" || preview || submittedReceipt) return;
@@ -467,7 +501,7 @@ export function CitizenPortal({
     setDisputeMsg(null);
     setTracking(true);
     try {
-      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}?publicTrack=1`);
+      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}`);
       const data = await res.json();
       if (!res.ok) {
         setTrackedCase(null);
@@ -526,7 +560,6 @@ export function CitizenPortal({
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          "x-samadhan-session": JSON.stringify({ role: "CITIZEN", actorName: "Citizen" }),
         },
         body: JSON.stringify({ action, note: disputeReason.trim() }),
       }
@@ -552,11 +585,12 @@ export function CitizenPortal({
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
-      <LandingNavbar activePath={activeTab} lang={lang} onChangeLang={setLang} />
-
-      <div className="bg-[#F7ECDF] border-b border-[#E8D7C3] text-[#4A423B] text-xs py-2 px-4 text-center font-medium no-print">
-        {t.demoBanner}
-      </div>
+      <LandingNavbar
+        activePath={activeTab === "guide" ? "submit" : activeTab}
+        lang={lang}
+        onChangeLang={setLang}
+        initialSession={session}
+      />
 
       {toast && (
         <div
@@ -593,21 +627,79 @@ export function CitizenPortal({
         </div>
       )}
 
-      <CitizenHero
-        t={t}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        submitStage={submitStage}
-        citizenStats={citizenStats}
-      />
+      {activeTab !== "help" && (
+        <CitizenHero
+          t={t}
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          submitStage={submitStage}
+          isAuthenticated={isAuthenticated}
+          actorName={session.actorName}
+          citizenStats={citizenStats}
+        />
+      )}
 
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 pb-14 flex-1">
         {activeTab === "help" ? (
           <HelpSupportSection
             t={t}
+            lang={lang}
+            isAuthenticated={isAuthenticated}
             categories={categories}
-            onSwitchToTrack={() => setActiveTab("track")}
+            onSwitchToTrack={() =>
+              isAuthenticated ? setActiveTab("track") : router.push("/login")
+            }
+            onSwitchToSubmit={() => setActiveTab("submit")}
           />
+        ) : activeTab === "guide" ? (
+          <CitizenGuideSection
+            lang={lang}
+            isAuthenticated={isAuthenticated}
+            onSwitchToSubmit={() => setActiveTab("submit")}
+            onSwitchToTrack={() =>
+              isAuthenticated ? setActiveTab("track") : router.push("/login")
+            }
+          />
+        ) : !isAuthenticated ? (
+          <section className="max-w-lg mx-auto rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-6 sm:p-8 text-center space-y-4 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-[#FCEEE5] border border-[#E8D7C3] text-[#C24A18] flex items-center justify-center mx-auto">
+              <Lock className="w-5 h-5" />
+            </div>
+            <h2 className="font-serif text-xl font-bold text-[#15110E]">
+              {activeTab === "track"
+                ? "Sign In to Track Your Complaints"
+                : "Sign In Required to Submit a Complaint"}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B615A] leading-relaxed">
+              {activeTab === "track"
+                ? "For citizen privacy, you can track only complaints submitted from your own verified citizen account."
+                : "Please sign in or create a citizen account first so your complaint is linked to your Citizen Profile and you can track live updates."}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Link
+                href={
+                  activeTab === "track"
+                    ? "/login?next=%2Fcitizen%3Ftab%3Dtrack"
+                    : "/login?next=%2Fcitizen%3Ftab%3Dsubmit"
+                }
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Login to Continue →</span>
+              </Link>
+              <Link
+                href={
+                  activeTab === "track"
+                    ? "/signup?next=%2Fcitizen%3Ftab%3Dtrack"
+                    : "/signup?next=%2Fcitizen%3Ftab%3Dsubmit"
+                }
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold"
+              >
+                <UserPlus className="w-4 h-4 text-[#C24A18]" />
+                <span>Create Citizen Account</span>
+              </Link>
+            </div>
+          </section>
         ) : activeTab === "submit" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-8">
@@ -617,8 +709,12 @@ export function CitizenPortal({
                   receipt={submittedReceipt}
                   onTrackCase={(id) => {
                     setSubmittedReceipt(null);
-                    setActiveTab("track");
-                    lookupCase(id);
+                    if (isAuthenticated) {
+                      setActiveTab("track");
+                      lookupCase(id);
+                    } else {
+                      router.push("/login");
+                    }
                   }}
                   onSubmitAnother={() => setSubmittedReceipt(null)}
                 />
@@ -714,6 +810,34 @@ export function CitizenPortal({
               <SafetyPrivacyCard t={t} />
             </aside>
           </div>
+        ) : !isAuthenticated ? (
+          <section className="max-w-lg mx-auto rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-6 sm:p-8 text-center space-y-4 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-[#FCEEE5] border border-[#E8D7C3] text-[#C24A18] flex items-center justify-center mx-auto">
+              <Lock className="w-5 h-5" />
+            </div>
+            <h2 className="font-serif text-xl font-bold text-[#15110E]">
+              Sign In to Track Your Complaints
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B615A] leading-relaxed">
+              For citizen privacy, you can track only complaints submitted from your own verified citizen account.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Login</span>
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold"
+              >
+                <UserPlus className="w-4 h-4 text-[#C24A18]" />
+                <span>Create Citizen Account</span>
+              </Link>
+            </div>
+          </section>
         ) : (
           <div className="space-y-6">
             <TrackSearchPanel

@@ -3,37 +3,34 @@ import { getSessionContext, type WorkflowAction } from "@/lib/auth";
 import { getGrievanceDetail, performWorkflowAction } from "@/lib/grievance-service";
 
 export async function GET(
-  req: Request,
+  _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
   const cleanId = decodeURIComponent(id).trim().toUpperCase();
-  const { searchParams } = new URL(req.url);
-  const publicTrack = searchParams.get("publicTrack") === "1";
-
   const session = await getSessionContext();
-  let detail = getGrievanceDetail(session, cleanId);
+
+  if (!session.isAuthenticated || !session.userId) {
+    return NextResponse.json(
+      { error: "Please sign in to track your submitted complaints." },
+      { status: 401 }
+    );
+  }
+
+  const detail = getGrievanceDetail(session, cleanId);
   if (!detail) {
     return NextResponse.json({ error: "Grievance not found" }, { status: 404 });
   }
   if (detail.forbidden) {
-    if (publicTrack) {
-      detail = getGrievanceDetail(
-        {
-          userId: "USR-CITIZEN-01",
-          role: "CITIZEN",
-          actorName: "Citizen Tracker",
-          departmentIds: [],
-          categoryIds: [],
-        },
-        cleanId
-      );
-      if (!detail || detail.forbidden) {
-        return NextResponse.json({ error: "Grievance not found" }, { status: 404 });
-      }
-      return NextResponse.json(detail);
-    }
-    return NextResponse.json({ error: "Forbidden for your role/department scope" }, { status: 403 });
+    return NextResponse.json(
+      {
+        error:
+          session.role === "CITIZEN"
+            ? "Access denied: you can only track complaints submitted from your own account."
+            : "Forbidden for your role/department scope",
+      },
+      { status: 403 }
+    );
   }
   return NextResponse.json(detail);
 }
@@ -44,6 +41,12 @@ export async function PATCH(
 ) {
   const { id } = await context.params;
   const session = await getSessionContext();
+  if (!session.isAuthenticated || !session.userId) {
+    return NextResponse.json(
+      { error: "Please sign in to perform this action." },
+      { status: 401 }
+    );
+  }
   if (session.isSupervisory && session.readOnly) {
     return NextResponse.json(
       { error: "Read-only Admin Supervisory Mode: return to Admin or use explicit elevation to mutate records." },
@@ -75,4 +78,3 @@ export async function PATCH(
   const updated = getGrievanceDetail(session, id);
   return NextResponse.json(updated);
 }
-

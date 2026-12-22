@@ -31,6 +31,7 @@ export const REQUEST_STATUSES = [
 export interface SessionContext {
   userId?: string | null;
   sessionId?: string | null;
+  isAuthenticated?: boolean;
   role: UserRole;
   actorName: string;
   departmentId?: string | null;

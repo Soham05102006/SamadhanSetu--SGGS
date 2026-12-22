@@ -3,34 +3,238 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
+  Activity,
+  Bot,
   Building2,
   ChevronDown,
   ChevronUp,
   Clock,
-  ExternalLink,
+  FilePlus2,
   HelpCircle,
+  Layers,
+  LogIn,
+  MessageSquare,
+  Mic,
   Search,
   ShieldCheck,
+  Sparkles,
+  UserPlus,
 } from "lucide-react";
 import { StatusBadge } from "@/components/Badges";
-import type { UI_COPY } from "@/lib/i18n";
+import type { LangCode, UI_COPY } from "@/lib/i18n";
 import type { CategoryRecord } from "@/lib/types";
 
 type CopyType = (typeof UI_COPY)["en"];
 
 interface HelpSupportSectionProps {
   t: CopyType;
+  lang: LangCode;
+  isAuthenticated: boolean;
   categories: CategoryRecord[];
   onSwitchToTrack: () => void;
+  onSwitchToSubmit: () => void;
 }
+
+const HOW_IT_WORKS_COPY: Record<
+  LangCode,
+  {
+    badge: string;
+    title: string;
+    subtitle: string;
+    journeyHeading: string;
+    journeySub: string;
+    steps: Array<{ title: string; desc: string }>;
+    aiHeading: string;
+    aiSub: string;
+    agents: Array<{ name: string; desc: string }>;
+    statusHeading: string;
+    slaHeading: string;
+    faqHeading: string;
+  }
+> = {
+  en: {
+    badge: "HOW SAMADHANSETU WORKS • CITIZEN GUIDE",
+    title: "Transparent Grievance Redressal in 4 Simple Steps",
+    subtitle:
+      "Understand how your multilingual complaint moves from submission to 6-agent AI triage, safety verification, department officer action, and live tracking in your Citizen Profile.",
+    journeyHeading: "Your 4-Step Citizen Journey",
+    journeySub: "Designed for complete privacy, multilingual ease, and human accountability.",
+    steps: [
+      {
+        title: "1. Register & Sign In",
+        desc: "Create your citizen account or sign in so every complaint is securely linked to your Citizen Profile for private tracking.",
+      },
+      {
+        title: "2. Submit in EN / HI / MR",
+        desc: "Describe the issue by typing or voice input in English, Hindi, or Marathi, select Taluka & Locality, and attach supporting photos or PDFs.",
+      },
+      {
+        title: "3. 6-Agent AI Triage & Policy Check",
+        desc: "Our AI verifies completeness, applies Category Master safety rules, checks nearby incident clusters, and predicts SLA delay risk.",
+      },
+      {
+        title: "4. Officer Action & Own-Case Tracking",
+        desc: "Assigned department officers and field staff act on your case while you track every update, reply to info requests, or dispute resolutions.",
+      },
+    ],
+    aiHeading: "Inside the 6-Agent AI Redressal Ecosystem",
+    aiSub: "Every AI decision is logged transparently and backed by mandatory human oversight on sensitive cases.",
+    agents: [
+      {
+        name: "1. Multilingual Intake Agent",
+        desc: "Understands English, Hindi, and Marathi complaints (text or voice) and checks for missing location or issue details.",
+      },
+      {
+        name: "2. Policy & Sensitivity Gate",
+        desc: "Flags sensitive categories (women safety, child protection, hazards), hides personal identity, and blocks auto-closure.",
+      },
+      {
+        name: "3. Category & SLA Router",
+        desc: "Maps your report to the right district department and assigns a 1–15 day official SLA timeline.",
+      },
+      {
+        name: "4. Case Memory & Clustering",
+        desc: "Detects similar complaints in the same Taluka/Locality and groups them into Root-Incident Clusters without losing your ID.",
+      },
+      {
+        name: "5. SLA Delay Predictor",
+        desc: "Monitors turnaround risk early so high-priority and near-overdue cases are flagged for fast escalation.",
+      },
+      {
+        name: "6. Human-in-the-Loop Audit",
+        desc: "Department officers & field teams record verified actions into an immutable, append-only audit timeline.",
+      },
+    ],
+    statusHeading: "Meaning of Complaint Statuses",
+    slaHeading: "Service Categories & SLA Timelines",
+    faqHeading: "Frequently Asked Questions",
+  },
+  hi: {
+    badge: "समाधानसेतु कैसे काम करता है • नागरिक गाइड",
+    title: "4 आसान चरणों में पारदर्शी शिकायत निवारण",
+    subtitle:
+      "जानें कि आपकी शिकायत सबमिट करने से लेकर 6-एजेंट AI जांच, सुरक्षा नियमों, अधिकारी कार्रवाई और आपके नागरिक प्रोफ़ाइल में लाइव ट्रैकिंग तक कैसे पहुँचती है।",
+    journeyHeading: "नागरिक शिकायत की 4-चरणीय प्रक्रिया",
+    journeySub: "पूरी गोपनीयता, बहुभाषी सुविधा और मानवीय जवाबदेही के लिए डिज़ाइन किया गया।",
+    steps: [
+      {
+        title: "1. रजिस्टर और लॉगिन करें",
+        desc: "अपना नागरिक खाता बनाएं या लॉगिन करें ताकि आपकी हर शिकायत सुरक्षित रूप से आपकी प्रोफ़ाइल से जुड़ी रहे।",
+      },
+      {
+        title: "2. EN / HI / MR में दर्ज करें",
+        desc: "अंग्रेजी, हिंदी या मराठी में लिखकर या बोलकर समस्या बताएं, तालुका/स्थान चुनें और फोटो या पीडीएफ प्रमाण जोड़ें।",
+      },
+      {
+        title: "3. 6-एजेंट AI जांच और नीति नियम",
+        desc: "AI विवरण की पूर्णता जांचता है, संवेदनशील सुरक्षा नियम लागू करता है, नज़दीकी घटनाओं को जोड़ता है और SLA जोखिम का अनुमान लगाता है।",
+      },
+      {
+        title: "4. अधिकारी समाधान और लाइव ट्रैकिंग",
+        desc: "संबंधित विभाग के अधिकारी व फील्ड स्टाफ कार्रवाई करते हैं और आप अपनी प्रोफ़ाइल में हर अपडेट ट्रैक कर सकते हैं।",
+      },
+    ],
+    aiHeading: "6-एजेंट AI निवारण प्रणाली",
+    aiSub: "हर AI निर्णय का पारदर्शी रिकॉर्ड रखा जाता है और संवेदनशील मामलों में अधिकारी समीक्षा अनिवार्य होती है।",
+    agents: [
+      {
+        name: "1. बहुभाषी इनटेक एजेंट",
+        desc: "अंग्रेजी, हिंदी और मराठी (टेक्स्ट/वॉइस) शिकायतों को समझता है और अधूरी जानकारी की पहचान करता है।",
+      },
+      {
+        name: "2. नीति और संवेदनशीलता गेट",
+        desc: "संवेदनशील मामलों में नागरिक की पहचान सुरक्षित रखता है और बिना मानव समीक्षा के स्वतः बंद होने से रोकता है।",
+      },
+      {
+        name: "3. विभाग और SLA राउटर",
+        desc: "सही जिला विभाग और 1–15 दिन की आधिकारिक SLA समय-सीमा तय करता है।",
+      },
+      {
+        name: "4. केस मेमोरी और क्लस्टरिंग",
+        desc: "एक ही तालुका/क्षेत्र की मिलती-जुलती शिकायतों को जोड़ता है और आपका अलग Grievance ID सुरक्षित रखता है।",
+      },
+      {
+        name: "5. SLA विलंब पूर्वानुमान",
+        desc: "देरी होने वाले उच्च-जोखिम मामलों को समय से पहले चिह्नित कर त्वरित एस्केलेशन करता है।",
+      },
+      {
+        name: "6. अधिकारी कार्रवाई और ऑडिट",
+        desc: "अधिकारी और फील्ड टीम की हर कार्रवाई सुरक्षित ऑडिट टाइमलाइन में दर्ज होती है।",
+      },
+    ],
+    statusHeading: "शिकायत की स्थितियों (Status) का अर्थ",
+    slaHeading: "सेवा श्रेणियां और SLA समय-सीमा",
+    faqHeading: "अक्सर पूछे जाने वाले प्रश्न (FAQ)",
+  },
+  mr: {
+    badge: "समाधानसेतू कसे कार्य करते • नागरी मार्गदर्शक",
+    title: "4 सोप्या टप्प्यांत पारदर्शक तक्रार निवारण",
+    subtitle:
+      "तुमची तक्रार नोंदणीपासून 6-एजंट AI तपासणी, सुरक्षा नियम, अधिकारी कार्यवाही आणि नागरी प्रोफाइलमधील थेट ट्रॅकिंगपर्यंत कशी पोहोचते ते पहा.",
+    journeyHeading: "तक्रार निवारणाचे 4 टप्पे",
+    journeySub: "संपूर्ण गोपनीयता, बहुभाषिक सुविधा आणि मानवी उत्तरदायित्वासाठी डिझाइन केलेले.",
+    steps: [
+      {
+        title: "1. नोंदणी व लॉगिन करा",
+        desc: "तुमचे नागरी खाते तयार करा किंवा लॉगिन करा जेणेकरून प्रत्येक तक्रार सुरक्षितपणे तुमच्या प्रोफाइलशी जोडली जाईल.",
+      },
+      {
+        title: "2. EN / HI / MR मध्ये तक्रार नोंदवा",
+        desc: "इंग्रजी, हिंदी किंवा मराठीत लिहून किंवा बोलून समस्या सांगा, तालुका/ठिकाण निवडा आणि फोटो किंवा पीडीएफ जोडा.",
+      },
+      {
+        title: "3. 6-एजंट AI तपासणी व धोरण नियम",
+        desc: "AI तपशिलांची पूर्तता तपासते, संवेदनशील सुरक्षा नियम लागू करते, जवळच्या घटना एकत्र करते आणि SLA जोखमीचा अंदाज घेते.",
+      },
+      {
+        title: "4. अधिकारी कार्यवाही व थेट ट्रॅकिंग",
+        desc: "संबंधित विभागाचे अधिकारी व फील्ड कर्मचारी कार्यवाही करतात आणि तुम्ही तुमच्या प्रोफाइलमध्ये प्रत्येक अपडेट पाहू शकता.",
+      },
+    ],
+    aiHeading: "6-एजंट AI निवारण प्रणाली",
+    aiSub: "प्रत्येक AI निर्णयाची पारदर्शक नोंद ठेवली जाते आणि संवेदनशील प्रकरणांमध्ये मानवी तपासणी अनिवार्य असते.",
+    agents: [
+      {
+        name: "1. बहुभाषिक इनटेक एजंट",
+        desc: "इंग्रजी, हिंदी आणि मराठी (मजकूर/आवाज) तक्रारी समजून अपूर्ण माहिती तपासतो.",
+      },
+      {
+        name: "2. धोरण व संवेदनशीलता गेट",
+        desc: "संवेदनशील तक्रारींमध्ये ओळख गुप्त ठेवतो आणि मानवी पुनरावलोकनाशिवाय प्रकरण बंद होऊ देत नाही.",
+      },
+      {
+        name: "3. विभाग व SLA राउटर",
+        desc: "योग्य जिल्हा विभाग निश्चित करून 1–15 दिवसांची अधिकृत SLA कालमर्यादा लागू करतो.",
+      },
+      {
+        name: "4. केस मेमरी व क्लस्टरिंग",
+        desc: "एकाच तालुक्यातील/परिसरातील समान तक्रारी एकत्र करतो, तरीही तुमचा स्वतंत्र Grievance ID कायम राहतो.",
+      },
+      {
+        name: "5. SLA विलंब अंदाज",
+        desc: "विलंब होणाऱ्या उच्च-जोखमीच्या प्रकरणांचा आगाऊ इशारा देऊन त्वरित एस्केलेशन करतो.",
+      },
+      {
+        name: "6. मानवी कार्यवाही व ऑडिट",
+        desc: "अधिकारी आणि फील्ड टीमची प्रत्येक कृती सुरक्षित ऑडिट टाइमलाइनमध्ये नोंदवली जाते.",
+      },
+    ],
+    statusHeading: "तक्रार स्थितीचे (Status) अर्थ",
+    slaHeading: "सेवा श्रेणी व SLA कालमर्यादा",
+    faqHeading: "वारंवार विचारले जाणारे प्रश्न (FAQ)",
+  },
+};
 
 export function HelpSupportSection({
   t,
+  lang,
+  isAuthenticated,
   categories,
   onSwitchToTrack,
+  onSwitchToSubmit,
 }: HelpSupportSectionProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const copy = HOW_IT_WORKS_COPY[lang] ?? HOW_IT_WORKS_COPY.en;
 
   const slaSummary = useMemo(() => {
     if (categories.length === 0) return null;
@@ -47,22 +251,25 @@ export function HelpSupportSection({
     };
   }, [categories]);
 
+  const stepIcons = [UserPlus, Mic, Bot, Activity];
+  const agentIcons = [MessageSquare, ShieldCheck, Building2, Layers, Clock, Sparkles];
+
   const statusGuide = [
     {
       status: "Submitted",
-      desc: "Your complaint has been confirmed and logged with a Grievance ID.",
+      desc: "Your complaint has been confirmed under your Citizen account and logged with a Grievance ID.",
     },
     {
       status: "Needs Info",
-      desc: "An officer or intake check requested missing location or issue details; reply in Track Complaint.",
+      desc: "An officer requested additional location or issue details; reply directly from your Citizen Profile or Track page.",
     },
     {
       status: "Under Operator Review",
-      desc: "Department intake staff are verifying completeness and routing details.",
+      desc: "Department staff are verifying completeness, priority, and field assignment details.",
     },
     {
       status: "In Progress",
-      desc: "Accepted by the responsible department and active resolution work is underway.",
+      desc: "Accepted by the responsible department and active field resolution work is underway.",
     },
     {
       status: "Grievance Officer Review",
@@ -76,22 +283,22 @@ export function HelpSupportSection({
 
   const faqs = [
     {
-      q: "How do I find my complaint using the Grievance ID?",
-      a: "After confirming your complaint, SamadhanSetu generates an ID like GRV-00801. Open the Track Complaint tab, enter the ID in the search box, and click Track Case. Cases submitted in your current session also appear automatically under My Submitted Cases.",
+      q: "Do I need an account before submitting or tracking a complaint?",
+      a: "Yes. Creating a citizen account or signing in keeps all your submitted complaints securely linked to your Citizen Profile so only you can view updates, reply to officer queries, or track your case status.",
+    },
+    {
+      q: "How do I track my complaint after submitting?",
+      a: "Open Citizen Profile or click Track Complaint in the top navigation bar while signed in. You will see all your submitted Grievance IDs, current statuses, submission dates, and latest officer updates.",
     },
     {
       q: "How long does resolution take under district policy?",
       a: slaSummary
-        ? `Depending on the Category Master rule, official demo SLAs range from ${slaSummary.min} to ${slaSummary.max} day(s). You can see the exact SLA target on your complaint dashboard.`
+        ? `Depending on the Category Master rule, official SLAs range from ${slaSummary.min} to ${slaSummary.max} day(s). You can see the exact SLA target on your complaint timeline.`
         : "Each category has an official SLA target in days defined in the Category Master.",
     },
     {
-      q: "What should I do if my complaint is delayed or needs more information?",
-      a: "Check your complaint timeline and Officer Information Requests in Track Complaint. If a request is marked OPEN, submit your response directly on the page. For Resolved or Closed cases where the problem persists, use Dispute Decision or Request Reopen.",
-    },
-    {
-      q: "How do I contact the responsible department?",
-      a: "Every tracked complaint displays a Dedicated Department Information Card with a direct link to the department's directory page (/departments). Note that email/webhook channels in this hackathon demo are synthetic.",
+      q: "What should I do if my complaint needs more information or is unresolved?",
+      a: "Open the case inside your Citizen Profile dashboard. If an officer info request is marked OPEN, submit your reply directly. For Resolved or Closed cases where the issue persists, use Dispute Decision or Request Reopen.",
     },
     {
       q: "Are sensitive complaints kept confidential?",
@@ -100,128 +307,156 @@ export function HelpSupportSection({
   ];
 
   return (
-    <div className="space-y-6 animate-fade-slide-up">
-      <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-6 shadow-2xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E] flex items-center gap-2">
-              <HelpCircle className="w-5 h-5 text-[#C24A18]" aria-hidden="true" />
-              <span>{t.helpSectionTitle}</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-[#6B615A] mt-1">{t.helpSectionSubtitle}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onSwitchToTrack}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
-          >
-            <Search className="w-4 h-4" aria-hidden="true" />
-            <span>Open Track Complaint</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="p-4 rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] flex items-center justify-center text-[#C24A18]">
-              <Search className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <h3 className="font-bold text-sm text-[#15110E]">1. Track by Grievance ID</h3>
-            <p className="text-xs text-[#6B615A] leading-relaxed">
-              Enter your <span className="font-mono font-semibold text-[#C24A18]">GRV-XXXXX</span> reference ID to inspect live milestones, AI routing rationale, and department actions.
+    <div className="pt-6 space-y-6 animate-fade-slide-up">
+      {/* Focused How It Works Hero */}
+      <section className="relative overflow-hidden rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-6 sm:p-8 shadow-[0_10px_30px_rgba(120,80,40,0.08)]">
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#FCEEE5]/80 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-3xl space-y-3">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[#15110E] text-xs font-semibold">
+              <HelpCircle className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
+              <span>{copy.badge}</span>
+            </span>
+            <h1 className="font-serif text-2xl sm:text-3xl lg:text-[34px] font-bold text-[#15110E] tracking-tight leading-snug">
+              {copy.title}
+            </h1>
+            <p className="text-sm sm:text-[15px] text-[#4A423B] leading-relaxed max-w-2xl">
+              {copy.subtitle}
             </p>
           </div>
 
-          <div className="p-4 rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] flex items-center justify-center text-[#2F6B4F]">
-              <Clock className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <h3 className="font-bold text-sm text-[#15110E]">2. Official Demo SLA Policy</h3>
-            <p className="text-xs text-[#6B615A] leading-relaxed">
-              {slaSummary
-                ? `Configured across ${categories.length} categories with ${slaSummary.min}–${slaSummary.max} day SLA targets (${slaSummary.sensitiveCount} sensitive categories require human review).`
-                : "Configured SLA timelines vary by category and urgency in the district Category Master."}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] space-y-2">
-            <div className="w-8 h-8 rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] flex items-center justify-center text-amber-600">
-              <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <h3 className="font-bold text-sm text-[#15110E]">3. Delayed or Unresolved Cases</h3>
-            <p className="text-xs text-[#6B615A] leading-relaxed">
-              Reply promptly to any open officer information requests, or use Dispute / Request Reopen on resolved complaints to escalate to a Category Grievance Officer.
-            </p>
+          <div className="relative flex flex-wrap items-center gap-2.5 shrink-0">
+            {isAuthenticated ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onSwitchToSubmit}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <FilePlus2 className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.submitCta} →</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onSwitchToTrack}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#FBF4EC] border border-[#E5D6C6] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Search className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
+                  <span>My Complaints &amp; Track</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold transition-colors"
+                >
+                  <UserPlus className="w-4 h-4" aria-hidden="true" />
+                  <span>Get Started — Sign Up →</span>
+                </Link>
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#FBF4EC] border border-[#E5D6C6] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold transition-colors"
+                >
+                  <LogIn className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
+                  <span>Login</span>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-6 shadow-2xs space-y-4">
-          <h3 className="font-serif text-base font-bold text-[#15110E]">Meaning of Complaint Statuses</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {statusGuide.map((item) => (
+      {/* 4-Step Citizen Journey */}
+      <section className="bg-[#FFFDFB] rounded-[16px] border border-[#E9DDD0] p-6 shadow-2xs space-y-4">
+        <div>
+          <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E]">
+            {copy.journeyHeading}
+          </h2>
+          <p className="text-xs sm:text-sm text-[#6B615A] mt-0.5">{copy.journeySub}</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {copy.steps.map((step, idx) => {
+            const Icon = stepIcons[idx] ?? Sparkles;
+            return (
               <div
-                key={item.status}
-                className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3.5 space-y-1.5"
+                key={step.title}
+                className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-2.5 flex flex-col justify-between"
               >
-                <StatusBadge status={item.status} />
-                <p className="text-xs text-[#6B615A] leading-relaxed">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="lg:col-span-5 bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-serif text-base font-bold text-[#15110E] flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
-              <span>Departments &amp; Sample SLAs</span>
-            </h3>
-            <Link
-              href="/departments"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#C24A18] hover:underline"
-            >
-              <span>All 20</span>
-              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {slaSummary && (
-            <div className="divide-y divide-slate-100 border border-[#E9DDD0] rounded-lg overflow-hidden text-xs">
-              {slaSummary.sampleCategories.map((cat) => (
-                <div
-                  key={cat.category_id}
-                  className="px-3.5 py-2.5 bg-[#FDF8F3] flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[#15110E] truncate">{cat.subcategory}</div>
-                    <div className="text-[11px] text-[#6B615A] truncate">
-                      {cat.responsible_department}
-                    </div>
+                <div className="space-y-2">
+                  <div className="w-9 h-9 rounded-lg bg-[#FCEEE5] border border-[#E8D7C3] flex items-center justify-center text-[#C24A18]">
+                    <Icon className="w-4 h-4" aria-hidden="true" />
                   </div>
-                  <span className="font-bold text-[#C24A18] bg-[#FFFDFB] px-2 py-0.5 rounded border border-[#E9DDD0] shrink-0 tabular-nums">
-                    {cat.sla_days}d SLA
-                  </span>
+                  <h3 className="font-bold text-sm text-[#15110E]">{step.title}</h3>
+                  <p className="text-xs text-[#6B615A] leading-relaxed">{step.desc}</p>
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
-          <div className="rounded-lg bg-[#FCEEE5]/70 border border-[#E8D7C3] p-3.5 text-xs text-[#C24A18] flex items-start gap-2">
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#C24A18]" aria-hidden="true" />
-            <span>
-              Explore all 20 Nanded district departments, service scopes, and synthetic demo contact channels in the{" "}
-              <Link href="/departments" className="font-bold text-[#C24A18] underline">
-                Department Directory
-              </Link>
-              .
-            </span>
+      {/* 6-Agent AI Pipeline */}
+      <section className="bg-[#FFFDFB] rounded-[16px] border border-[#E9DDD0] p-6 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E] flex items-center gap-2">
+              <Bot className="w-5 h-5 text-[#173B5E]" aria-hidden="true" />
+              <span>{copy.aiHeading}</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B615A] mt-0.5">{copy.aiSub}</p>
           </div>
-        </section>
-      </div>
+          {slaSummary && (
+            <span className="px-3 py-1 rounded-full bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F]">
+              {categories.length} Categories • {slaSummary.min}–{slaSummary.max}d SLA ({slaSummary.sensitiveCount} Sensitive Policy Rules)
+            </span>
+          )}
+        </div>
 
-      <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-6 shadow-2xs space-y-4">
-        <h3 className="font-serif text-base font-bold text-[#15110E]">Frequently Asked Questions</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {copy.agents.map((ag, idx) => {
+            const Icon = agentIcons[idx] ?? Bot;
+            return (
+              <div
+                key={ag.name}
+                className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-1.5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-md bg-[#EAF0F6] text-[#173B5E] flex items-center justify-center shrink-0">
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                  <h3 className="text-xs sm:text-sm font-bold text-[#15110E]">{ag.name}</h3>
+                </div>
+                <p className="text-xs text-[#6B615A] leading-relaxed">{ag.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Status Guide */}
+      <section className="bg-[#FFFDFB] rounded-[16px] border border-[#E9DDD0] p-6 shadow-2xs space-y-4">
+        <h3 className="font-serif text-base font-bold text-[#15110E]">{copy.statusHeading}</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {statusGuide.map((item) => (
+            <div
+              key={item.status}
+              className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3.5 space-y-1.5"
+            >
+              <StatusBadge status={item.status} />
+              <p className="text-xs text-[#6B615A] leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Interactive FAQs */}
+      <section className="bg-[#FFFDFB] rounded-[16px] border border-[#E9DDD0] p-6 shadow-2xs space-y-4">
+        <h3 className="font-serif text-base font-bold text-[#15110E]">{copy.faqHeading}</h3>
         <div className="divide-y divide-slate-200 border border-[#E9DDD0] rounded-lg overflow-hidden">
           {faqs.map((faq, idx) => {
             const isOpen = openFaq === idx;
