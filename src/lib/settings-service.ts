@@ -315,14 +315,41 @@ export async function dispatchCommunication(
               pass: process.env.SMTP_PASS,
             },
           });
+          const msgId = `<samadhansetu-${dispatchId}@samadhansetu.local>`;
           const info = await transporter.sendMail({
             from: `"Samadhan Setu" <${process.env.SMTP_USER}>`,
             to: t.email_demo,
-            subject,
+            subject: subject.includes(`[${dispatchId}]`) ? subject : `${subject} [${dispatchId}]`,
             text: body,
+            headers: {
+              "Message-ID": msgId,
+            },
           });
+          const actualMsgId = info.messageId || msgId;
           status = "PUBLISHED";
-          detail = `Delivered via SMTP (${process.env.SMTP_HOST}) · Message ID: ${info.messageId}`;
+          detail = `Delivered via SMTP (${process.env.SMTP_HOST}) · Message ID: ${actualMsgId}`;
+          db.prepare(
+            `INSERT OR IGNORE INTO email_messages (
+              email_id, thread_id, comm_id, dispatch_id, message_id_header,
+              in_reply_to, references_header, direction,
+              sender_email, sender_name, recipient_email, recipient_name,
+              subject, body_text, attachments_json, is_read, matched_status, sync_status,
+              received_at, created_at
+            ) VALUES (?, ?, NULL, ?, ?, NULL, NULL, 'OUTBOUND', ?, ?, ?, ?, ?, ?, '[]', 1, 'MATCHED', 'SYNCED', ?, ?)`
+          ).run(
+            `EML-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+            dispatchId,
+            dispatchId,
+            actualMsgId,
+            String(process.env.SMTP_USER || "admin@samadhansetu.local"),
+            session.actorName,
+            t.email_demo,
+            t.full_name,
+            subject,
+            body,
+            now,
+            now
+          );
         } catch (err) {
           status = "FAILED_NOT_CONFIGURED";
           detail = `SMTP delivery failed: ${err instanceof Error ? err.message : String(err)}`;

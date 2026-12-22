@@ -9,6 +9,7 @@ const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "samadhansetu.db");
 const SEED_DIR = path.join(DATA_DIR, "seed");
 export const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
+export const EMAIL_ATTACHMENTS_DIR = path.join(DATA_DIR, "email_attachments");
 
 const globalForDb = globalThis as typeof globalThis & { __samadhanDbInstance?: DatabaseSync; __samadhanDbInitialized?: boolean; };
 
@@ -16,6 +17,7 @@ const globalForDb = globalThis as typeof globalThis & { __samadhanDbInstance?: D
 function ensureDirs() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  if (!fs.existsSync(EMAIL_ATTACHMENTS_DIR)) fs.mkdirSync(EMAIL_ATTACHMENTS_DIR, { recursive: true });
 }
 
 function createSchema(db: DatabaseSync) {
@@ -395,6 +397,7 @@ function createSchema(db: DatabaseSync) {
   if (!userCols.some((c) => c.name === "last_name")) {
     db.exec("ALTER TABLE users ADD COLUMN last_name TEXT");
   }
+
   db.exec(`
     CREATE TABLE IF NOT EXISTS user_sessions (
       session_id TEXT PRIMARY KEY,
@@ -534,7 +537,171 @@ function createSchema(db: DatabaseSync) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_dept_staff_dept ON department_staff_members(department_id, status);
+
+    CREATE TABLE IF NOT EXISTS ai_recommendations (
+      recommendation_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      model_version TEXT NOT NULL,
+      problem_summary TEXT NOT NULL,
+      recommended_department_id TEXT,
+      recommended_department_name TEXT,
+      recommended_officer_id TEXT,
+      recommended_officer_name TEXT,
+      suggested_action TEXT NOT NULL,
+      required_evidence_json TEXT NOT NULL DEFAULT '[]',
+      field_inspection_recommended INTEGER NOT NULL DEFAULT 0,
+      historical_resolution_approach TEXT NOT NULL DEFAULT '',
+      estimated_resolution_days INTEGER,
+      escalation_recommended INTEGER NOT NULL DEFAULT 0,
+      duplicate_or_related_ids_json TEXT NOT NULL DEFAULT '[]',
+      recommended_priority TEXT NOT NULL DEFAULT 'MEDIUM',
+      confidence_score REAL NOT NULL DEFAULT 0.7,
+      explanation TEXT NOT NULL DEFAULT '',
+      similar_cases_json TEXT NOT NULL DEFAULT '[]',
+      source_engine TEXT NOT NULL DEFAULT 'HISTORICAL_RAG',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      reviewed_by_user_id TEXT,
+      reviewed_by_name TEXT,
+      review_reason TEXT,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_rec_grv ON ai_recommendations(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_ai_rec_status ON ai_recommendations(status, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS ai_decision_feedback (
+      feedback_id TEXT PRIMARY KEY,
+      recommendation_id TEXT REFERENCES ai_recommendations(recommendation_id) ON DELETE SET NULL,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      actor_user_id TEXT,
+      actor_role TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      decision_type TEXT NOT NULL,
+      workflow_action TEXT,
+      recommended_department_id TEXT,
+      actual_department_id TEXT,
+      recommended_priority TEXT,
+      actual_priority TEXT,
+      reason TEXT,
+      outcome_status TEXT,
+      resolution_days REAL,
+      citizen_reopened INTEGER NOT NULL DEFAULT 0,
+      officer_accepted_resolution INTEGER,
+      validated_for_training INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ai_fb_grv ON ai_decision_feedback(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_ai_fb_validated ON ai_decision_feedback(validated_for_training, decision_type);
+
+    CREATE TABLE IF NOT EXISTS ai_model_versions (
+      version_id TEXT PRIMARY KEY,
+      model_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      training_sample_count INTEGER NOT NULL DEFAULT 0,
+      accuracy_score REAL,
+      acceptance_rate REAL,
+      notes TEXT NOT NULL DEFAULT '',
+      approved_by TEXT,
+      approved_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS email_messages (
+      email_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      comm_id TEXT,
+      dispatch_id TEXT,
+      message_id_header TEXT UNIQUE,
+      in_reply_to TEXT,
+      references_header TEXT,
+      direction TEXT NOT NULL,
+      sender_email TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      recipient_email TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      body_text TEXT NOT NULL,
+      attachments_json TEXT NOT NULL DEFAULT '[]',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      matched_status TEXT NOT NULL DEFAULT 'MATCHED',
+      sync_status TEXT NOT NULL DEFAULT 'SYNCED',
+      received_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_email_thread ON email_messages(thread_id, received_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_email_matched ON email_messages(matched_status, is_read, received_at DESC);
+
+    CREATE TABLE IF NOT EXISTS email_sync_logs (
+      sync_id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL,
+      status TEXT NOT NULL,
+      fetched_count INTEGER NOT NULL DEFAULT 0,
+      updated_count INTEGER NOT NULL DEFAULT 0,
+      matched_count INTEGER NOT NULL DEFAULT 0,
+      unmatched_count INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT,
+      triggered_by TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS email_attachments (
+      attachment_id TEXT PRIMARY KEY,
+      email_id TEXT NOT NULL REFERENCES email_messages(email_id) ON DELETE CASCADE,
+      filename TEXT NOT NULL,
+      content_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      content_id TEXT,
+      is_inline INTEGER NOT NULL DEFAULT 0,
+      storage_path TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_email_att_email ON email_attachments(email_id);
+
+    CREATE TABLE IF NOT EXISTS email_sync_checkpoints (
+      folder TEXT PRIMARY KEY,
+      imap_mailbox TEXT NOT NULL,
+      uid_validity INTEGER,
+      last_uid INTEGER NOT NULL DEFAULT 0,
+      total_remote INTEGER NOT NULL DEFAULT 0,
+      last_sync_at TEXT,
+      last_status TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS user_e2ee_keys (
+      key_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      device_label TEXT NOT NULL DEFAULT 'Browser Device',
+      public_key_jwk TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_e2ee_keys_user ON user_e2ee_keys(user_id, is_active);
   `);
+
+  const modelCount = (db.prepare("SELECT COUNT(*) as c FROM ai_model_versions").get() as { c: number }).c;
+  if (modelCount === 0) {
+    const nowIso = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO ai_model_versions (
+        version_id, model_name, status, training_sample_count, accuracy_score, acceptance_rate,
+        notes, approved_by, approved_at, created_at
+      ) VALUES (?, ?, 'ACTIVE', 0, NULL, NULL, ?, 'SYSTEM', ?, ?)`
+    ).run(
+      "MDL-V1.0",
+      "v1.0-hybrid-rag-dss",
+      "Initial evidence-based historical RAG + Gemini synthesis model with human-in-the-loop oversight.",
+      nowIso,
+      nowIso
+    );
+  }
 
   if (!userCols.some((c) => c.name === "assigned_region")) {
     db.exec("ALTER TABLE users ADD COLUMN assigned_region TEXT");
@@ -554,7 +721,50 @@ function createSchema(db: DatabaseSync) {
     db.exec("ALTER TABLE departments ADD COLUMN escalation_hours INTEGER NOT NULL DEFAULT 24");
   }
 
+  const aiRecCols = db.prepare("PRAGMA table_info(ai_recommendations)").all() as Array<{ name: string }>;
+  if (!aiRecCols.some((c) => c.name === "structured_analysis_json")) {
+    db.exec("ALTER TABLE ai_recommendations ADD COLUMN structured_analysis_json TEXT NOT NULL DEFAULT '{}'");
+  }
+
+  const emailCols = db.prepare("PRAGMA table_info(email_messages)").all() as Array<{ name: string }>;
+  const emailAddCols: Array<[string, string]> = [
+    ["folder", "TEXT NOT NULL DEFAULT 'INBOX'"],
+    ["imap_uid", "INTEGER"],
+    ["cc_emails", "TEXT NOT NULL DEFAULT ''"],
+    ["bcc_emails", "TEXT NOT NULL DEFAULT ''"],
+    ["html_body_sanitized", "TEXT"],
+    ["raw_headers_json", "TEXT NOT NULL DEFAULT '{}'"],
+    ["is_starred", "INTEGER NOT NULL DEFAULT 0"],
+    ["sent_at", "TEXT"],
+  ];
+  for (const [col, def] of emailAddCols) {
+    if (!emailCols.some((c) => c.name === col)) {
+      db.exec(`ALTER TABLE email_messages ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  const syncLogCols = db.prepare("PRAGMA table_info(email_sync_logs)").all() as Array<{ name: string }>;
+  if (!syncLogCols.some((c) => c.name === "updated_count")) {
+    db.exec("ALTER TABLE email_sync_logs ADD COLUMN updated_count INTEGER NOT NULL DEFAULT 0");
+  }
+
+  const commCols = db.prepare("PRAGMA table_info(official_communications)").all() as Array<{ name: string }>;
+  const commAddCols: Array<[string, string]> = [
+    ["is_e2ee", "INTEGER NOT NULL DEFAULT 0"],
+    ["ciphertext", "TEXT"],
+    ["iv", "TEXT"],
+    ["encrypted_keys_json", "TEXT"],
+    ["sender_fingerprint", "TEXT"],
+  ];
+  for (const [col, def] of commAddCols) {
+    if (!commCols.some((c) => c.name === col)) {
+      db.exec(`ALTER TABLE official_communications ADD COLUMN ${col} ${def}`);
+    }
+  }
+
   db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_email_folder_date ON email_messages(folder, received_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_email_uid ON email_messages(folder, imap_uid);
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_audit_grv_created ON audit_events(grievance_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_agent_runs_created ON agent_runs(created_at DESC, step_order ASC);

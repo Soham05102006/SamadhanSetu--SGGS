@@ -363,135 +363,138 @@ export function DepartmentMapView({
       </div>
 
       {/* Filters */}
-      <div className="bg-white dark:bg-slate-900 rounded-lg border border-[#E2E8F0] dark:border-slate-700 p-3.5 flex flex-wrap items-center gap-2.5 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#475569] dark:text-slate-300 mr-1">
-          <SlidersHorizontal className="w-3.5 h-3.5" /> Filters
-        </span>
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-[#E2E8F0] dark:border-slate-700 p-3.5 space-y-2.5 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#475569] dark:text-slate-300">
+            <SlidersHorizontal className="w-3.5 h-3.5" /> Filters
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="px-2.5 py-1 rounded-lg border border-[#CBD5E1] dark:border-slate-600 text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 font-semibold"
+            >
+              Clear Filters
+            </button>
+          )}
+        </div>
 
-        <select
-          aria-label="Map taluka filter"
-          value={talukaFilter}
-          onChange={(e) => {
-            const val = e.target.value;
-            setTalukaFilter(val);
-            setSelectedTaluka(val === "ALL" ? null : val);
-          }}
-          className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
-        >
-          <option value="ALL">All Talukas (Nanded District)</option>
-          {NANDED_TALUKA_ZONES.flatMap((z) => z.talukas).map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-
-        {session.role !== "DEPT_OFFICER" && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
           <select
-            aria-label="Map department filter"
-            value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
-            className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5 max-w-[200px]"
+            aria-label="Map taluka filter"
+            value={talukaFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setTalukaFilter(val);
+              setSelectedTaluka(val === "ALL" ? null : val);
+            }}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
           >
-            <option value="ALL">All Departments</option>
-            {departments.map((d) => (
-              <option key={d.department_id} value={d.department_id}>
-                {d.department_id}: {d.department_name}
+            <option value="ALL">All Talukas (Nanded District)</option>
+            {NANDED_TALUKA_ZONES.flatMap((z) => z.talukas).map((t) => (
+              <option key={t} value={t}>
+                {t}
               </option>
             ))}
           </select>
-        )}
 
-        <select
-          aria-label="Map category filter"
-          value={catFilter}
-          onChange={(e) => setCatFilter(e.target.value)}
-          className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5 max-w-[200px]"
-        >
-          <option value="ALL">All Categories</option>
-          {categories.map((c) => (
-            <option key={c.category_id} value={c.category_id}>
-              {c.category_id}: {c.subcategory}
-            </option>
-          ))}
-        </select>
+          {session.role !== "DEPT_OFFICER" && session.role !== "CATEGORY_OFFICER" && (
+            <select
+              aria-label="Map department filter"
+              value={deptFilter}
+              onChange={(e) => setDeptFilter(e.target.value)}
+              className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+            >
+              <option value="ALL">All Departments</option>
+              {departments.map((d) => (
+                <option key={d.department_id} value={d.department_id}>
+                  {d.department_id}: {d.department_name}
+                </option>
+              ))}
+            </select>
+          )}
 
-        <select
-          aria-label="Map priority filter"
-          value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
-          className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
-        >
-          <option value="ALL">All Priorities</option>
-          <option value="CRITICAL">Critical</option>
-          <option value="HIGH">High</option>
-          <option value="MEDIUM">Medium</option>
-          <option value="LOW">Low</option>
-        </select>
-
-        <select
-          aria-label="Map SLA status filter"
-          value={slaStateFilter}
-          onChange={(e) => setSlaStateFilter(e.target.value)}
-          className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
-        >
-          <option value="ALL">All SLA States</option>
-          <option value="BREACHED">SLA Breached</option>
-          <option value="APPROACHING">Approaching Deadline</option>
-          <option value="MODERATE">Moderate Risk</option>
-          <option value="ON_TRACK">Active &amp; On Track</option>
-          <option value="RESOLVED">Resolved</option>
-        </select>
-
-        <select
-          aria-label="Map status filter"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="Submitted">Submitted</option>
-          <option value="In Progress">In Progress</option>
-          <option value="Grievance Officer Review">Grievance Officer Review</option>
-          <option value="Needs Info">Needs Info</option>
-          <option value="Disputed">Disputed</option>
-          <option value="Resolved">Resolved</option>
-          <option value="Closed">Closed</option>
-        </select>
-
-        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={confirmedOnly}
-            onChange={(e) => setConfirmedOnly(e.target.checked)}
-          />
-          <span>Confirmed Incidents Only</span>
-        </label>
-
-        <input
-          type="date"
-          aria-label="Date from"
-          value={dateFrom}
-          onChange={(e) => setDateFrom(e.target.value)}
-          className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
-        />
-        <input
-          type="date"
-          aria-label="Date to"
-          value={dateTo}
-          onChange={(e) => setDateTo(e.target.value)}
-          className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5 py-1.5"
-        />
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={resetAllFilters}
-            className="px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] dark:border-slate-600 text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 font-semibold"
+          <select
+            aria-label="Map category filter"
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
           >
-            Clear Filters
-          </button>
-        )}
+            <option value="ALL">All Categories</option>
+            {categories.map((c) => (
+              <option key={c.category_id} value={c.category_id}>
+                {c.category_id}: {c.subcategory}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Map priority filter"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+          >
+            <option value="ALL">All Priorities</option>
+            <option value="CRITICAL">Critical</option>
+            <option value="HIGH">High</option>
+            <option value="MEDIUM">Medium</option>
+            <option value="LOW">Low</option>
+          </select>
+
+          <select
+            aria-label="Map SLA status filter"
+            value={slaStateFilter}
+            onChange={(e) => setSlaStateFilter(e.target.value)}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+          >
+            <option value="ALL">All SLA States</option>
+            <option value="BREACHED">SLA Breached</option>
+            <option value="APPROACHING">Approaching Deadline</option>
+            <option value="MODERATE">Moderate Risk</option>
+            <option value="ON_TRACK">Active &amp; On Track</option>
+            <option value="RESOLVED">Resolved</option>
+          </select>
+
+          <select
+            aria-label="Map status filter"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="Submitted">Submitted</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Grievance Officer Review">Grievance Officer Review</option>
+            <option value="Needs Info">Needs Info</option>
+            <option value="Disputed">Disputed</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
+          </select>
+
+          <label className="w-full h-9 inline-flex items-center gap-2 px-2.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={confirmedOnly}
+              onChange={(e) => setConfirmedOnly(e.target.checked)}
+            />
+            <span className="truncate">Confirmed Incidents Only</span>
+          </label>
+
+          <input
+            type="date"
+            aria-label="Date from"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+          />
+          <input
+            type="date"
+            aria-label="Date to"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+          />
+        </div>
       </div>
 
       {error && (
@@ -512,13 +515,17 @@ export function DepartmentMapView({
           Loading geographical SLA incident map...
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Interactive Geographical Map + Zone Drill-Down */}
-          <div className="xl:col-span-7 bg-white dark:bg-slate-900 rounded-lg border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+          {/* Interactive Geographical Map */}
+          <div className="xl:col-span-7 min-w-0 h-full bg-white dark:bg-slate-900 rounded-lg border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div>
                 <h2 className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
-                  Regional Incident &amp; SLA Risk Map
+                  {session.role === "CATEGORY_OFFICER"
+                    ? "Category Incident & SLA Risk Map"
+                    : session.role === "DEPT_OFFICER"
+                      ? "Department Incident & SLA Risk Map"
+                      : "Regional Incident & SLA Risk Map"}
                 </h2>
                 <p className="text-[11px] text-[#64748B] dark:text-slate-400">
                   Displaying all {mapMarkers.length} unique mapped complaints across{" "}
@@ -527,7 +534,8 @@ export function DepartmentMapView({
               </div>
             </div>
 
-            <LeafletSlaMap
+            <div className="flex-1 min-h-[460px]">
+              <LeafletSlaMap
               markers={mapMarkers}
               talukas={talukas}
               selectedTaluka={selectedTaluka}
@@ -536,9 +544,10 @@ export function DepartmentMapView({
               onOpenCase={onOpenCase}
               isDark={isDark}
             />
+            </div>
 
             {/* SLA Legend */}
-            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#475569] dark:text-slate-300 pt-1">
+            <div className="flex flex-wrap items-center gap-4 text-[11px] text-[#475569] dark:text-slate-300 pt-1 shrink-0">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626]" />
                 SLA Breached
@@ -560,61 +569,10 @@ export function DepartmentMapView({
                 Resolved
               </span>
             </div>
-
-            {/* Taluka Zone Cards */}
-            <div className="space-y-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-700">
-              {NANDED_TALUKA_ZONES.map((zone) => (
-                <div key={zone.zone} className="space-y-2">
-                  <p className="text-[11px] font-bold tracking-wide text-[#64748B] dark:text-slate-400">
-                    {zone.zone}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {zone.talukas.map((talukaName) => {
-                      const info = talukaLookup.get(talukaName);
-                      const isSelected = activeTaluka?.taluka === talukaName;
-                      return (
-                        <button
-                          key={talukaName}
-                          type="button"
-                          onClick={() => handleTalukaSelect(talukaName)}
-                          className={`text-left rounded-lg border p-3 transition ${
-                            isSelected
-                              ? "border-[#1E40AF] bg-[#0F172A] text-white shadow-sm dark:border-blue-500 dark:bg-blue-950"
-                              : "border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/70 hover:border-[#94A3B8] dark:hover:border-slate-500 text-[#0F172A] dark:text-slate-100"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold">{talukaName}</span>
-                            <span
-                              className={`text-xs font-bold px-2 py-0.5 rounded-[4px] ${
-                                isSelected
-                                  ? "bg-[#1D4ED8] text-white"
-                                  : "bg-white dark:bg-slate-900 border border-[#CBD5E1] dark:border-slate-600 text-[#0F172A] dark:text-slate-100"
-                              }`}
-                            >
-                              {info?.total || 0}
-                            </span>
-                          </div>
-                          <div
-                            className={`mt-1.5 text-[11px] ${
-                              isSelected ? "text-[#CBD5E1]" : "text-[#64748B] dark:text-slate-400"
-                            }`}
-                          >
-                            Open: {info?.open || 0}
-                            {info && info.breached > 0 ? ` · ${info.breached} breached` : ""}
-                            {info && info.approaching > 0 ? ` · ${info.approaching} at risk` : ""}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
 
           {/* Selected Incident Drawer + Selected Taluka Detail Panel */}
-          <div className="xl:col-span-5 space-y-4">
+          <div className="xl:col-span-5 min-w-0 h-full flex flex-col gap-4">
             {selectedCase && (
               <div className="bg-white dark:bg-slate-900 rounded-lg border-2 border-[#1E40AF] dark:border-blue-500 p-4 shadow-sm space-y-2.5">
                 <div className="flex items-start justify-between gap-2">

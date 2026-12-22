@@ -789,8 +789,8 @@ export function UserManagementPanel({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 text-[#475569] dark:text-slate-300 font-semibold text-xs uppercase tracking-wider">
-                <th className="py-3 pl-4 pr-2 w-10">
+              <tr className="border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/60 text-[#475569] dark:text-slate-300 font-semibold text-[11px] uppercase tracking-wider">
+                <th className="py-2.5 pl-3 pr-1.5 w-9">
                   <input
                     type="checkbox"
                     aria-label="Select all visible citizens"
@@ -799,7 +799,7 @@ export function UserManagementPanel({
                   />
                 </th>
                 {visibleCols.user_id && (
-                  <th className="py-3 px-3 whitespace-nowrap">
+                  <th className="py-2.5 px-2 whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => handleSort("user_id")}
@@ -810,7 +810,7 @@ export function UserManagementPanel({
                   </th>
                 )}
                 {visibleCols.full_name && (
-                  <th className="py-3 px-3 whitespace-nowrap">
+                  <th className="py-2.5 px-2 whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => handleSort("full_name")}
@@ -821,7 +821,7 @@ export function UserManagementPanel({
                   </th>
                 )}
                 {visibleCols.email_demo && (
-                  <th className="py-3 px-3 whitespace-nowrap">
+                  <th className="py-2.5 px-2 whitespace-nowrap hidden md:table-cell">
                     <button
                       type="button"
                       onClick={() => handleSort("email_demo")}
@@ -831,9 +831,9 @@ export function UserManagementPanel({
                     </button>
                   </th>
                 )}
-                {visibleCols.mobile_masked && <th className="py-3 px-3 whitespace-nowrap">Mobile</th>}
+                {visibleCols.mobile_masked && <th className="py-2.5 px-2 whitespace-nowrap hidden 2xl:table-cell">Mobile</th>}
                 {visibleCols.district && (
-                  <th className="py-3 px-3 whitespace-nowrap">
+                  <th className="py-2.5 px-2 whitespace-nowrap hidden xl:table-cell">
                     <button
                       type="button"
                       onClick={() => handleSort("district")}
@@ -844,7 +844,7 @@ export function UserManagementPanel({
                   </th>
                 )}
                 {visibleCols.taluka && (
-                  <th className="py-3 px-3 whitespace-nowrap">
+                  <th className="py-2.5 px-2 whitespace-nowrap hidden lg:table-cell">
                     <button
                       type="button"
                       onClick={() => handleSort("taluka")}
@@ -855,10 +855,10 @@ export function UserManagementPanel({
                   </th>
                 )}
                 {visibleCols.verification_status && (
-                  <th className="py-3 px-3 whitespace-nowrap">Verification</th>
+                  <th className="py-2.5 px-2 whitespace-nowrap">Verification</th>
                 )}
                 {visibleCols.display_status && (
-                  <th className="py-3 px-3 whitespace-nowrap">
+                  <th className="py-2.5 px-2 whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => handleSort("account_status")}
@@ -869,17 +869,17 @@ export function UserManagementPanel({
                   </th>
                 )}
                 {visibleCols.created_at && (
-                  <th className="py-3 px-3 whitespace-nowrap">
+                  <th className="py-2.5 px-2 whitespace-nowrap hidden xl:table-cell">
                     <button
                       type="button"
                       onClick={() => handleSort("created_at")}
                       className="inline-flex items-center gap-1 hover:text-[#0F172A] dark:hover:text-slate-200"
                     >
-                      Registration Date <ArrowDownUp className="w-3 h-3" />
+                      Registered <ArrowDownUp className="w-3 h-3" />
                     </button>
                   </th>
                 )}
-                <th className="py-3 pl-3 pr-4 text-right whitespace-nowrap">Actions</th>
+                <th className="py-2.5 pl-2 pr-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-slate-800">
@@ -903,7 +903,7 @@ export function UserManagementPanel({
                       key={c.user_id}
                       className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60 transition-colors"
                     >
-                      <td className="py-3 pl-4 pr-2">
+                      <td className="py-2.5 pl-3 pr-1.5">
                         <input
                           type="checkbox"
                           aria-label={`Select ${c.full_name}`}
@@ -912,24 +912,24 @@ export function UserManagementPanel({
                         />
                       </td>
                       {visibleCols.user_id && (
-                        <td className="py-3.5 px-3 font-mono text-xs font-semibold text-[#334155] dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-2 font-mono text-xs font-semibold text-[#334155] dark:text-slate-300 whitespace-nowrap">
                           {c.user_id}
                         </td>
                       )}
                       {visibleCols.full_name && (
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <div className="flex items-center gap-2.5">
-                            <span className="w-8 h-8 rounded-full bg-[#EFF6FF] dark:bg-blue-950 text-[#1E40AF] dark:text-blue-300 border border-[#DBEAFE] dark:border-blue-800 text-xs font-bold flex items-center justify-center shrink-0">
+                        <td className="py-2.5 px-2 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span className="w-7 h-7 rounded-full bg-[#EFF6FF] dark:bg-blue-950 text-[#1E40AF] dark:text-blue-300 border border-[#DBEAFE] dark:border-blue-800 text-[11px] font-bold flex items-center justify-center shrink-0">
                               {getInitials(c.full_name)}
                             </span>
                             <div className="min-w-0">
                               <p
-                                className="font-semibold text-[13.5px] text-[#0F172A] dark:text-slate-100 truncate max-w-[190px]"
+                                className="font-semibold text-[13px] text-[#0F172A] dark:text-slate-100 truncate max-w-[155px]"
                                 title={c.full_name}
                               >
                                 {c.full_name}
                               </p>
-                              <p className="text-xs text-[#64748B] dark:text-slate-400">
+                              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
                                 {c.total_complaints} complaints
                                 {c.is_flagged ? " · Flagged" : ""}
                               </p>
@@ -938,43 +938,43 @@ export function UserManagementPanel({
                         </td>
                       )}
                       {visibleCols.email_demo && (
-                        <td className="py-3.5 px-3 text-[13px] text-[#475569] dark:text-slate-300">
-                          <span className="block truncate max-w-[200px]" title={c.email_demo}>
+                        <td className="py-2.5 px-2 text-xs text-[#475569] dark:text-slate-300 hidden md:table-cell">
+                          <span className="block truncate max-w-[155px]" title={c.email_demo}>
                             {c.email_demo}
                           </span>
                         </td>
                       )}
                       {visibleCols.mobile_masked && (
-                        <td className="py-3.5 px-3 font-mono text-xs text-[#475569] dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-2 font-mono text-xs text-[#475569] dark:text-slate-300 whitespace-nowrap hidden 2xl:table-cell">
                           {c.mobile_masked}
                         </td>
                       )}
                       {visibleCols.district && (
-                        <td className="py-3.5 px-3 text-[13px] text-[#334155] dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-xs text-[#334155] dark:text-slate-300 whitespace-nowrap hidden xl:table-cell">
                           {c.district}
                         </td>
                       )}
                       {visibleCols.taluka && (
-                        <td className="py-3.5 px-3 text-[13px] text-[#334155] dark:text-slate-300 whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-xs text-[#334155] dark:text-slate-300 whitespace-nowrap hidden lg:table-cell">
                           {c.taluka}
                         </td>
                       )}
                       {visibleCols.verification_status && (
-                        <td className="py-3.5 px-3 whitespace-nowrap">
+                        <td className="py-2.5 px-2 whitespace-nowrap">
                           <VerificationBadge status={c.verification_status} />
                         </td>
                       )}
                       {visibleCols.display_status && (
-                        <td className="py-3.5 px-3 whitespace-nowrap">
+                        <td className="py-2.5 px-2 whitespace-nowrap">
                           <StatusPill status={c.display_status} />
                         </td>
                       )}
                       {visibleCols.created_at && (
-                        <td className="py-3.5 px-3 text-[13px] text-[#64748B] dark:text-slate-400 whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-xs text-[#64748B] dark:text-slate-400 whitespace-nowrap hidden xl:table-cell">
                           {c.created_at.slice(0, 10)}
                         </td>
                       )}
-                      <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
+                      <td className="py-2.5 pl-2 pr-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1 relative">
                           <button
                             type="button"

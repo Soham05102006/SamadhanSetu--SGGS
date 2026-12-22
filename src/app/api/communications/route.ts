@@ -32,6 +32,11 @@ export async function POST(req: Request) {
     recipientUserId?: string;
     departmentId?: string;
     parentCommId?: string;
+    isE2ee?: boolean;
+    ciphertext?: string;
+    iv?: string;
+    encryptedKeysJson?: string;
+    senderFingerprint?: string;
   };
   const res = sendOfficialCommunication(session, {
     commType: body.commType === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : "DIRECT",
@@ -40,6 +45,11 @@ export async function POST(req: Request) {
     recipientUserId: body.recipientUserId,
     departmentId: body.departmentId,
     parentCommId: body.parentCommId,
+    isE2ee: body.isE2ee,
+    ciphertext: body.ciphertext,
+    iv: body.iv,
+    encryptedKeysJson: body.encryptedKeysJson,
+    senderFingerprint: body.senderFingerprint,
   });
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });

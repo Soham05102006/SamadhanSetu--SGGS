@@ -1,3 +1,4 @@
+import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
 import type { SessionContext } from "./types";
@@ -10,20 +11,63 @@ export interface ReportFilterOptions {
   dateTo?: string;
   status?: string;
   departmentId?: string;
+  categoryId?: string;
+  slaStatus?: string;
   taluka?: string;
   priority?: string;
   limit?: number;
 }
 
 export function generateReportData(session: SessionContext, opts: ReportFilterOptions) {
-  if (session.role !== "ADMIN") {
-    return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
+  if (session.role === "CITIZEN") {
+    return { ok: false as const, error: "Forbidden: Staff or Admin role required.", httpStatus: 403 as const };
   }
+
+  const catScope = getEffectiveCatScope(session);
+  const deptScope = getEffectiveDeptScope(session);
+
+  if (session.role === "CATEGORY_OFFICER") {
+    if (opts.categoryId && opts.categoryId !== "ALL" && !catScope.includes(opts.categoryId)) {
+      return { ok: false as const, error: "Forbidden: category outside your assigned scope.", httpStatus: 403 as const };
+    }
+    if (opts.departmentId && opts.departmentId !== "ALL") {
+      return { ok: false as const, error: "Forbidden: Category Grievance Officers cannot filter by arbitrary department.", httpStatus: 403 as const };
+    }
+  }
+
+  if (session.role === "DEPT_OFFICER") {
+    if (opts.departmentId && opts.departmentId !== "ALL" && !deptScope.includes(opts.departmentId)) {
+      return { ok: false as const, error: "Forbidden: department outside your assigned scope.", httpStatus: 403 as const };
+    }
+  }
+
+  const scopeTitleSuffix =
+    session.role === "CATEGORY_OFFICER"
+      ? ` [Grievance Officer Scope: ${catScope.join(", ") || "None"}]`
+      : session.role === "DEPT_OFFICER"
+        ? ` [Departmental Scope: ${deptScope.join(", ") || "None"}]`
+        : "";
 
   const db = getDb();
   const safeLimit = Math.min(1000, Math.max(1, opts.limit ?? 500));
   const conds: string[] = [];
   const params: (string | number)[] = [];
+
+  if (session.role === "CATEGORY_OFFICER") {
+    if (catScope.length === 0) {
+      conds.push("1 = 0");
+    } else {
+      conds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
+      params.push(...catScope);
+    }
+  } else if (session.role === "DEPT_OFFICER") {
+    if (deptScope.length === 0) {
+      conds.push("1 = 0");
+    } else {
+      conds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
+      params.push(...deptScope);
+    }
+  }
 
   if (opts.dateFrom) {
     conds.push("g.submission_date >= ?");
@@ -40,6 +84,17 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
   if (opts.departmentId && opts.departmentId !== "ALL") {
     conds.push("g.department_id = ?");
     params.push(opts.departmentId);
+  }
+  if (opts.categoryId && opts.categoryId !== "ALL") {
+    conds.push("g.category_id = ?");
+    params.push(opts.categoryId);
+  }
+  if (opts.slaStatus === "BREACHED") {
+    conds.push("g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days");
+  } else if (opts.slaStatus === "AT_RISK") {
+    conds.push("g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND g.sla_risk_level = 'HIGH'");
+  } else if (opts.slaStatus === "ON_TRACK") {
+    conds.push("((g.status IN ('Resolved','Closed')) OR julianday('now') - julianday(g.submission_date) <= g.sla_days)");
   }
   if (opts.taluka && opts.taluka !== "ALL") {
     conds.push("g.broad_location_taluka = ?");
@@ -101,7 +156,7 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
     return {
       ok: true as const,
       reportType: opts.reportType,
-      title: "SamadhanSetu Complaint Register Report (PII-Masked)",
+      title: `SamadhanSetu Complaint Register Report (PII-Masked)${scopeTitleSuffix}`,
       headers,
       rows: tableRows,
       totalRows: tableRows.length,
@@ -149,7 +204,7 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
     return {
       ok: true as const,
       reportType: opts.reportType,
-      title: "SamadhanSetu Department Performance Report",
+      title: `SamadhanSetu Department Performance Report${scopeTitleSuffix}`,
       headers,
       rows: tableRows,
       totalRows: tableRows.length,
@@ -323,7 +378,7 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
   return {
     ok: true as const,
     reportType: opts.reportType,
-    title: "SamadhanSetu Officer Workload & Performance Report",
+    title: `SamadhanSetu Officer Workload & Performance Report${scopeTitleSuffix}`,
     headers,
     rows: tableRows,
     totalRows: tableRows.length,

@@ -6,7 +6,7 @@ export type AdminNavId =
   | "grievance-officers"
   | "department-officers"
   | "citizens"
-  | "leave-reassignment"
+  | "registry"
   | "departments-sla"
   | "regional-map"
   | "analytics"
@@ -15,7 +15,8 @@ export type AdminNavId =
   | "reports"
   | "ai-monitoring"
   | "audit-settings"
-  | "profile";
+  | "profile"
+  | "sessions";
 
 export interface AdminNavItem {
   id: AdminNavId;
@@ -38,7 +39,8 @@ export interface AdminNavItem {
     | "FileText"
     | "Bot"
     | "Settings"
-    | "UserCircle";
+    | "UserCircle"
+    | "Monitor";
   roles: UserRole[];
   hasComplaintBadge?: boolean;
 }
@@ -91,13 +93,13 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     roles: ["ADMIN"],
   },
   {
-    id: "leave-reassignment",
-    href: "/admin/leave-reassignment",
-    label: "Leave & Reassignment",
-    shortLabel: "Leave & Reassign",
-    description: "Review officer leave requests, suggest eligible replacements, and reassign pending complaints.",
-    icon: "CalendarCheck",
-    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+    id: "registry",
+    href: "/admin/registry",
+    label: "Department & Category Registry",
+    shortLabel: "Dept & Cat Registry",
+    description: "Discover, inspect, and audit all Departments, Department Staff, and Grievance Categories in one registry.",
+    icon: "Building2",
+    roles: ["ADMIN"],
   },
   {
     id: "departments-sla",
@@ -176,8 +178,17 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     href: "/profile",
     label: "My Profile",
     shortLabel: "My Profile",
-    description: "Manage your account details, profile picture, password, and active sessions.",
+    description: "Manage your account details, profile picture, password, and security settings.",
     icon: "UserCircle",
+    roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+  },
+  {
+    id: "sessions",
+    href: "/admin/sessions",
+    label: "Active Sessions",
+    shortLabel: "Sessions",
+    description: "Monitor active login sessions across devices and revoke unfamiliar access.",
+    icon: "Monitor",
     roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
   },
 ];

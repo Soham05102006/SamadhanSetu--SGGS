@@ -88,12 +88,31 @@ interface AiMonitoringPayload {
     totalCases: number;
     byLanguage: Record<string, number>;
   };
+  decisionSupport?: {
+    totalAnalyzed: number;
+    totalRecommendations: number;
+    acceptedCount: number;
+    modifiedCount: number;
+    rejectedCount: number;
+    pendingCount: number;
+    evaluatedOutcomes: number;
+    accurateOutcomes: number;
+    outcomeAccuracy: number | null;
+    validatedTrainingCount: number;
+    frequentDepts: Array<{ department: string; count: number }>;
+    commonCategories: Array<{ category: string; count: number }>;
+    resolutionPatterns: Array<{ workflow_action: string; outcome_status: string; count: number; avg_days: number | null }>;
+    modelVersions: Array<Record<string, unknown>>;
+    activeModel: { version_id: string; model_name: string };
+  };
   evalReport: EvalSuiteReport | null;
 }
 
 export function AiMonitoringPanel() {
   const { session, categories, departments, showToast, refreshBadgeCounts } = useAdminContext();
-  const [tab, setTab] = useState<"overview" | "review" | "traces" | "eval">("overview");
+  const [tab, setTab] = useState<"overview" | "dss" | "review" | "traces" | "eval">("overview");
+  const [modelNotes, setModelNotes] = useState("");
+  const [approvingModel, setApprovingModel] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<AiMonitoringPayload | null>(null);
@@ -317,6 +336,7 @@ export function AiMonitoringPanel() {
         {(
           [
             ["overview", "Pipeline & Model Metrics", Activity],
+            ["dss", "Decision Support & Learning", Sparkles],
             ["review", `Human Review & Overrides (${data?.humanReviewQueue.length ?? 0})`, AlertTriangle],
             ["traces", `Recent Runs & Errors (${data?.recentRuns.length ?? 0})`, Bot],
             ["eval", "Synthetic Benchmark Eval", Sparkles],
@@ -337,6 +357,209 @@ export function AiMonitoringPanel() {
           </button>
         ))}
       </div>
+
+      {tab === "dss" && data && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm">
+              <div className="text-[#64748B]">Complaints Analyzed</div>
+              <div className="text-xl font-bold text-[#142B4A] mt-1 tabular-nums">
+                {data.decisionSupport?.totalAnalyzed ?? 0}
+              </div>
+            </div>
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm">
+              <div className="text-[#64748B]">Recommendations</div>
+              <div className="text-xl font-bold text-[#142B4A] mt-1 tabular-nums">
+                {data.decisionSupport?.totalRecommendations ?? 0}
+              </div>
+            </div>
+            <div className="bg-white rounded-lg border border-emerald-200 p-4 shadow-sm">
+              <div className="text-emerald-800">Accepted</div>
+              <div className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">
+                {data.decisionSupport?.acceptedCount ?? 0}
+              </div>
+            </div>
+            <div className="bg-white rounded-lg border border-amber-200 p-4 shadow-sm">
+              <div className="text-amber-800">Modified</div>
+              <div className="text-xl font-bold text-amber-700 mt-1 tabular-nums">
+                {data.decisionSupport?.modifiedCount ?? 0}
+              </div>
+            </div>
+            <div className="bg-white rounded-lg border border-rose-200 p-4 shadow-sm">
+              <div className="text-rose-800">Rejected</div>
+              <div className="text-xl font-bold text-rose-700 mt-1 tabular-nums">
+                {data.decisionSupport?.rejectedCount ?? 0}
+              </div>
+            </div>
+            <div className="bg-white rounded-lg border border-indigo-200 p-4 shadow-sm">
+              <div className="text-indigo-800">Outcome Accuracy</div>
+              <div className="text-xl font-bold text-indigo-900 mt-1 tabular-nums">
+                {data.decisionSupport?.outcomeAccuracy !== null &&
+                data.decisionSupport?.outcomeAccuracy !== undefined
+                  ? `${data.decisionSupport.outcomeAccuracy}%`
+                  : "No outcomes yet"}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Frequently Recommended Departments
+              </h3>
+              {(data.decisionSupport?.frequentDepts?.length ?? 0) === 0 ? (
+                <div className="text-xs text-[#64748B]">No recommendations generated yet.</div>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {data.decisionSupport?.frequentDepts.map((d) => (
+                    <div key={d.department} className="flex justify-between items-center">
+                      <span className="font-medium text-[#334155] truncate">{d.department}</span>
+                      <span className="font-bold text-[#142B4A] tabular-nums">{d.count}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Common Analyzed Categories
+              </h3>
+              {(data.decisionSupport?.commonCategories?.length ?? 0) === 0 ? (
+                <div className="text-xs text-[#64748B]">No category recommendations yet.</div>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {data.decisionSupport?.commonCategories.map((c) => (
+                    <div key={c.category} className="flex justify-between items-center">
+                      <span className="font-medium text-[#334155] truncate">{c.category}</span>
+                      <span className="font-bold text-[#142B4A] tabular-nums">{c.count}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Validated Resolution Patterns
+              </h3>
+              {(data.decisionSupport?.resolutionPatterns?.length ?? 0) === 0 ? (
+                <div className="text-xs text-[#64748B]">
+                  No validated non-sensitive resolution patterns recorded yet.
+                </div>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {data.decisionSupport?.resolutionPatterns.map((p, idx) => (
+                    <div key={idx} className="flex justify-between items-center gap-2">
+                      <span className="font-medium text-[#334155] truncate">
+                        {p.workflow_action} → {p.outcome_status}
+                      </span>
+                      <span className="font-bold text-emerald-700 shrink-0 tabular-nums">
+                        {p.count}x{p.avg_days ? ` (${p.avg_days}d)` : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#142B4A]">
+                  Controlled Learning Pipeline &amp; Model Versions
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Active model: <strong>{data.decisionSupport?.activeModel.model_name}</strong> • Validated training records:{" "}
+                  <strong>{data.decisionSupport?.validatedTrainingCount ?? 0}</strong> (sensitive/identity-hidden cases excluded)
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={modelNotes}
+                  onChange={(e) => setModelNotes(e.target.value)}
+                  placeholder="Release notes for model update..."
+                  className="h-8 rounded-lg border border-slate-300 px-2.5 text-xs w-64"
+                />
+                <button
+                  type="button"
+                  disabled={approvingModel}
+                  onClick={async () => {
+                    setApprovingModel(true);
+                    try {
+                      const res = await fetch("/api/admin/ai-monitoring", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ notes: modelNotes.trim() || undefined }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok) {
+                        showToast("err", json.error || "Failed to approve model update.");
+                      } else {
+                        setModelNotes("");
+                        showToast("ok", `Approved controlled model update ${json.modelName}.`);
+                        await loadData();
+                      }
+                    } catch {
+                      showToast("err", "Network error approving model update.");
+                    } finally {
+                      setApprovingModel(false);
+                    }
+                  }}
+                  className="h-8 px-3.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  {approvingModel ? "Approving..." : "Approve Controlled Model Update"}
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
+                  <tr>
+                    <th className="p-2.5">Version</th>
+                    <th className="p-2.5">Status</th>
+                    <th className="p-2.5">Validated Samples</th>
+                    <th className="p-2.5">Outcome Accuracy</th>
+                    <th className="p-2.5">Acceptance Rate</th>
+                    <th className="p-2.5">Approved By</th>
+                    <th className="p-2.5">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {(data.decisionSupport?.modelVersions ?? []).map((v) => (
+                    <tr key={String(v.version_id)}>
+                      <td className="p-2.5 font-mono font-semibold text-[#142B4A]">{String(v.model_name)}</td>
+                      <td className="p-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            String(v.status) === "ACTIVE"
+                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {String(v.status)}
+                        </span>
+                      </td>
+                      <td className="p-2.5 tabular-nums">{Number(v.training_sample_count ?? 0)}</td>
+                      <td className="p-2.5 tabular-nums">
+                        {v.accuracy_score !== null && v.accuracy_score !== undefined ? `${v.accuracy_score}%` : "—"}
+                      </td>
+                      <td className="p-2.5 tabular-nums">
+                        {v.acceptance_rate !== null && v.acceptance_rate !== undefined ? `${v.acceptance_rate}%` : "—"}
+                      </td>
+                      <td className="p-2.5">{String(v.approved_by ?? "SYSTEM")}</td>
+                      <td className="p-2.5 text-[#64748B]">{String(v.notes ?? "")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {tab === "overview" && data && (
         <div className="space-y-5">

@@ -567,7 +567,76 @@ export function reviewLeaveRequest(
     details: { reassignedCount, adminRemarks: input.adminRemarks ?? null },
   });
 
+  // Notify the requesting officer in their portal inbox via official_communications (non-E2EE system notice)
+  try {
+    const noticeId = `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const subject = `Leave Request ${input.leaveId} ${input.decision}`;
+    const remarksLine = input.adminRemarks?.trim() ? `\nAdmin Remarks: ${input.adminRemarks.trim()}` : "";
+    const repLine = replacementName ? `\nAssigned Replacement: ${replacementName}` : "";
+    const noticeBody = `Your ${String(leave.leave_type)} leave request (${String(leave.start_date)} to ${String(leave.end_date)}) has been ${input.decision} by ${session.actorName}.${repLine}${remarksLine}`;
+    db.prepare(
+      `INSERT INTO official_communications (
+        comm_id, comm_type, subject, body,
+        sender_user_id, sender_role, sender_name,
+        recipient_user_id, recipient_role, department_id,
+        is_read, is_archived, parent_comm_id, is_e2ee, created_at
+      ) VALUES (?, 'DIRECT', ?, ?, ?, ?, ?, ?, ?, NULL, 0, 0, NULL, 0, ?)`
+    ).run(
+      noticeId,
+      subject,
+      noticeBody,
+      session.userId ?? session.role,
+      session.role,
+      session.actorName,
+      String(leave.officer_user_id),
+      String(leave.officer_role),
+      now
+    );
+  } catch {
+    // Non-fatal if notification insert fails
+  }
+
   return { ok: true as const, reassignedCount };
+}
+
+export function cancelLeaveRequest(session: SessionContext, leaveId: string) {
+  if (session.role === "CITIZEN" || !session.userId) {
+    return { ok: false as const, error: "Forbidden: staff or Admin role required.", httpStatus: 403 as const };
+  }
+  if (session.isSupervisory && session.readOnly) {
+    return { ok: false as const, error: "Read-only supervisory mode: cannot cancel leave.", httpStatus: 403 as const };
+  }
+  const db = getDb();
+  const leave = db
+    .prepare("SELECT * FROM officer_leave_requests WHERE leave_id = ?")
+    .get(leaveId) as Record<string, unknown> | undefined;
+  if (!leave) {
+    return { ok: false as const, error: "Leave request not found.", httpStatus: 404 as const };
+  }
+  if (session.role !== "ADMIN" && String(leave.officer_user_id) !== session.userId) {
+    return { ok: false as const, error: "Forbidden: you can only cancel your own leave requests.", httpStatus: 403 as const };
+  }
+  if (String(leave.status) !== "Pending") {
+    return { ok: false as const, error: "Only Pending leave requests can be cancelled.", httpStatus: 409 as const };
+  }
+
+  const now = new Date().toISOString();
+  db.prepare(
+    `UPDATE officer_leave_requests
+     SET status = 'Cancelled', updated_at = ?
+     WHERE leave_id = ?`
+  ).run(now, leaveId);
+
+  invalidateAllOperationalCaches();
+  recordSystemAuditEvent({
+    module: "LEAVE_MANAGEMENT",
+    targetId: leaveId,
+    session,
+    action: "CANCEL_LEAVE_REQUEST",
+    reason: `Officer cancelled pending leave request ${leaveId}`,
+  });
+
+  return { ok: true as const, leaveId };
 }
 
 export function reassignComplaintsBulk(

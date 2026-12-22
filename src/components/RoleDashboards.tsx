@@ -567,8 +567,8 @@ export function RoleDashboard({
       )}
 
       {/* 3 & 4. Balanced 2-Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <section className="lg:col-span-7 bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <section className="lg:col-span-7 min-w-0 h-full bg-white rounded-lg border border-slate-200 shadow-2xs overflow-hidden flex flex-col">
           <div className="px-4 sm:px-5 py-3.5 bg-[#F8FAFC] border-b border-slate-200 flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[#172033] flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600" />

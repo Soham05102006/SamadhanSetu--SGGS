@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useOfficerTheme } from "@/components/officer/OfficerThemeContext";
+import { ProfileNavAvatar } from "@/components/profile/ProfileNavAvatar";
 import type { SessionContext } from "@/lib/types";
 
 export interface OfficerNavbarAlertItem {
@@ -279,7 +280,7 @@ export function OfficerNavbar({
           )}
         </button>
 
-        {/* Compact Enterprise Profile Control */}
+        {/* Profile Image Trigger */}
         <div ref={profileRef} className="relative">
           <button
             type="button"
@@ -289,18 +290,17 @@ export function OfficerNavbar({
             }}
             aria-expanded={profileOpen}
             aria-haspopup="menu"
-            className="h-9 inline-flex items-center gap-1.5 pl-1.5 pr-2 rounded-lg border border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-xs transition-colors cursor-pointer max-w-[240px]"
+            aria-label={`${displayName} profile menu`}
+            title={`${displayName} (${roleLabel})`}
+            className="w-9 h-9 rounded-full border border-slate-200 bg-[#F8FAFC] hover:ring-2 hover:ring-[#173B5E]/25 transition-all cursor-pointer flex items-center justify-center overflow-hidden shrink-0"
           >
-            <span className="w-6 h-6 rounded-md bg-[#173B5E] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
-              {getInitials(session.actorName)}
-            </span>
-            <span className="hidden xl:inline font-semibold text-[#17212B] max-w-[110px] truncate">
-              {displayName}
-            </span>
-            <span className="px-1.5 py-0.5 rounded bg-[#EAF0F6] text-[#173B5E] border border-[#D1D9E0] text-[9.5px] font-bold uppercase tracking-wide shrink-0">
-              {roleLabel}
-            </span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#64748B] shrink-0" aria-hidden="true" />
+            <ProfileNavAvatar
+              userId={session.userId}
+              name={session.actorName}
+              alt={displayName}
+              className="w-9 h-9"
+              fallbackClassName="bg-[#173B5E] text-white text-xs font-bold"
+            />
           </button>
 
           {profileOpen && (

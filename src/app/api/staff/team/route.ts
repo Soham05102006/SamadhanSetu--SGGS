@@ -32,7 +32,7 @@ function mapStaffRow(r: Record<string, unknown>): DepartmentStaffMemberRecord {
 }
 
 function canManageDepartment(session: SessionContext, departmentId: string): boolean {
-  if (session.role === "ADMIN" || session.role === "CATEGORY_OFFICER") return true;
+  if (session.role === "ADMIN") return true;
   if (session.role !== "DEPT_OFFICER") return false;
   const scope = getEffectiveDeptScope(session);
   return scope.length === 0 || scope.includes(departmentId);
@@ -40,8 +40,11 @@ function canManageDepartment(session: SessionContext, departmentId: string): boo
 
 export async function GET(req: Request) {
   const session = await getSessionContext();
-  if (session.role === "CITIZEN") {
-    return NextResponse.json({ error: "Forbidden: Staff or Admin session required." }, { status: 403 });
+  if (session.role !== "DEPT_OFFICER" && session.role !== "ADMIN") {
+    return NextResponse.json(
+      { error: "Forbidden: Department Officer or Admin session required." },
+      { status: 403 }
+    );
   }
 
   const { searchParams } = new URL(req.url);

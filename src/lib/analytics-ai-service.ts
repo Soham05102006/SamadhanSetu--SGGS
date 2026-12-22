@@ -1,3 +1,5 @@
+import { getDecisionSupportMonitoringSummary } from "./ai-decision-service";
+import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb } from "./db";
 import { getEvaluationFixtureMeta, getLastEvaluationReport } from "./eval-runner";
 import { getCached } from "./server-cache";
@@ -305,6 +307,330 @@ function computeDetailedAnalytics(filters: {
   };
 }
 
+export function getRoleScopedAnalytics(
+  session: SessionContext,
+  filters: {
+    dateFrom?: string;
+    dateTo?: string;
+    departmentId?: string;
+    categoryId?: string;
+    priority?: string;
+    status?: string;
+    slaStatus?: string;
+    taluka?: string;
+    granularity?: "daily" | "weekly" | "monthly" | "yearly";
+  }
+) {
+  if (session.role === "CITIZEN") {
+    return { ok: false as const, error: "Forbidden: Staff or Admin role required.", httpStatus: 403 as const };
+  }
+
+  const catScope = getEffectiveCatScope(session);
+  const deptScope = getEffectiveDeptScope(session);
+
+  if (session.role === "CATEGORY_OFFICER") {
+    if (filters.categoryId && filters.categoryId !== "ALL" && !catScope.includes(filters.categoryId)) {
+      return {
+        ok: false as const,
+        error: "Forbidden: requested grievance category is outside your assigned scope.",
+        httpStatus: 403 as const,
+      };
+    }
+    if (filters.departmentId && filters.departmentId !== "ALL") {
+      return {
+        ok: false as const,
+        error: "Forbidden: Category Grievance Officers cannot query arbitrary departments.",
+        httpStatus: 403 as const,
+      };
+    }
+  }
+
+  if (session.role === "DEPT_OFFICER") {
+    if (filters.departmentId && filters.departmentId !== "ALL" && !deptScope.includes(filters.departmentId)) {
+      return {
+        ok: false as const,
+        error: "Forbidden: requested department is outside your assigned scope.",
+        httpStatus: 403 as const,
+      };
+    }
+  }
+
+  const scopeTag =
+    session.role === "ADMIN"
+      ? "admin"
+      : session.role === "CATEGORY_OFFICER"
+        ? `cat:${catScope.join(",")}`
+        : `dept:${deptScope.join(",")}`;
+  const cacheKey = `analytics:${scopeTag}:${JSON.stringify(filters)}`;
+
+  return getCached(cacheKey, 10_000, () => {
+    const db = getDb();
+    const conds: string[] = ["g.is_quarantined = 0"];
+    const params: string[] = [];
+
+    if (session.role === "CATEGORY_OFFICER") {
+      if (catScope.length === 0) {
+        conds.push("1 = 0");
+      } else {
+        conds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
+        params.push(...catScope);
+      }
+    } else if (session.role === "DEPT_OFFICER") {
+      if (deptScope.length === 0) {
+        conds.push("1 = 0");
+      } else {
+        conds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
+        params.push(...deptScope);
+      }
+    }
+
+    if (filters.dateFrom) {
+      conds.push("g.submission_date >= ?");
+      params.push(filters.dateFrom);
+    }
+    if (filters.dateTo) {
+      conds.push("g.submission_date <= ?");
+      params.push(filters.dateTo);
+    }
+    if (filters.departmentId && filters.departmentId !== "ALL") {
+      conds.push("g.department_id = ?");
+      params.push(filters.departmentId);
+    }
+    if (filters.categoryId && filters.categoryId !== "ALL") {
+      conds.push("g.category_id = ?");
+      params.push(filters.categoryId);
+    }
+    if (filters.priority && filters.priority !== "ALL") {
+      conds.push("g.priority = ?");
+      params.push(filters.priority);
+    }
+    if (filters.status && filters.status !== "ALL") {
+      conds.push("g.status = ?");
+      params.push(filters.status);
+    }
+    if (filters.slaStatus === "BREACHED") {
+      conds.push("g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) > g.sla_days");
+    } else if (filters.slaStatus === "AT_RISK") {
+      conds.push("g.status NOT IN ('Resolved','Closed') AND g.sla_risk_level = 'HIGH'");
+    } else if (filters.slaStatus === "ON_TRACK") {
+      conds.push("((g.status IN ('Resolved','Closed')) OR julianday('now') - julianday(g.submission_date) <= g.sla_days)");
+    }
+    if (filters.taluka && filters.taluka !== "ALL") {
+      conds.push("g.broad_location_taluka = ?");
+      params.push(filters.taluka);
+    }
+
+    const where = `WHERE ${conds.join(" AND ")}`;
+
+    const gran = filters.granularity ?? "monthly";
+    const periodExpr =
+      gran === "yearly"
+        ? "substr(g.submission_date, 1, 4)"
+        : gran === "daily"
+          ? "substr(g.submission_date, 1, 10)"
+          : gran === "weekly"
+            ? "strftime('%Y-W%W', g.submission_date)"
+            : "substr(g.submission_date, 1, 7)";
+    const resPeriodExpr =
+      gran === "yearly"
+        ? "substr(g.resolution_date, 1, 4)"
+        : gran === "daily"
+          ? "substr(g.resolution_date, 1, 10)"
+          : gran === "weekly"
+            ? "strftime('%Y-W%W', g.resolution_date)"
+            : "substr(g.resolution_date, 1, 7)";
+
+    const overviewRow = db
+      .prepare(
+        `SELECT
+           COUNT(*) as total,
+           SUM(CASE WHEN g.status IN ('Submitted','Under Operator Review','Forwarded to Officer','Needs Info','Grievance Officer Review','Returned for Correction','Disputed','Reopened') THEN 1 ELSE 0 END) as pending_count,
+           SUM(CASE WHEN g.status = 'In Progress' THEN 1 ELSE 0 END) as in_progress_count,
+           SUM(CASE WHEN g.status = 'Resolved' THEN 1 ELSE 0 END) as resolved_count,
+           SUM(CASE WHEN g.status = 'Closed' THEN 1 ELSE 0 END) as closed_count,
+           SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as overdue_count,
+           SUM(CASE WHEN g.priority = 'CRITICAL' THEN 1 ELSE 0 END) as critical_count,
+           SUM(CASE WHEN g.status = 'Reopened' OR g.reopen_count > 0 THEN 1 ELSE 0 END) as reopened_count,
+           SUM(CASE WHEN g.status IN ('Grievance Officer Review','Disputed') THEN 1 ELSE 0 END) as escalated_count
+         FROM grievances g ${where}`
+      )
+      .get(...params) as Record<string, number | null>;
+
+    const totalAll = Number(overviewRow?.total ?? 0);
+
+    const categoryRows = db
+      .prepare(
+        `SELECT g.category_id, g.category, g.subcategory,
+                COUNT(*) as total,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as pending_count,
+                SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count
+         FROM grievances g
+         ${where}
+         GROUP BY g.category_id, g.category, g.subcategory
+         ORDER BY total DESC`
+      )
+      .all(...params) as Array<Record<string, unknown>>;
+
+    const intakeRows = db
+      .prepare(
+        `SELECT ${periodExpr} as period,
+                COUNT(*) as intake,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as breached
+         FROM grievances g
+         ${where} AND length(g.submission_date) >= 7
+         GROUP BY ${periodExpr}
+         ORDER BY period ASC`
+      )
+      .all(...params) as Array<{ period: string; intake: number; breached: number }>;
+
+    const resRows = db
+      .prepare(
+        `SELECT ${resPeriodExpr} as period, COUNT(*) as resolved
+         FROM grievances g
+         ${where} AND g.resolution_date IS NOT NULL AND length(g.resolution_date) >= 7
+         GROUP BY ${resPeriodExpr}
+         ORDER BY period ASC`
+      )
+      .all(...params) as Array<{ period: string; resolved: number }>;
+
+    const trendMap = new Map<string, { period: string; intake: number; resolved: number; breached: number }>();
+    for (const r of intakeRows) {
+      if (!r.period) continue;
+      trendMap.set(r.period, {
+        period: r.period,
+        intake: Number(r.intake),
+        resolved: 0,
+        breached: Number(r.breached),
+      });
+    }
+    for (const r of resRows) {
+      if (!r.period) continue;
+      const cur = trendMap.get(r.period) ?? { period: r.period, intake: 0, resolved: 0, breached: 0 };
+      cur.resolved = Number(r.resolved);
+      trendMap.set(r.period, cur);
+    }
+    const trends = Array.from(trendMap.values()).sort((a, b) => a.period.localeCompare(b.period)).slice(-24);
+
+    const regionalStats = db
+      .prepare(
+        `SELECT g.broad_location_taluka as taluka,
+                COUNT(*) as total,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as open_count,
+                SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as breached_count,
+                SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as high_risk_count
+         FROM grievances g
+         ${where} AND g.broad_location_taluka != ''
+         GROUP BY g.broad_location_taluka
+         ORDER BY total DESC`
+      )
+      .all(...params) as Array<Record<string, unknown>>;
+
+    const localityBreakdown = db
+      .prepare(
+        `SELECT g.broad_location_locality as locality, g.broad_location_taluka as taluka,
+                COUNT(*) as total,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as open_count
+         FROM grievances g
+         ${where} AND g.broad_location_locality != '' AND g.identity_hiding = 0
+         GROUP BY g.broad_location_locality, g.broad_location_taluka
+         ORDER BY total DESC
+         LIMIT 12`
+      )
+      .all(...params) as Array<{ locality: string; taluka: string; total: number; open_count: number }>;
+
+    const slaRow = db
+      .prepare(
+        `SELECT
+           COUNT(*) as total_evaluated,
+           SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (g.resolution_date IS NULL OR julianday(g.resolution_date) - julianday(g.submission_date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) <= g.sla_days) THEN 1 ELSE 0 END) as within_sla,
+           SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as breached,
+           SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as at_risk,
+           ROUND(COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND g.resolution_date IS NOT NULL AND g.resolution_date != '' THEN MAX(0, julianday(g.resolution_date) - julianday(g.submission_date)) ELSE NULL END), 0), 1) as avg_days
+         FROM grievances g ${where}`
+      )
+      .get(...params) as Record<string, number | null>;
+
+    const officerWorkload =
+      session.role === "DEPT_OFFICER"
+        ? (db
+            .prepare(
+              `SELECT COALESCE(u.full_name, g.assigned_team, 'Unassigned') as officer_name,
+                      COUNT(*) as assigned,
+                      SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
+                      SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as pending,
+                      ROUND(COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND g.resolution_date IS NOT NULL THEN MAX(0, julianday(g.resolution_date) - julianday(g.submission_date)) ELSE NULL END), 0), 1) as avg_days
+               FROM grievances g
+               LEFT JOIN users u ON g.assigned_to_user_id = u.user_id
+               ${where}
+               GROUP BY officer_name
+               ORDER BY assigned DESC
+               LIMIT 15`
+            )
+            .all(...params) as Array<Record<string, unknown>>)
+        : [];
+
+    const totalEvaluated = Number(slaRow?.total_evaluated ?? 0);
+    const withinSla = Number(slaRow?.within_sla ?? 0);
+
+    return {
+      ok: true as const,
+      scope: session.role,
+      granularity: gran,
+      overview: {
+        total: totalAll,
+        pending: Number(overviewRow?.pending_count ?? 0),
+        inProgress: Number(overviewRow?.in_progress_count ?? 0),
+        resolved: Number(overviewRow?.resolved_count ?? 0),
+        closed: Number(overviewRow?.closed_count ?? 0),
+        overdue: Number(overviewRow?.overdue_count ?? 0),
+        critical: Number(overviewRow?.critical_count ?? 0),
+        reopened: Number(overviewRow?.reopened_count ?? 0),
+        escalated: Number(overviewRow?.escalated_count ?? 0),
+      },
+      categoryBreakdown: categoryRows.map((c) => {
+        const tot = Number(c.total ?? 0);
+        const res = Number(c.resolved_count ?? 0);
+        return {
+          category_id: String(c.category_id),
+          category: String(c.category),
+          subcategory: String(c.subcategory),
+          total: tot,
+          pending: Number(c.pending_count ?? 0),
+          resolved: res,
+          pct: totalAll > 0 ? Math.round((tot / totalAll) * 1000) / 10 : 0,
+          resolutionRatePct: tot > 0 ? Math.round((res / tot) * 100) : 0,
+        };
+      }),
+      trends,
+      regionalStats: regionalStats.map((r) => ({
+        taluka: String(r.taluka),
+        total: Number(r.total ?? 0),
+        openCount: Number(r.open_count ?? 0),
+        resolvedCount: Number(r.resolved_count ?? 0),
+        breachedCount: Number(r.breached_count ?? 0),
+        highRiskCount: Number(r.high_risk_count ?? 0),
+      })),
+      localityBreakdown,
+      officerWorkload: officerWorkload.map((o) => ({
+        officerName: String(o.officer_name),
+        assigned: Number(o.assigned ?? 0),
+        resolved: Number(o.resolved ?? 0),
+        pending: Number(o.pending ?? 0),
+        avgDays: Number(o.avg_days ?? 0),
+      })),
+      slaSummary: {
+        totalEvaluated,
+        withinSla,
+        breached: Number(slaRow?.breached ?? 0),
+        atRisk: Number(slaRow?.at_risk ?? 0),
+        avgResolutionDays: Number(slaRow?.avg_days ?? 0),
+        overallCompliancePct: totalEvaluated > 0 ? Math.round((withinSla / totalEvaluated) * 1000) / 10 : 100,
+      },
+    };
+  });
+}
+
 export function getAiMonitoringData(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
@@ -455,6 +781,7 @@ function computeAiMonitoringData() {
       submission_date: String(g.submission_date ?? ""),
     })),
     recentRuns,
+    decisionSupport: getDecisionSupportMonitoringSummary(),
     evalMeta: getEvaluationFixtureMeta(),
     evalReport: getLastEvaluationReport(),
   };

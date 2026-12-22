@@ -58,6 +58,7 @@ export async function PATCH(
     note?: string;
     question?: string;
     newStatus?: string;
+    newPriority?: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
     resolutionText?: string;
     targetDepartmentId?: string;
     targetCategoryId?: string;

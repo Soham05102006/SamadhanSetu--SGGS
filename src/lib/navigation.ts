@@ -4,12 +4,16 @@ export type StaffNavSection =
   | "dashboard"
   | "queue"
   | "map"
+  | "analytics"
+  | "reports"
   | "team"
+  | "grievance-officers"
   | "comms"
   | "quarantine"
   | "directory"
   | "admin"
-  | "profile";
+  | "profile"
+  | "sessions";
 
 export interface StaffNavItem {
   id: StaffNavSection;
@@ -34,9 +38,24 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
   {
+    id: "analytics",
+    label: "Analytics",
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+  },
+  {
+    id: "reports",
+    label: "Reports",
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+  },
+  {
     id: "team",
     label: "Department Staff",
-    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+    roles: ["DEPT_OFFICER", "ADMIN"],
+  },
+  {
+    id: "grievance-officers",
+    label: "Grievance Officers",
+    roles: ["DEPT_OFFICER"],
   },
   {
     id: "comms",
@@ -63,10 +82,20 @@ export const STAFF_NAV_ITEMS: StaffNavItem[] = [
     label: "My Profile",
     roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
   },
+  {
+    id: "sessions",
+    label: "Active Sessions",
+    roles: ["DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
+  },
 ];
 
 export function getAllowedNavForRole(role: UserRole): StaffNavItem[] {
-  return STAFF_NAV_ITEMS.filter((item) => item.roles.includes(role));
+  return STAFF_NAV_ITEMS.filter((item) => item.roles.includes(role)).map((item) => {
+    if (item.id === "map" && role === "CATEGORY_OFFICER") {
+      return { ...item, label: "Category Map" };
+    }
+    return item;
+  });
 }
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {

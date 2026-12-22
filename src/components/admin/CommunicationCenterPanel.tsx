@@ -14,6 +14,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { CommsPortalPanel } from "@/components/CommsPortalPanel";
+import { EmailThreadsPanel } from "@/components/admin/EmailThreadsPanel";
 import { useAdminContext } from "@/components/admin/AdminContext";
 import { EmptyStateCard } from "@/components/ui/DesignSystem";
 import type { CommunicationDispatchRecord } from "@/lib/types";
@@ -64,7 +65,7 @@ export function CommunicationCenterPanel() {
   const { session, accounts, showToast } = useAdminContext();
   const isAdmin = session?.role === "ADMIN";
 
-  const [tab, setTab] = useState<"compose" | "history" | "announcements" | "preferences" | "portal">(
+  const [tab, setTab] = useState<"compose" | "email_threads" | "history" | "announcements" | "preferences" | "portal">(
     "compose"
   );
   const [loading, setLoading] = useState(true);
@@ -342,6 +343,7 @@ export function CommunicationCenterPanel() {
         {(
           [
             ["compose", "Send Notification / Announcement", Megaphone],
+            ["email_threads", "Email Threads & Replies", Mail],
             ["history", `Delivery History (${data?.dispatches.length ?? 0})`, Mail],
             ["announcements", `Announcements (${data?.announcements.length ?? 0})`, Bell],
             ["preferences", `Notification Preferences (${data?.recipients.length ?? 0})`, CheckCircle2],
@@ -687,6 +689,8 @@ export function CommunicationCenterPanel() {
           </div>
         </div>
       )}
+
+      {tab === "email_threads" && <EmailThreadsPanel onToast={showToast} />}
 
       {tab === "portal" && <CommsPortalPanel session={session} accounts={accounts} initialTab="communications" />}
     </div>

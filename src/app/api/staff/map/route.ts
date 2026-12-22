@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionContext, isStaffRole } from "@/lib/auth";
+import { getEffectiveCatScope, getEffectiveDeptScope, getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDepartmentMapData } from "@/lib/map-service";
 
 export async function GET(req: NextRequest) {
@@ -9,6 +9,26 @@ export async function GET(req: NextRequest) {
   }
 
   const sp = req.nextUrl.searchParams;
+  const reqDept = sp.get("departmentId") || "ALL";
+  const reqCat = sp.get("categoryId") || "ALL";
+
+  if (session.role === "DEPT_OFFICER" && reqDept !== "ALL") {
+    const deptScope = getEffectiveDeptScope(session);
+    if (!deptScope.includes(reqDept)) {
+      return NextResponse.json({ error: "Forbidden: department outside your assigned scope." }, { status: 403 });
+    }
+  }
+  if (session.role === "CATEGORY_OFFICER") {
+    if (reqDept !== "ALL") {
+      return NextResponse.json({ error: "Forbidden: Category Grievance Officers cannot filter by arbitrary department." }, { status: 403 });
+    }
+    if (reqCat !== "ALL") {
+      const catScope = getEffectiveCatScope(session);
+      if (!catScope.includes(reqCat)) {
+        return NextResponse.json({ error: "Forbidden: category outside your assigned scope." }, { status: 403 });
+      }
+    }
+  }
   try {
     const data = getDepartmentMapData(session, {
       departmentId: sp.get("departmentId") || "ALL",

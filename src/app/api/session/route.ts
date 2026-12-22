@@ -62,6 +62,8 @@ export async function POST(req: Request) {
   const body = (await req.json()) as Partial<SessionContext> & {
     action?: "START_SUPERVISORY" | "EXIT_SUPERVISORY";
     targetUserId?: string;
+    departmentId?: string;
+    categoryId?: string;
     email?: string;
     password?: string;
     portalRole?: "CITIZEN" | "OFFICER" | "ADMIN";
@@ -77,10 +79,52 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
-    const target = body.targetUserId ? resolveAccountSession(body.targetUserId) : null;
+
+    let resolvedUserId = body.targetUserId;
+    const db = getDb();
+    if (!resolvedUserId && body.departmentId) {
+      const row = db
+        .prepare(
+          `SELECT u.user_id
+           FROM users u
+           JOIN staff_assignments sa ON sa.user_id = u.user_id
+           WHERE sa.department_id = ? AND u.role = 'DEPT_OFFICER' AND u.is_active = 1
+           LIMIT 1`
+        )
+        .get(body.departmentId.trim().toUpperCase()) as { user_id: string } | undefined;
+      resolvedUserId = row?.user_id;
+    } else if (!resolvedUserId && body.categoryId) {
+      const catId = body.categoryId.trim().toUpperCase();
+      const catRow = db
+        .prepare(
+          `SELECT u.user_id
+           FROM users u
+           JOIN staff_assignments sa ON sa.user_id = u.user_id
+           WHERE sa.category_id = ? AND u.role = 'CATEGORY_OFFICER' AND u.is_active = 1
+           LIMIT 1`
+        )
+        .get(catId) as { user_id: string } | undefined;
+      resolvedUserId = catRow?.user_id;
+
+      if (!resolvedUserId) {
+        const deptFallback = db
+          .prepare(
+            `SELECT u.user_id
+             FROM categories c
+             JOIN staff_assignments sa ON sa.department_id = c.responsible_department_id
+             JOIN users u ON u.user_id = sa.user_id
+             WHERE c.category_id = ? AND u.role = 'DEPT_OFFICER' AND u.is_active = 1
+             LIMIT 1`
+          )
+          .get(catId) as { user_id: string } | undefined;
+        resolvedUserId = deptFallback?.user_id;
+      }
+    }
+
+    const target = resolvedUserId ? resolveAccountSession(resolvedUserId) : null;
     if (!target || (target.role !== "DEPT_OFFICER" && target.role !== "CATEGORY_OFFICER")) {
       return NextResponse.json(
-        { error: "Target officer account not found." },
+        { error: "Target officer account not found for inspection." },
         { status: 404 }
       );
     }
