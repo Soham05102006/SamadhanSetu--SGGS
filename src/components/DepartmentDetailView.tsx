@@ -1182,7 +1182,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                         </div>
                       </div>
 
-                      <div className="flex-1 min-w-[200px] space-y-2.5 text-xs">
+                      <div className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] space-y-2.5 text-xs">
                         <div>
                           <div className="flex justify-between mb-1">
                             <span className="font-semibold text-[#334155]">Citizen Verification Sentiment</span>
@@ -1209,7 +1209,7 @@ export function DepartmentDetailView({ data }: { data: DepartmentOverviewData })
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-4 gap-1.5 pt-1">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
                           {(["CRITICAL", "HIGH", "MEDIUM", "LOW"] as PriorityLevel[]).map((prio) => (
                             <div
                               key={prio}

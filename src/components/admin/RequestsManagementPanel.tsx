@@ -260,7 +260,7 @@ export function RequestsManagementPanel() {
       {section === "citizen_requests" && isAdmin && (
         <div className="space-y-5">
           <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[220px]">
               <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-2.5" />
               <input
                 type="search"
@@ -352,7 +352,7 @@ export function RequestsManagementPanel() {
                           setRemarkByGid((prev) => ({ ...prev, [e.grievance_id]: ev.target.value }))
                         }
                         placeholder="Add administrative remark before action..."
-                        className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] bg-white flex-1 min-w-[200px]"
+                        className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] bg-white w-full sm:w-auto sm:flex-1 sm:min-w-[200px]"
                       />
                       <button
                         type="button"

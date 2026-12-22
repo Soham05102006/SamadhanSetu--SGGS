@@ -268,6 +268,13 @@ const ALL_TABLES = [
   "email_sync_checkpoints",
   "user_e2ee_keys",
   "signup_otps",
+  "interviewer_sessions",
+  "interviewer_evidence",
+  "interviewer_learning_examples",
+  "interviewer_dataset_versions",
+  "interviewer_training_jobs",
+  "interviewer_retrieval_logs",
+  "interviewer_background_jobs",
 ];
 
 async function createSchema(db: DbClient) {
@@ -776,7 +783,15 @@ async function createSchema(db: DbClient) {
       notes TEXT NOT NULL DEFAULT '',
       approved_by TEXT,
       approved_at TEXT,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      base_model TEXT NOT NULL DEFAULT 'Qwen/Qwen3-8B-Instruct',
+      fine_tuning_method TEXT NOT NULL DEFAULT 'PRETRAINED',
+      dataset_version TEXT,
+      rollback_version_id TEXT,
+      eval_results_json TEXT NOT NULL DEFAULT '{}',
+      checksum TEXT,
+      license TEXT NOT NULL DEFAULT 'Apache-2.0',
+      model_scope TEXT NOT NULL DEFAULT 'GRIEVANCE_DSS'
     );
 
     CREATE TABLE IF NOT EXISTS email_messages (
@@ -918,6 +933,138 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_email_att_email ON email_attachments(email_id);
     CREATE INDEX IF NOT EXISTS idx_e2ee_keys_user ON user_e2ee_keys(user_id, is_active);
     CREATE INDEX IF NOT EXISTS idx_signup_otps_lookup ON signup_otps(channel, target, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS interviewer_sessions (
+      session_id TEXT PRIMARY KEY,
+      user_id TEXT,
+      language TEXT NOT NULL DEFAULT 'en',
+      status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+      state_json TEXT NOT NULL,
+      learning_consent INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_evidence (
+      evidence_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES interviewer_sessions(session_id) ON DELETE CASCADE,
+      draft_id TEXT NOT NULL,
+      user_id TEXT,
+      original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      storage_path TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_learning_examples (
+      example_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      user_id_hash TEXT NOT NULL,
+      consent_status TEXT NOT NULL DEFAULT 'approved',
+      language TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'citizen_interview',
+      synthetic INTEGER NOT NULL DEFAULT 0,
+      anonymized INTEGER NOT NULL DEFAULT 1,
+      conversation_json TEXT NOT NULL,
+      expected_intent TEXT NOT NULL DEFAULT '',
+      expected_information_json TEXT NOT NULL DEFAULT '{}',
+      expected_next_question TEXT NOT NULL DEFAULT '',
+      predicted_category TEXT,
+      predicted_department TEXT,
+      error_flags_json TEXT NOT NULL DEFAULT '[]',
+      citizen_rating TEXT,
+      citizen_feedback_notes TEXT,
+      review_status TEXT NOT NULL DEFAULT 'pending',
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      model_version TEXT NOT NULL DEFAULT 'INT-V1.0',
+      engine_version TEXT NOT NULL DEFAULT 'context-nlu-v2',
+      content_hash TEXT UNIQUE NOT NULL,
+      dataset_version TEXT,
+      quality_score DOUBLE PRECISION NOT NULL DEFAULT 0.75,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_learning_review ON interviewer_learning_examples(review_status, language);
+
+    CREATE TABLE IF NOT EXISTS interviewer_dataset_versions (
+      version_id TEXT PRIMARY KEY,
+      example_count INTEGER NOT NULL DEFAULT 0,
+      train_count INTEGER NOT NULL DEFAULT 0,
+      val_count INTEGER NOT NULL DEFAULT 0,
+      test_count INTEGER NOT NULL DEFAULT 0,
+      lang_dist_json TEXT NOT NULL DEFAULT '{}',
+      intent_dist_json TEXT NOT NULL DEFAULT '{}',
+      source_dist_json TEXT NOT NULL DEFAULT '{}',
+      reviewed_count INTEGER NOT NULL DEFAULT 0,
+      rejected_count INTEGER NOT NULL DEFAULT 0,
+      provenance TEXT NOT NULL DEFAULT '',
+      validation_status TEXT NOT NULL DEFAULT 'VALIDATED',
+      file_path TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_training_jobs (
+      job_id TEXT PRIMARY KEY,
+      dataset_version TEXT NOT NULL,
+      base_model TEXT NOT NULL,
+      fine_tune_method TEXT NOT NULL DEFAULT 'QLoRA',
+      status TEXT NOT NULL DEFAULT 'QUEUED',
+      candidate_version_id TEXT,
+      eval_metrics_json TEXT NOT NULL DEFAULT '{}',
+      logs_text TEXT NOT NULL DEFAULT '',
+      triggered_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_retrieval_logs (
+      log_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      query_language TEXT NOT NULL,
+      retrieved_example_ids_json TEXT NOT NULL DEFAULT '[]',
+      top_similarity DOUBLE PRECISION NOT NULL DEFAULT 0,
+      latency_ms DOUBLE PRECISION NOT NULL DEFAULT 0,
+      was_useful INTEGER,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_background_jobs (
+      job_id TEXT PRIMARY KEY,
+      job_type TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'QUEUED',
+      idempotency_key TEXT UNIQUE,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 3,
+      last_error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS base_model TEXT NOT NULL DEFAULT 'Qwen/Qwen3-8B-Instruct';
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS fine_tuning_method TEXT NOT NULL DEFAULT 'PRETRAINED';
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS dataset_version TEXT;
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS rollback_version_id TEXT;
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS eval_results_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS checksum TEXT;
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS license TEXT NOT NULL DEFAULT 'Apache-2.0';
+    ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS model_scope TEXT NOT NULL DEFAULT 'GRIEVANCE_DSS';
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS learning_consent INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE interviewer_learning_examples ADD COLUMN IF NOT EXISTS quality_score DOUBLE PRECISION NOT NULL DEFAULT 0.75;
+
+    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_audit_grv_created ON audit_events(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_agent_runs_created ON agent_runs(created_at DESC, step_order ASC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_admin_queue ON grievances(is_quarantined, status, priority, submission_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_sla_status ON grievances(status, is_quarantined, sla_risk_level, submission_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_cat_quar ON grievances(category_id, is_quarantined, submission_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_taluka_quar ON grievances(broad_location_taluka, is_quarantined);
+    CREATE INDEX IF NOT EXISTS idx_grievances_quar_sub_id ON grievances(is_quarantined, submission_date DESC, grievance_id DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_quar_inc_sub ON grievances(is_quarantined, incident_id, submission_date DESC);
+    CREATE INDEX IF NOT EXISTS idx_info_req_grv_created ON info_requests(grievance_id, created_at DESC);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated
@@ -941,6 +1088,26 @@ async function createSchema(db: DbClient) {
       "MDL-V1.0",
       "v1.0-hybrid-rag-dss",
       "Initial evidence-based historical RAG + Gemini synthesis model with human-in-the-loop oversight.",
+      nowIso,
+      nowIso
+    );
+  }
+
+  const hasIntModel = await db.get(
+    "SELECT 1 FROM ai_model_versions WHERE version_id = 'INT-V1.0'"
+  );
+  if (!hasIntModel) {
+    const nowIso = new Date().toISOString();
+    await db.run(
+      `INSERT INTO ai_model_versions (
+        version_id, model_name, status, training_sample_count, accuracy_score, acceptance_rate,
+        notes, approved_by, approved_at, created_at,
+        base_model, fine_tuning_method, license, model_scope
+      ) VALUES (?, ?, 'ACTIVE', 0, NULL, NULL, ?, 'SYSTEM', ?, ?, 'Qwen/Qwen3-8B-Instruct', 'PRETRAINED', 'Apache-2.0', 'INTERVIEWER_LLM')
+      ON CONFLICT DO NOTHING`,
+      "INT-V1.0",
+      "Qwen3-8B-Instruct (Pretrained + Context-Aware NLU)",
+      "Initial pretrained open-weight model configuration with deterministic domain guard and context-aware NLU. No fine-tuning performed yet.",
       nowIso,
       nowIso
     );
@@ -1824,18 +1991,32 @@ async function ensureInitialized(db: DbClient): Promise<void> {
       try {
         const probe = await db.get<{
           has_otp: string | null;
+          has_int: string | null;
+          has_scope: boolean;
+          has_int_model: boolean;
           dept_cnt: number;
           staff_cnt: number;
           cit_cnt: number;
         }>(`
           SELECT
             to_regclass('public.signup_otps')::text as has_otp,
+            to_regclass('public.interviewer_background_jobs')::text as has_int,
+            EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'ai_model_versions' AND column_name = 'model_scope'
+            ) as has_scope,
+            EXISTS (
+              SELECT 1 FROM ai_model_versions WHERE version_id = 'INT-V1.0'
+            ) as has_int_model,
             (SELECT COUNT(*) FROM departments) as dept_cnt,
             (SELECT COUNT(*) FROM department_staff_members) as staff_cnt,
             (SELECT COUNT(*) FROM users WHERE user_id = 'USR-CITIZEN-04') as cit_cnt
         `);
         if (
           probe?.has_otp &&
+          probe?.has_int &&
+          probe?.has_scope &&
+          probe?.has_int_model &&
           (probe.dept_cnt ?? 0) > 0 &&
           (probe.staff_cnt ?? 0) >= 80 &&
           (probe.cit_cnt ?? 0) > 0

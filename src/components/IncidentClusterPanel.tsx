@@ -738,8 +738,8 @@ export function IncidentClusterPanel({
               </button>
             </div>
 
-            <div className="px-5 py-3 border-b border-[#F1F5F9] flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[220px]">
+            <div className="px-3.5 sm:px-5 py-3 border-b border-[#F1F5F9] flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[220px]">
                 <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"

@@ -519,7 +519,7 @@ export function CommunicationCenterPanel() {
               value={histSearch}
               onChange={(e) => setHistSearch(e.target.value)}
               placeholder="Search subject, recipient, grievance ID..."
-              className="h-9 px-3 rounded-lg border border-[#CBD5E1] min-w-[220px] flex-1"
+              className="h-9 px-3 rounded-lg border border-[#CBD5E1] w-full sm:w-auto sm:min-w-[220px] sm:flex-1"
             />
             <select
               value={histChannel}

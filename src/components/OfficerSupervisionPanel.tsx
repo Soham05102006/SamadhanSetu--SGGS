@@ -290,7 +290,7 @@ export function OfficerSupervisionPanel({
     <div className="space-y-4">
       <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex items-center min-w-[220px] flex-1 max-w-sm">
+          <div className="relative flex items-center w-full sm:w-auto sm:min-w-[220px] sm:flex-1 sm:max-w-sm">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
             <input
               type="text"

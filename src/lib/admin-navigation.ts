@@ -14,6 +14,7 @@ export type AdminNavId =
   | "requests"
   | "reports"
   | "ai-monitoring"
+  | "learning"
   | "audit-settings"
   | "profile"
   | "sessions";
@@ -161,6 +162,15 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: "AI Monitoring & Eval",
     shortLabel: "AI & Eval",
     description: "Monitor 6-agent triage performance, confidence & errors, synthetic eval suite, and human overrides.",
+    icon: "Bot",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "learning",
+    href: "/admin/learning",
+    label: "AI Continuous Learning",
+    shortLabel: "AI Learning",
+    description: "Review anonymized interview examples, build versioned datasets, and manage QLoRA model versions.",
     icon: "Bot",
     roles: ["ADMIN"],
   },

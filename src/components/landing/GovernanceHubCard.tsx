@@ -32,23 +32,23 @@ export function GovernanceHubCard({ lang = "en" }: { lang?: LangCode }) {
   const featured = FEATURED_DEPARTMENTS[lang];
 
   return (
-    <div className="w-full max-w-[425px] rounded-[20px] bg-[#FFFDFB] border border-[#E9DDD0] p-5 shadow-[0_10px_30px_rgba(120,80,40,0.10)] flex flex-col gap-4">
-      <h2 className="text-[12px] font-medium uppercase tracking-[0.06em] text-[#15110E]">
+    <div className="w-full max-w-[425px] rounded-[20px] bg-[#FFFDFB]/95 backdrop-blur-sm border border-[#E9DDD0] p-4 sm:p-5 shadow-[0_12px_32px_rgba(120,80,40,0.12)] flex flex-col gap-3.5 sm:gap-4">
+      <h2 className="text-[11px] sm:text-[12px] font-medium uppercase tracking-[0.06em] text-[#15110E]">
         {copy.illusHub}
       </h2>
 
       {/* Inner Illustration Panel */}
-      <div className="rounded-[14px] bg-[#FDF8F3] border border-[#E9DDD0] p-3 flex flex-col items-center gap-3">
+      <div className="rounded-[14px] bg-[#FDF8F3] border border-[#E9DDD0] p-2.5 sm:p-3 flex flex-col items-center gap-2.5 sm:gap-3">
         <Image
           src="/images/landing/governance-hub.jpg"
           alt="SamadhanSetu 6-agent policy-verified civic governance hub"
           width={380}
           height={210}
-          className="w-full h-[185px] rounded-[10px] object-contain bg-[#FDF8F3]"
+          className="w-full h-auto max-h-[185px] rounded-[10px] object-contain bg-[#FDF8F3]"
           priority
         />
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[11px] font-semibold text-[#15110E]">
-          <Settings className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[10px] sm:text-[11px] font-semibold text-[#15110E] text-center">
+          <Settings className="w-3.5 h-3.5 text-[#C24A18] shrink-0" aria-hidden="true" />
           <span>{copy.illusPill}</span>
         </span>
       </div>

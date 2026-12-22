@@ -253,201 +253,204 @@ export function RoleDashboard({
   return (
     <div className="space-y-5 w-full">
       {/* 1. Role Heading & Assignment */}
-      <div className="bg-white rounded-lg border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
-        <div className="space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-bold text-[#142B4A] bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200">
+      <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 shadow-2xs">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
+            <span className="font-bold text-[#142B4A] bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200 break-words">
               {assignmentLabel}
             </span>
             {session.role === "CATEGORY_OFFICER" && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-teal-50 text-[#0D9488] border border-teal-200 text-[11px] font-semibold">
-                <Lock className="w-3 h-3" />
+                <Lock className="w-3 h-3 shrink-0" />
                 Identity masking enforced
               </span>
             )}
           </div>
-          <h2 className="text-lg font-bold text-[#172033]">{meta.heading}</h2>
-          <p className="text-xs sm:text-sm text-[#64748B]">{meta.welcome}</p>
+          <h2 className="text-base sm:text-lg font-bold text-[#172033] leading-snug">{meta.heading}</h2>
+          <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">{meta.welcome}</p>
         </div>
         <button
           type="button"
           onClick={meta.primaryAction}
-          className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
+          className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2.5 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
         >
-          <ClipboardList className="w-4 h-4" />
-          {meta.primaryLabel}
-          <ArrowRight className="w-4 h-4" />
+          <ClipboardList className="w-4 h-4 shrink-0" />
+          <span>{meta.primaryLabel}</span>
+          <ArrowRight className="w-4 h-4 shrink-0" />
         </button>
       </div>
 
       {/* 2. Clickable Role-Specific Summary Cards */}
       {session.role === "DEPT_OFFICER" && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "In Progress" })}
-            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-3 sm:p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-[#64748B]">Active Dept Cases</div>
-            <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
-            <div className="text-[11px] text-[#2563EB] mt-0.5 font-medium">Of {counts.total} assigned</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-[#64748B] leading-snug">Active Dept Cases</div>
+            <div className="text-xl sm:text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#2563EB] mt-0.5 font-medium">Of {counts.total} assigned</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { slaRiskFilter: "HIGH" })}
-            className="text-left bg-white rounded-lg border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-amber-200 p-3 sm:p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-amber-800">SLA Risk (&le; 2 days)</div>
-            <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.urgentSla}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Priority attention</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-amber-800 leading-snug">SLA Risk (&le; 2 days)</div>
+            <div className="text-xl sm:text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.urgentSla}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Priority attention</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "Grievance Officer Review" })}
-            className="text-left bg-white rounded-lg border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-rose-200 p-3 sm:p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-rose-800">Sensitive / Escalated</div>
-            <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Grievance Officer review</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-rose-800 leading-snug">Sensitive / Escalated</div>
+            <div className="text-xl sm:text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Grievance Officer review</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "Resolved" })}
-            className="text-left bg-white rounded-lg border border-teal-200 p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-teal-200 p-3 sm:p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-[#0D9488]">Resolved / Closed</div>
-            <div className="text-2xl font-bold text-[#0D9488] mt-1 tabular-nums">{counts.resolved}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Completed in dept</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-[#0D9488] leading-snug">Resolved / Closed</div>
+            <div className="text-xl sm:text-2xl font-bold text-[#0D9488] mt-1 tabular-nums">{counts.resolved}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Completed in dept</div>
           </button>
         </div>
       )}
 
       {session.role === "CATEGORY_OFFICER" && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { statusFilter: "Grievance Officer Review" })}
-            className="text-left bg-white rounded-lg border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-rose-200 p-3 sm:p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-rose-800">Sensitive / Policy Hold</div>
-            <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Mandatory human review</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-rose-800 leading-snug">Sensitive / Policy Hold</div>
+            <div className="text-xl sm:text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Mandatory human review</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { slaRiskFilter: "HIGH" })}
-            className="text-left bg-white rounded-lg border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-amber-200 p-3 sm:p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-amber-800">Overdue / SLA Risk</div>
-            <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.urgentSla}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Review deadlines</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-amber-800 leading-snug">Overdue / SLA Risk</div>
+            <div className="text-xl sm:text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.urgentSla}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Review deadlines</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("queue")}
-            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-3 sm:p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-[#64748B]">Open in Categories</div>
-            <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Assigned scope</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-[#64748B] leading-snug">Open in Categories</div>
+            <div className="text-xl sm:text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Assigned scope</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("quarantine")}
-            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-3 sm:p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-[#64748B]">Quarantined Review</div>
-            <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{counts.quarantined}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Flagged cases</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-[#64748B] leading-snug">Quarantined Review</div>
+            <div className="text-xl sm:text-2xl font-bold text-[#172033] mt-1 tabular-nums">{counts.quarantined}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Flagged cases</div>
           </button>
         </div>
       )}
 
       {session.role === "ADMIN" && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           <button
             type="button"
             onClick={() => onOpenNav("queue")}
-            className="text-left bg-white rounded-lg border border-slate-200 p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-slate-200 p-3 sm:p-4 shadow-2xs hover:border-[#2563EB] transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-[#64748B]">Open Across System</div>
-            <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Of {counts.total} total</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-[#64748B] leading-snug">Open Across System</div>
+            <div className="text-xl sm:text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{counts.open}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Of {counts.total} total</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("queue", undefined, { priorityFilter: "CRITICAL" })}
-            className="text-left bg-white rounded-lg border border-rose-200 p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-rose-200 p-3 sm:p-4 shadow-2xs hover:border-rose-500 transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-rose-800">Critical / Sensitive</div>
-            <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Human oversight</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-rose-800 leading-snug">Critical / Sensitive</div>
+            <div className="text-xl sm:text-2xl font-bold text-rose-800 mt-1 tabular-nums">{counts.criticalSensitive}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Human oversight</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("quarantine")}
-            className="text-left bg-white rounded-lg border border-amber-200 p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-amber-200 p-3 sm:p-4 shadow-2xs hover:border-amber-500 transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-amber-800">Quarantined Spam</div>
-            <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.quarantined}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">Preserved for review</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-amber-800 leading-snug">Quarantined Spam</div>
+            <div className="text-xl sm:text-2xl font-bold text-amber-800 mt-1 tabular-nums">{counts.quarantined}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">Preserved for review</div>
           </button>
           <button
             type="button"
             onClick={() => onOpenNav("admin", "overview")}
-            className="text-left bg-white rounded-lg border border-teal-200 p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer"
+            className="text-left bg-white rounded-lg border border-teal-200 p-3 sm:p-4 shadow-2xs hover:border-[#0D9488] transition cursor-pointer min-w-0 h-full"
           >
-            <div className="text-xs font-semibold text-[#0D9488]">Resolved / Closed</div>
-            <div className="text-2xl font-bold text-[#0D9488] mt-1 tabular-nums">{counts.resolved}</div>
-            <div className="text-[11px] text-[#64748B] mt-0.5">View dept breakdown</div>
+            <div className="text-[11px] sm:text-xs font-semibold text-[#0D9488] leading-snug">Resolved / Closed</div>
+            <div className="text-xl sm:text-2xl font-bold text-[#0D9488] mt-1 tabular-nums">{counts.resolved}</div>
+            <div className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5">View dept breakdown</div>
           </button>
         </div>
       )}
 
       {/* Real Scoped Queue Analytics Charts */}
       {queueItems.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+          <section className="bg-white rounded-lg border border-slate-200 p-3.5 sm:p-5 shadow-2xs space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#142B4A] flex items-center gap-1.5">
-                <BarChart3 className="w-4 h-4 text-[#2563EB]" />
+                <BarChart3 className="w-4 h-4 text-[#2563EB] shrink-0" />
                 Current Page Status Distribution
               </h3>
-              <span className="text-[11px] text-[#64748B]">{queueItems.length} visible cases</span>
+              <span className="text-[11px] text-[#64748B] shrink-0">{queueItems.length} visible cases</span>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {analyticsBreakdown.statusBars.map((b) => (
-                <div key={b.status} className="flex items-center gap-3 text-xs">
-                  <span className="w-36 truncate text-[#334155] font-medium">{b.status}</span>
+                <div key={b.status} className="flex flex-col xs:flex-row xs:items-center gap-1 xs:gap-3 text-xs">
+                  <div className="flex items-center justify-between xs:block xs:w-28 sm:w-36 shrink-0">
+                    <span className="truncate text-[#334155] font-medium block">{b.status}</span>
+                    <span className="xs:hidden font-bold text-[#172033] tabular-nums">{b.count}</span>
+                  </div>
                   <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#2563EB] rounded-full"
+                      className="h-full bg-[#2563EB] rounded-full transition-all duration-300"
                       style={{ width: `${Math.round((b.count / analyticsBreakdown.maxStatus) * 100)}%` }}
                     />
                   </div>
-                  <span className="w-8 text-right font-bold text-[#172033] tabular-nums">{b.count}</span>
+                  <span className="hidden xs:inline w-8 text-right font-bold text-[#172033] tabular-nums shrink-0">{b.count}</span>
                 </div>
               ))}
             </div>
           </section>
 
-          <section className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between">
+          <section className="bg-white rounded-lg border border-slate-200 p-3.5 sm:p-5 shadow-2xs space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#142B4A] flex items-center gap-1.5">
-                <Activity className="w-4 h-4 text-[#0D9488]" />
+                <Activity className="w-4 h-4 text-[#0D9488] shrink-0" />
                 Priority Breakdown (Visible Queue)
               </h3>
-              <span className="text-[11px] text-[#64748B]">Real-time SQLite slice</span>
+              <span className="text-[11px] text-[#64748B] shrink-0">Real-time SQLite slice</span>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {analyticsBreakdown.priorityBars.map((p) => (
-                <div key={p.priority} className="flex items-center gap-3 text-xs">
-                  <span className="w-24">
+                <div key={p.priority} className="flex items-center gap-2.5 sm:gap-3 text-xs">
+                  <span className="w-20 sm:w-24 shrink-0">
                     <PriorityBadge priority={p.priority} />
                   </span>
                   <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${
+                      className={`h-full rounded-full transition-all duration-300 ${
                         p.priority === "CRITICAL"
                           ? "bg-rose-500"
                           : p.priority === "HIGH"
@@ -461,7 +464,7 @@ export function RoleDashboard({
                       }}
                     />
                   </div>
-                  <span className="w-8 text-right font-bold text-[#172033] tabular-nums">{p.count}</span>
+                  <span className="w-8 text-right font-bold text-[#172033] tabular-nums shrink-0">{p.count}</span>
                 </div>
               ))}
             </div>
@@ -543,7 +546,7 @@ export function RoleDashboard({
                       <button
                         type="button"
                         onClick={() => setOpenClusterKey(isOpen ? null : cluster.clusterKey)}
-                        className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition cursor-pointer"
+                        className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white text-xs font-semibold transition cursor-pointer"
                       >
                         {isOpen ? "Hide reports" : "Review reports"}
                       </button>
@@ -586,15 +589,15 @@ export function RoleDashboard({
               {attentionList.map(({ item, reason, tone }) => (
                 <div
                   key={item.grievance_id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition"
+                  className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition"
                 >
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <span className="text-xs font-mono font-bold text-[#142B4A]">{item.grievance_id}</span>
                       <StatusBadge status={item.status} />
                       <PriorityBadge priority={item.priority} />
                     </div>
-                    <div className="text-xs font-semibold text-[#172033] line-clamp-1">
+                    <div className="text-xs font-semibold text-[#172033] line-clamp-2 leading-relaxed">
                       {item.subcategory} — {item.complaint_text}
                     </div>
                     <div
@@ -612,10 +615,10 @@ export function RoleDashboard({
                   <button
                     type="button"
                     onClick={() => onOpenNav("queue", undefined, { selectedId: item.grievance_id })}
-                    className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#142B4A] border border-blue-200 text-xs font-semibold transition cursor-pointer"
+                    className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#142B4A] border border-blue-200 text-xs font-semibold transition cursor-pointer"
                   >
                     Open case
-                    <ArrowRight className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
                   </button>
                 </div>
               ))}
@@ -784,7 +787,7 @@ export function RoleDashboard({
                 <CheckCircle2 className="w-4 h-4 text-[#0D9488]" />
                 Aggregate AI &amp; Audit Summary (No PII)
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 xs:grid-cols-3 gap-2">
                 <div className="bg-white rounded-lg p-2.5 border border-slate-200">
                   <div className="text-[#64748B]">Agent Runs</div>
                   <div className="text-base font-bold text-[#142B4A] tabular-nums">{adminAnalytics.aiStats.totalRuns}</div>

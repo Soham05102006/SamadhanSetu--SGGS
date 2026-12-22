@@ -479,12 +479,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] transition-opacity"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] animate-backdrop-in"
             aria-hidden="true"
             onClick={() => setMobileOpen(false)}
           />
           <aside
-            className="officer-sidebar relative z-10 w-72 max-w-[85vw] h-full bg-[#142B4A] shadow-2xl flex flex-col"
+            className="officer-sidebar relative z-10 w-72 max-w-[85vw] h-full bg-[#142B4A] shadow-2xl flex flex-col animate-drawer-in"
             aria-label="Mobile Super Admin Navigation"
           >
             {renderSidebarBody(false, true)}
@@ -522,7 +522,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 }
               : undefined
           }
-          alertCount={(badgeCounts?.overdueComplaints ?? 0) + (badgeCounts?.quarantinedComplaints ?? 0)}
+          alertCount={
+            (badgeCounts?.overdueComplaints ?? 0) +
+            (badgeCounts?.quarantinedComplaints ?? 0) +
+            (badgeCounts?.pendingRequests ?? 0) +
+            (badgeCounts?.unreadMessages ?? 0)
+          }
           alertTitle="Command Center Alerts"
           alerts={[
             {
@@ -549,8 +554,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             {
               id: "requests",
               label: "Pending Requests Inbox",
+              count: badgeCounts?.pendingRequests ?? 0,
               tone: "teal",
               href: "/admin/requests",
+            },
+            {
+              id: "messages",
+              label: "Unread Responses & Messages",
+              count: badgeCounts?.unreadMessages ?? 0,
+              tone: "teal",
+              href: "/admin/communication",
             },
           ]}
           profileLinks={[
@@ -571,7 +584,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           ]}
         />
 
-        <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 max-w-full overflow-x-clip">
           {searchError && (
             <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-900 flex items-center justify-between">
               <span>{searchError}</span>

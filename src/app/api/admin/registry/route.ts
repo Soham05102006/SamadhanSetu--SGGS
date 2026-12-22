@@ -47,7 +47,7 @@ export async function GET(req: Request) {
                 COALESCE(u.designation, 'Departmental Officer') AS designation,
                 ? AS department_id,
                 u.email_demo,
-                COALESCE(u.phone_demo, '') AS mobile_demo,
+                COALESCE(u.mobile_demo, '') AS mobile_demo,
                 CASE WHEN u.is_active = 1 THEN 'Active' ELSE 'Inactive' END AS status,
                 'Departmental Officer' AS assigned_role,
                 COALESCE(u.assigned_region, 'All Talukas') AS assigned_taluka,
