@@ -2,10 +2,8 @@ import crypto from "node:crypto";
 import nodemailer from "nodemailer";
 import { getDb } from "@/lib/db";
 
-export type OtpChannel = "EMAIL" | "MOBILE";
-
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
-const VERIFIED_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes to complete signup after verifying
+const VERIFIED_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
 const MAX_VERIFY_ATTEMPTS = 5;
 
@@ -29,24 +27,14 @@ function ensureOtpTable() {
   `);
 }
 
-export function normalizeOtpTarget(
-  channel: OtpChannel,
-  rawTarget: string
+export function normalizeEmailTarget(
+  rawEmail: string
 ): { ok: true; value: string } | { ok: false; error: string } {
-  const trimmed = rawTarget.trim();
-  if (channel === "EMAIL") {
-    const lower = trimmed.toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lower)) {
-      return { ok: false, error: "Please enter a valid email address." };
-    }
-    return { ok: true, value: lower };
+  const lower = rawEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lower)) {
+    return { ok: false, error: "Please enter a valid email address." };
   }
-
-  const digits = trimmed.replace(/[\s\-()]/g, "").replace(/^\+91/, "");
-  if (!/^\d{10}$/.test(digits)) {
-    return { ok: false, error: "Mobile number must be a valid 10-digit Indian mobile number." };
-  }
-  return { ok: true, value: digits };
+  return { ok: true, value: lower };
 }
 
 function hashOtpCode(code: string, existingSalt?: string): string {
@@ -65,7 +53,10 @@ function verifyOtpHash(code: string, stored: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-async function sendRealEmailOtp(toEmail: string, code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+async function sendRealEmailOtp(
+  toEmail: string,
+  code: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.trim();
@@ -112,62 +103,8 @@ async function sendRealEmailOtp(toEmail: string, code: string): Promise<{ ok: tr
   }
 }
 
-function isTwilioConfigured(): boolean {
-  return Boolean(
-    process.env.TWILIO_ACCOUNT_SID?.trim() &&
-      process.env.TWILIO_AUTH_TOKEN?.trim() &&
-      process.env.TWILIO_FROM_NUMBER?.trim()
-  );
-}
-
-async function sendRealMobileOtpViaTwilio(
-  mobileDigits: string,
-  code: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const sid = process.env.TWILIO_ACCOUNT_SID?.trim() ?? "";
-  const token = process.env.TWILIO_AUTH_TOKEN?.trim() ?? "";
-  const from = process.env.TWILIO_FROM_NUMBER?.trim() ?? "";
-  if (!sid || !token || !from) {
-    return { ok: false, error: "Twilio SMS credentials are not configured." };
-  }
-
-  const params = new URLSearchParams();
-  params.set("To", `+91${mobileDigits}`);
-  params.set("From", from);
-  params.set(
-    "Body",
-    `SamadhanSetu verification code: ${code}. Valid for 10 minutes. Do not share this OTP.`
-  );
-
-  try {
-    const auth = Buffer.from(`${sid}:${token}`).toString("base64");
-    const res = await fetch(
-      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${auth}`,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: params.toString(),
-      }
-    );
-    const data = (await res.json().catch(() => ({}))) as { message?: string; code?: number };
-    if (!res.ok) {
-      return {
-        ok: false,
-        error: `Twilio SMS failed${data.code ? ` (${data.code})` : ""}: ${data.message ?? "Unable to deliver SMS."}`,
-      };
-    }
-    return { ok: true };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Network error contacting Twilio.";
-    return { ok: false, error: `Twilio SMS failed: ${message}` };
-  }
-}
-
-export async function issueSignupOtp(channel: OtpChannel, rawTarget: string) {
-  const norm = normalizeOtpTarget(channel, rawTarget);
+export async function issueEmailSignupOtp(rawEmail: string) {
+  const norm = normalizeEmailTarget(rawEmail);
   if (!norm.ok) {
     return { ok: false as const, error: norm.error, httpStatus: 400 as const };
   }
@@ -176,37 +113,22 @@ export async function issueSignupOtp(channel: OtpChannel, rawTarget: string) {
   ensureOtpTable();
   const db = getDb();
 
-  if (channel === "EMAIL") {
-    const existingEmail = db
-      .prepare("SELECT user_id FROM users WHERE LOWER(email_demo) = LOWER(?) LIMIT 1")
-      .get(target) as { user_id: string } | undefined;
-    if (existingEmail) {
-      return {
-        ok: false as const,
-        error: "An account with this email already exists. Please sign in instead.",
-        httpStatus: 409 as const,
-      };
-    }
-  } else {
-    const existingMobile = db
-      .prepare(
-        "SELECT user_id FROM users WHERE REPLACE(REPLACE(REPLACE(COALESCE(mobile_demo, ''), '+91', ''), ' ', ''), '-', '') = ? LIMIT 1"
-      )
-      .get(target) as { user_id: string } | undefined;
-    if (existingMobile) {
-      return {
-        ok: false as const,
-        error: "An account with this mobile number already exists. Please sign in instead.",
-        httpStatus: 409 as const,
-      };
-    }
+  const existingEmail = db
+    .prepare("SELECT user_id FROM users WHERE LOWER(email_demo) = LOWER(?) LIMIT 1")
+    .get(target) as { user_id: string } | undefined;
+  if (existingEmail) {
+    return {
+      ok: false as const,
+      error: "An account with this email already exists. Please sign in instead.",
+      httpStatus: 409 as const,
+    };
   }
 
   const recent = db
     .prepare(
-      "SELECT created_at FROM signup_otps WHERE channel = ? AND target = ? ORDER BY created_at DESC LIMIT 1"
+      "SELECT created_at FROM signup_otps WHERE channel = 'EMAIL' AND target = ? ORDER BY created_at DESC LIMIT 1"
     )
-    .get(channel, target) as { created_at: string } | undefined;
+    .get(target) as { created_at: string } | undefined;
 
   if (recent) {
     const elapsed = Date.now() - new Date(recent.created_at).getTime();
@@ -214,7 +136,7 @@ export async function issueSignupOtp(channel: OtpChannel, rawTarget: string) {
       const waitSec = Math.max(1, Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000));
       return {
         ok: false as const,
-        error: `Please wait ${waitSec}s before requesting another ${channel === "EMAIL" ? "email" : "mobile"} OTP.`,
+        error: `Please wait ${waitSec}s before requesting another email OTP.`,
         httpStatus: 429 as const,
       };
     }
@@ -226,38 +148,28 @@ export async function issueSignupOtp(channel: OtpChannel, rawTarget: string) {
   const expiresAt = new Date(Date.now() + OTP_TTL_MS).toISOString();
   const otpHash = hashOtpCode(code);
 
-  let mobileDeliveryMode: "TWILIO_SMS" | "DEMO_SMS" = "DEMO_SMS";
-  if (channel === "EMAIL") {
-    const mailRes = await sendRealEmailOtp(target, code);
-    if (!mailRes.ok) {
-      return { ok: false as const, error: mailRes.error, httpStatus: 502 as const };
-    }
-  } else if (isTwilioConfigured()) {
-    const smsRes = await sendRealMobileOtpViaTwilio(target, code);
-    if (!smsRes.ok) {
-      return { ok: false as const, error: smsRes.error, httpStatus: 502 as const };
-    }
-    mobileDeliveryMode = "TWILIO_SMS";
+  const mailRes = await sendRealEmailOtp(target, code);
+  if (!mailRes.ok) {
+    return { ok: false as const, error: mailRes.error, httpStatus: 502 as const };
   }
 
   db.prepare(
     `INSERT INTO signup_otps (
       otp_id, channel, target, otp_hash, attempts, verified_token, expires_at, verified_at, consumed_at, created_at
-    ) VALUES (?, ?, ?, ?, 0, NULL, ?, NULL, NULL, ?)`
-  ).run(otpId, channel, target, otpHash, expiresAt, nowIso);
+    ) VALUES (?, 'EMAIL', ?, ?, 0, NULL, ?, NULL, NULL, ?)`
+  ).run(otpId, target, otpHash, expiresAt, nowIso);
 
   return {
     ok: true as const,
-    channel,
+    channel: "EMAIL" as const,
     target,
     expiresInSeconds: OTP_TTL_MS / 1000,
-    deliveryMode: channel === "EMAIL" ? ("SMTP_EMAIL" as const) : mobileDeliveryMode,
-    demoOtp: channel === "MOBILE" && mobileDeliveryMode === "DEMO_SMS" ? code : undefined,
+    deliveryMode: "SMTP_EMAIL" as const,
   };
 }
 
-export function verifySignupOtp(channel: OtpChannel, rawTarget: string, rawCode: string) {
-  const norm = normalizeOtpTarget(channel, rawTarget);
+export function verifyEmailSignupOtp(rawEmail: string, rawCode: string) {
+  const norm = normalizeEmailTarget(rawEmail);
   if (!norm.ok) {
     return { ok: false as const, error: norm.error, httpStatus: 400 as const };
   }
@@ -272,10 +184,10 @@ export function verifySignupOtp(channel: OtpChannel, rawTarget: string, rawCode:
   const row = db
     .prepare(
       `SELECT * FROM signup_otps
-       WHERE channel = ? AND target = ? AND consumed_at IS NULL
+       WHERE channel = 'EMAIL' AND target = ? AND consumed_at IS NULL
        ORDER BY created_at DESC LIMIT 1`
     )
-    .get(channel, target) as
+    .get(target) as
     | {
         otp_id: string;
         otp_hash: string;
@@ -288,7 +200,7 @@ export function verifySignupOtp(channel: OtpChannel, rawTarget: string, rawCode:
   if (!row) {
     return {
       ok: false as const,
-      error: `No active ${channel === "EMAIL" ? "email" : "mobile"} OTP found. Please request a new code.`,
+      error: "No active email OTP found. Please request a new code.",
       httpStatus: 400 as const,
     };
   }
@@ -330,18 +242,16 @@ export function verifySignupOtp(channel: OtpChannel, rawTarget: string, rawCode:
 
   return {
     ok: true as const,
-    channel,
+    channel: "EMAIL" as const,
     target,
     verified: true as const,
     verificationToken,
   };
 }
 
-export function validateAndConsumeDoubleOtp(input: {
+export function validateAndConsumeEmailOtp(input: {
   email: string;
   emailVerificationToken: string;
-  mobile: string;
-  mobileVerificationToken: string;
 }): { ok: true } | { ok: false; error: string } {
   ensureOtpTable();
   const db = getDb();
@@ -363,33 +273,10 @@ export function validateAndConsumeDoubleOtp(input: {
     return { ok: false, error: "Email verification expired. Please request a fresh Email OTP." };
   }
 
-  const mobileNorm = normalizeOtpTarget("MOBILE", input.mobile);
-  if (!mobileNorm.ok) {
-    return { ok: false, error: mobileNorm.error };
-  }
-
-  const mobileRow = db
-    .prepare(
-      `SELECT otp_id, verified_at FROM signup_otps
-       WHERE channel = 'MOBILE' AND target = ? AND verified_token = ? AND consumed_at IS NULL
-       LIMIT 1`
-    )
-    .get(mobileNorm.value, input.mobileVerificationToken.trim()) as
-    | { otp_id: string; verified_at: string | null }
-    | undefined;
-
-  if (!mobileRow || !mobileRow.verified_at) {
-    return { ok: false, error: "Please verify your Mobile Number OTP before creating an account." };
-  }
-  if (Date.now() - new Date(mobileRow.verified_at).getTime() > VERIFIED_TOKEN_TTL_MS) {
-    return { ok: false, error: "Mobile verification expired. Please request a fresh Mobile OTP." };
-  }
-
   const nowIso = new Date().toISOString();
-  db.prepare("UPDATE signup_otps SET consumed_at = ? WHERE otp_id IN (?, ?)").run(
+  db.prepare("UPDATE signup_otps SET consumed_at = ? WHERE otp_id = ?").run(
     nowIso,
-    emailRow.otp_id,
-    mobileRow.otp_id
+    emailRow.otp_id
   );
 
   return { ok: true };
