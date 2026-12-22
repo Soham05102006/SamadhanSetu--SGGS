@@ -753,7 +753,7 @@ html[data-theme="dark"] #mobile-nav-drawer {
   background-image: url("/images/landing/nanded-skyline.jpg");
   background-size: cover;
   background-repeat: no-repeat;
-  background-position: center bottom;
+  background-position: center calc(100% + 30px);
 }
 
 .home-heritage-overlay {
@@ -778,13 +778,13 @@ html[data-theme="dark"] .home-heritage-overlay {
 
 @media (max-width: 1023px) {
   .home-heritage-bg {
-    background-position: center 72%;
+    background-position: center calc(72% + 30px);
   }
 }
 
 @media (max-width: 639px) {
   .home-heritage-bg {
-    background-position: 52% bottom;
+    background-position: 52% calc(100% + 30px);
   }
   .home-heritage-overlay {
     background: linear-gradient(

@@ -684,6 +684,114 @@ function createSchema(db: DatabaseSync) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_e2ee_keys_user ON user_e2ee_keys(user_id, is_active);
+
+    CREATE TABLE IF NOT EXISTS interviewer_sessions (
+      session_id TEXT PRIMARY KEY,
+      user_id TEXT,
+      language TEXT NOT NULL DEFAULT 'en',
+      status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+      state_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_evidence (
+      evidence_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL REFERENCES interviewer_sessions(session_id) ON DELETE CASCADE,
+      draft_id TEXT NOT NULL,
+      user_id TEXT,
+      original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      storage_path TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_learning_examples (
+      example_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      user_id_hash TEXT NOT NULL,
+      consent_status TEXT NOT NULL DEFAULT 'approved',
+      language TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'citizen_interview',
+      synthetic INTEGER NOT NULL DEFAULT 0,
+      anonymized INTEGER NOT NULL DEFAULT 1,
+      conversation_json TEXT NOT NULL,
+      expected_intent TEXT NOT NULL DEFAULT '',
+      expected_information_json TEXT NOT NULL DEFAULT '{}',
+      expected_next_question TEXT NOT NULL DEFAULT '',
+      predicted_category TEXT,
+      predicted_department TEXT,
+      error_flags_json TEXT NOT NULL DEFAULT '[]',
+      citizen_rating TEXT,
+      citizen_feedback_notes TEXT,
+      review_status TEXT NOT NULL DEFAULT 'pending',
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      model_version TEXT NOT NULL DEFAULT 'INT-V1.0',
+      engine_version TEXT NOT NULL DEFAULT 'context-nlu-v2',
+      content_hash TEXT UNIQUE NOT NULL,
+      dataset_version TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_learning_review ON interviewer_learning_examples(review_status, language);
+
+    CREATE TABLE IF NOT EXISTS interviewer_dataset_versions (
+      version_id TEXT PRIMARY KEY,
+      example_count INTEGER NOT NULL DEFAULT 0,
+      train_count INTEGER NOT NULL DEFAULT 0,
+      val_count INTEGER NOT NULL DEFAULT 0,
+      test_count INTEGER NOT NULL DEFAULT 0,
+      lang_dist_json TEXT NOT NULL DEFAULT '{}',
+      intent_dist_json TEXT NOT NULL DEFAULT '{}',
+      source_dist_json TEXT NOT NULL DEFAULT '{}',
+      reviewed_count INTEGER NOT NULL DEFAULT 0,
+      rejected_count INTEGER NOT NULL DEFAULT 0,
+      provenance TEXT NOT NULL DEFAULT '',
+      validation_status TEXT NOT NULL DEFAULT 'VALIDATED',
+      file_path TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_training_jobs (
+      job_id TEXT PRIMARY KEY,
+      dataset_version TEXT NOT NULL,
+      base_model TEXT NOT NULL,
+      fine_tune_method TEXT NOT NULL DEFAULT 'QLoRA',
+      status TEXT NOT NULL DEFAULT 'QUEUED',
+      candidate_version_id TEXT,
+      eval_metrics_json TEXT NOT NULL DEFAULT '{}',
+      logs_text TEXT NOT NULL DEFAULT '',
+      triggered_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_retrieval_logs (
+      log_id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      query_language TEXT NOT NULL,
+      retrieved_example_ids_json TEXT NOT NULL DEFAULT '[]',
+      top_similarity REAL NOT NULL DEFAULT 0,
+      latency_ms REAL NOT NULL DEFAULT 0,
+      was_useful INTEGER,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS interviewer_background_jobs (
+      job_id TEXT PRIMARY KEY,
+      job_type TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'QUEUED',
+      idempotency_key TEXT UNIQUE,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 3,
+      last_error TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   const modelCount = (db.prepare("SELECT COUNT(*) as c FROM ai_model_versions").get() as { c: number }).c;
@@ -746,6 +854,53 @@ function createSchema(db: DatabaseSync) {
   const syncLogCols = db.prepare("PRAGMA table_info(email_sync_logs)").all() as Array<{ name: string }>;
   if (!syncLogCols.some((c) => c.name === "updated_count")) {
     db.exec("ALTER TABLE email_sync_logs ADD COLUMN updated_count INTEGER NOT NULL DEFAULT 0");
+  }
+
+  const modelCols = db.prepare("PRAGMA table_info(ai_model_versions)").all() as Array<{ name: string }>;
+  const modelAddCols: Array<[string, string]> = [
+    ["base_model", "TEXT NOT NULL DEFAULT 'Qwen/Qwen3-8B-Instruct'"],
+    ["fine_tuning_method", "TEXT NOT NULL DEFAULT 'PRETRAINED'"],
+    ["dataset_version", "TEXT"],
+    ["rollback_version_id", "TEXT"],
+    ["eval_results_json", "TEXT NOT NULL DEFAULT '{}'"],
+    ["checksum", "TEXT"],
+    ["license", "TEXT NOT NULL DEFAULT 'Apache-2.0'"],
+    ["model_scope", "TEXT NOT NULL DEFAULT 'GRIEVANCE_DSS'"],
+  ];
+  for (const [col, def] of modelAddCols) {
+    if (!modelCols.some((c) => c.name === col)) {
+      db.exec(`ALTER TABLE ai_model_versions ADD COLUMN ${col} ${def}`);
+    }
+  }
+
+  const hasIntModel = db
+    .prepare("SELECT 1 FROM ai_model_versions WHERE version_id = 'INT-V1.0'")
+    .get();
+  if (!hasIntModel) {
+    const nowIso = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO ai_model_versions (
+        version_id, model_name, status, training_sample_count, accuracy_score, acceptance_rate,
+        notes, approved_by, approved_at, created_at,
+        base_model, fine_tuning_method, license, model_scope
+      ) VALUES (?, ?, 'ACTIVE', 0, NULL, NULL, ?, 'SYSTEM', ?, ?, 'Qwen/Qwen3-8B-Instruct', 'PRETRAINED', 'Apache-2.0', 'INTERVIEWER_LLM')`
+    ).run(
+      "INT-V1.0",
+      "Qwen3-8B-Instruct (Pretrained + Context-Aware NLU)",
+      "Initial pretrained open-weight model configuration with deterministic domain guard and context-aware NLU. No fine-tuning performed yet.",
+      nowIso,
+      nowIso
+    );
+  }
+
+  const intSessCols = db.prepare("PRAGMA table_info(interviewer_sessions)").all() as Array<{ name: string }>;
+  if (!intSessCols.some((c) => c.name === "learning_consent")) {
+    db.exec("ALTER TABLE interviewer_sessions ADD COLUMN learning_consent INTEGER NOT NULL DEFAULT 0");
+  }
+
+  const lrnCols = db.prepare("PRAGMA table_info(interviewer_learning_examples)").all() as Array<{ name: string }>;
+  if (!lrnCols.some((c) => c.name === "quality_score")) {
+    db.exec("ALTER TABLE interviewer_learning_examples ADD COLUMN quality_score REAL NOT NULL DEFAULT 0.75");
   }
 
   const commCols = db.prepare("PRAGMA table_info(official_communications)").all() as Array<{ name: string }>;

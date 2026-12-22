@@ -522,7 +522,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 }
               : undefined
           }
-          alertCount={(badgeCounts?.overdueComplaints ?? 0) + (badgeCounts?.quarantinedComplaints ?? 0)}
+          alertCount={
+            (badgeCounts?.overdueComplaints ?? 0) +
+            (badgeCounts?.quarantinedComplaints ?? 0) +
+            (badgeCounts?.pendingRequests ?? 0) +
+            (badgeCounts?.unreadMessages ?? 0)
+          }
           alertTitle="Command Center Alerts"
           alerts={[
             {
@@ -549,8 +554,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             {
               id: "requests",
               label: "Pending Requests Inbox",
+              count: badgeCounts?.pendingRequests ?? 0,
               tone: "teal",
               href: "/admin/requests",
+            },
+            {
+              id: "messages",
+              label: "Unread Responses & Messages",
+              count: badgeCounts?.unreadMessages ?? 0,
+              tone: "teal",
+              href: "/admin/communication",
             },
           ]}
           profileLinks={[

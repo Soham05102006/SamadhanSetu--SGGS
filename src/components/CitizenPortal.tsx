@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Building2, CheckCircle2, FileText, HelpCircle, Info, Lock, LogIn, Search, ShieldCheck, UserPlus, X } from "lucide-react";
@@ -21,6 +22,14 @@ import { SmartAiAssistanceCard } from "@/components/citizen/SmartAiAssistanceCar
 import { SubmissionReceiptCard } from "@/components/citizen/SubmissionReceiptCard";
 import { SubmitComplaintForm } from "@/components/citizen/SubmitComplaintForm";
 import { TrackSearchPanel } from "@/components/citizen/TrackSearchPanel";
+
+const VirtualInterviewerWorkspace = dynamic(
+  () =>
+    import("@/components/citizen/interviewer/VirtualInterviewerWorkspace").then(
+      (m) => m.VirtualInterviewerWorkspace
+    ),
+  { ssr: false }
+);
 import { UI_COPY } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
@@ -73,14 +82,16 @@ export function CitizenPortal({
   const initialTab =
     tabParam === "track"
       ? "track"
-      : tabParam === "help"
-        ? "help"
-        : tabParam === "guide"
-          ? "guide"
-          : "submit";
+      : tabParam === "interview"
+        ? "interview"
+        : tabParam === "help"
+          ? "help"
+          : tabParam === "guide"
+            ? "guide"
+            : "submit";
 
   const [lang, setLang] = usePortalLang();
-  const [activeTab, setActiveTab] = useState<"submit" | "track" | "help" | "guide">(initialTab);
+  const [activeTab, setActiveTab] = useState<"submit" | "interview" | "track" | "help" | "guide">(initialTab);
   const [talukas, setTalukas] = useState<string[]>(initialTalukas);
   const [categories, setCategories] = useState<CategoryRecord[]>(initialCategories);
   const [departments, setDepartments] = useState<DepartmentRecord[]>(initialDepartments);
@@ -643,7 +654,7 @@ export function CitizenPortal({
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
       <LandingNavbar
-        activePath={activeTab === "guide" ? "submit" : activeTab}
+        activePath={activeTab === "guide" || activeTab === "interview" ? "submit" : activeTab}
         lang={lang}
         onChangeLang={setLang}
         initialSession={session}
@@ -705,7 +716,22 @@ export function CitizenPortal({
               }`
         }
       >
-        {activeTab === "help" ? (
+        {activeTab === "interview" ? (
+          <VirtualInterviewerWorkspace
+            initialLanguage={lang}
+            isAuthenticated={isAuthenticated}
+            talukas={talukas}
+            categories={categories}
+            departments={departments}
+            onSubmitted={(receipt) => {
+              setSubmittedReceipt(receipt);
+              setPreview(null);
+              setActiveTab("submit");
+              notify("success", `Complaint ${receipt.grievanceId} submitted via AI Virtual Interviewer!`);
+            }}
+            onExit={() => setActiveTab("submit")}
+          />
+        ) : activeTab === "help" ? (
           <HelpSupportSection
             t={t}
             lang={lang}

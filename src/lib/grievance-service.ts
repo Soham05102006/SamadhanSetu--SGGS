@@ -406,7 +406,11 @@ export function listGrievances(
     .get(...scopeParams) as Record<string, number>;
 
   const criticalScopeConds = [
-    ...scopeConds,
+    ...(session.role === "CATEGORY_OFFICER" && catScope.length > 0
+      ? [`g.category_id IN (${catScope.map(() => "?").join(",")})`]
+      : session.role === "DEPT_OFFICER" && deptScope.length > 0
+        ? [`g.department_id IN (${deptScope.map(() => "?").join(",")})`]
+        : []),
     "g.is_quarantined = 0",
     "g.status NOT IN ('Resolved', 'Closed')",
     "(g.priority = 'CRITICAL' OR g.sensitive = 1 OR g.status = 'Disputed' OR (g.sla_risk_level = 'HIGH' AND (g.reopen_count > 0 OR g.priority = 'HIGH')))",
@@ -451,6 +455,8 @@ export function getQueueBadgeCounts(session: SessionContext): {
   openComplaints: number;
   overdueComplaints: number;
   quarantinedComplaints: number;
+  pendingRequests: number;
+  unreadMessages: number;
 } {
   const loader = () => {
     const db = getDb();
@@ -477,16 +483,52 @@ export function getQueueBadgeCounts(session: SessionContext): {
       )
       .get(...scopeParams) as Record<string, number | null>;
 
+    let pendingRequests = 0;
+    let unreadMessages = 0;
+    try {
+      const reqRow =
+        session.role === "ADMIN"
+          ? (db
+              .prepare(
+                "SELECT COUNT(*) as c FROM internal_requests WHERE status IN ('Pending', 'In Progress', 'Responded')"
+              )
+              .get() as { c: number } | undefined)
+          : (db
+              .prepare(
+                "SELECT COUNT(*) as c FROM internal_requests WHERE status IN ('Pending', 'In Progress', 'Responded') AND (to_user_id = ? OR from_user_id = ?)"
+              )
+              .get(session.userId ?? "", session.userId ?? "") as { c: number } | undefined);
+      pendingRequests = Number(reqRow?.c ?? 0);
+    } catch {
+      pendingRequests = 0;
+    }
+
+    try {
+      const msgRow = db
+        .prepare(
+          `SELECT COUNT(*) as c FROM official_communications
+           WHERE is_read = 0 AND is_archived = 0
+             AND comm_type = 'DIRECT'
+             AND (recipient_user_id = ? OR (? = 'ADMIN' AND recipient_user_id IS NULL))`
+        )
+        .get(session.userId ?? "", session.role) as { c: number } | undefined;
+      unreadMessages = Number(msgRow?.c ?? 0);
+    } catch {
+      unreadMessages = 0;
+    }
+
     return {
       totalComplaints: Number(row?.total ?? 0),
       openComplaints: Number(row?.open_count ?? 0),
       overdueComplaints: Number(row?.overdue_count ?? 0),
       quarantinedComplaints: Number(row?.quarantined_count ?? 0),
+      pendingRequests,
+      unreadMessages,
     };
   };
 
   if (session.role === "ADMIN") {
-    return getCached("admin:badge_counts", 5_000, loader);
+    return getCached("admin:badge_counts", 2_000, loader);
   }
   return loader();
 }

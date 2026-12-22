@@ -22,6 +22,8 @@ export interface BadgeCounts {
   openComplaints: number;
   overdueComplaints: number;
   quarantinedComplaints: number;
+  pendingRequests: number;
+  unreadMessages: number;
 }
 
 export interface AdminInitialBoot {
@@ -81,7 +83,7 @@ export function AdminProvider({
 
   const refreshBadgeCounts = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/badge");
+      const res = await fetch("/api/admin/badge", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setBadgeCounts({
@@ -89,6 +91,8 @@ export function AdminProvider({
           openComplaints: Number(data.openComplaints ?? 0),
           overdueComplaints: Number(data.overdueComplaints ?? 0),
           quarantinedComplaints: Number(data.quarantinedComplaints ?? 0),
+          pendingRequests: Number(data.pendingRequests ?? 0),
+          unreadMessages: Number(data.unreadMessages ?? 0),
         });
       }
     } catch {
@@ -99,8 +103,8 @@ export function AdminProvider({
   const refreshMeta = useCallback(async () => {
     try {
       const [metaRes, badgeRes] = await Promise.all([
-        fetch("/api/meta"),
-        fetch("/api/admin/badge"),
+        fetch("/api/meta", { cache: "no-store" }),
+        fetch("/api/admin/badge", { cache: "no-store" }),
       ]);
       const meta = metaRes.ok ? await metaRes.json() : {};
       setDepartments(meta.departments ?? []);
@@ -116,6 +120,8 @@ export function AdminProvider({
           openComplaints: Number(b.openComplaints ?? 0),
           overdueComplaints: Number(b.overdueComplaints ?? 0),
           quarantinedComplaints: Number(b.quarantinedComplaints ?? 0),
+          pendingRequests: Number(b.pendingRequests ?? 0),
+          unreadMessages: Number(b.unreadMessages ?? 0),
         });
       }
     } finally {
@@ -126,8 +132,33 @@ export function AdminProvider({
   useEffect(() => {
     if (!initialData) {
       void refreshMeta();
+    } else {
+      void refreshBadgeCounts();
     }
-  }, [initialData, refreshMeta]);
+  }, [initialData, refreshMeta, refreshBadgeCounts]);
+
+  // Live-refresh notification & badge counts on interval, tab focus, and custom events
+  useEffect(() => {
+    if (!session || session.role === "CITIZEN") return;
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshBadgeCounts();
+      }
+    };
+    const onBadgeEvent = () => {
+      void refreshBadgeCounts();
+    };
+    const timer = window.setInterval(onFocusOrVisible, 10_000);
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    window.addEventListener("samadhan:badge-refresh", onBadgeEvent);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      window.removeEventListener("samadhan:badge-refresh", onBadgeEvent);
+    };
+  }, [session, refreshBadgeCounts]);
 
   return (
     <OfficerThemeProvider>

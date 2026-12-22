@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import {
+  Bot,
   CheckCircle2,
   Clock,
   FileText,
@@ -20,8 +21,8 @@ type CopyType = (typeof UI_COPY)["en"];
 
 interface CitizenHeroProps {
   t: CopyType;
-  activeTab: "submit" | "track" | "help" | "guide";
-  onSelectTab: (tab: "submit" | "track" | "help" | "guide") => void;
+  activeTab: "submit" | "interview" | "track" | "help" | "guide";
+  onSelectTab: (tab: "submit" | "interview" | "track" | "help" | "guide") => void;
   submitStage: 1 | 2 | 3;
   isAuthenticated?: boolean;
   actorName?: string;
@@ -103,6 +104,19 @@ export function CitizenHero({
               >
                 <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {t.submitCta}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectTab("interview")}
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                  activeTab === "interview"
+                    ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
+                    : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
+                }`}
+              >
+                <Bot className="w-4 h-4" aria-hidden="true" />
+                AI Virtual Interviewer
               </button>
 
               <button
