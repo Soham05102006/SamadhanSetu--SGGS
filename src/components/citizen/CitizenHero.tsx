@@ -69,65 +69,65 @@ export function CitizenHero({
   ];
 
   return (
-    <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-5 no-print">
-      <div className="relative overflow-hidden rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-6 sm:p-8 shadow-[0_10px_30px_rgba(120,80,40,0.08)]">
+    <section className="max-w-7xl w-full mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 pb-4 sm:pb-5 no-print">
+      <div className="relative overflow-hidden rounded-[16px] sm:rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-4 sm:p-6 lg:p-8 shadow-[0_10px_30px_rgba(120,80,40,0.08)]">
         <div
           className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#FCEEE5]/80 blur-3xl"
           aria-hidden="true"
         />
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-3xl space-y-3.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[#15110E] text-xs font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
-              <span>{t.heroBadge}</span>
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5 sm:gap-6">
+          <div className="max-w-3xl space-y-3 sm:space-y-3.5 min-w-0">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[#15110E] text-[11px] sm:text-xs font-semibold max-w-full">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18] shrink-0" aria-hidden="true" />
+              <span className="truncate">{t.heroBadge}</span>
             </div>
 
-            <h1 className="font-serif text-2xl sm:text-3xl lg:text-[34px] font-bold text-[#15110E] tracking-tight leading-snug">
+            <h1 className="font-serif text-[22px] sm:text-3xl lg:text-[34px] font-bold text-[#15110E] tracking-tight leading-snug">
               {t.heroTitle}
             </h1>
 
-            <p className="text-sm sm:text-[15px] text-[#4A423B] leading-relaxed max-w-2xl">
+            <p className="text-[13px] sm:text-[15px] text-[#4A423B] leading-relaxed max-w-2xl">
               {t.heroSubtitle}
             </p>
 
-            <div className="pt-1 flex flex-wrap items-center gap-2.5">
+            <div className="pt-1 flex flex-col xs:flex-row xs:flex-wrap items-stretch xs:items-center gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => onSelectTab("submit")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === "submit"
                     ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
                     : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
               >
-                <FileText className="w-4 h-4" aria-hidden="true" />
+                <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {t.submitCta}
               </button>
 
               <button
                 type="button"
                 onClick={() => onSelectTab("track")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === "track"
                     ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
                     : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
               >
-                <Search className="w-4 h-4" aria-hidden="true" />
+                <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{isAuthenticated ? "My Complaints & Track" : t.trackCta}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onSelectTab("guide")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === "guide"
                     ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
                     : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
               >
-                <HelpCircle className="w-4 h-4" aria-hidden="true" />
+                <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {t.helpCta}
               </button>
             </div>

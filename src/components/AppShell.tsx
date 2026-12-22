@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -114,11 +114,39 @@ export function AppShell({
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const hamburgerRef = useRef<HTMLButtonElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasMobileOpenRef = useRef(false);
   const allowedNav = getAllowedNavForRole(session.role);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      wasMobileOpenRef.current = true;
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      const focusTimer = window.setTimeout(() => {
+        closeBtnRef.current?.focus();
+      }, 60);
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setMobileMenuOpen(false);
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => {
+        window.clearTimeout(focusTimer);
+        document.body.style.overflow = prevOverflow;
+        window.removeEventListener("keydown", onKeyDown);
+      };
+    }
+
+    if (wasMobileOpenRef.current) {
+      wasMobileOpenRef.current = false;
+      hamburgerRef.current?.focus();
+    }
+  }, [mobileMenuOpen]);
 
   const renderSidebarBody = (onItemClick?: () => void, isCompact = false) => (
     <div className="flex flex-col justify-between h-full">
-      <div className="p-4 space-y-5 overflow-y-auto flex-1">
+      <div className="p-3.5 sm:p-4 space-y-4 sm:space-y-5 overflow-y-auto overscroll-contain flex-1">
         <div className="flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
             <div className="h-9 w-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
@@ -142,7 +170,7 @@ export function AppShell({
             )}
           </Link>
 
-          {!onItemClick && (
+          {!onItemClick ? (
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
@@ -150,6 +178,16 @@ export function AppShell({
               className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
             >
               {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            </button>
+          ) : (
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={onItemClick}
+              aria-label="Close navigation menu"
+              className="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4.5 h-4.5" />
             </button>
           )}
         </div>
@@ -222,7 +260,7 @@ export function AppShell({
         <nav className="space-y-1" aria-label="Staff navigation">
           {allowedNav.map((item) => {
             const active = activeNav === item.id;
-            const classes = `w-full flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+            const classes = `w-full min-h-[42px] flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-xl text-[13px] lg:text-xs font-semibold transition-all duration-150 active:scale-[0.99] cursor-pointer whitespace-nowrap ${
               active
                 ? "bg-[#D96B2B] text-white shadow-xs ring-1 ring-[#E59866]/40"
                 : "text-slate-200 hover:bg-white/10 hover:text-white"
@@ -383,47 +421,73 @@ export function AppShell({
         {/* Desktop Left Sidebar */}
         <aside
           className={`officer-sidebar hidden lg:block bg-[#142B40] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-white/10 transition-all duration-200 ${
-            collapsed ? "lg:w-20" : "lg:w-68"
+            collapsed ? "lg:w-20" : "lg:w-64 xl:w-[272px]"
           }`}
         >
           {renderSidebarBody(undefined, collapsed)}
         </aside>
 
-        {/* Mobile Header + Drawer */}
-        <div className="officer-sidebar-header lg:hidden h-14 bg-[#142B40] text-white px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-white/10">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="h-8 w-9 rounded-lg bg-white p-1 flex items-center justify-center">
-              <Image
-                src="/brand/samadhansetu-mark.png"
-                alt="SamadhanSetu"
-                width={32}
-                height={20}
-                className="h-5 w-auto object-contain"
-              />
-            </div>
-            <div>
-              <div className="font-heading font-bold text-sm leading-tight">SamadhanSetu</div>
-              <div className="text-[11px] text-[#B8C7D6]">
-                {ROLE_LABELS[session.role] ?? session.role}
+        {/* Mobile Header + Off-Canvas Drawer */}
+        <div className="officer-sidebar-header lg:hidden h-14 bg-[#142B40] text-white px-3.5 sm:px-4 flex items-center justify-between gap-2.5 sticky top-0 z-40 border-b border-white/10">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              ref={hamburgerRef}
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="staff-mobile-drawer"
+              aria-label="Open navigation menu"
+              className="p-2 -ml-1 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63] active:scale-95 transition-all cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            </button>
+
+            <Link href="/" className="flex items-center gap-2 min-w-0">
+              <div className="h-8 w-9 rounded-lg bg-white p-1 flex items-center justify-center shrink-0">
+                <Image
+                  src="/brand/samadhansetu-mark.png"
+                  alt="SamadhanSetu"
+                  width={32}
+                  height={20}
+                  className="h-5 w-auto object-contain"
+                />
               </div>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? "Close staff menu" : "Open staff menu"}
-            className="p-2 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63] cursor-pointer"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+              <div className="min-w-0">
+                <div className="font-heading font-bold text-sm leading-tight truncate">SamadhanSetu</div>
+                <div className="text-[11px] text-[#B8C7D6] truncate">
+                  {ROLE_LABELS[session.role] ?? session.role}
+                </div>
+              </div>
+            </Link>
+          </div>
         </div>
 
-        {mobileMenuOpen && (
-          <div className="officer-sidebar lg:hidden bg-[#142B4A] text-white border-b border-slate-800">
+        {/* Smooth Slide-In / Slide-Out Mobile Overlay Drawer */}
+        <div
+          className={`lg:hidden fixed inset-0 z-50 transition-[visibility] duration-300 ${
+            mobileMenuOpen ? "visible" : "invisible pointer-events-none"
+          }`}
+          aria-hidden={!mobileMenuOpen}
+        >
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className={`fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] transition-opacity duration-300 ease-out ${
+              mobileMenuOpen ? "opacity-100" : "opacity-0"
+            }`}
+            aria-hidden="true"
+          />
+          <aside
+            id="staff-mobile-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile Staff Navigation"
+            className={`officer-sidebar fixed inset-y-0 left-0 w-[82vw] max-w-[300px] h-full bg-[#142B40] text-white shadow-2xl border-r border-white/10 flex flex-col transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
             {renderSidebarBody(() => setMobileMenuOpen(false), false)}
-          </div>
-        )}
+          </aside>
+        </div>
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0">
@@ -501,7 +565,7 @@ export function AppShell({
             ]}
           />
 
-          <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-full overflow-x-clip">
+          <main className="flex-1 p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 max-w-full overflow-x-clip">
             {loading ? (
               <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-[#64748B]">
                 Loading workspace...

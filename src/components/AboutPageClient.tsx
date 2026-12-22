@@ -1,14 +1,10 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import {
-  ArrowRight,
   Bot,
   Building2,
   CheckCircle2,
-  FileText,
-  HelpCircle,
   Languages,
   Lock,
   ShieldCheck,
@@ -242,9 +238,6 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
   const { session } = usePortalSession(initialSession);
   const copy = ABOUT_COPY[lang];
 
-  const isAuthenticated = Boolean(session.isAuthenticated && session.userId);
-  const isCitizen = isAuthenticated && session.role === "CITIZEN";
-
   const pillarIcons = [Languages, Lock, ShieldCheck] as const;
 
   return (
@@ -256,47 +249,67 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
         initialSession={session}
       />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-12 py-10 space-y-10">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3.5 sm:px-6 lg:px-10 xl:px-12 py-5 sm:py-8 lg:py-10 space-y-6 sm:space-y-8 lg:space-y-10 overflow-x-clip">
         {/* Hero / Mission Section */}
-        <section className="rounded-[24px] bg-[#FFFDFB] border border-[#E9DDD0] p-7 sm:p-10 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FCEEE5] border border-[#E9DDD0] text-[#C24A18] text-xs font-semibold uppercase tracking-wide">
-              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{copy.badge}</span>
+        <section className="rounded-[18px] sm:rounded-[24px] bg-[#FFFDFB] border border-[#E9DDD0] p-4 sm:p-7 lg:p-10 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-center">
+          <div className="lg:col-span-7 space-y-3.5 sm:space-y-5 min-w-0">
+            <div className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-[#FCEEE5] border border-[#E9DDD0] text-[#C24A18] text-[10px] sm:text-xs font-semibold uppercase tracking-wide max-w-full">
+              <Building2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{copy.badge}</span>
             </div>
 
-            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold leading-[1.15] text-[#15110E]">
+            <h1 className="font-serif text-[24px] leading-[1.2] sm:text-4xl sm:leading-[1.15] lg:text-[42px] font-bold text-[#15110E] break-words">
               {copy.heroTitle}
               <span className="text-[#C24A18]">{copy.heroHighlight}</span>
             </h1>
 
-            <p className="text-sm sm:text-base text-[#4A423B] leading-relaxed max-w-2xl">
+            <p className="text-[13px] sm:text-[15px] lg:text-base text-[#4A423B] leading-relaxed max-w-2xl">
               {copy.heroDesc}
             </p>
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="rounded-[18px] bg-[#FDF8F3] border border-[#E9DDD0] p-6 space-y-4">
-              <div>
-                <h2 className="font-serif text-lg font-bold text-[#15110E]">{copy.snapshotTitle}</h2>
-                <p className="text-xs text-[#6B615A] mt-0.5">{copy.snapshotSub}</p>
+          <div className="lg:col-span-5 min-w-0">
+            <div className="rounded-[16px] sm:rounded-[18px] bg-[#FDF8F3] border border-[#E9DDD0] p-3.5 sm:p-6 space-y-3 sm:space-y-4">
+              <div className="min-w-0">
+                <h2 className="font-serif text-base sm:text-lg font-bold text-[#15110E]">
+                  {copy.snapshotTitle}
+                </h2>
+                <p className="text-[11px] sm:text-xs text-[#6B615A] mt-0.5 leading-snug">
+                  {copy.snapshotSub}
+                </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3.5">
-                  <div className="text-2xl font-bold text-[#C24A18]">{stats.totalDepartments}</div>
-                  <div className="text-xs text-[#4A423B] font-medium mt-0.5">{copy.statDepts}</div>
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
+                  <div className="text-xl sm:text-2xl font-bold text-[#C24A18] tabular-nums">
+                    {stats.totalDepartments}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
+                    {copy.statDepts}
+                  </div>
                 </div>
-                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3.5">
-                  <div className="text-2xl font-bold text-[#15110E]">{stats.totalCategories}</div>
-                  <div className="text-xs text-[#4A423B] font-medium mt-0.5">{copy.statCats}</div>
+                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
+                  <div className="text-xl sm:text-2xl font-bold text-[#15110E] tabular-nums">
+                    {stats.totalCategories}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
+                    {copy.statCats}
+                  </div>
                 </div>
-                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3.5">
-                  <div className="text-2xl font-bold text-[#15110E]">{stats.totalComplaints}</div>
-                  <div className="text-xs text-[#4A423B] font-medium mt-0.5">{copy.statCases}</div>
+                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
+                  <div className="text-xl sm:text-2xl font-bold text-[#15110E] tabular-nums">
+                    {stats.totalComplaints}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
+                    {copy.statCases}
+                  </div>
                 </div>
-                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3.5">
-                  <div className="text-2xl font-bold text-[#1F7A52]">{stats.resolvedComplaints}</div>
-                  <div className="text-xs text-[#4A423B] font-medium mt-0.5">{copy.statResolved}</div>
+                <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
+                  <div className="text-xl sm:text-2xl font-bold text-[#1F7A52] tabular-nums">
+                    {stats.resolvedComplaints}
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
+                    {copy.statResolved}
+                  </div>
                 </div>
               </div>
             </div>
@@ -304,30 +317,36 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
         </section>
 
         {/* Three Citizen Protection Pillars */}
-        <section className="space-y-5">
+        <section className="space-y-4 sm:space-y-5">
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#C24A18]">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[#C24A18]">
               {copy.pillarsTag}
             </span>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#15110E]">
+            <h2 className="font-serif text-xl sm:text-2xl lg:text-3xl font-bold text-[#15110E] leading-snug">
               {copy.pillarsTitle}
             </h2>
-            <p className="text-sm text-[#6B615A] max-w-2xl">{copy.pillarsSub}</p>
+            <p className="text-[13px] sm:text-sm text-[#6B615A] max-w-2xl leading-relaxed">
+              {copy.pillarsSub}
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5">
             {copy.pillars.map((pillar, index) => {
               const Icon = pillarIcons[index] ?? ShieldCheck;
               return (
                 <div
                   key={pillar.title}
-                  className="rounded-[18px] bg-[#FFFDFB] border border-[#E9DDD0] p-6 shadow-2xs space-y-3"
+                  className="rounded-[16px] sm:rounded-[18px] bg-[#FFFDFB] border border-[#E9DDD0] p-4 sm:p-6 shadow-2xs space-y-2.5 sm:space-y-3 h-full min-w-0"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-[#FCEEE5] border border-[#E9DDD0] text-[#C24A18] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[#FCEEE5] border border-[#E9DDD0] text-[#C24A18] flex items-center justify-center shrink-0">
                     <Icon className="w-5 h-5" aria-hidden="true" />
                   </div>
-                  <h3 className="font-serif text-lg font-bold text-[#15110E]">{pillar.title}</h3>
-                  <p className="text-sm text-[#6B615A] leading-relaxed">{pillar.desc}</p>
+                  <h3 className="font-serif text-base sm:text-lg font-bold text-[#15110E] leading-snug">
+                    {pillar.title}
+                  </h3>
+                  <p className="text-[13px] sm:text-sm text-[#6B615A] leading-relaxed">
+                    {pillar.desc}
+                  </p>
                 </div>
               );
             })}
@@ -335,106 +354,68 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
         </section>
 
         {/* Responsible AI vs Human Oversight */}
-        <section className="rounded-[20px] bg-[#FFFDFB] border border-[#E9DDD0] p-7 sm:p-9 shadow-2xs space-y-6">
+        <section className="rounded-[18px] sm:rounded-[20px] bg-[#FFFDFB] border border-[#E9DDD0] p-4 sm:p-7 lg:p-9 shadow-2xs space-y-4 sm:space-y-6">
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#C24A18]">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[#C24A18]">
               {copy.governanceTag}
             </span>
-            <h2 className="font-serif text-2xl font-bold text-[#15110E]">
+            <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#15110E] leading-snug">
               {copy.governanceTitle}
             </h2>
-            <p className="text-sm text-[#6B615A] max-w-2xl">{copy.governanceSub}</p>
+            <p className="text-[13px] sm:text-sm text-[#6B615A] max-w-2xl leading-relaxed">
+              {copy.governanceSub}
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="rounded-2xl bg-[#FDF8F3] border border-[#E9DDD0] p-6 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
+            <div className="rounded-2xl bg-[#FDF8F3] border border-[#E9DDD0] p-4 sm:p-6 space-y-3.5 sm:space-y-4 h-full min-w-0">
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-lg bg-[#FCEEE5] text-[#C24A18] flex items-center justify-center shrink-0">
                   <Bot className="w-4 h-4" aria-hidden="true" />
                 </span>
-                <h3 className="font-serif text-base font-bold text-[#15110E]">
+                <h3 className="font-serif text-[15px] sm:text-base font-bold text-[#15110E] leading-snug">
                   {copy.aiCardTitle}
                 </h3>
               </div>
-              <ul className="space-y-2.5 text-sm text-[#4A423B]">
+              <ul className="space-y-2.5 text-[13px] sm:text-sm text-[#4A423B]">
                 {copy.aiPoints.map((pt) => (
                   <li key={pt} className="flex items-start gap-2.5">
                     <CheckCircle2
                       className="w-4 h-4 text-[#C24A18] shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
-                    <span>{pt}</span>
+                    <span className="min-w-0">{pt}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="rounded-2xl bg-[#FDF8F3] border border-[#E9DDD0] p-6 space-y-4">
+            <div className="rounded-2xl bg-[#FDF8F3] border border-[#E9DDD0] p-4 sm:p-6 space-y-3.5 sm:space-y-4 h-full min-w-0">
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 rounded-lg bg-[#E6F4EC] text-[#1F7A52] flex items-center justify-center shrink-0">
                   <UserCheck className="w-4 h-4" aria-hidden="true" />
                 </span>
-                <h3 className="font-serif text-base font-bold text-[#15110E]">
+                <h3 className="font-serif text-[15px] sm:text-base font-bold text-[#15110E] leading-snug">
                   {copy.humanCardTitle}
                 </h3>
               </div>
-              <ul className="space-y-2.5 text-sm text-[#4A423B]">
+              <ul className="space-y-2.5 text-[13px] sm:text-sm text-[#4A423B]">
                 {copy.humanPoints.map((pt) => (
                   <li key={pt} className="flex items-start gap-2.5">
                     <CheckCircle2
                       className="w-4 h-4 text-[#1F7A52] shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
-                    <span>{pt}</span>
+                    <span className="min-w-0">{pt}</span>
                   </li>
                 ))}
               </ul>
             </div>
           </div>
 
-          <div className="rounded-xl bg-[#FDF5ED] border border-[#E9DDD0] px-4 py-3.5 text-xs text-[#6B615A] leading-relaxed">
+          <div className="rounded-xl bg-[#FDF5ED] border border-[#E9DDD0] px-3.5 sm:px-4 py-3 sm:py-3.5 text-[11px] sm:text-xs text-[#6B615A] leading-relaxed">
             <span className="font-semibold text-[#15110E]">{copy.demoNoteTitle}: </span>
             {copy.demoNoteBody}
-          </div>
-        </section>
-
-        {/* Bottom CTA */}
-        <section className="rounded-[20px] bg-[#1B1612] text-[#FDF8F3] p-7 sm:p-9 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <div className="space-y-1.5">
-            <h2 className="font-serif text-xl sm:text-2xl font-bold">{copy.ctaTitle}</h2>
-            <p className="text-sm text-[#C8BDB2]">{copy.ctaSub}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/citizen?tab=submit"
-              className="h-10 px-4 rounded-xl bg-[#C24A18] hover:bg-[#A63D12] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors"
-            >
-              <FileText className="w-4 h-4" aria-hidden="true" />
-              <span>{copy.ctaSubmit}</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/citizen?tab=help"
-              className="h-10 px-4 rounded-xl bg-[#2B231D] hover:bg-[#3A3028] border border-[#453A31] text-[#FDF8F3] text-sm font-medium inline-flex items-center gap-2 transition-colors"
-            >
-              <HelpCircle className="w-4 h-4" aria-hidden="true" />
-              <span>{copy.ctaHelp}</span>
-            </Link>
-            {isCitizen ? (
-              <Link
-                href="/citizen/profile"
-                className="h-10 px-4 rounded-xl bg-[#FFFDFB] hover:bg-[#F7ECDF] text-[#15110E] text-sm font-semibold inline-flex items-center gap-2 transition-colors"
-              >
-                <span>{copy.ctaProfile}</span>
-              </Link>
-            ) : !isAuthenticated ? (
-              <Link
-                href="/login"
-                className="h-10 px-4 rounded-xl bg-[#FFFDFB] hover:bg-[#F7ECDF] text-[#15110E] text-sm font-semibold inline-flex items-center gap-2 transition-colors"
-              >
-                <span>{copy.ctaLogin}</span>
-              </Link>
-            ) : null}
           </div>
         </section>
       </main>

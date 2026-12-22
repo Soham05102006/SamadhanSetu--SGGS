@@ -1343,8 +1343,6 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
   insCitizen.run("USR-CITIZEN-03", "rohan.citizen@nanded.samadhansetu.in", "Rohan Kulkarni (Demo)", "hi", "9800000003", "Additional Information Required", "Active", 0, null, nowDemo);
   insCitizen.run("USR-CITIZEN-04", "anita.citizen@nanded.samadhansetu.in", "Anita Patil (Demo)", "en", "9800000004", "Pending Verification", "Active", 1, "Repeated duplicate submissions in 24h (Synthetic demo signal)", nowDemo);
 
-  if (cnt > 0) return;
-
   const now = new Date().toISOString();
   const demoUsers: Array<{
     user_id: string;
@@ -1424,10 +1422,16 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
   ];
 
   const insertUser = db.prepare(
-    "INSERT INTO users (user_id, email_demo, full_name, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+    "INSERT OR IGNORE INTO users (user_id, email_demo, full_name, role, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+  );
+  const checkAssignDept = db.prepare(
+    "SELECT 1 FROM staff_assignments WHERE user_id = ? AND department_id = ? LIMIT 1"
+  );
+  const checkAssignCat = db.prepare(
+    "SELECT 1 FROM staff_assignments WHERE user_id = ? AND category_id = ? LIMIT 1"
   );
   const insertAssign = db.prepare(
-    "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+    "INSERT OR IGNORE INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
   );
 
   let aSeq = 1;
@@ -1436,10 +1440,16 @@ function seedDemoUsersIfEmpty(db: DatabaseSync) {
     for (const u of demoUsers) {
       insertUser.run(u.user_id, u.email_demo, u.full_name, u.role, now);
       for (const d of u.depts) {
-        insertAssign.run(`ASN-${String(aSeq++).padStart(4, "0")}`, u.user_id, d, null, now);
+        if (!checkAssignDept.get(u.user_id, d)) {
+          insertAssign.run(`ASN-${u.user_id}-${d}`, u.user_id, d, null, now);
+        }
+        aSeq++;
       }
       for (const c of u.cats) {
-        insertAssign.run(`ASN-${String(aSeq++).padStart(4, "0")}`, u.user_id, null, c, now);
+        if (!checkAssignCat.get(u.user_id, c)) {
+          insertAssign.run(`ASN-${u.user_id}-${c}`, u.user_id, null, c, now);
+        }
+        aSeq++;
       }
     }
     db.exec("COMMIT");

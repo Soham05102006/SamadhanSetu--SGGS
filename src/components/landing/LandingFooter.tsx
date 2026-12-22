@@ -29,8 +29,8 @@ export function LandingFooter({ lang: propLang }: { lang?: LangCode }) {
 
   return (
     <footer className="bg-[#1B1612] text-[#FDF8F3] border-t border-[#2E2620]">
-      <div className="max-w-[1440px] mx-auto px-6 md:px-16 xl:px-32 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 text-xs">
-        <div className="flex items-center gap-3">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-12 xl:px-24 py-7 sm:py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 sm:gap-6 text-xs">
+        <div className="flex items-center gap-3 min-w-0">
           <Image
             src="/images/landing/samadhansetu-round-logo.png"
             alt="SamadhanSetu logo"
@@ -38,13 +38,13 @@ export function LandingFooter({ lang: propLang }: { lang?: LangCode }) {
             height={32}
             className="w-8 h-8 rounded-full object-contain shrink-0"
           />
-          <div>
+          <div className="min-w-0">
             <p className="font-semibold text-[#FDF8F3]">{sub.title}</p>
             <p className="text-[#C8BDB2]">{sub.subtitle}</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6 text-[#C8BDB2]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-[#C8BDB2]">
           <Link href="/citizen?tab=help" className="hover:text-[#FDF8F3] transition-colors">
             {navT.howItWorks}
           </Link>

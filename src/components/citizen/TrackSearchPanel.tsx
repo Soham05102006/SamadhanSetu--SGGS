@@ -90,7 +90,7 @@ export function TrackSearchPanel({
   return (
     <section
       aria-label={t.trackTitle}
-      className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-5 no-print"
+      className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-4 sm:p-6 shadow-2xs space-y-4 sm:space-y-5 no-print"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>

@@ -233,7 +233,7 @@ export function DepartmentGrievanceOfficersPanel({
       {/* Filters & Search Bar matching Admin Portal */}
       <div className="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex items-center min-w-[210px] flex-1 max-w-xs">
+          <div className="relative flex items-center w-full sm:w-auto sm:min-w-[210px] sm:flex-1 sm:max-w-xs">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
             <input
               type="text"
@@ -480,7 +480,7 @@ export function DepartmentGrievanceOfficersPanel({
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
               <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="text-[10px] font-semibold text-[#64748B] uppercase">Total</div>
                 <div className="text-base font-bold text-[#142B4A]">{detailOfficer.workload.total}</div>

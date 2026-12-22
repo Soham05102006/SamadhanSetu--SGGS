@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Sans_Devanagari, Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -36,7 +37,7 @@ export const metadata: Metadata = {
     "SamadhanSetu citizen grievance submission, transparent AI triage, tracking, and role-based governance portal.",
 };
 
-const OFFICER_THEME_BOOT_SCRIPT = `(function(){try{var p=window.location.pathname;if(/^\\/(admin|staff)(\\/|$)/.test(p)&&localStorage.getItem("samadhan_officer_theme")==="dark"){document.documentElement.dataset.officerTheme="dark";}else{delete document.documentElement.dataset.officerTheme;}}catch(e){}})();`;
+const THEME_BOOT_SCRIPT = `(function(){try{var p=window.location.pathname;var t=localStorage.getItem("samadhansetu_theme");var ot=localStorage.getItem("samadhan_officer_theme");var isDark=t==="dark"||(!t&&ot==="dark");if(isDark){document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";}else{delete document.documentElement.dataset.theme;document.documentElement.style.colorScheme="light";}if(/^\\/(admin|staff)(\\/|$)/.test(p)&&isDark){document.documentElement.dataset.officerTheme="dark";}else{delete document.documentElement.dataset.officerTheme;}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -50,10 +51,10 @@ export default function RootLayout({
       className={`${inter.variable} ${jakarta.variable} ${playfair.variable} ${devanagari.variable}`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: OFFICER_THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[#F7F8FA] text-[#17212B] font-sans antialiased selection:bg-[#173B5E]/15 selection:text-[#17212B]">
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

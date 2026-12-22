@@ -409,7 +409,7 @@ export function OfficersManagementPanel({
       {/* Filters & Add Button */}
       <div className="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex items-center min-w-[210px] flex-1 max-w-xs">
+          <div className="relative flex items-center w-full sm:w-auto sm:min-w-[210px] sm:flex-1 sm:max-w-xs">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
             <input
               type="text"

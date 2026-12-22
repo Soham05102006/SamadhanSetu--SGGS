@@ -43,35 +43,46 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
       {/* SECTION 1: TOP ACCENT BAR + STICKY NAVBAR */}
       <LandingNavbar lang={lang} onChangeLang={setLang} initialSession={session} />
 
-      {/* MAIN HERO + SKYLINE + FLOATING FEATURE BAR */}
-      <main className="flex-1 flex flex-col justify-between">
+      {/* MAIN HERO + FULL-SCREEN HERITAGE BACKGROUND + FLOATING FEATURE BAR */}
+      <main className="relative isolate flex-1 flex flex-col justify-between overflow-x-clip">
+        {/* Full-screen heritage illustration background (Home Page only) */}
+        <div
+          aria-hidden="true"
+          className="home-heritage-bg pointer-events-none absolute inset-0 -z-20"
+        />
+        {/* Theme-aware subtle translucent overlay for crisp readability */}
+        <div
+          aria-hidden="true"
+          className="home-heritage-overlay pointer-events-none absolute inset-0 -z-10"
+        />
+
         {/* SECTION 2: HERO SECTION */}
         <section
           id="about-us"
-          className="max-w-[1440px] w-full mx-auto px-6 md:px-16 xl:px-32 pt-12 lg:pt-[70px] pb-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center"
+          className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 xl:px-24 pt-8 sm:pt-12 lg:pt-[70px] pb-10 sm:pb-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center"
         >
           {/* Left Column (~55%) */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
-            <div className="self-start inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[11px] font-semibold uppercase tracking-[0.08em] text-[#15110E]">
-              <span className="w-2 h-2 rounded-full bg-[#C24A18] inline-block" aria-hidden="true" />
-              <span>{copy.heroBadge}</span>
+          <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6 min-w-0">
+            <div className="self-start inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.08em] text-[#15110E] max-w-full">
+              <span className="w-2 h-2 rounded-full bg-[#C24A18] inline-block shrink-0" aria-hidden="true" />
+              <span className="truncate">{copy.heroBadge}</span>
             </div>
 
-            <h1 className="font-serif text-4xl sm:text-5xl xl:text-[56px] font-bold leading-[1.1] tracking-[-0.5px] text-[#15110E]">
+            <h1 className="font-serif text-[30px] sm:text-4xl md:text-5xl xl:text-[56px] font-bold leading-[1.12] sm:leading-[1.1] tracking-[-0.4px] sm:tracking-[-0.5px] text-[#15110E]">
               {copy.heroTitleLead}
               <br />
               <span className="text-[#C24A18]">{copy.heroTitleHighlight}</span>
             </h1>
 
-            <p className="text-[18px] leading-[1.6] text-[#4A423B] max-w-[560px]">
+            <p className="text-[15px] sm:text-[17px] lg:text-[18px] leading-[1.6] text-[#4A423B] max-w-[560px]">
               {copy.heroDesc}
             </p>
 
             {/* Primary Hero Actions: Separate Submit & Cream-Themed Track Buttons */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
               <Link
                 href="/citizen?tab=submit"
-                className="h-[42px] px-4 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-[14px] font-semibold shadow-[0_8px_20px_rgba(217,86,31,0.30)] inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                className="h-[44px] sm:h-[42px] px-4 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-[14px] font-semibold shadow-[0_8px_20px_rgba(217,86,31,0.30)] inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
               >
                 <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{copy.ctaSubmit} →</span>
@@ -79,7 +90,7 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
 
               <Link
                 href="/citizen?tab=track"
-                className="h-[42px] px-4 rounded-[10px] bg-transparent hover:bg-[#F7ECDF]/70 border border-[#DFCBB5] hover:border-[#C24A18] text-[#2B2420] text-[14px] font-medium inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                className="h-[44px] sm:h-[42px] px-4 rounded-[10px] bg-transparent hover:bg-[#F7ECDF]/70 border border-[#DFCBB5] hover:border-[#C24A18] text-[#2B2420] text-[14px] font-medium inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
               >
                 <Search className="w-4 h-4 text-[#6B615A] shrink-0" aria-hidden="true" />
                 <span>{copy.ctaTrack}</span>
@@ -87,11 +98,11 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
             </div>
 
             {/* Stats Line */}
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-3 pt-1 sm:pt-2">
               <span className="w-9 h-9 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[#15110E] flex items-center justify-center shrink-0">
                 <Clock className="w-4 h-4" aria-hidden="true" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[13px] font-semibold text-[#15110E]">
                   {stats.totalDepartments} {copy.statTotalDepts} • {stats.totalCategories} {extra.categoriesWord}
                 </p>
@@ -101,7 +112,7 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
           </div>
 
           {/* Right Column (~425px Civic Governance Hub Card) */}
-          <div className="lg:col-span-5 flex lg:justify-end">
+          <div className="lg:col-span-5 flex justify-center lg:justify-end">
             <GovernanceHubCard lang={lang} />
           </div>
         </section>

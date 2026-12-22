@@ -333,7 +333,7 @@ export function DepartmentCategoryRegistryPanel() {
 
           {/* Search & Filter Toolbar */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[220px]">
               <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
@@ -611,7 +611,7 @@ export function DepartmentCategoryRegistryPanel() {
 
           {/* Categories Search & Filter Toolbar */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[220px]">
               <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
@@ -872,7 +872,7 @@ export function DepartmentCategoryRegistryPanel() {
             </div>
 
             <div className="px-5 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center gap-2 text-xs">
-              <div className="relative flex-1 min-w-[200px]">
+              <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px]">
                 <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"

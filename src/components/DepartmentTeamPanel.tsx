@@ -467,9 +467,9 @@ export function DepartmentTeamPanel({
       )}
 
       {/* Search + Count + Density Toggle */}
-      <div className="px-5 pt-4 space-y-3">
+      <div className="px-3.5 sm:px-5 pt-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[240px]">
             <Search className={`w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 ${mutedText}`} />
             <input
               type="search"

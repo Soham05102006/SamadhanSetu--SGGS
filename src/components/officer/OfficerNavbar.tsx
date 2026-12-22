@@ -115,7 +115,7 @@ export function OfficerNavbar({
   const displayName = session.actorName.split("—")[0]?.trim() || session.actorName;
 
   return (
-    <header className="sticky top-14 lg:top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-5 py-2.5 lg:py-0 lg:h-[64px] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 shadow-2xs transition-colors">
+    <header className="sticky top-14 lg:top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-5 py-2.5 lg:py-0 lg:h-[64px] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 sm:gap-3 shadow-2xs transition-colors">
       {/* Left: Compact Breadcrumb & Page Title */}
       <div className="min-w-0 flex-1" title={subtitle}>
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] leading-none truncate">
@@ -132,9 +132,9 @@ export function OfficerNavbar({
       </div>
 
       {/* Right: Compact Search, Bell Indicator, Theme Icon Toggle & Profile Control */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-w-full flex-wrap sm:flex-nowrap">
+      <div className="flex items-center justify-end gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0 max-w-full flex-wrap sm:flex-nowrap">
         {search && (
-          <form onSubmit={search.onSubmit} className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
+          <form onSubmit={search.onSubmit} className="flex items-center gap-1.5 flex-1 sm:flex-none w-full sm:w-auto min-w-0">
             <div className="relative flex items-center flex-1 sm:flex-none min-w-0">
               <Search
                 className="w-4 h-4 text-[#64748B] absolute left-2.5 pointer-events-none"
@@ -204,7 +204,7 @@ export function OfficerNavbar({
             {alertsOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-72 rounded-lg bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs"
+                className="fixed sm:absolute right-3 sm:right-0 top-auto sm:top-auto mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-lg bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs animate-menu-down"
               >
                 <div className="px-2.5 py-1.5 border-b border-slate-100 flex items-center justify-between">
                   <span className="font-bold text-[#142B4A]">{alertTitle}</span>
@@ -306,7 +306,7 @@ export function OfficerNavbar({
           {profileOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-64 rounded-lg bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs"
+              className="fixed sm:absolute right-3 sm:right-0 mt-2 w-[min(16rem,calc(100vw-1.5rem))] rounded-lg bg-white border border-slate-200 shadow-lg p-2 z-50 space-y-1 text-xs animate-menu-down"
             >
               <div className="px-2.5 py-2 border-b border-slate-100 space-y-0.5">
                 <div className="font-bold text-[#172033] truncate">{session.actorName}</div>

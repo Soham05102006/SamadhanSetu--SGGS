@@ -228,11 +228,11 @@ export default function CitizenSignupPage() {
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
       <LandingNavbar activePath="signup" lang={lang} onChangeLang={setLang} />
 
-      <main className="flex-1 flex flex-col items-center justify-center w-full px-4 sm:px-6 py-8 sm:py-10">
+      <main className="flex-1 flex flex-col items-center justify-center w-full px-3.5 sm:px-6 py-6 sm:py-10">
         <div className="w-full max-w-lg space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-xs text-[#15110E] font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18] shrink-0" aria-hidden="true" />
               Email-Verified Citizen Registration
             </span>
 
@@ -240,30 +240,30 @@ export default function CitizenSignupPage() {
               href="/login"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDFB] border border-[#E5D6C6] hover:border-[#C24A18] text-xs font-semibold text-[#2B2420] transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Back to Login</span>
             </Link>
           </div>
 
-          <section className="bg-[#FFFDFB] rounded-[20px] border border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.08)] overflow-hidden">
+          <section className="bg-[#FFFDFB] rounded-[16px] sm:rounded-[20px] border border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.08)] overflow-hidden">
             {/* Official Logo Banner */}
-            <div className="bg-[#FFFDFB] px-5 pt-5 pb-3 flex justify-center border-b border-[#EFE5DA]">
+            <div className="bg-[#FFFDFB] px-4 sm:px-5 pt-4 sm:pt-5 pb-3 flex justify-center border-b border-[#EFE5DA]">
               <Image
                 src="/brand/samadhansetu-logo.png"
                 alt="SamadhanSetu — Bridging Citizens & Government"
                 width={200}
                 height={139}
-                className="h-20 w-auto object-contain"
+                className="h-16 sm:h-20 w-auto object-contain"
                 priority
               />
             </div>
 
-            <div className="bg-[#1B1612] px-5 py-4 text-[#FDF8F3] flex items-center gap-3">
+            <div className="bg-[#1B1612] px-4 sm:px-5 py-3.5 sm:py-4 text-[#FDF8F3] flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-[#2B231D] border border-[#453A31] flex items-center justify-center shrink-0">
                 <UserPlus className="w-5 h-5 text-[#E59866]" aria-hidden="true" />
               </div>
-              <div>
-                <h1 className="font-serif text-lg font-bold leading-tight text-[#FDF8F3]">
+              <div className="min-w-0">
+                <h1 className="font-serif text-base sm:text-lg font-bold leading-tight text-[#FDF8F3]">
                   Create Citizen Account
                 </h1>
                 <p className="text-[11px] text-[#C8BDB2] mt-0.5">
@@ -272,7 +272,7 @@ export default function CitizenSignupPage() {
               </div>
             </div>
 
-            <form onSubmit={handleSignup} className="p-5 space-y-4">
+            <form onSubmit={handleSignup} className="p-4 sm:p-5 space-y-4">
               {error && (
                 <div
                   role="alert"

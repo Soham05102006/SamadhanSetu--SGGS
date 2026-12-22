@@ -501,7 +501,7 @@ export function StaffWorkbench({
                 value={searchQuery}
                 onChange={(e) => onChangeFilters({ searchQuery: e.target.value, page: 1 })}
                 placeholder="Search ID, text, locality..."
-                className="h-9 flex-1 min-w-[200px] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172B4D] placeholder:text-[#64748B]"
+                className="h-9 w-full sm:w-auto sm:flex-1 sm:min-w-[200px] rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] text-[#172B4D] placeholder:text-[#64748B]"
               />
               <select
                 aria-label="Filter by status"
