@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const result = listGrievances(session, {
+  const result = await listGrievances(session, {
     status: searchParams.get("status") ?? undefined,
     departmentId: searchParams.get("departmentId") ?? undefined,
     categoryId: searchParams.get("categoryId") ?? undefined,
@@ -106,10 +106,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Complaint text is required." }, { status: 400 });
   }
 
-  const db = getDb();
-  const userStatus = db
+  const db = await getDb();
+  const userStatus = (await db
     .prepare("SELECT account_status FROM users WHERE user_id = ?")
-    .get(session.userId) as { account_status?: string } | undefined;
+    .get(session.userId)) as { account_status?: string } | undefined;
   if (userStatus?.account_status === "Suspended" || userStatus?.account_status === "Disabled") {
     return NextResponse.json(
       {

@@ -6,7 +6,7 @@ import { invalidateAllOperationalCaches } from "@/lib/server-cache";
 
 export async function GET() {
   const session = await getSessionContext();
-  const res = getAiMonitoringData(session);
+  const res = await getAiMonitoringData(session);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -16,7 +16,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const session = await getSessionContext();
   const body = (await req.json().catch(() => ({}))) as { notes?: string };
-  const res = approveControlledModelUpdate(session, body.notes);
+  const res = await approveControlledModelUpdate(session, body.notes);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

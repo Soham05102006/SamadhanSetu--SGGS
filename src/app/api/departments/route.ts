@@ -4,6 +4,6 @@ import { listDepartmentSummaries } from "@/lib/grievance-service";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const summaries = listDepartmentSummaries();
+  const summaries = await listDepartmentSummaries();
   return NextResponse.json({ summaries });
 }

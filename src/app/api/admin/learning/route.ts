@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const session = await getSessionContext();
-  const res = getAdminLearningDashboard(session);
+  const res = await getAdminLearningDashboard(session);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   };
 
   if (body.action === "REVIEW_EXAMPLE" && body.exampleId && body.reviewStatus) {
-    const res = reviewLearningExample(session, {
+    const res = await reviewLearningExample(session, {
       exampleId: body.exampleId,
       reviewStatus: body.reviewStatus,
       expectedIntent: body.expectedIntent,
@@ -47,13 +47,13 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "CREATE_DATASET") {
-    const res = createDatasetVersion(session, body.minApprovedThreshold ?? 1);
+    const res = await createDatasetVersion(session, body.minApprovedThreshold ?? 1);
     if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.httpStatus });
     return NextResponse.json(res, { status: 201 });
   }
 
   if (body.action === "TRIGGER_TRAINING" && body.datasetVersion) {
-    const res = triggerTrainingJob(session, {
+    const res = await triggerTrainingJob(session, {
       datasetVersion: body.datasetVersion,
       baseModel: body.baseModel,
       minExamples: body.minExamples ?? 20,
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "MANAGE_MODEL" && body.versionId && body.modelAction) {
-    const res = manageModelVersion(session, {
+    const res = await manageModelVersion(session, {
       versionId: body.versionId,
       action: body.modelAction,
     });

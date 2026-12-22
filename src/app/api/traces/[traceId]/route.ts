@@ -13,19 +13,19 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden: staff role required to view traces." }, { status: 403 });
   }
 
-  const db = getDb();
-  const spans = db
+  const db = await getDb();
+  const spans = (await db
     .prepare("SELECT * FROM agent_runs WHERE trace_id = ? ORDER BY step_order ASC")
-    .all(traceId) as Record<string, unknown>[];
+    .all(traceId)) as Record<string, unknown>[];
 
   if (spans.length === 0) {
     return NextResponse.json({ error: "Trace not found" }, { status: 404 });
   }
 
   const grievanceId = String(spans[0].grievance_id);
-  const gRow = db
+  const gRow = (await db
     .prepare("SELECT department_id, category_id, sensitive FROM grievances WHERE grievance_id = ?")
-    .get(grievanceId) as { department_id: string; category_id: string; sensitive: number } | undefined;
+    .get(grievanceId)) as { department_id: string; category_id: string; sensitive: number } | undefined;
 
   if (
     gRow &&

@@ -77,13 +77,13 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-function getActiveModelVersion(): { version_id: string; model_name: string } {
-  const db = getDb();
-  const row = db
+async function getActiveModelVersion(): Promise<{ version_id: string; model_name: string }> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       "SELECT version_id, model_name FROM ai_model_versions WHERE status = 'ACTIVE' ORDER BY created_at DESC LIMIT 1"
     )
-    .get() as { version_id: string; model_name: string } | undefined;
+    .get<{ version_id: string; model_name: string }>();
   return row ?? { version_id: "MDL-V1.0", model_name: "v1.0-hybrid-rag-dss" };
 }
 
@@ -127,7 +127,7 @@ function mapRecommendationRow(row: Record<string, unknown>): AiRecommendationRec
     model_identifier: parsedStruct.model_identifier || String(row.model_version || "v1.0-hybrid-rag-dss"),
     data_sources_used: Array.isArray(parsedStruct.data_sources_used)
       ? parsedStruct.data_sources_used
-      : ["SQLite Grievance Record", "Department & SLA Master"],
+      : ["PostgreSQL Grievance Record", "Department & SLA Master"],
     confidence_basis:
       parsedStruct.confidence_basis || "Computed from historical case similarity and triage confidence.",
   };
@@ -244,18 +244,18 @@ export async function generateDecisionSupportRecommendation(
   grievanceId: string,
   forceRegenerate = false
 ): Promise<AiRecommendationRecord | null> {
-  const db = getDb();
+  const db = await getDb();
 
   if (!forceRegenerate) {
-    const existing = db
+    const existing = await db
       .prepare("SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
-      .get(grievanceId) as Record<string, unknown> | undefined;
+      .get<Record<string, unknown>>(grievanceId);
     if (existing) {
       return mapRecommendationRow(existing);
     }
   }
 
-  const grv = db
+  const grv = await db
     .prepare(
       `SELECT g.*, d.department_name, c.sensitive as cat_sensitive, c.sla_days as cat_sla_days
        FROM grievances g
@@ -263,11 +263,11 @@ export async function generateDecisionSupportRecommendation(
        LEFT JOIN categories c ON g.category_id = c.category_id
        WHERE g.grievance_id = ?`
     )
-    .get(grievanceId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(grievanceId);
 
   if (!grv) return null;
 
-  const activeModel = getActiveModelVersion();
+  const activeModel = await getActiveModelVersion();
   const complaintText = String(grv.complaint_text ?? "");
   // Strip any phone/email patterns before sending to external LLM
   const anonymizedText = complaintText
@@ -287,12 +287,12 @@ export async function generateDecisionSupportRecommendation(
   const queryTokens = tokenize(complaintText);
 
   // 1. Historical resolved/closed cases in same category or department
-  const histRows = db
+  const histRows = await db
     .prepare(
       `SELECT g.grievance_id, g.complaint_text, g.subcategory, g.department_id, d.department_name,
               g.broad_location_taluka, g.status, g.resolution_text, g.submission_date, g.resolution_date,
               g.reopen_count,
-              CASE WHEN g.resolution_date IS NOT NULL THEN ROUND(julianday(g.resolution_date) - julianday(g.submission_date), 1) ELSE NULL END as res_days
+              CASE WHEN g.resolution_date IS NOT NULL AND g.resolution_date != '' THEN ROUND((NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::numeric, 1) ELSE NULL END as res_days
        FROM grievances g
        LEFT JOIN departments d ON g.department_id = d.department_id
        WHERE g.grievance_id != ?
@@ -302,7 +302,7 @@ export async function generateDecisionSupportRecommendation(
        ORDER BY g.submission_date DESC
        LIMIT 60`
     )
-    .all(grievanceId, categoryId, deptId) as Array<Record<string, unknown>>;
+    .all<Record<string, unknown>>(grievanceId, categoryId, deptId);
 
   const scoredHistory = histRows
     .map((h) => {
@@ -338,7 +338,7 @@ export async function generateDecisionSupportRecommendation(
       : null;
 
   // 2. Learn from validated historical officer feedback
-  const successfulFeedback = db
+  const successfulFeedback = await db
     .prepare(
       `SELECT workflow_action, reason, COUNT(*) as cnt
        FROM ai_decision_feedback
@@ -349,10 +349,10 @@ export async function generateDecisionSupportRecommendation(
        ORDER BY cnt DESC
        LIMIT 5`
     )
-    .all() as Array<{ workflow_action: string | null; reason: string | null; cnt: number }>;
+    .all<{ workflow_action: string | null; reason: string | null; cnt: number }>();
 
   // 3. Find eligible department officer with lowest active load
-  const officerRow = db
+  const officerRow = await db
     .prepare(
       `SELECT u.user_id, u.full_name, u.assigned_region,
               (SELECT COUNT(*) FROM grievances g2 WHERE g2.assigned_to_user_id = u.user_id AND g2.status NOT IN ('Resolved', 'Closed')) as active_load
@@ -364,10 +364,10 @@ export async function generateDecisionSupportRecommendation(
        ORDER BY CASE WHEN u.assigned_region = ? THEN 0 ELSE 1 END, active_load ASC
        LIMIT 1`
     )
-    .get(deptId, taluka) as { user_id: string; full_name: string; active_load: number } | undefined;
+    .get<{ user_id: string; full_name: string; active_load: number }>(deptId, taluka);
 
   // 4. Duplicate or related open grievances in same taluka/category
-  const relatedRows = db
+  const relatedRows = await db
     .prepare(
       `SELECT grievance_id, complaint_text
        FROM grievances
@@ -379,7 +379,7 @@ export async function generateDecisionSupportRecommendation(
        ORDER BY submission_date DESC
        LIMIT 15`
     )
-    .all(grievanceId, categoryId, taluka) as Array<{ grievance_id: string; complaint_text: string }>;
+    .all<{ grievance_id: string; complaint_text: string }>(grievanceId, categoryId, taluka);
 
   const duplicateOrRelatedIds = relatedRows
     .filter((r) => {
@@ -426,10 +426,10 @@ export async function generateDecisionSupportRecommendation(
   let recommendedPriority: PriorityLevel = currentPriority;
   let explanation =
     scoredHistory.length > 0
-      ? `Retrieved ${scoredHistory.length} similar resolved ${category} case(s) from SQLite${
+      ? `Retrieved ${scoredHistory.length} similar resolved ${category} case(s) from PostgreSQL${
           estimatedDays ? ` (avg ${estimatedDays}d resolution)` : ""
         }${duplicateOrRelatedIds.length > 0 ? ` and detected ${duplicateOrRelatedIds.length} related open report(s)` : ""}.`
-      : `No closely matching resolved historical records found in SQLite for this query; synthesized from department SLA policy (${slaDays}d) and grievance text.`;
+      : `No closely matching resolved historical records found in PostgreSQL for this query; synthesized from department SLA policy (${slaDays}d) and grievance text.`;
   let sourceEngine = "HISTORICAL_RAG";
 
   const structuredAnalysis: StructuredComplaintAnalysis = {
@@ -457,12 +457,12 @@ export async function generateDecisionSupportRecommendation(
     provider_name: "SamadhanSetu Local RAG + Rule Engine",
     model_identifier: activeModel.model_name,
     data_sources_used: [
-      `SQLite Grievance (${grievanceId})`,
-      `SQLite Historical Resolved Cases (${scoredHistory.length} matched)`,
+      `PostgreSQL Grievance (${grievanceId})`,
+      `PostgreSQL Historical Resolved Cases (${scoredHistory.length} matched)`,
       `Department & Category SLA Master (${deptId})`,
       ...(successfulFeedback.length > 0 ? [`Validated Officer Decisions (${successfulFeedback.length} patterns)`] : []),
     ],
-    confidence_basis: "Weighted combination of triage confidence and SQLite historical similarity.",
+    confidence_basis: "Weighted combination of triage confidence and historical similarity.",
   };
 
   const geminiOut = await tryGeminiSynthesis({
@@ -511,7 +511,7 @@ export async function generateDecisionSupportRecommendation(
     if (geminiOut.risk_and_escalation_assessment) {
       structuredAnalysis.risk_and_escalation_assessment = geminiOut.risk_and_escalation_assessment;
     }
-    structuredAnalysis.provider_name = "Google Gemini API + SQLite RAG";
+    structuredAnalysis.provider_name = "Google Gemini API + PostgreSQL RAG";
     structuredAnalysis.model_identifier = geminiOut.modelUsed;
     structuredAnalysis.data_sources_used.push(`Google Gemini (${geminiOut.modelUsed})`);
   }
@@ -523,50 +523,52 @@ export async function generateDecisionSupportRecommendation(
   const recId = `REC-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const nowIso = new Date().toISOString();
 
-  db.prepare(
-    `INSERT INTO ai_recommendations (
-      recommendation_id, grievance_id, model_version, problem_summary,
-      recommended_department_id, recommended_department_name,
-      recommended_officer_id, recommended_officer_name,
-      suggested_action, required_evidence_json, field_inspection_recommended,
-      historical_resolution_approach, estimated_resolution_days,
-      escalation_recommended, duplicate_or_related_ids_json,
-      recommended_priority, confidence_score, explanation, similar_cases_json,
-      structured_analysis_json, source_engine, status, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`
-  ).run(
-    recId,
-    grievanceId,
-    structuredAnalysis.model_identifier,
-    problemSummary,
-    deptId,
-    deptName,
-    officerRow?.user_id ?? null,
-    officerRow?.full_name ?? null,
-    suggestedAction,
-    JSON.stringify(requiredEvidence),
-    needsInspection ? 1 : 0,
-    historicalResolutionApproach,
-    estimatedDays,
-    escalationRecommended ? 1 : 0,
-    JSON.stringify(duplicateOrRelatedIds),
-    recommendedPriority,
-    confidenceScore,
-    explanation,
-    JSON.stringify(scoredHistory),
-    JSON.stringify(structuredAnalysis),
-    sourceEngine,
-    nowIso,
-    nowIso
-  );
+  await db
+    .prepare(
+      `INSERT INTO ai_recommendations (
+        recommendation_id, grievance_id, model_version, problem_summary,
+        recommended_department_id, recommended_department_name,
+        recommended_officer_id, recommended_officer_name,
+        suggested_action, required_evidence_json, field_inspection_recommended,
+        historical_resolution_approach, estimated_resolution_days,
+        escalation_recommended, duplicate_or_related_ids_json,
+        recommended_priority, confidence_score, explanation, similar_cases_json,
+        structured_analysis_json, source_engine, status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`
+    )
+    .run(
+      recId,
+      grievanceId,
+      structuredAnalysis.model_identifier,
+      problemSummary,
+      deptId,
+      deptName,
+      officerRow?.user_id ?? null,
+      officerRow?.full_name ?? null,
+      suggestedAction,
+      JSON.stringify(requiredEvidence),
+      needsInspection ? 1 : 0,
+      historicalResolutionApproach,
+      estimatedDays,
+      escalationRecommended ? 1 : 0,
+      JSON.stringify(duplicateOrRelatedIds),
+      recommendedPriority,
+      confidenceScore,
+      explanation,
+      JSON.stringify(scoredHistory),
+      JSON.stringify(structuredAnalysis),
+      sourceEngine,
+      nowIso,
+      nowIso
+    );
 
-  const saved = db
+  const saved = await db
     .prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ?")
-    .get(recId) as Record<string, unknown>;
-  return mapRecommendationRow(saved);
+    .get<Record<string, unknown>>(recId);
+  return saved ? mapRecommendationRow(saved) : null;
 }
 
-export function recordRecommendationFeedback(
+export async function recordRecommendationFeedback(
   session: SessionContext,
   grievanceId: string,
   input: {
@@ -577,23 +579,22 @@ export function recordRecommendationFeedback(
     actualPriority?: PriorityLevel;
   }
 ) {
-  const db = getDb();
+  const db = await getDb();
   const rec = input.recommendationId
-    ? (db.prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ? AND grievance_id = ?").get(
-        input.recommendationId,
-        grievanceId
-      ) as Record<string, unknown> | undefined)
-    : (db
+    ? await db
+        .prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ? AND grievance_id = ?")
+        .get<Record<string, unknown>>(input.recommendationId, grievanceId)
+    : await db
         .prepare("SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
-        .get(grievanceId) as Record<string, unknown> | undefined);
+        .get<Record<string, unknown>>(grievanceId);
 
   if (!rec) {
     return { ok: false as const, error: "AI recommendation not found for this grievance.", httpStatus: 404 as const };
   }
 
-  const grv = db
+  const grv = await db
     .prepare("SELECT department_id, priority, status, sensitive, identity_hiding, submission_date, resolution_date, reopen_count FROM grievances WHERE grievance_id = ?")
-    .get(grievanceId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(grievanceId);
   if (!grv) {
     return { ok: false as const, error: "Grievance not found.", httpStatus: 404 as const };
   }
@@ -606,76 +607,82 @@ export function recordRecommendationFeedback(
         : "REJECTED";
   const nowIso = new Date().toISOString();
 
-  db.prepare(
-    `UPDATE ai_recommendations
-     SET status = ?, reviewed_by_user_id = ?, reviewed_by_name = ?, review_reason = ?, reviewed_at = ?, updated_at = ?
-     WHERE recommendation_id = ?`
-  ).run(
-    nextStatus,
-    session.userId ?? null,
-    session.actorName,
-    input.reason?.trim() || null,
-    nowIso,
-    nowIso,
-    String(rec.recommendation_id)
-  );
+  await db
+    .prepare(
+      `UPDATE ai_recommendations
+       SET status = ?, reviewed_by_user_id = ?, reviewed_by_name = ?, review_reason = ?, reviewed_at = ?, updated_at = ?
+       WHERE recommendation_id = ?`
+    )
+    .run(
+      nextStatus,
+      session.userId ?? null,
+      session.actorName,
+      input.reason?.trim() || null,
+      nowIso,
+      nowIso,
+      String(rec.recommendation_id)
+    );
 
   const safeForTraining = !grv.identity_hiding ? 1 : 0;
 
-  db.prepare(
-    `INSERT INTO ai_decision_feedback (
-      feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
-      decision_type, workflow_action, recommended_department_id, actual_department_id,
-      recommended_priority, actual_priority, reason, outcome_status,
-      citizen_reopened, validated_for_training, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-    String(rec.recommendation_id),
-    grievanceId,
-    session.userId ?? null,
-    session.role,
-    session.actorName,
-    input.decision,
-    `AI_RECOMMENDATION_${nextStatus}`,
-    rec.recommended_department_id ? String(rec.recommended_department_id) : null,
-    input.actualDepartmentId ?? String(grv.department_id),
-    rec.recommended_priority ? String(rec.recommended_priority) : null,
-    input.actualPriority ?? String(grv.priority),
-    input.reason?.trim() || null,
-    String(grv.status),
-    Number(grv.reopen_count ?? 0) > 0 ? 1 : 0,
-    safeForTraining,
-    nowIso
-  );
+  await db
+    .prepare(
+      `INSERT INTO ai_decision_feedback (
+        feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
+        decision_type, workflow_action, recommended_department_id, actual_department_id,
+        recommended_priority, actual_priority, reason, outcome_status,
+        citizen_reopened, validated_for_training, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      String(rec.recommendation_id),
+      grievanceId,
+      session.userId ?? null,
+      session.role,
+      session.actorName,
+      input.decision,
+      `AI_RECOMMENDATION_${nextStatus}`,
+      rec.recommended_department_id ? String(rec.recommended_department_id) : null,
+      input.actualDepartmentId ?? String(grv.department_id),
+      rec.recommended_priority ? String(rec.recommended_priority) : null,
+      input.actualPriority ?? String(grv.priority),
+      input.reason?.trim() || null,
+      String(grv.status),
+      Number(grv.reopen_count ?? 0) > 0 ? 1 : 0,
+      safeForTraining,
+      nowIso
+    );
 
-  db.prepare(
-    `INSERT INTO audit_events (
-      event_id, grievance_id, actor_type, actor_role, actor_name,
-      model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
-    ) VALUES (?, ?, 'HUMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-    grievanceId,
-    session.role,
-    session.actorName,
-    String(rec.model_version),
-    Number(rec.confidence_score),
-    `AI_RECOMMENDATION_${nextStatus}`,
-    `Officer ${nextStatus.toLowerCase()} AI decision support recommendation.${input.reason ? ` Reason: ${input.reason}` : ""}`,
-    JSON.stringify([String(rec.recommendation_id)]),
-    "Human officer retains final decision-making authority over AI recommendations.",
-    nowIso
-  );
+  await db
+    .prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
+      ) VALUES (?, ?, 'HUMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      grievanceId,
+      session.role,
+      session.actorName,
+      String(rec.model_version),
+      Number(rec.confidence_score),
+      `AI_RECOMMENDATION_${nextStatus}`,
+      `Officer ${nextStatus.toLowerCase()} AI decision support recommendation.${input.reason ? ` Reason: ${input.reason}` : ""}`,
+      JSON.stringify([String(rec.recommendation_id)]),
+      "Human officer retains final decision-making authority over AI recommendations.",
+      nowIso
+    );
 
-  const updated = db
+  const updated = await db
     .prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ?")
-    .get(String(rec.recommendation_id)) as Record<string, unknown>;
+    .get<Record<string, unknown>>(String(rec.recommendation_id));
 
-  return { ok: true as const, recommendation: mapRecommendationRow(updated) };
+  return { ok: true as const, recommendation: mapRecommendationRow(updated!) };
 }
 
-export function recordWorkflowDecisionForLearning(params: {
+export async function recordWorkflowDecisionForLearning(params: {
   grievanceId: string;
   session: SessionContext;
   workflowAction: string;
@@ -688,16 +695,16 @@ export function recordWorkflowDecisionForLearning(params: {
   officerAcceptedResolution?: boolean | null;
 }) {
   try {
-    const db = getDb();
-    const rec = db
+    const db = await getDb();
+    const rec = await db
       .prepare("SELECT recommendation_id, recommended_department_id, recommended_priority FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
-      .get(params.grievanceId) as
-      | { recommendation_id: string; recommended_department_id: string | null; recommended_priority: string | null }
-      | undefined;
+      .get<{ recommendation_id: string; recommended_department_id: string | null; recommended_priority: string | null }>(
+        params.grievanceId
+      );
 
-    const grvMeta = db
+    const grvMeta = await db
       .prepare("SELECT identity_hiding FROM grievances WHERE grievance_id = ?")
-      .get(params.grievanceId) as { identity_hiding?: number } | undefined;
+      .get<{ identity_hiding?: number }>(params.grievanceId);
 
     const validated =
       !grvMeta?.identity_hiding &&
@@ -706,45 +713,47 @@ export function recordWorkflowDecisionForLearning(params: {
         ? 1
         : 0;
 
-    db.prepare(
-      `INSERT INTO ai_decision_feedback (
-        feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
-        decision_type, workflow_action, recommended_department_id, actual_department_id,
-        recommended_priority, actual_priority, reason, outcome_status, resolution_days,
-        citizen_reopened, officer_accepted_resolution, validated_for_training, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 'WORKFLOW_ACTION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      rec?.recommendation_id ?? null,
-      params.grievanceId,
-      params.session.userId ?? null,
-      params.session.role,
-      params.session.actorName,
-      params.workflowAction,
-      rec?.recommended_department_id ?? null,
-      params.actualDepartmentId,
-      rec?.recommended_priority ?? null,
-      params.actualPriority,
-      params.reason ?? null,
-      params.outcomeStatus,
-      params.resolutionDays ?? null,
-      params.citizenReopened ? 1 : 0,
-      params.officerAcceptedResolution === undefined || params.officerAcceptedResolution === null
-        ? null
-        : params.officerAcceptedResolution
-          ? 1
-          : 0,
-      validated,
-      new Date().toISOString()
-    );
+    await db
+      .prepare(
+        `INSERT INTO ai_decision_feedback (
+          feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
+          decision_type, workflow_action, recommended_department_id, actual_department_id,
+          recommended_priority, actual_priority, reason, outcome_status, resolution_days,
+          citizen_reopened, officer_accepted_resolution, validated_for_training, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'WORKFLOW_ACTION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        rec?.recommendation_id ?? null,
+        params.grievanceId,
+        params.session.userId ?? null,
+        params.session.role,
+        params.session.actorName,
+        params.workflowAction,
+        rec?.recommended_department_id ?? null,
+        params.actualDepartmentId,
+        rec?.recommended_priority ?? null,
+        params.actualPriority,
+        params.reason ?? null,
+        params.outcomeStatus,
+        params.resolutionDays ?? null,
+        params.citizenReopened ? 1 : 0,
+        params.officerAcceptedResolution === undefined || params.officerAcceptedResolution === null
+          ? null
+          : params.officerAcceptedResolution
+            ? 1
+            : 0,
+        validated,
+        new Date().toISOString()
+      );
   } catch {
     // Silent telemetry guard
   }
 }
 
-export function getDecisionSupportMonitoringSummary() {
-  const db = getDb();
-  const recCounts = db
+export async function getDecisionSupportMonitoringSummary() {
+  const db = await getDb();
+  const recCounts = await db
     .prepare(
       `SELECT
          COUNT(*) as total_recommendations,
@@ -755,9 +764,9 @@ export function getDecisionSupportMonitoringSummary() {
          SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END) as pending_count
        FROM ai_recommendations`
     )
-    .get() as Record<string, number | null>;
+    .get<Record<string, number | null>>();
 
-  const outcomeRow = db
+  const outcomeRow = await db
     .prepare(
       `SELECT
          COUNT(*) as evaluated_outcomes,
@@ -767,14 +776,14 @@ export function getDecisionSupportMonitoringSummary() {
        WHERE r.status IN ('ACCEPTED', 'MODIFIED')
          AND g.status IN ('Resolved', 'Closed', 'Disputed', 'Reopened')`
     )
-    .get() as { evaluated_outcomes: number | null; accurate_outcomes: number | null };
+    .get<{ evaluated_outcomes: number | null; accurate_outcomes: number | null }>();
 
   const evaluatedOutcomes = Number(outcomeRow?.evaluated_outcomes ?? 0);
   const accurateOutcomes = Number(outcomeRow?.accurate_outcomes ?? 0);
   const outcomeAccuracy =
     evaluatedOutcomes > 0 ? Number(((accurateOutcomes / evaluatedOutcomes) * 100).toFixed(1)) : null;
 
-  const frequentDepts = db
+  const frequentDepts = await db
     .prepare(
       `SELECT COALESCE(recommended_department_name, recommended_department_id, 'Unassigned') as department, COUNT(*) as count
        FROM ai_recommendations
@@ -782,9 +791,9 @@ export function getDecisionSupportMonitoringSummary() {
        ORDER BY count DESC
        LIMIT 6`
     )
-    .all() as Array<{ department: string; count: number }>;
+    .all<{ department: string; count: number }>();
 
-  const commonCategories = db
+  const commonCategories = await db
     .prepare(
       `SELECT g.category, COUNT(*) as count
        FROM ai_recommendations r
@@ -793,27 +802,28 @@ export function getDecisionSupportMonitoringSummary() {
        ORDER BY count DESC
        LIMIT 6`
     )
-    .all() as Array<{ category: string; count: number }>;
+    .all<{ category: string; count: number }>();
 
-  const resolutionPatterns = db
+  const resolutionPatterns = await db
     .prepare(
       `SELECT workflow_action, outcome_status, COUNT(*) as count,
-              ROUND(AVG(resolution_days), 1) as avg_days
+              ROUND(AVG(resolution_days)::numeric, 1) as avg_days
        FROM ai_decision_feedback
        WHERE validated_for_training = 1 AND workflow_action IS NOT NULL
        GROUP BY workflow_action, outcome_status
        ORDER BY count DESC
        LIMIT 8`
     )
-    .all() as Array<{ workflow_action: string; outcome_status: string; count: number; avg_days: number | null }>;
+    .all<{ workflow_action: string; outcome_status: string; count: number; avg_days: number | null }>();
 
-  const validatedTrainingCount = (
-    db.prepare("SELECT COUNT(*) as c FROM ai_decision_feedback WHERE validated_for_training = 1").get() as { c: number }
-  ).c;
+  const validatedTrainingCountRow = await db
+    .prepare("SELECT COUNT(*) as c FROM ai_decision_feedback WHERE validated_for_training = 1")
+    .get<{ c: number }>();
+  const validatedTrainingCount = validatedTrainingCountRow?.c ?? 0;
 
-  const modelVersions = db
+  const modelVersions = await db
     .prepare("SELECT * FROM ai_model_versions ORDER BY created_at DESC LIMIT 10")
-    .all() as Array<Record<string, unknown>>;
+    .all<Record<string, unknown>>();
 
   return {
     totalAnalyzed: Number(recCounts?.total_analyzed ?? 0),
@@ -830,50 +840,48 @@ export function getDecisionSupportMonitoringSummary() {
     commonCategories,
     resolutionPatterns,
     modelVersions,
-    activeModel: getActiveModelVersion(),
+    activeModel: await getActiveModelVersion(),
   };
 }
 
-export function approveControlledModelUpdate(session: SessionContext, notes?: string) {
+export async function approveControlledModelUpdate(session: SessionContext, notes?: string) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const summary = getDecisionSupportMonitoringSummary();
+  const db = await getDb();
+  const summary = await getDecisionSupportMonitoringSummary();
   const reviewedTotal = summary.acceptedCount + summary.modifiedCount + summary.rejectedCount;
   const acceptanceRate =
     reviewedTotal > 0 ? Number(((summary.acceptedCount / reviewedTotal) * 100).toFixed(1)) : null;
 
-  const count = (db.prepare("SELECT COUNT(*) as c FROM ai_model_versions").get() as { c: number }).c;
+  const cntRow = await db.prepare("SELECT COUNT(*) as c FROM ai_model_versions").get<{ c: number }>();
+  const count = cntRow?.c ?? 1;
   const nextVerNum = `1.${count}`;
   const versionId = `MDL-V${nextVerNum}`;
   const modelName = `v${nextVerNum}-validated-dss`;
   const nowIso = new Date().toISOString();
 
-  db.exec("BEGIN TRANSACTION");
-  try {
-    db.prepare("UPDATE ai_model_versions SET status = 'ARCHIVED' WHERE status = 'ACTIVE'").run();
-    db.prepare(
-      `INSERT INTO ai_model_versions (
-        version_id, model_name, status, training_sample_count, accuracy_score, acceptance_rate,
-        notes, approved_by, approved_at, created_at
-      ) VALUES (?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      versionId,
-      modelName,
-      summary.validatedTrainingCount,
-      summary.outcomeAccuracy,
-      acceptanceRate,
-      notes?.trim() || `Controlled model update approved with ${summary.validatedTrainingCount} validated non-sensitive outcome records.`,
-      session.actorName,
-      nowIso,
-      nowIso
-    );
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  await db.transaction(async (tx) => {
+    await tx.prepare("UPDATE ai_model_versions SET status = 'ARCHIVED' WHERE status = 'ACTIVE'").run();
+    await tx
+      .prepare(
+        `INSERT INTO ai_model_versions (
+          version_id, model_name, status, training_sample_count, accuracy_score, acceptance_rate,
+          notes, approved_by, approved_at, created_at
+        ) VALUES (?, ?, 'ACTIVE', ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        versionId,
+        modelName,
+        summary.validatedTrainingCount,
+        summary.outcomeAccuracy,
+        acceptanceRate,
+        notes?.trim() || `Controlled model update approved with ${summary.validatedTrainingCount} validated non-sensitive outcome records.`,
+        session.actorName,
+        nowIso,
+        nowIso
+      );
+  });
 
-  return { ok: true as const, versionId, modelName, summary: getDecisionSupportMonitoringSummary() };
+  return { ok: true as const, versionId, modelName, summary: await getDecisionSupportMonitoringSummary() };
 }

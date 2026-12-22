@@ -68,7 +68,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Valid decision (ACCEPT, MODIFY, REJECT) is required." }, { status: 400 });
   }
 
-  const res = recordRecommendationFeedback(session, id.toUpperCase(), {
+  const res = await recordRecommendationFeedback(session, id.toUpperCase(), {
     recommendationId: body.recommendationId,
     decision: body.decision,
     reason: body.reason,

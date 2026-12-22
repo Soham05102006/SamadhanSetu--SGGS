@@ -13,7 +13,7 @@ export async function GET() {
     return NextResponse.json({ error: check.error }, { status: check.status });
   }
 
-  const sessions = listStaffSessions(session) ?? [];
+  const sessions = (await listStaffSessions(session)) ?? [];
   return NextResponse.json({ ok: true, sessions });
 }
 
@@ -34,13 +34,13 @@ export async function DELETE(req: Request) {
   const targetSessionId = querySessionId || body.sessionId;
   const result =
     body.mode === "ALL_OTHERS" || !targetSessionId
-      ? revokeStaffSessions(session, { mode: "ALL_OTHERS" })
-      : revokeStaffSessions(session, { mode: "ONE", sessionId: targetSessionId });
+      ? await revokeStaffSessions(session, { mode: "ALL_OTHERS" })
+      : await revokeStaffSessions(session, { mode: "ONE", sessionId: targetSessionId });
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  const sessions = listStaffSessions(session) ?? [];
+  const sessions = (await listStaffSessions(session)) ?? [];
   return NextResponse.json({ ok: true, revokedCount: result.revokedCount, sessions });
 }

@@ -54,7 +54,7 @@ export async function GET(req: Request) {
   const talukaParam = searchParams.get("taluka")?.trim() || "";
   const q = searchParams.get("q")?.trim().toLowerCase() || "";
 
-  const db = getDb();
+  const db = await getDb();
   const conds: string[] = [];
   const params: (string | number)[] = [];
 
@@ -83,7 +83,7 @@ export async function GET(req: Request) {
   }
 
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT s.*, d.department_name
        FROM department_staff_members s
@@ -91,7 +91,7 @@ export async function GET(req: Request) {
        ${where}
        ORDER BY s.department_id ASC, s.is_team_lead DESC, s.staff_id ASC`
     )
-    .all(...params) as Record<string, unknown>[];
+    .all(...params)) as Record<string, unknown>[];
 
   let items = rows.map(mapStaffRow);
 
@@ -116,21 +116,21 @@ export async function GET(req: Request) {
   >();
 
   if (deptIds.length > 0) {
-    const grvRows = db
+    const grvRows = (await db
       .prepare(
         `SELECT grievance_id, department_id, subcategory, status, priority,
                 broad_location_taluka, broad_location_locality, submission_date,
                 resolution_date, sla_days, COALESCE(assigned_team, '') as assigned_team,
                 CASE
                   WHEN status NOT IN ('Resolved', 'Closed')
-                    AND julianday('now') - julianday(submission_date) > sla_days THEN 1
+                    AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1
                   ELSE 0
                 END as is_overdue
          FROM grievances
          WHERE is_quarantined = 0 AND department_id IN (${deptIds.map(() => "?").join(",")})
          ORDER BY is_overdue DESC, submission_date DESC`
       )
-      .all(...deptIds) as Array<Record<string, unknown>>;
+      .all(...deptIds)) as Array<Record<string, unknown>>;
 
     for (const r of grvRows) {
       const deptId = String(r.department_id);
@@ -275,13 +275,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "fullName and emailDemo are required." }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date();
   const joinedDate = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
   const staffId = `STF-${departmentId}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
   const reportingOfficerId = `USR-OFF-${departmentId}`;
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO department_staff_members (
        staff_id, department_id, reporting_officer_id, full_name, designation,
        unit_name, email_demo, mobile_demo, assigned_taluka, status,
@@ -302,14 +302,14 @@ export async function POST(req: Request) {
     now.toISOString()
   );
 
-  const row = db
+  const row = (await db
     .prepare(
       `SELECT s.*, d.department_name
        FROM department_staff_members s
        LEFT JOIN departments d ON d.department_id = s.department_id
        WHERE s.staff_id = ?`
     )
-    .get(staffId) as Record<string, unknown>;
+    .get(staffId)) as Record<string, unknown>;
 
   return NextResponse.json({ ok: true, item: mapStaffRow(row) }, { status: 201 });
 }
@@ -338,10 +338,10 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "staffId is required." }, { status: 400 });
   }
 
-  const db = getDb();
-  const current = db
+  const db = await getDb();
+  const current = (await db
     .prepare("SELECT * FROM department_staff_members WHERE staff_id = ? LIMIT 1")
-    .get(staffId) as Record<string, unknown> | undefined;
+    .get(staffId)) as Record<string, unknown> | undefined;
 
   if (!current) {
     return NextResponse.json({ error: "Staff member not found." }, { status: 404 });
@@ -364,7 +364,7 @@ export async function PATCH(req: Request) {
     Number(current.active_cases ?? 0) + (typeof body.incrementActiveCases === "number" ? body.incrementActiveCases : 0)
   );
 
-  db.prepare(
+  await db.prepare(
     `UPDATE department_staff_members
      SET status = ?, full_name = ?, designation = ?, unit_name = ?,
          email_demo = ?, mobile_demo = ?, assigned_taluka = ?,
@@ -383,14 +383,14 @@ export async function PATCH(req: Request) {
     staffId
   );
 
-  const updated = db
+  const updated = (await db
     .prepare(
       `SELECT s.*, d.department_name
        FROM department_staff_members s
        LEFT JOIN departments d ON d.department_id = s.department_id
        WHERE s.staff_id = ?`
     )
-    .get(staffId) as Record<string, unknown>;
+    .get(staffId)) as Record<string, unknown>;
 
   return NextResponse.json({ ok: true, item: mapStaffRow(updated) });
 }

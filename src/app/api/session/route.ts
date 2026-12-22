@@ -25,7 +25,8 @@ export async function DELETE() {
   const session = await getSessionContext();
   if (session.userId && session.sessionId) {
     try {
-      getDb()
+      const db = await getDb();
+      await db
         .prepare("UPDATE user_sessions SET status = 'REVOKED', revoked_at = ? WHERE session_id = ? AND user_id = ?")
         .run(new Date().toISOString(), session.sessionId, session.userId);
     } catch {
@@ -33,7 +34,7 @@ export async function DELETE() {
     }
   }
   if (session.userId) {
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "SECURITY_AUTH",
       targetId: session.userId,
       session,
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
   if (body.action === "START_SUPERVISORY") {
     const current = await getSessionContext();
     const adminId = current.isSupervisory ? current.supervisoryAdminId : current.userId;
-    const adminSession = adminId ? resolveAccountSession(adminId) : null;
+    const adminSession = adminId ? await resolveAccountSession(adminId) : null;
     if (!adminSession || adminSession.role !== "ADMIN") {
       return NextResponse.json(
         { error: "Forbidden: only Admin may start a supervisory portal session." },
@@ -81,9 +82,9 @@ export async function POST(req: Request) {
     }
 
     let resolvedUserId = body.targetUserId;
-    const db = getDb();
+    const db = await getDb();
     if (!resolvedUserId && body.departmentId) {
-      const row = db
+      const row = (await db
         .prepare(
           `SELECT u.user_id
            FROM users u
@@ -91,11 +92,11 @@ export async function POST(req: Request) {
            WHERE sa.department_id = ? AND u.role = 'DEPT_OFFICER' AND u.is_active = 1
            LIMIT 1`
         )
-        .get(body.departmentId.trim().toUpperCase()) as { user_id: string } | undefined;
+        .get(body.departmentId.trim().toUpperCase())) as { user_id: string } | undefined;
       resolvedUserId = row?.user_id;
     } else if (!resolvedUserId && body.categoryId) {
       const catId = body.categoryId.trim().toUpperCase();
-      const catRow = db
+      const catRow = (await db
         .prepare(
           `SELECT u.user_id
            FROM users u
@@ -103,11 +104,11 @@ export async function POST(req: Request) {
            WHERE sa.category_id = ? AND u.role = 'CATEGORY_OFFICER' AND u.is_active = 1
            LIMIT 1`
         )
-        .get(catId) as { user_id: string } | undefined;
+        .get(catId)) as { user_id: string } | undefined;
       resolvedUserId = catRow?.user_id;
 
       if (!resolvedUserId) {
-        const deptFallback = db
+        const deptFallback = (await db
           .prepare(
             `SELECT u.user_id
              FROM categories c
@@ -116,12 +117,12 @@ export async function POST(req: Request) {
              WHERE c.category_id = ? AND u.role = 'DEPT_OFFICER' AND u.is_active = 1
              LIMIT 1`
           )
-          .get(catId) as { user_id: string } | undefined;
+          .get(catId)) as { user_id: string } | undefined;
         resolvedUserId = deptFallback?.user_id;
       }
     }
 
-    const target = resolvedUserId ? resolveAccountSession(resolvedUserId) : null;
+    const target = resolvedUserId ? await resolveAccountSession(resolvedUserId) : null;
     if (!target || (target.role !== "DEPT_OFFICER" && target.role !== "CATEGORY_OFFICER")) {
       return NextResponse.json(
         { error: "Target officer account not found for inspection." },
@@ -129,7 +130,7 @@ export async function POST(req: Request) {
       );
     }
 
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "PORTAL_SUPERVISION",
       targetId: target.userId ?? "",
       session: adminSession,
@@ -163,13 +164,13 @@ export async function POST(req: Request) {
   if (body.action === "EXIT_SUPERVISORY") {
     const current = await getSessionContext();
     const adminId = current.isSupervisory ? current.supervisoryAdminId : current.userId;
-    const adminSession = adminId ? resolveAccountSession(adminId) : null;
+    const adminSession = adminId ? await resolveAccountSession(adminId) : null;
     if (!adminSession || adminSession.role !== "ADMIN") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     if (current.isSupervisory && current.userId) {
-      recordSystemAuditEvent({
+      await recordSystemAuditEvent({
         module: "PORTAL_SUPERVISION",
         targetId: current.userId,
         session: adminSession,
@@ -199,15 +200,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
-    const userRow = db
+    const db = await getDb();
+    const userRow = (await db
       .prepare(
         `SELECT user_id, email_demo, full_name, role, is_active, password_hash
          FROM users
          WHERE (LOWER(email_demo) = LOWER(?) OR LOWER(user_id) = LOWER(?))
          LIMIT 1`
       )
-      .get(identifier, identifier) as
+      .get(identifier, identifier)) as
       | {
           user_id: string;
           email_demo: string;
@@ -256,12 +257,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 
-    nextSession = resolveAccountSession(userRow.user_id);
+    nextSession = await resolveAccountSession(userRow.user_id);
     if (!nextSession) {
       return NextResponse.json({ error: "Account could not be loaded." }, { status: 404 });
     }
   } else if (body.userId) {
-    nextSession = resolveAccountSession(body.userId);
+    nextSession = await resolveAccountSession(body.userId);
     if (!nextSession) {
       return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
     }
@@ -293,17 +294,18 @@ export async function POST(req: Request) {
 
   if (nextSession.userId) {
     try {
-      getDb()
+      const db = await getDb();
+      await db
         .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
         .run(new Date().toISOString(), nextSession.userId);
 
       const ua = req.headers.get("user-agent") ?? "";
       const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Local Session";
-      nextSession.sessionId = createUserSessionRecord(nextSession.userId, ua, forwardedFor);
+      nextSession.sessionId = await createUserSessionRecord(nextSession.userId, ua, forwardedFor);
     } catch {
       // ignore non-critical login timestamp error
     }
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "SECURITY_AUTH",
       targetId: nextSession.userId,
       session: nextSession,

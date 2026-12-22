@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     rawBox === "announcements"
       ? rawBox
       : "inbox";
-  const res = listOfficialCommunications(session, {
+  const res = await listOfficialCommunications(session, {
     box,
     q: searchParams.get("q") ?? undefined,
   });
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     encryptedKeysJson?: string;
     senderFingerprint?: string;
   };
-  const res = sendOfficialCommunication(session, {
+  const res = await sendOfficialCommunication(session, {
     commType: body.commType === "ANNOUNCEMENT" ? "ANNOUNCEMENT" : "DIRECT",
     subject: body.subject ?? "",
     body: body.body ?? "",

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { computeCrossLanguageSimilarity } from "./concepts";
+import type { DbClient } from "./db";
 import { getDb } from "./db";
 import { getLocalizedCitizenNotification } from "./i18n";
 import { generateTraceId } from "./observability";
@@ -25,28 +26,31 @@ function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-function executeIdempotent(
+async function executeIdempotent(
+  db: DbClient,
   grievanceId: string,
   idempotencyKey: string,
   actionName: string,
-  fn: () => Record<string, unknown>
-): { deduplicated: boolean; result: Record<string, unknown> } {
-  const db = getDb();
-  const existing = db
+  fn: () => Promise<Record<string, unknown>>
+): Promise<{ deduplicated: boolean; result: Record<string, unknown> }> {
+  const existing = await db
     .prepare("SELECT result_json FROM idempotency_keys WHERE idempotency_key = ?")
-    .get(idempotencyKey) as { result_json: string } | undefined;
+    .get<{ result_json: string }>(idempotencyKey);
   if (existing) {
     return { deduplicated: true, result: JSON.parse(existing.result_json) };
   }
-  const result = fn();
-  db.prepare(
-    `INSERT INTO idempotency_keys (idempotency_key, grievance_id, action_name, result_json, created_at)
-     VALUES (?, ?, ?, ?, ?)`
-  ).run(idempotencyKey, grievanceId, actionName, JSON.stringify(result), new Date().toISOString());
+  const result = await fn();
+  await db
+    .prepare(
+      `INSERT INTO idempotency_keys (idempotency_key, grievance_id, action_name, result_json, created_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (idempotency_key) DO NOTHING`
+    )
+    .run(idempotencyKey, grievanceId, actionName, JSON.stringify(result), new Date().toISOString());
   return { deduplicated: false, result };
 }
 
-export function runSixAgentPipeline(input: {
+export async function runSixAgentPipeline(input: {
   grievanceId: string;
   complaintText: string;
   language: string;
@@ -57,26 +61,28 @@ export function runSixAgentPipeline(input: {
   existingIncidentId?: string | null;
   triageResult?: TriagePreviewResult;
   idempotencySuffix?: string;
-}): {
+  dbClient?: DbClient;
+}): Promise<{
   traceId: string;
   routingMode: string;
   slaRiskLevel: "LOW" | "MEDIUM" | "HIGH";
   slaRiskScore: number;
   slaRiskFactors: string[];
   agentRuns: AgentRunRecord[];
-} {
-  const db = getDb();
+}> {
+  const db = input.dbClient ?? (await getDb());
   const traceId = generateTraceId();
   const nowIso = new Date().toISOString();
   const triage =
     input.triageResult ??
-    previewTriage({
+    (await previewTriage({
       complaintText: input.complaintText,
       language: input.language,
       taluka: input.taluka,
       locality: input.locality,
       overrideCategoryId: input.overrideCategoryId,
-    });
+      dbClient: db,
+    }));
 
   const agentRuns: AgentRunRecord[] = [];
   const insertRun = db.prepare(`
@@ -87,7 +93,7 @@ export function runSixAgentPipeline(input: {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  const recordStep = (step: {
+  const recordStep = async (step: {
     stepOrder: number;
     agentName: string;
     confidence: number | null;
@@ -99,7 +105,7 @@ export function runSixAgentPipeline(input: {
     durationMs: number;
   }) => {
     const runId = `RUN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-    insertRun.run(
+    await insertRun.run(
       runId,
       input.grievanceId,
       traceId,
@@ -136,20 +142,22 @@ export function runSixAgentPipeline(input: {
   let intakeAction: string | null = null;
   if (intakeMissing.length > 0 && !triage.suspectedSpam) {
     const reqKey = `intake-info:${input.grievanceId}:${intakeMissing.join(",")}`;
-    const res = executeIdempotent(input.grievanceId, reqKey, "CREATE_INTAKE_INFO_REQUEST", () => {
+    const res = await executeIdempotent(db, input.grievanceId, reqKey, "CREATE_INTAKE_INFO_REQUEST", async () => {
       const reqId = `REQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      db.prepare(
-        `INSERT INTO info_requests (
-          request_id, grievance_id, requested_by_role, requested_by_name, question, status, created_at
-        ) VALUES (?, ?, 'AI_SYSTEM', 'SamadhanSetu Intake Agent', ?, 'OPEN', ?)`
-      ).run(reqId, input.grievanceId, triage.followUpQuestions.join(" "), nowIso);
+      await db
+        .prepare(
+          `INSERT INTO info_requests (
+            request_id, grievance_id, requested_by_role, requested_by_name, question, status, created_at
+          ) VALUES (?, ?, 'AI_SYSTEM', 'SamadhanSetu Intake Agent', ?, 'OPEN', ?)`
+        )
+        .run(reqId, input.grievanceId, triage.followUpQuestions.join(" "), nowIso);
       return { request_id: reqId };
     });
     intakeAction = res.deduplicated
       ? "Info request already open (idempotent)"
       : `Requested missing info from citizen (${intakeMissing.join(", ")})`;
   }
-  recordStep({
+  await recordStep({
     stepOrder: 1,
     agentName: "INTAKE_AGENT",
     confidence: triage.confidence,
@@ -185,7 +193,7 @@ export function runSixAgentPipeline(input: {
         ? "AUTO_ROUTED_WORK_ORDER"
         : "HUMAN_REVIEW";
 
-  recordStep({
+  await recordStep({
     stepOrder: 2,
     agentName: "POLICY_GATE_AGENT",
     confidence: 1.0,
@@ -209,7 +217,7 @@ export function runSixAgentPipeline(input: {
 
   // 3. CASE_MEMORY_RAG_AGENT
   const queryTokens = tokenize(input.complaintText);
-  const histRows = db
+  const histRows = await db
     .prepare(
       `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality,
               submission_date, resolution_date, resolution_actor
@@ -218,7 +226,7 @@ export function runSixAgentPipeline(input: {
        ORDER BY CASE WHEN broad_location_taluka = ? THEN 0 ELSE 1 END, submission_date DESC
        LIMIT 25`
     )
-    .all(triage.category.category_id, input.grievanceId, triage.taluka) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(triage.category.category_id, input.grievanceId, triage.taluka);
 
   const scoredHistory = histRows
     .map((r) => {
@@ -245,7 +253,7 @@ export function runSixAgentPipeline(input: {
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
 
-  recordStep({
+  await recordStep({
     stepOrder: 3,
     agentName: "CASE_MEMORY_RAG_AGENT",
     confidence: scoredHistory[0]?.score ?? 0.5,
@@ -271,16 +279,16 @@ export function runSixAgentPipeline(input: {
       ? [...triage.incidentMatchEvidence]
       : ["No active cluster matched by issue description, category, location, and 14-day window."];
   if (incidentId) {
-    const incRow = db
+    const incRow = await db
       .prepare("SELECT complaint_count, taluka, locality FROM incidents WHERE incident_id = ?")
-      .get(incidentId) as { complaint_count: number; taluka: string; locality: string } | undefined;
+      .get<{ complaint_count: number; taluka: string; locality: string }>(incidentId);
     incidentEvidence = [
       `Confirmed Incident Group ${incidentId} (${incRow?.complaint_count ?? 2} linked citizen reports)`,
       ...incidentEvidence,
       `Citizen ID ${input.grievanceId} preserved independently`,
     ];
   }
-  recordStep({
+  await recordStep({
     stepOrder: 4,
     agentName: "INCIDENT_GROUPING_AGENT",
     confidence: matchStatus === "CONFIRMED_GROUP" ? 0.91 : matchStatus === "POSSIBLE_MATCH" ? 0.55 : 0.78,
@@ -307,14 +315,17 @@ export function runSixAgentPipeline(input: {
   });
 
   // 5. SLA_RISK_AGENT
-  const avgRow = db
+  const avgRow = (await db
     .prepare(
-      `SELECT AVG(julianday(resolution_date) - julianday(submission_date)) as avg_days,
+      `SELECT AVG((NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) as avg_days,
               COUNT(*) as resolved_cnt
        FROM grievances
-       WHERE category_id = ? AND resolution_date IS NOT NULL`
+       WHERE category_id = ? AND resolution_date IS NOT NULL AND resolution_date != ''`
     )
-    .get(triage.category.category_id) as { avg_days: number | null; resolved_cnt: number };
+    .get<{ avg_days: number | null; resolved_cnt: number }>(triage.category.category_id)) ?? {
+    avg_days: null,
+    resolved_cnt: 0,
+  };
 
   const histAvgDays = avgRow.avg_days !== null ? Number(avgRow.avg_days.toFixed(1)) : triage.category.sla_days;
   const riskFactors: string[] = [];
@@ -349,20 +360,22 @@ export function runSixAgentPipeline(input: {
   let slaAlertAction: string | null = null;
   if (slaRiskLevel === "HIGH") {
     const alertKey = `sla-alert:${input.grievanceId}:${input.idempotencySuffix ?? "initial"}`;
-    const alertRes = executeIdempotent(input.grievanceId, alertKey, "SLA_RISK_ALERT", () => {
+    const alertRes = await executeIdempotent(db, input.grievanceId, alertKey, "SLA_RISK_ALERT", async () => {
       const notifId = `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      db.prepare(
-        `INSERT INTO mock_notifications (
-          notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
-        ) VALUES (?, ?, 'MOCK_WEBHOOK', ?, ?, ?, ?)`
-      ).run(
-        notifId,
-        input.grievanceId,
-        triage.department.contact_email_demo,
-        `DEMO SLA RISK ESTIMATE (${slaRiskLevel}): ${input.grievanceId} (${triage.category.sla_days}d SLA) flagged for proactive officer review.`,
-        alertKey,
-        nowIso
-      );
+      await db
+        .prepare(
+          `INSERT INTO mock_notifications (
+            notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
+          ) VALUES (?, ?, 'MOCK_WEBHOOK', ?, ?, ?, ?)`
+        )
+        .run(
+          notifId,
+          input.grievanceId,
+          triage.department.contact_email_demo,
+          `DEMO SLA RISK ESTIMATE (${slaRiskLevel}): ${input.grievanceId} (${triage.category.sla_days}d SLA) flagged for proactive officer review.`,
+          alertKey,
+          nowIso
+        );
       return { notification_id: notifId };
     });
     slaAlertAction = alertRes.deduplicated
@@ -370,7 +383,7 @@ export function runSixAgentPipeline(input: {
       : `Mock SLA risk alert sent to ${triage.department.contact_email_demo}`;
   }
 
-  recordStep({
+  await recordStep({
     stepOrder: 5,
     agentName: "SLA_RISK_AGENT",
     confidence: riskScore,
@@ -386,20 +399,22 @@ export function runSixAgentPipeline(input: {
   const actionsTaken: string[] = [];
   if (autoEligible) {
     const woKey = `work-order:${input.grievanceId}:${triage.department.department_id}`;
-    const woRes = executeIdempotent(input.grievanceId, woKey, "CREATE_MOCK_WORK_ORDER", () => {
+    const woRes = await executeIdempotent(db, input.grievanceId, woKey, "CREATE_MOCK_WORK_ORDER", async () => {
       const woId = `WO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      db.prepare(
-        `INSERT INTO mock_work_orders (
-          work_order_id, grievance_id, department_id, title, status, actor, idempotency_key, created_at
-        ) VALUES (?, ?, ?, ?, 'CREATED_DEMO', 'AI_SYSTEM', ?, ?)`
-      ).run(
-        woId,
-        input.grievanceId,
-        triage.department.department_id,
-        `[DEMO] ${triage.category.subcategory} — ${triage.locality || triage.taluka}`,
-        woKey,
-        nowIso
-      );
+      await db
+        .prepare(
+          `INSERT INTO mock_work_orders (
+            work_order_id, grievance_id, department_id, title, status, actor, idempotency_key, created_at
+          ) VALUES (?, ?, ?, ?, 'CREATED_DEMO', 'AI_SYSTEM', ?, ?)`
+        )
+        .run(
+          woId,
+          input.grievanceId,
+          triage.department.department_id,
+          `[DEMO] ${triage.category.subcategory} — ${triage.locality || triage.taluka}`,
+          woKey,
+          nowIso
+        );
       return { work_order_id: woId };
     });
     actionsTaken.push(
@@ -409,32 +424,34 @@ export function runSixAgentPipeline(input: {
     );
 
     const ntfKey = `citizen-ack:${input.grievanceId}:auto-routed`;
-    const ntfRes = executeIdempotent(input.grievanceId, ntfKey, "SEND_MOCK_NOTIFICATION", () => {
+    const ntfRes = await executeIdempotent(db, input.grievanceId, ntfKey, "SEND_MOCK_NOTIFICATION", async () => {
       const notifId = `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      db.prepare(
-        `INSERT INTO mock_notifications (
-          notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
-        ) VALUES (?, ?, 'CITIZEN_INBOX_DEMO', 'Citizen (Demo)', ?, ?, ?)`
-      ).run(
-        notifId,
-        input.grievanceId,
-        getLocalizedCitizenNotification(
-          input.language,
+      await db
+        .prepare(
+          `INSERT INTO mock_notifications (
+            notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
+          ) VALUES (?, ?, 'CITIZEN_INBOX_DEMO', 'Citizen (Demo)', ?, ?, ?)`
+        )
+        .run(
+          notifId,
           input.grievanceId,
-          triage.department.department_name
-        ),
-        ntfKey,
-        nowIso
-      );
+          getLocalizedCitizenNotification(
+            input.language,
+            input.grievanceId,
+            triage.department.department_name
+          ),
+          ntfKey,
+          nowIso
+        );
       return { notification_id: notifId };
     });
     if (!ntfRes.deduplicated) {
       actionsTaken.push(`Sent mock citizen notification (${String(ntfRes.result.notification_id)})`);
     }
 
-    db.prepare("UPDATE grievances SET status = 'In Progress' WHERE grievance_id = ? AND status = 'Submitted'").run(
-      input.grievanceId
-    );
+    await db
+      .prepare("UPDATE grievances SET status = 'In Progress' WHERE grievance_id = ? AND status = 'Submitted'")
+      .run(input.grievanceId);
   } else {
     const reason = isSpam
       ? "Quarantined — no automated dispatch."
@@ -444,7 +461,7 @@ export function runSixAgentPipeline(input: {
     actionsTaken.push(reason);
   }
 
-  recordStep({
+  await recordStep({
     stepOrder: 6,
     agentName: "ACTION_TOOLS_AGENT",
     confidence: 1.0,
@@ -460,18 +477,20 @@ export function runSixAgentPipeline(input: {
   });
 
   // Update grievance with trace & SLA risk metadata
-  db.prepare(
-    `UPDATE grievances
-     SET trace_id = ?, sla_risk_level = ?, sla_risk_score = ?, sla_risk_factors_json = ?, routing_mode = ?
-     WHERE grievance_id = ?`
-  ).run(
-    traceId,
-    slaRiskLevel,
-    riskScore,
-    JSON.stringify(riskFactors),
-    routingMode,
-    input.grievanceId
-  );
+  await db
+    .prepare(
+      `UPDATE grievances
+       SET trace_id = ?, sla_risk_level = ?, sla_risk_score = ?, sla_risk_factors_json = ?, routing_mode = ?
+       WHERE grievance_id = ?`
+    )
+    .run(
+      traceId,
+      slaRiskLevel,
+      riskScore,
+      JSON.stringify(riskFactors),
+      routingMode,
+      input.grievanceId
+    );
 
   return {
     traceId,

@@ -5,6 +5,12 @@ import { NextResponse } from "next/server";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getInterviewSession } from "@/lib/interviewer/interview-engine";
+import {
+  deleteStorageObject,
+  downloadStorageObject,
+  GRIEVANCE_UPLOADS_BUCKET,
+  uploadStorageObject,
+} from "@/lib/supabase";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIMES: Record<string, string> = {
@@ -38,7 +44,7 @@ export async function POST(req: Request) {
   const draftId = String(form.get("draftId") ?? "DRF-1").trim();
   const file = form.get("file");
 
-  if (!sessionId || !getInterviewSession(sessionId)) {
+  if (!sessionId || !(await getInterviewSession(sessionId))) {
     return NextResponse.json({ error: "Valid interview sessionId is required." }, { status: 400 });
   }
   if (!(file instanceof File)) {
@@ -68,17 +74,14 @@ export async function POST(req: Request) {
   }
 
   const evidenceId = `EVI-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const relDir = path.join("data", "uploads", "interviewer", sessionId.replace(/[^a-zA-Z0-9_-]/g, ""));
-  const absDir = path.join(process.cwd(), relDir);
-  fs.mkdirSync(absDir, { recursive: true });
-
+  const cleanSessionId = sessionId.replace(/[^a-zA-Z0-9_-]/g, "");
   const fileName = `${evidenceId}.${ext}`;
-  const relPath = path.join(relDir, fileName);
-  fs.writeFileSync(path.join(process.cwd(), relPath), buf);
+  const relPath = `interviewer/${cleanSessionId}/${fileName}`;
+  await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, relPath, buf, file.type.toLowerCase());
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO interviewer_evidence (
       evidence_id, session_id, draft_id, user_id, original_name, mime_type, size_bytes, storage_path, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -95,7 +98,7 @@ export async function POST(req: Request) {
   );
 
   // Sync evidence list on session JSON
-  const state = getInterviewSession(sessionId);
+  const state = await getInterviewSession(sessionId);
   if (state) {
     state.evidence = [
       ...(state.evidence ?? []),
@@ -108,7 +111,7 @@ export async function POST(req: Request) {
         createdAt: now,
       },
     ];
-    db.prepare("UPDATE interviewer_sessions SET state_json = ?, updated_at = ? WHERE session_id = ?").run(
+    await db.prepare("UPDATE interviewer_sessions SET state_json = ?, updated_at = ? WHERE session_id = ?").run(
       JSON.stringify(state),
       now,
       sessionId
@@ -141,10 +144,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "evidenceId and sessionId are required." }, { status: 400 });
   }
 
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = (await db
     .prepare("SELECT * FROM interviewer_evidence WHERE evidence_id = ? AND session_id = ?")
-    .get(evidenceId, sessionId) as Record<string, unknown> | undefined;
+    .get(evidenceId, sessionId)) as Record<string, unknown> | undefined;
 
   if (!row) {
     return NextResponse.json({ error: "Evidence not found." }, { status: 404 });
@@ -157,12 +160,19 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Forbidden: unauthorized evidence access." }, { status: 403 });
   }
 
-  const absPath = path.join(process.cwd(), String(row.storage_path));
-  if (!fs.existsSync(absPath)) {
+  const storagePath = String(row.storage_path).replace(/\\/g, "/");
+  let bytes = await downloadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storagePath);
+  if (!bytes) {
+    const absPath = path.join(process.cwd(), String(row.storage_path));
+    if (fs.existsSync(absPath)) {
+      bytes = fs.readFileSync(absPath);
+    }
+  }
+  if (!bytes) {
     return NextResponse.json({ error: "Evidence file missing." }, { status: 404 });
   }
 
-  return new NextResponse(fs.readFileSync(absPath), {
+  return new NextResponse(new Uint8Array(bytes), {
     headers: {
       "Content-Type": String(row.mime_type),
       "Content-Disposition": `inline; filename="${String(row.original_name)}"`,
@@ -179,24 +189,26 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "evidenceId and sessionId are required." }, { status: 400 });
   }
 
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = (await db
     .prepare("SELECT * FROM interviewer_evidence WHERE evidence_id = ? AND session_id = ?")
-    .get(evidenceId, sessionId) as Record<string, unknown> | undefined;
+    .get(evidenceId, sessionId)) as Record<string, unknown> | undefined;
   if (!row) {
     return NextResponse.json({ error: "Evidence not found." }, { status: 404 });
   }
 
+  const storagePath = String(row.storage_path).replace(/\\/g, "/");
+  await deleteStorageObject(GRIEVANCE_UPLOADS_BUCKET, storagePath).catch(() => {});
   const absPath = path.join(process.cwd(), String(row.storage_path));
   if (fs.existsSync(absPath)) {
     fs.unlinkSync(absPath);
   }
-  db.prepare("DELETE FROM interviewer_evidence WHERE evidence_id = ?").run(evidenceId);
+  await db.prepare("DELETE FROM interviewer_evidence WHERE evidence_id = ?").run(evidenceId);
 
-  const state = getInterviewSession(sessionId);
+  const state = await getInterviewSession(sessionId);
   if (state) {
     state.evidence = (state.evidence ?? []).filter((e) => e.evidenceId !== evidenceId);
-    db.prepare("UPDATE interviewer_sessions SET state_json = ?, updated_at = ? WHERE session_id = ?").run(
+    await db.prepare("UPDATE interviewer_sessions SET state_json = ?, updated_at = ? WHERE session_id = ?").run(
       JSON.stringify(state),
       new Date().toISOString(),
       sessionId

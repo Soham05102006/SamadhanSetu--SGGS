@@ -32,7 +32,7 @@ export async function POST() {
     );
   }
 
-  const report = runSafeEvaluationSuite();
+  const report = await runSafeEvaluationSuite();
   invalidateCache(["admin:ai_monitoring"]);
   return NextResponse.json({
     ok: true,

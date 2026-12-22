@@ -3,6 +3,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { canAccessGrievance, getSessionContext } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { downloadStorageObject, GRIEVANCE_UPLOADS_BUCKET } from "@/lib/supabase";
 
 export async function GET(
   _req: Request,
@@ -10,15 +11,15 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = await getSessionContext();
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare(
-      `SELECT a.*, g.department_id, g.category_id, g.sensitive
+      `SELECT a.*, g.department_id, g.category_id, g.sensitive, g.citizen_user_id
        FROM attachments a
        JOIN grievances g ON a.grievance_id = g.grievance_id
        WHERE a.attachment_id = ?`
     )
-    .get(id) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(id);
 
   if (!row) {
     return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
@@ -29,18 +30,27 @@ export async function GET(
       department_id: String(row.department_id),
       category_id: String(row.category_id),
       sensitive: Boolean(row.sensitive),
+      citizen_user_id: row.citizen_user_id ? String(row.citizen_user_id) : null,
     })
   ) {
     return NextResponse.json({ error: "Forbidden for your role/scope" }, { status: 403 });
   }
 
-  const fullPath = path.join(process.cwd(), String(row.storage_path));
-  if (!fs.existsSync(fullPath)) {
-    return NextResponse.json({ error: "File missing on disk" }, { status: 404 });
+  const storagePath = String(row.storage_path || "");
+  let data = await downloadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storagePath);
+
+  if (!data) {
+    const fullPath = path.join(process.cwd(), storagePath);
+    if (fs.existsSync(fullPath)) {
+      data = fs.readFileSync(fullPath);
+    }
   }
 
-  const data = fs.readFileSync(fullPath);
-  return new NextResponse(data, {
+  if (!data) {
+    return NextResponse.json({ error: "Attachment file unavailable" }, { status: 404 });
+  }
+
+  return new NextResponse(new Uint8Array(data), {
     headers: {
       "Content-Type": String(row.mime_type || "application/octet-stream"),
       "Content-Disposition": `inline; filename="${String(row.original_name)}"`,

@@ -16,11 +16,11 @@ export async function GET(req: Request) {
   const officerId = searchParams.get("officerId");
 
   if (officerId) {
-    const detail = getSupervisedOfficerDetail(session, officerId);
+    const detail = await getSupervisedOfficerDetail(session, officerId);
     if (!detail.ok) {
       return NextResponse.json({ error: detail.error }, { status: detail.httpStatus });
     }
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "OFFICER_SUPERVISION",
       targetId: officerId,
       session,
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
   const q = searchParams.get("q") ?? undefined;
   const role = searchParams.get("role") ?? undefined;
   const status = searchParams.get("status") ?? undefined;
-  const res = listSupervisedOfficers(session, { q, role, status });
+  const res = await listSupervisedOfficers(session, { q, role, status });
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
   }
   const body = (await req.json()) as { action?: string; officerId?: string };
   if (body.action === "EXIT_SUPERVISORY_VIEW" && body.officerId) {
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "OFFICER_SUPERVISION",
       targetId: body.officerId,
       session,

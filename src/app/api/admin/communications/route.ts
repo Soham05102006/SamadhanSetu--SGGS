@@ -8,7 +8,7 @@ import {
 
 export async function GET() {
   const session = await getSessionContext();
-  const res = getCommunicationCenterData(session);
+  const res = await getCommunicationCenterData(session);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -52,7 +52,7 @@ export async function PATCH(req: Request) {
   if (!body.userId) {
     return NextResponse.json({ error: "userId is required." }, { status: 400 });
   }
-  const res = updateUserNotificationPreferences(session, {
+  const res = await updateUserNotificationPreferences(session, {
     userId: body.userId,
     portal_inbox_enabled: body.portal_inbox_enabled,
     email_enabled: body.email_enabled,

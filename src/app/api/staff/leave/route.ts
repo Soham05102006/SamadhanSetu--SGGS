@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const res = listLeaveAndReassignments(session, {
+  const res = await listLeaveAndReassignments(session, {
     status: searchParams.get("status") ?? undefined,
     leaveType: searchParams.get("leaveType") ?? undefined,
   });
@@ -72,7 +72,7 @@ export async function POST(req: Request) {
   };
 
   // Never allow officers to submit leave on behalf of another user
-  const res = submitLeaveRequest(session, {
+  const res = await submitLeaveRequest(session, {
     leaveType: body.leaveType ?? "Annual",
     startDate: body.startDate ?? "",
     endDate: body.endDate ?? "",
@@ -102,7 +102,7 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const res = cancelLeaveRequest(session, body.leaveId.trim());
+  const res = await cancelLeaveRequest(session, body.leaveId.trim());
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

@@ -1,12 +1,11 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import tls from "node:tls";
 import { simpleParser, type AddressObject } from "mailparser";
 import nodemailer from "nodemailer";
 import sanitizeHtml from "sanitize-html";
-import { EMAIL_ATTACHMENTS_DIR, getDb } from "./db";
+import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
+import { EMAIL_ATTACHMENTS_BUCKET, uploadStorageObject } from "./supabase";
 import type { SessionContext } from "./types";
 
 export type EmailFolderKey =
@@ -420,16 +419,18 @@ export async function syncIncomingEmails(
     };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const cfg = resolveImapConfig();
   const syncId = `SYN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const nowIso = new Date().toISOString();
 
   if (!cfg.configured) {
-    db.prepare(
-      `INSERT INTO email_sync_logs (sync_id, provider, status, fetched_count, updated_count, matched_count, unmatched_count, error_message, triggered_by, created_at)
-       VALUES (?, 'IMAP', 'FAILED_NOT_CONFIGURED', 0, 0, 0, 0, ?, ?, ?)`
-    ).run(syncId, "IMAP/SMTP credentials not configured.", session.actorName, nowIso);
+    await db
+      .prepare(
+        `INSERT INTO email_sync_logs (sync_id, provider, status, fetched_count, updated_count, matched_count, unmatched_count, error_message, triggered_by, created_at)
+         VALUES (?, 'IMAP', 'FAILED_NOT_CONFIGURED', 0, 0, 0, 0, ?, ?, ?)`
+      )
+      .run(syncId, "IMAP/SMTP credentials not configured.", session.actorName, nowIso);
     return {
       ok: false as const,
       error: "Email mailbox credentials (IMAP/SMTP) are not configured.",
@@ -476,18 +477,20 @@ export async function syncIncomingEmails(
       const info = await client.selectMailbox(mailboxName);
       const allUids = await client.searchUids("ALL");
       if (allUids.length === 0) {
-        db.prepare(
-          `INSERT INTO email_sync_checkpoints (folder, imap_mailbox, uid_validity, last_uid, total_remote, last_sync_at, last_status)
-           VALUES (?, ?, ?, 0, 0, ?, 'SYNCED')
-           ON CONFLICT(folder) DO UPDATE SET imap_mailbox = excluded.imap_mailbox, total_remote = 0, last_sync_at = excluded.last_sync_at, last_status = 'SYNCED'`
-        ).run(folderKey, mailboxName, info.uidValidity, nowIso);
+        await db
+          .prepare(
+            `INSERT INTO email_sync_checkpoints (folder, imap_mailbox, uid_validity, last_uid, total_remote, last_sync_at, last_status)
+             VALUES (?, ?, ?, 0, 0, ?, 'SYNCED')
+             ON CONFLICT(folder) DO UPDATE SET imap_mailbox = EXCLUDED.imap_mailbox, total_remote = 0, last_sync_at = EXCLUDED.last_sync_at, last_status = 'SYNCED'`
+          )
+          .run(folderKey, mailboxName, info.uidValidity, nowIso);
         continue;
       }
 
       // Determine UIDs to fetch: newest batch + any new UIDs + optionally older batch
-      const existingUidsRows = db
+      const existingUidsRows = await db
         .prepare("SELECT imap_uid FROM email_messages WHERE folder = ? AND imap_uid IS NOT NULL")
-        .all(folderKey) as Array<{ imap_uid: number }>;
+        .all<{ imap_uid: number }>(folderKey);
       const existingUidSet = new Set(existingUidsRows.map((r) => r.imap_uid));
 
       let uidsToFetch: number[];
@@ -509,27 +512,29 @@ export async function syncIncomingEmails(
           const isFlagged = msg.flags.some((f) => f.toLowerCase() === "\\flagged") ? 1 : 0;
           const parsed = await parseMimeMessage(msg.rawMessage);
 
-          const existing = db
+          const existing = await db
             .prepare("SELECT email_id, thread_id FROM email_messages WHERE message_id_header = ? LIMIT 1")
-            .get(parsed.messageId) as { email_id: string; thread_id: string } | undefined;
+            .get<{ email_id: string; thread_id: string }>(parsed.messageId);
 
           if (existing) {
-            db.prepare(
-              `UPDATE email_messages
-               SET is_read = ?, is_starred = ?, folder = ?, imap_uid = COALESCE(imap_uid, ?),
-                   body_text = ?, html_body_sanitized = ?, cc_emails = ?, raw_headers_json = ?, sync_status = 'SYNCED'
-               WHERE email_id = ?`
-            ).run(
-              isSeen,
-              isFlagged,
-              folderKey,
-              msg.uid,
-              parsed.textBody,
-              parsed.htmlBodySanitized,
-              parsed.ccEmails,
-              JSON.stringify(parsed.rawHeaders),
-              existing.email_id
-            );
+            await db
+              .prepare(
+                `UPDATE email_messages
+                 SET is_read = ?, is_starred = ?, folder = ?, imap_uid = COALESCE(imap_uid, ?),
+                     body_text = ?, html_body_sanitized = ?, cc_emails = ?, raw_headers_json = ?, sync_status = 'SYNCED'
+                 WHERE email_id = ?`
+              )
+              .run(
+                isSeen,
+                isFlagged,
+                folderKey,
+                msg.uid,
+                parsed.textBody,
+                parsed.htmlBodySanitized,
+                parsed.ccEmails,
+                JSON.stringify(parsed.rawHeaders),
+                existing.email_id
+              );
             updatedCount++;
             continue;
           }
@@ -540,9 +545,9 @@ export async function syncIncomingEmails(
             (v): v is string => Boolean(v)
           );
           for (const ref of refIds) {
-            const found = db
+            const found = await db
               .prepare("SELECT thread_id, comm_id, dispatch_id FROM email_messages WHERE message_id_header = ? LIMIT 1")
-              .get(ref) as { thread_id: string; comm_id: string | null; dispatch_id: string | null } | undefined;
+              .get<{ thread_id: string; comm_id: string | null; dispatch_id: string | null }>(ref);
             if (found) {
               matchedThread = found;
               break;
@@ -553,9 +558,9 @@ export async function syncIncomingEmails(
             const tagMatch = parsed.subject.match(/\[(DSP-[A-Z0-9-]+|COM-[A-Z0-9-]+)\]/i);
             if (tagMatch) {
               const tag = tagMatch[1].toUpperCase();
-              const found = db
+              const found = await db
                 .prepare("SELECT thread_id, comm_id, dispatch_id FROM email_messages WHERE thread_id = ? OR dispatch_id = ? OR comm_id = ? LIMIT 1")
-                .get(tag, tag, tag) as { thread_id: string; comm_id: string | null; dispatch_id: string | null } | undefined;
+                .get<{ thread_id: string; comm_id: string | null; dispatch_id: string | null }>(tag, tag, tag);
               matchedThread = found ?? {
                 thread_id: tag,
                 comm_id: tag.startsWith("COM-") ? tag : null,
@@ -575,26 +580,35 @@ export async function syncIncomingEmails(
           let finalHtml = parsed.htmlBodySanitized;
           const attMeta: Array<{ attachment_id: string; filename: string; content_type: string; size_bytes: number; is_inline: boolean }> = [];
 
+          const pendingAttInserts: Array<{
+            attId: string;
+            filename: string;
+            contentType: string;
+            sizeBytes: number;
+            contentId: string | null;
+            isInline: boolean;
+            storagePath: string;
+          }> = [];
+
           for (const att of parsed.attachments) {
             const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
             const safeName = att.filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
-            const storagePath = path.join(EMAIL_ATTACHMENTS_DIR, `${attId}-${safeName}`);
-            fs.writeFileSync(storagePath, att.content);
-            db.prepare(
-              `INSERT INTO email_attachments (
-                attachment_id, email_id, filename, content_type, size_bytes, content_id, is_inline, storage_path, created_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-            ).run(
-              attId,
-              emailId,
-              att.filename,
-              att.contentType,
-              att.sizeBytes,
-              att.contentId,
-              att.isInline ? 1 : 0,
-              storagePath,
-              nowIso
+            const storageKey = `emails/${attId}-${safeName}`;
+            await uploadStorageObject(
+              EMAIL_ATTACHMENTS_BUCKET,
+              storageKey,
+              att.content,
+              att.contentType
             );
+            pendingAttInserts.push({
+              attId,
+              filename: att.filename,
+              contentType: att.contentType,
+              sizeBytes: att.sizeBytes,
+              contentId: att.contentId,
+              isInline: att.isInline,
+              storagePath: storageKey,
+            });
             attMeta.push({
               attachment_id: attId,
               filename: att.filename,
@@ -608,67 +622,91 @@ export async function syncIncomingEmails(
             }
           }
 
-          db.prepare(
-            `INSERT INTO email_messages (
-              email_id, thread_id, comm_id, dispatch_id, message_id_header,
-              in_reply_to, references_header, direction,
-              sender_email, sender_name, recipient_email, recipient_name,
-              cc_emails, bcc_emails, subject, body_text, html_body_sanitized,
-              raw_headers_json, attachments_json, is_read, is_starred,
-              folder, imap_uid, matched_status, sync_status, received_at, sent_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED', ?, ?, ?)`
-          ).run(
-            emailId,
-            threadId,
-            matchedThread?.comm_id ?? null,
-            matchedThread?.dispatch_id ?? null,
-            parsed.messageId,
-            parsed.inReplyTo,
-            parsed.references,
-            direction,
-            parsed.fromEmail,
-            parsed.fromName,
-            parsed.toEmail,
-            parsed.toName,
-            parsed.ccEmails,
-            parsed.bccEmails,
-            parsed.subject,
-            parsed.textBody,
-            finalHtml,
-            JSON.stringify(parsed.rawHeaders),
-            JSON.stringify(attMeta),
-            direction === "OUTBOUND" ? 1 : isSeen,
-            isFlagged,
-            folderKey,
-            msg.uid,
-            isMatched ? "MATCHED" : "UNMATCHED",
-            parsed.dateIso,
-            direction === "OUTBOUND" ? parsed.dateIso : null,
-            nowIso
-          );
+          await db
+            .prepare(
+              `INSERT INTO email_messages (
+                email_id, thread_id, comm_id, dispatch_id, message_id_header,
+                in_reply_to, references_header, direction,
+                sender_email, sender_name, recipient_email, recipient_name,
+                cc_emails, bcc_emails, subject, body_text, html_body_sanitized,
+                raw_headers_json, attachments_json, is_read, is_starred,
+                folder, imap_uid, matched_status, sync_status, received_at, sent_at, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED', ?, ?, ?)`
+            )
+            .run(
+              emailId,
+              threadId,
+              matchedThread?.comm_id ?? null,
+              matchedThread?.dispatch_id ?? null,
+              parsed.messageId,
+              parsed.inReplyTo,
+              parsed.references,
+              direction,
+              parsed.fromEmail,
+              parsed.fromName,
+              parsed.toEmail,
+              parsed.toName,
+              parsed.ccEmails,
+              parsed.bccEmails,
+              parsed.subject,
+              parsed.textBody,
+              finalHtml,
+              JSON.stringify(parsed.rawHeaders),
+              JSON.stringify(attMeta),
+              direction === "OUTBOUND" ? 1 : isSeen,
+              isFlagged,
+              folderKey,
+              msg.uid,
+              isMatched ? "MATCHED" : "UNMATCHED",
+              parsed.dateIso,
+              direction === "OUTBOUND" ? parsed.dateIso : null,
+              nowIso
+            );
+
+          for (const pa of pendingAttInserts) {
+            await db
+              .prepare(
+                `INSERT INTO email_attachments (
+                  attachment_id, email_id, filename, content_type, size_bytes, content_id, is_inline, storage_path, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              )
+              .run(
+                pa.attId,
+                emailId,
+                pa.filename,
+                pa.contentType,
+                pa.sizeBytes,
+                pa.contentId,
+                pa.isInline ? 1 : 0,
+                pa.storagePath,
+                nowIso
+              );
+          }
 
           if (isMatched && direction === "INBOUND") {
             matchedCount++;
-            const senderUser = db
+            const senderUser = await db
               .prepare("SELECT user_id, role, full_name FROM users WHERE LOWER(email_demo) = ? LIMIT 1")
-              .get(parsed.fromEmail) as { user_id: string; role: string; full_name: string } | undefined;
+              .get<{ user_id: string; role: string; full_name: string }>(parsed.fromEmail);
 
-            db.prepare(
-              `INSERT INTO official_communications (
-                comm_id, comm_type, subject, body, sender_user_id, sender_role, sender_name,
-                recipient_user_id, recipient_role, department_id, is_read, is_archived, parent_comm_id, created_at
-              ) VALUES (?, 'DIRECT', ?, ?, ?, ?, ?, 'USR-ADMIN-01', 'ADMIN', NULL, ?, 0, ?, ?)`
-            ).run(
-              `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-              parsed.subject,
-              parsed.textBody,
-              senderUser?.user_id ?? parsed.fromEmail,
-              senderUser?.role ?? "CATEGORY_OFFICER",
-              senderUser?.full_name ?? parsed.fromName,
-              isSeen,
-              matchedThread?.comm_id ?? threadId,
-              parsed.dateIso
-            );
+            await db
+              .prepare(
+                `INSERT INTO official_communications (
+                  comm_id, comm_type, subject, body, sender_user_id, sender_role, sender_name,
+                  recipient_user_id, recipient_role, department_id, is_read, is_archived, parent_comm_id, created_at
+                ) VALUES (?, 'DIRECT', ?, ?, ?, ?, ?, 'USR-ADMIN-01', 'ADMIN', NULL, ?, 0, ?, ?)`
+              )
+              .run(
+                `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+                parsed.subject,
+                parsed.textBody,
+                senderUser?.user_id ?? parsed.fromEmail,
+                senderUser?.role ?? "CATEGORY_OFFICER",
+                senderUser?.full_name ?? parsed.fromName,
+                isSeen,
+                matchedThread?.comm_id ?? threadId,
+                parsed.dateIso
+              );
           } else if (direction === "INBOUND") {
             unmatchedCount++;
           }
@@ -677,23 +715,27 @@ export async function syncIncomingEmails(
       }
 
       const maxUid = allUids[allUids.length - 1] ?? 0;
-      db.prepare(
-        `INSERT INTO email_sync_checkpoints (folder, imap_mailbox, uid_validity, last_uid, total_remote, last_sync_at, last_status)
-         VALUES (?, ?, ?, ?, ?, ?, 'SYNCED')
-         ON CONFLICT(folder) DO UPDATE SET
-           imap_mailbox = excluded.imap_mailbox,
-           uid_validity = excluded.uid_validity,
-           last_uid = MAX(email_sync_checkpoints.last_uid, excluded.last_uid),
-           total_remote = excluded.total_remote,
-           last_sync_at = excluded.last_sync_at,
-           last_status = 'SYNCED'`
-      ).run(folderKey, mailboxName, info.uidValidity, maxUid, allUids.length, nowIso);
+      await db
+        .prepare(
+          `INSERT INTO email_sync_checkpoints (folder, imap_mailbox, uid_validity, last_uid, total_remote, last_sync_at, last_status)
+           VALUES (?, ?, ?, ?, ?, ?, 'SYNCED')
+           ON CONFLICT(folder) DO UPDATE SET
+             imap_mailbox = EXCLUDED.imap_mailbox,
+             uid_validity = EXCLUDED.uid_validity,
+             last_uid = GREATEST(email_sync_checkpoints.last_uid, EXCLUDED.last_uid),
+             total_remote = EXCLUDED.total_remote,
+             last_sync_at = EXCLUDED.last_sync_at,
+             last_status = 'SYNCED'`
+        )
+        .run(folderKey, mailboxName, info.uidValidity, maxUid, allUids.length, nowIso);
     }
 
-    db.prepare(
-      `INSERT INTO email_sync_logs (sync_id, provider, status, fetched_count, updated_count, matched_count, unmatched_count, error_message, triggered_by, created_at)
-       VALUES (?, 'IMAP', 'SUCCESS', ?, ?, ?, ?, NULL, ?, ?)`
-    ).run(syncId, newCount, updatedCount, matchedCount, unmatchedCount, session.actorName, nowIso);
+    await db
+      .prepare(
+        `INSERT INTO email_sync_logs (sync_id, provider, status, fetched_count, updated_count, matched_count, unmatched_count, error_message, triggered_by, created_at)
+         VALUES (?, 'IMAP', 'SUCCESS', ?, ?, ?, ?, NULL, ?, ?)`
+      )
+      .run(syncId, newCount, updatedCount, matchedCount, unmatchedCount, session.actorName, nowIso);
 
     return {
       ok: true as const,
@@ -706,10 +748,12 @@ export async function syncIncomingEmails(
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    db.prepare(
-      `INSERT INTO email_sync_logs (sync_id, provider, status, fetched_count, updated_count, matched_count, unmatched_count, error_message, triggered_by, created_at)
-       VALUES (?, 'IMAP', 'ERROR', ?, ?, ?, ?, ?, ?, ?)`
-    ).run(syncId, newCount, updatedCount, matchedCount, unmatchedCount, errMsg, session.actorName, nowIso);
+    await db
+      .prepare(
+        `INSERT INTO email_sync_logs (sync_id, provider, status, fetched_count, updated_count, matched_count, unmatched_count, error_message, triggered_by, created_at)
+         VALUES (?, 'IMAP', 'ERROR', ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(syncId, newCount, updatedCount, matchedCount, unmatchedCount, errMsg, session.actorName, nowIso);
     return { ok: false as const, error: errMsg, httpStatus: 500 as const };
   } finally {
     globalForSync.__emailSyncActive = false;
@@ -717,32 +761,32 @@ export async function syncIncomingEmails(
   }
 }
 
-export function listEmailThreads(
+export async function listEmailThreads(
   session: SessionContext,
   opts?: { folder?: EmailFolderKey | "ALL"; q?: string; page?: number; pageSize?: number }
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
 
-  const checkpoints = db
+  const checkpoints = await db
     .prepare("SELECT folder, imap_mailbox, total_remote, last_sync_at, last_status FROM email_sync_checkpoints")
-    .all() as Array<{
-    folder: string;
-    imap_mailbox: string;
-    total_remote: number;
-    last_sync_at: string | null;
-    last_status: string | null;
-  }>;
+    .all<{
+      folder: string;
+      imap_mailbox: string;
+      total_remote: number;
+      last_sync_at: string | null;
+      last_status: string | null;
+    }>();
 
-  const folderCountsRows = db
+  const folderCountsRows = await db
     .prepare(
       `SELECT folder, COUNT(*) as total, SUM(CASE WHEN is_read = 0 AND direction = 'INBOUND' THEN 1 ELSE 0 END) as unread
        FROM email_messages
        GROUP BY folder`
     )
-    .all() as Array<{ folder: string; total: number; unread: number }>;
+    .all<{ folder: string; total: number; unread: number }>();
 
   const folderCounts: Record<string, { total: number; unread: number }> = {};
   for (const r of folderCountsRows) {
@@ -766,9 +810,9 @@ export function listEmailThreads(
   }
 
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const messages = db
+  const messages = await db
     .prepare(`SELECT * FROM email_messages ${where} ORDER BY received_at ASC`)
-    .all(...params) as Array<Record<string, unknown>>;
+    .all<Record<string, unknown>>(...params);
 
   const threadMap = new Map<
     string,
@@ -827,9 +871,9 @@ export function listEmailThreads(
   const offset = (page - 1) * pageSize;
   const pagedThreads = allThreads.slice(offset, offset + pageSize);
 
-  const syncLogs = db
+  const syncLogs = await db
     .prepare("SELECT * FROM email_sync_logs ORDER BY created_at DESC LIMIT 10")
-    .all() as Array<Record<string, unknown>>;
+    .all<Record<string, unknown>>();
 
   return {
     ok: true as const,
@@ -869,11 +913,11 @@ export async function sendOrReplyEmail(
     return { ok: false as const, error: "SMTP credentials are not configured.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const threadId = input.threadId?.trim() || `THR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const lastMsg = db
+  const lastMsg = await db
     .prepare("SELECT message_id_header, references_header FROM email_messages WHERE thread_id = ? ORDER BY received_at DESC LIMIT 1")
-    .get(threadId) as { message_id_header: string | null; references_header: string | null } | undefined;
+    .get<{ message_id_header: string | null; references_header: string | null }>(threadId);
 
   const port = Number(process.env.SMTP_PORT || 587);
   const transporter = nodemailer.createTransport({
@@ -913,38 +957,42 @@ export async function sendOrReplyEmail(
   });
 
   const nowIso = new Date().toISOString();
-  db.prepare(
-    `INSERT INTO email_messages (
-      email_id, thread_id, comm_id, dispatch_id, message_id_header,
-      in_reply_to, references_header, direction,
-      sender_email, sender_name, recipient_email, recipient_name,
-      cc_emails, bcc_emails, subject, body_text, html_body_sanitized,
-      raw_headers_json, attachments_json, is_read, is_starred,
-      folder, matched_status, sync_status, received_at, sent_at, created_at
-    ) VALUES (?, ?, NULL, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, '', ?, ?, ?, '{}', '[]', 1, 0, 'SENT', 'MATCHED', 'SYNCED', ?, ?, ?)`
-  ).run(
-    `EML-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-    threadId,
-    threadId,
-    info.messageId || msgId,
-    lastMsg?.message_id_header ?? null,
-    refs ?? null,
-    String(process.env.SMTP_USER || "admin@samadhansetu.local"),
-    session.actorName,
-    input.toEmail.trim(),
-    input.toName || input.toEmail.trim(),
-    input.ccEmails?.trim() || "",
-    finalSubject,
-    input.body.trim(),
-    htmlVersion,
-    nowIso,
-    nowIso,
-    nowIso
-  );
+  await db
+    .prepare(
+      `INSERT INTO email_messages (
+        email_id, thread_id, comm_id, dispatch_id, message_id_header,
+        in_reply_to, references_header, direction,
+        sender_email, sender_name, recipient_email, recipient_name,
+        cc_emails, bcc_emails, subject, body_text, html_body_sanitized,
+        raw_headers_json, attachments_json, is_read, is_starred,
+        folder, matched_status, sync_status, received_at, sent_at, created_at
+      ) VALUES (?, ?, NULL, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, '', ?, ?, ?, '{}', '[]', 1, 0, 'SENT', 'MATCHED', 'SYNCED', ?, ?, ?)`
+    )
+    .run(
+      `EML-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      threadId,
+      threadId,
+      info.messageId || msgId,
+      lastMsg?.message_id_header ?? null,
+      refs ?? null,
+      String(process.env.SMTP_USER || "admin@samadhansetu.local"),
+      session.actorName,
+      input.toEmail.trim(),
+      input.toName || input.toEmail.trim(),
+      input.ccEmails?.trim() || "",
+      finalSubject,
+      input.body.trim(),
+      htmlVersion,
+      nowIso,
+      nowIso,
+      nowIso
+    );
 
-  db.prepare("UPDATE email_messages SET is_read = 1 WHERE thread_id = ? AND direction = 'INBOUND'").run(threadId);
+  await db
+    .prepare("UPDATE email_messages SET is_read = 1 WHERE thread_id = ? AND direction = 'INBOUND'")
+    .run(threadId);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "EMAIL_COMMUNICATIONS",
     targetId: threadId,
     session,
@@ -955,14 +1003,14 @@ export async function sendOrReplyEmail(
   return { ok: true as const, threadId, messageId: info.messageId || msgId };
 }
 
-export function updateEmailFlags(
+export async function updateEmailFlags(
   session: SessionContext,
   input: { threadId?: string; emailId?: string; is_read?: boolean; is_starred?: boolean; folder?: EmailFolderKey }
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
   const sets: string[] = [];
   const params: (string | number)[] = [];
 
@@ -981,9 +1029,9 @@ export function updateEmailFlags(
   if (sets.length === 0) return { ok: true as const };
 
   if (input.emailId) {
-    db.prepare(`UPDATE email_messages SET ${sets.join(", ")} WHERE email_id = ?`).run(...params, input.emailId);
+    await db.prepare(`UPDATE email_messages SET ${sets.join(", ")} WHERE email_id = ?`).run(...params, input.emailId);
   } else if (input.threadId) {
-    db.prepare(`UPDATE email_messages SET ${sets.join(", ")} WHERE thread_id = ?`).run(...params, input.threadId);
+    await db.prepare(`UPDATE email_messages SET ${sets.join(", ")} WHERE thread_id = ?`).run(...params, input.threadId);
   }
   return { ok: true as const };
 }

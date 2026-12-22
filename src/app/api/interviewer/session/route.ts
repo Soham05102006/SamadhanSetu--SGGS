@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "sessionId is required." }, { status: 400 });
   }
 
-  const state = getInterviewSession(sessionId);
+  const state = await getInterviewSession(sessionId);
   if (!state) {
     return NextResponse.json({ error: "Interview session not found." }, { status: 404 });
   }
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     body.language === "hi" || body.language === "mr" ? body.language : "en";
 
   if (body.action === "START") {
-    const state = startInterviewSession({
+    const state = await startInterviewSession({
       language: lang,
       userId: authSession.userId,
     });
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "SWITCH_LANGUAGE") {
-    const state = switchInterviewLanguage({
+    const state = await switchInterviewLanguage({
       sessionId: body.sessionId.trim(),
       language: lang,
       userId: authSession.userId,
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "MARK_SUBMITTED") {
-    const state = markInterviewSubmitted(
+    const state = await markInterviewSubmitted(
       body.sessionId.trim(),
       authSession.userId,
       body.draftId,

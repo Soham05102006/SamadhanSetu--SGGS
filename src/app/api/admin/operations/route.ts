@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   const dateFrom = searchParams.get("dateFrom") ?? undefined;
   const dateTo = searchParams.get("dateTo") ?? undefined;
 
-  const res = getAdminOperationsData(session, kind, page, pageSize, {
+  const res = await getAdminOperationsData(session, kind, page, pageSize, {
     q,
     action,
     actorRole,

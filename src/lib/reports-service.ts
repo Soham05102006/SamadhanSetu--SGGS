@@ -18,7 +18,7 @@ export interface ReportFilterOptions {
   limit?: number;
 }
 
-export function generateReportData(session: SessionContext, opts: ReportFilterOptions) {
+export async function generateReportData(session: SessionContext, opts: ReportFilterOptions) {
   if (session.role === "CITIZEN") {
     return { ok: false as const, error: "Forbidden: Staff or Admin role required.", httpStatus: 403 as const };
   }
@@ -48,7 +48,7 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
         ? ` [Departmental Scope: ${deptScope.join(", ") || "None"}]`
         : "";
 
-  const db = getDb();
+  const db = await getDb();
   const safeLimit = Math.min(1000, Math.max(1, opts.limit ?? 500));
   const conds: string[] = [];
   const params: (string | number)[] = [];
@@ -90,11 +90,11 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
     params.push(opts.categoryId);
   }
   if (opts.slaStatus === "BREACHED") {
-    conds.push("g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days");
+    conds.push("g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days");
   } else if (opts.slaStatus === "AT_RISK") {
     conds.push("g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND g.sla_risk_level = 'HIGH'");
   } else if (opts.slaStatus === "ON_TRACK") {
-    conds.push("((g.status IN ('Resolved','Closed')) OR julianday('now') - julianday(g.submission_date) <= g.sla_days)");
+    conds.push("((g.status IN ('Resolved','Closed')) OR (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days)");
   }
   if (opts.taluka && opts.taluka !== "ALL") {
     conds.push("g.broad_location_taluka = ?");
@@ -108,7 +108,7 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
 
   if (opts.reportType === "complaints") {
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT g.grievance_id, g.submission_date, g.department_id, d.department_name,
                 g.category_id, g.subcategory, g.status, g.priority, g.sla_days,
@@ -122,7 +122,7 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
          ORDER BY g.submission_date DESC, g.grievance_id DESC
          LIMIT ?`
       )
-      .all(...params, safeLimit) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(...params, safeLimit);
 
     const headers = [
       "Grievance ID",
@@ -164,21 +164,21 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
   }
 
   if (opts.reportType === "departments") {
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT d.department_id, d.department_name, d.assignment_rule,
                 COUNT(g.grievance_id) as total,
                 SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
                 SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as breached,
-                ROUND(COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND g.resolution_date IS NOT NULL AND g.resolution_date != '' THEN MAX(0, julianday(g.resolution_date) - julianday(g.submission_date)) ELSE NULL END), 0), 1) as avg_res_days
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached,
+                ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_res_days
          FROM departments d
          LEFT JOIN grievances g ON d.department_id = g.department_id
            ${conds.length > 0 ? `AND ${conds.join(" AND ")}` : ""}
          GROUP BY d.department_id, d.department_name, d.assignment_rule
          ORDER BY total DESC, d.department_id ASC`
       )
-      .all(...params) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(...params);
 
     const headers = [
       "Dept ID",
@@ -212,20 +212,20 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
   }
 
   if (opts.reportType === "regional") {
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT g.broad_location_taluka as taluka,
                 COUNT(*) as total,
                 SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
                 SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as breached,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached,
                 SUM(CASE WHEN g.sensitive = 1 OR g.identity_hiding = 1 THEN 1 ELSE 0 END) as sensitive_count
          FROM grievances g
          ${where}
          GROUP BY g.broad_location_taluka
          ORDER BY total DESC`
       )
-      .all(...params) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(...params);
 
     const headers = [
       "Taluka / Region",
@@ -258,17 +258,17 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
     const extraWhere = where
       ? `${where} AND g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0`
       : "WHERE g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0";
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT g.grievance_id, g.department_id, g.category_id, g.subcategory, g.status,
                 g.priority, g.sla_days, g.submission_date, g.sla_risk_level,
-                ROUND(julianday('now') - julianday(g.submission_date), 1) as age_days
+                ROUND((EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0)::numeric, 1) as age_days
          FROM grievances g
          ${extraWhere}
-         ORDER BY (julianday('now') - julianday(g.submission_date) - g.sla_days) DESC
+         ORDER BY ((EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) - g.sla_days) DESC
          LIMIT ?`
       )
-      .all(...params, safeLimit) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(...params, safeLimit);
 
     const headers = [
       "Grievance ID",
@@ -310,17 +310,17 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
   }
 
   // officers report
-  const officerUsers = db
+  const officerUsers = await db
     .prepare(
       `SELECT user_id, full_name, role, is_active, assigned_region
        FROM users
        WHERE role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER')
        ORDER BY is_active DESC, role ASC, user_id ASC`
     )
-    .all() as Array<{ user_id: string; full_name: string; role: string; is_active: number; assigned_region: string | null }>;
-  const assigns = db
+    .all<{ user_id: string; full_name: string; role: string; is_active: number; assigned_region: string | null }>();
+  const assigns = await db
     .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
-    .all() as Array<{ user_id: string; department_id: string | null; category_id: string | null }>;
+    .all<{ user_id: string; department_id: string | null; category_id: string | null }>();
 
   const headers = [
     "Officer ID",
@@ -334,46 +334,48 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
     "Resolved",
     "SLA Breached",
   ];
-  const tableRows = officerUsers.map((u) => {
-    const uAssigns = assigns.filter((a) => a.user_id === u.user_id);
-    const depts = uAssigns.map((a) => a.department_id).filter(Boolean) as string[];
-    const cats = uAssigns.map((a) => a.category_id).filter(Boolean) as string[];
+  const tableRows = await Promise.all(
+    officerUsers.map(async (u) => {
+      const uAssigns = assigns.filter((a) => a.user_id === u.user_id);
+      const depts = uAssigns.map((a) => a.department_id).filter(Boolean) as string[];
+      const cats = uAssigns.map((a) => a.category_id).filter(Boolean) as string[];
 
-    let scopeCond = "1=0";
-    const scopeParams: string[] = [];
-    if (u.role === "DEPT_OFFICER" && depts.length > 0) {
-      scopeCond = `g.department_id IN (${depts.map(() => "?").join(",")})`;
-      scopeParams.push(...depts);
-    } else if (u.role === "CATEGORY_OFFICER" && cats.length > 0) {
-      scopeCond = `g.category_id IN (${cats.map(() => "?").join(",")})`;
-      scopeParams.push(...cats);
-    }
+      let scopeCond = "1=0";
+      const scopeParams: string[] = [];
+      if (u.role === "DEPT_OFFICER" && depts.length > 0) {
+        scopeCond = `g.department_id IN (${depts.map(() => "?").join(",")})`;
+        scopeParams.push(...depts);
+      } else if (u.role === "CATEGORY_OFFICER" && cats.length > 0) {
+        scopeCond = `g.category_id IN (${cats.map(() => "?").join(",")})`;
+        scopeParams.push(...cats);
+      }
 
-    const scopeWhere = conds.length > 0 ? `${where} AND (${scopeCond})` : `WHERE (${scopeCond})`;
-    const st = db
-      .prepare(
-        `SELECT COUNT(*) as total,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as breached
-         FROM grievances g
-         ${scopeWhere}`
-      )
-      .get(...params, ...scopeParams) as Record<string, number | null>;
+      const scopeWhere = conds.length > 0 ? `${where} AND (${scopeCond})` : `WHERE (${scopeCond})`;
+      const st = await db
+        .prepare(
+          `SELECT COUNT(*) as total,
+                  SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
+                  SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
+                  SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached
+           FROM grievances g
+           ${scopeWhere}`
+        )
+        .get<Record<string, number | null>>(...params, ...scopeParams);
 
-    return [
-      u.user_id,
-      u.full_name,
-      u.role,
-      u.is_active ? "Active" : "Inactive",
-      depts.length > 0 ? depts.join(", ") : `${cats.length} category(ies)`,
-      u.assigned_region || "All Talukas",
-      Number(st?.total ?? 0),
-      Number(st?.pending ?? 0),
-      Number(st?.resolved ?? 0),
-      Number(st?.breached ?? 0),
-    ];
-  });
+      return [
+        u.user_id,
+        u.full_name,
+        u.role,
+        u.is_active ? "Active" : "Inactive",
+        depts.length > 0 ? depts.join(", ") : `${cats.length} category(ies)`,
+        u.assigned_region || "All Talukas",
+        Number(st?.total ?? 0),
+        Number(st?.pending ?? 0),
+        Number(st?.resolved ?? 0),
+        Number(st?.breached ?? 0),
+      ];
+    })
+  );
 
   return {
     ok: true as const,
@@ -385,13 +387,13 @@ export function generateReportData(session: SessionContext, opts: ReportFilterOp
   };
 }
 
-export function auditReportExport(
+export async function auditReportExport(
   session: SessionContext,
   reportType: ReportType,
   format: string,
   rowCount: number
 ) {
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "ADMIN_REPORTS",
     targetId: `${reportType.toUpperCase()}_${format.toUpperCase()}`,
     session,

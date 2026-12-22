@@ -15,28 +15,28 @@ export async function GET(req: Request) {
   const departmentId = searchParams.get("departmentId") ?? "ALL";
   const mode = searchParams.get("mode") ?? "request";
 
-  const db = getDb();
-  const users = db
+  const db = await getDb();
+  const users = (await db
     .prepare(
       `SELECT user_id, full_name, role, is_active
        FROM users
        WHERE is_active = 1 AND role != 'CITIZEN' AND user_id != ?
        ORDER BY role ASC, full_name ASC`
     )
-    .all(session.userId ?? "") as Array<{
+    .all(session.userId ?? "")) as Array<{
     user_id: string;
     full_name: string;
     role: UserRole;
     is_active: number;
   }>;
 
-  const assignments = db
+  const assignments = (await db
     .prepare(
       `SELECT sa.user_id, sa.department_id, sa.category_id, d.department_name
        FROM staff_assignments sa
        LEFT JOIN departments d ON sa.department_id = d.department_id`
     )
-    .all() as Array<{
+    .all()) as Array<{
     user_id: string;
     department_id: string | null;
     category_id: string | null;

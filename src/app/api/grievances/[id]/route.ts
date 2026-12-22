@@ -19,7 +19,7 @@ export async function GET(
     );
   }
 
-  const detail = getGrievanceDetail(session, cleanId, { publicTrack });
+  const detail = await getGrievanceDetail(session, cleanId, { publicTrack });
   if (!detail) {
     return NextResponse.json({ error: "Grievance not found" }, { status: 404 });
   }
@@ -72,11 +72,11 @@ export async function PATCH(
     return NextResponse.json({ error: "action is required" }, { status: 400 });
   }
 
-  const result = performWorkflowAction(session, id, body);
+  const result = await performWorkflowAction(session, id, body);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.httpStatus });
   }
 
-  const updated = getGrievanceDetail(session, id);
+  const updated = await getGrievanceDetail(session, id);
   return NextResponse.json(updated);
 }

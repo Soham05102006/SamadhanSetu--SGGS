@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "sessionId is required." }, { status: 400 });
   }
 
-  const res = collectLearningExample({
+  const res = await collectLearningExample({
     sessionId: body.sessionId.trim(),
     userId: session.userId,
     consentGranted: Boolean(body.consentGranted),
@@ -42,7 +42,7 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "sessionId is required." }, { status: 400 });
   }
 
-  const res = withdrawLearningConsent({
+  const res = await withdrawLearningConsent({
     sessionId,
     userId: session.userId,
   });

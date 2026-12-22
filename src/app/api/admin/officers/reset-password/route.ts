@@ -18,10 +18,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "New password must be at least 8 characters." }, { status: 400 });
   }
 
-  const db = getDb();
-  const user = db
+  const db = await getDb();
+  const user = (await db
     .prepare("SELECT user_id, full_name, role FROM users WHERE user_id = ?")
-    .get(body.userId) as { user_id: string; full_name: string; role: string } | undefined;
+    .get(body.userId)) as { user_id: string; full_name: string; role: string } | undefined;
 
   if (!user || (user.role !== "DEPT_OFFICER" && user.role !== "CATEGORY_OFFICER")) {
     return NextResponse.json({ error: "Target officer account not found." }, { status: 404 });
@@ -36,14 +36,14 @@ export async function POST(req: Request) {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 60 * 60 * 1000).toISOString();
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO password_resets (reset_id, user_id, token_hash, initiated_by, expires_at, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`
   ).run(resetId, user.user_id, tokenHash, session.userId ?? "ADMIN", expiresAt, now.toISOString());
 
-  db.prepare("UPDATE users SET must_change_password = 1 WHERE user_id = ?").run(user.user_id);
+  await db.prepare("UPDATE users SET must_change_password = 1 WHERE user_id = ?").run(user.user_id);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "OFFICER_ACCOUNTS",
     targetId: user.user_id,
     session,
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     oneTimeResetCode: body.newPassword ? undefined : rawToken,
     expiresAt,
     notice: body.newPassword
-      ? "Password updated securely (SHA-256 hashed in SQLite; plaintext is never stored or exposed)."
-      : "One-time reset code shown once (SHA-256 hashed in SQLite; existing passwords are never exposed).",
+      ? "Password updated securely (SHA-256 hashed in PostgreSQL; plaintext is never stored or exposed)."
+      : "One-time reset code shown once (SHA-256 hashed in PostgreSQL; existing passwords are never exposed).",
   });
 }

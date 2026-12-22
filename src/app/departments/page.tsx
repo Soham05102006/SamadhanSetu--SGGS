@@ -6,8 +6,8 @@ import { listDepartmentSummaries } from "@/lib/grievance-service";
 
 export const dynamic = "force-dynamic";
 
-export default function DepartmentsDirectoryPage() {
-  const summaries = listDepartmentSummaries();
+export default async function DepartmentsDirectoryPage() {
+  const summaries = await listDepartmentSummaries();
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F8FA] text-[#17212B]">

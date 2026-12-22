@@ -16,14 +16,14 @@ export function isAllowedRequestPair(senderRole: UserRole, recipientRole: UserRo
   return false;
 }
 
-export function listInternalRequests(
+export async function listInternalRequests(
   session: SessionContext,
   opts?: { box?: "all" | "inbox" | "sent"; status?: string; q?: string }
 ) {
   if (session.role === "CITIZEN" || !session.userId) {
     return { ok: false as const, error: "Staff or Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
   const conds: string[] = [];
   const params: (string | number)[] = [];
 
@@ -44,19 +44,19 @@ export function listInternalRequests(
   }
   if (opts?.q?.trim()) {
     const term = `%${opts.q.trim()}%`;
-    conds.push("(request_id LIKE ? OR subject LIKE ? OR description LIKE ? OR sender_name LIKE ? OR recipient_name LIKE ?)");
+    conds.push("(request_id ILIKE ? OR subject ILIKE ? OR description ILIKE ? OR sender_name ILIKE ? OR recipient_name ILIKE ?)");
     params.push(term, term, term, term, term);
   }
 
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const items = db
+  const items = await db
     .prepare(`SELECT * FROM internal_requests ${where} ORDER BY updated_at DESC LIMIT 100`)
-    .all(...params) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(...params);
 
   return { ok: true as const, items };
 }
 
-export function createInternalRequest(
+export async function createInternalRequest(
   session: SessionContext,
   input: {
     subject: string;
@@ -84,12 +84,12 @@ export function createInternalRequest(
     return { ok: false as const, error: "Subject and description are required.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  const recipient = db
+  const db = await getDb();
+  const recipient = await db
     .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ?")
-    .get(input.recipientUserId) as
-    | { user_id: string; full_name: string; role: string; is_active: number }
-    | undefined;
+    .get<{ user_id: string; full_name: string; role: string; is_active: number }>(
+      input.recipientUserId
+    );
 
   if (!recipient || !recipient.is_active) {
     return { ok: false as const, error: "Active recipient account not found.", httpStatus: 404 as const };
@@ -110,7 +110,7 @@ export function createInternalRequest(
     ? String(input.priority)
     : "MEDIUM";
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO internal_requests (
       request_id, subject, description, category,
       sender_user_id, sender_role, sender_name,
@@ -135,7 +135,7 @@ export function createInternalRequest(
     now
   );
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO internal_request_messages (
       message_id, request_id, sender_user_id, sender_role, sender_name, body, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -149,7 +149,7 @@ export function createInternalRequest(
     now
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "INTERNAL_REQUESTS",
     targetId: requestId,
     session,
@@ -161,14 +161,14 @@ export function createInternalRequest(
   return { ok: true as const, requestId };
 }
 
-export function getInternalRequestDetail(session: SessionContext, requestId: string) {
+export async function getInternalRequestDetail(session: SessionContext, requestId: string) {
   if (session.role === "CITIZEN" || !session.userId) {
     return { ok: false as const, error: "Staff or Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const reqRow = db
+  const db = await getDb();
+  const reqRow = await db
     .prepare("SELECT * FROM internal_requests WHERE request_id = ?")
-    .get(requestId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(requestId);
   if (!reqRow) {
     return { ok: false as const, error: "Request not found.", httpStatus: 404 as const };
   }
@@ -184,19 +184,19 @@ export function getInternalRequestDetail(session: SessionContext, requestId: str
     };
   }
 
-  const messages = db
+  const messages = await db
     .prepare("SELECT * FROM internal_request_messages WHERE request_id = ? ORDER BY created_at ASC")
-    .all(requestId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(requestId);
 
   return { ok: true as const, request: reqRow, messages };
 }
 
-export function replyOrUpdateInternalRequest(
+export async function replyOrUpdateInternalRequest(
   session: SessionContext,
   requestId: string,
   input: { replyText?: string; status?: string }
 ) {
-  const detail = getInternalRequestDetail(session, requestId);
+  const detail = await getInternalRequestDetail(session, requestId);
   if (!detail.ok) return detail;
   if (session.isSupervisory && session.readOnly) {
     return {
@@ -206,11 +206,11 @@ export function replyOrUpdateInternalRequest(
     };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
 
   if (input.replyText?.trim()) {
-    db.prepare(
+    await db.prepare(
       `INSERT INTO internal_request_messages (
         message_id, request_id, sender_user_id, sender_role, sender_name, body, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -232,13 +232,13 @@ export function replyOrUpdateInternalRequest(
     nextStatus = "Responded";
   }
 
-  db.prepare("UPDATE internal_requests SET status = ?, updated_at = ? WHERE request_id = ?").run(
+  await db.prepare("UPDATE internal_requests SET status = ?, updated_at = ? WHERE request_id = ?").run(
     nextStatus,
     now,
     requestId
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "INTERNAL_REQUESTS",
     targetId: requestId,
     session,
@@ -249,14 +249,14 @@ export function replyOrUpdateInternalRequest(
   return getInternalRequestDetail(session, requestId);
 }
 
-export function listOfficialCommunications(
+export async function listOfficialCommunications(
   session: SessionContext,
   opts?: { box?: "inbox" | "sent" | "unread" | "archived" | "announcements"; q?: string }
 ) {
   if (session.role === "CITIZEN" || !session.userId) {
     return { ok: false as const, error: "Staff or Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
   const conds: string[] = [];
   const params: (string | number)[] = [];
 
@@ -293,12 +293,12 @@ export function listOfficialCommunications(
 
   if (opts?.q?.trim()) {
     const term = `%${opts.q.trim()}%`;
-    conds.push("(c.subject LIKE ? OR c.body LIKE ? OR c.sender_name LIKE ? OR COALESCE(ru.full_name, '') LIKE ?)");
+    conds.push("(c.subject ILIKE ? OR c.body ILIKE ? OR c.sender_name ILIKE ? OR COALESCE(ru.full_name, '') ILIKE ?)");
     params.push(term, term, term, term);
   }
 
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const items = db
+  const items = await db
     .prepare(
       `SELECT c.*, COALESCE(ru.full_name, c.recipient_user_id) AS recipient_name
        FROM official_communications c
@@ -307,12 +307,12 @@ export function listOfficialCommunications(
        ORDER BY c.created_at DESC
        LIMIT 100`
     )
-    .all(...params) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(...params);
 
   return { ok: true as const, items };
 }
 
-export function sendOfficialCommunication(
+export async function sendOfficialCommunication(
   session: SessionContext,
   input: {
     commType: "DIRECT" | "ANNOUNCEMENT";
@@ -363,7 +363,7 @@ export function sendOfficialCommunication(
     };
   }
 
-  const db = getDb();
+  const db = await getDb();
   let recipientUserId: string | null = null;
   let recipientRole: string | null = null;
 
@@ -371,9 +371,9 @@ export function sendOfficialCommunication(
     if (!input.recipientUserId) {
       return { ok: false as const, error: "Recipient user is required for direct messages.", httpStatus: 400 as const };
     }
-    const rec = db
+    const rec = await db
       .prepare("SELECT user_id, role, is_active FROM users WHERE user_id = ?")
-      .get(input.recipientUserId) as { user_id: string; role: string; is_active: number } | undefined;
+      .get<{ user_id: string; role: string; is_active: number }>(input.recipientUserId);
     if (!rec || !rec.is_active) {
       return { ok: false as const, error: "Active recipient not found.", httpStatus: 404 as const };
     }
@@ -386,7 +386,7 @@ export function sendOfficialCommunication(
 
   const commId = `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO official_communications (
       comm_id, comm_type, subject, body,
       sender_user_id, sender_role, sender_name,
@@ -415,7 +415,7 @@ export function sendOfficialCommunication(
     now
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "OFFICIAL_COMMUNICATIONS",
     targetId: commId,
     session,
@@ -428,7 +428,7 @@ export function sendOfficialCommunication(
   return { ok: true as const, commId };
 }
 
-export function updateCommunicationFlags(
+export async function updateCommunicationFlags(
   session: SessionContext,
   commId: string,
   input: { is_read?: boolean; is_archived?: boolean }
@@ -436,10 +436,10 @@ export function updateCommunicationFlags(
   if (session.role === "CITIZEN" || !session.userId) {
     return { ok: false as const, error: "Staff or Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT * FROM official_communications WHERE comm_id = ?")
-    .get(commId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(commId);
   if (!row) {
     return { ok: false as const, error: "Communication not found.", httpStatus: 404 as const };
   }
@@ -454,7 +454,7 @@ export function updateCommunicationFlags(
 
   const nextRead = input.is_read !== undefined ? (input.is_read ? 1 : 0) : Number(row.is_read);
   const nextArch = input.is_archived !== undefined ? (input.is_archived ? 1 : 0) : Number(row.is_archived);
-  db.prepare("UPDATE official_communications SET is_read = ?, is_archived = ? WHERE comm_id = ?").run(
+  await db.prepare("UPDATE official_communications SET is_read = ?, is_archived = ? WHERE comm_id = ?").run(
     nextRead,
     nextArch,
     commId

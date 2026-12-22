@@ -7,7 +7,7 @@ export async function GET() {
   if (session.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden: explicit Admin role required." }, { status: 403 });
   }
-  return NextResponse.json({ accounts: listDemoAccounts() });
+  return NextResponse.json({ accounts: await listDemoAccounts() });
 }
 
 export async function PATCH(req: Request) {
@@ -23,7 +23,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "userId is required" }, { status: 400 });
   }
 
-  const res = updateUserAssignments(session, {
+  const res = await updateUserAssignments(session, {
     userId: body.userId,
     role: body.role,
     departmentIds: body.departmentIds ?? [],
@@ -34,6 +34,6 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
 
-  return NextResponse.json({ ok: true, accounts: listDemoAccounts() });
+  return NextResponse.json({ ok: true, accounts: await listDemoAccounts() });
 }
 

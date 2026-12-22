@@ -54,7 +54,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Select at least one grievance." }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
 
   // Verify access scope for every grievance before mutating anything
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     "SELECT grievance_id, department_id, category_id, sensitive FROM grievances WHERE grievance_id = ?"
   );
   for (const gid of ids) {
-    const row = checkStmt.get(gid) as
+    const row = (await checkStmt.get(gid)) as
       | { grievance_id: string; department_id: string; category_id: string; sensitive: number }
       | undefined;
     if (!row) {
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
 
   if (body.action === "ASSIGN_DEPARTMENT") {
     const dept = body.departmentId
-      ? (db.prepare("SELECT department_id FROM departments WHERE department_id = ?").get(body.departmentId) as
+      ? ((await db.prepare("SELECT department_id FROM departments WHERE department_id = ?").get(body.departmentId)) as
           | { department_id: string }
           | undefined)
       : undefined;
@@ -98,10 +98,16 @@ export async function POST(req: Request) {
   if (body.action === "SET_STATUS" && !ALLOWED_BULK_STATUSES.has(String(body.newStatus))) {
     return NextResponse.json({ error: "Valid target status is required." }, { status: 400 });
   }
+  if (
+    !["ASSIGN_DEPARTMENT", "SET_PRIORITY", "SET_STATUS", "ACCEPT_CASE", "QUARANTINE_SPAM"].includes(
+      String(body.action)
+    )
+  ) {
+    return NextResponse.json({ error: "Unsupported bulk action." }, { status: 400 });
+  }
 
-  db.exec("BEGIN TRANSACTION");
-  try {
-    const insAudit = db.prepare(
+  await db.transaction(async (tx) => {
+    const insAudit = tx.prepare(
       `INSERT INTO audit_events (
         event_id, grievance_id, actor_type, actor_role, actor_name,
         action, explanation, evidence_json, policy_rationale, created_at
@@ -110,12 +116,12 @@ export async function POST(req: Request) {
 
     for (const gid of ids) {
       if (body.action === "ASSIGN_DEPARTMENT" && body.departmentId) {
-        db.prepare("UPDATE grievances SET department_id = ?, updated_at = ? WHERE grievance_id = ?").run(
+        await tx.prepare("UPDATE grievances SET department_id = ?, updated_at = ? WHERE grievance_id = ?").run(
           body.departmentId,
           now,
           gid
         );
-        insAudit.run(
+        await insAudit.run(
           `AUD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           gid,
           session.role,
@@ -126,12 +132,12 @@ export async function POST(req: Request) {
           now
         );
       } else if (body.action === "SET_PRIORITY" && body.priority) {
-        db.prepare("UPDATE grievances SET priority = ?, updated_at = ? WHERE grievance_id = ?").run(
+        await tx.prepare("UPDATE grievances SET priority = ?, updated_at = ? WHERE grievance_id = ?").run(
           body.priority,
           now,
           gid
         );
-        insAudit.run(
+        await insAudit.run(
           `AUD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           gid,
           session.role,
@@ -142,10 +148,10 @@ export async function POST(req: Request) {
           now
         );
       } else if (body.action === "SET_STATUS" && body.newStatus) {
-        db.prepare(
+        await tx.prepare(
           "UPDATE grievances SET status = ?, updated_at = ? WHERE grievance_id = ? AND is_quarantined = 0"
         ).run(body.newStatus, now, gid);
-        insAudit.run(
+        await insAudit.run(
           `AUD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           gid,
           session.role,
@@ -156,10 +162,10 @@ export async function POST(req: Request) {
           now
         );
       } else if (body.action === "ACCEPT_CASE") {
-        db.prepare(
+        await tx.prepare(
           "UPDATE grievances SET status = 'In Progress', updated_at = ? WHERE grievance_id = ? AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0"
         ).run(now, gid);
-        insAudit.run(
+        await insAudit.run(
           `AUD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           gid,
           session.role,
@@ -170,10 +176,10 @@ export async function POST(req: Request) {
           now
         );
       } else if (body.action === "QUARANTINE_SPAM") {
-        db.prepare(
+        await tx.prepare(
           "UPDATE grievances SET is_quarantined = 1, status = 'Quarantined for Review', updated_at = ? WHERE grievance_id = ?"
         ).run(now, gid);
-        insAudit.run(
+        await insAudit.run(
           `AUD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           gid,
           session.role,
@@ -183,18 +189,11 @@ export async function POST(req: Request) {
           "Preserved for human review (never deleted)",
           now
         );
-      } else {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "Unsupported bulk action." }, { status: 400 });
       }
     }
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  });
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "BULK_GRIEVANCE_OPS",
     targetId: `${ids.length}_GRIEVANCES`,
     session,

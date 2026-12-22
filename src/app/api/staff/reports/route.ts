@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const reportType: ReportType = VALID_TYPES.has(rawType) ? rawType : "complaints";
   const format = (searchParams.get("format") ?? "json").toLowerCase();
 
-  const res = generateReportData(session, {
+  const res = await generateReportData(session, {
     reportType,
     dateFrom: searchParams.get("dateFrom") ?? undefined,
     dateTo: searchParams.get("dateTo") ?? undefined,
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
   }
 
   if (format === "csv") {
-    auditReportExport(session, reportType, "csv", res.totalRows);
+    await auditReportExport(session, reportType, "csv", res.totalRows);
     const buf = buildCsvBuffer(res.headers, res.rows);
     return new NextResponse(new Uint8Array(buf), {
       status: 200,
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
   }
 
   if (format === "xlsx") {
-    auditReportExport(session, reportType, "xlsx", res.totalRows);
+    await auditReportExport(session, reportType, "xlsx", res.totalRows);
     const buf = buildXlsxBuffer(reportType, res.headers, res.rows);
     return new NextResponse(new Uint8Array(buf), {
       status: 200,
@@ -57,7 +57,7 @@ export async function GET(req: Request) {
   }
 
   if (format === "pdf") {
-    auditReportExport(session, reportType, "pdf", res.totalRows);
+    await auditReportExport(session, reportType, "pdf", res.totalRows);
     const buf = buildPdfBuffer(
       res.title,
       `Generated ${new Date().toISOString().slice(0, 19)}Z by ${session.actorName} (PII Masked)`,

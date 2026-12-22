@@ -96,7 +96,7 @@ function computeExampleQualityScore(state: InterviewSessionState, errorFlags: st
   return Number(Math.max(0.1, Math.min(1.0, score)).toFixed(2));
 }
 
-export function collectLearningExample(params: {
+export async function collectLearningExample(params: {
   sessionId: string;
   userId?: string | null;
   consentGranted: boolean;
@@ -112,7 +112,7 @@ export function collectLearningExample(params: {
     };
   }
 
-  const state = getInterviewSession(params.sessionId);
+  const state = await getInterviewSession(params.sessionId);
   if (!state) {
     return { ok: false as const, error: "Interview session not found.", httpStatus: 404 as const };
   }
@@ -158,19 +158,19 @@ export function collectLearningExample(params: {
     errorFlags.push(`CITIZEN_FEEDBACK:${params.citizenRating}`);
   }
 
-  const db = getDb();
-  db.prepare("UPDATE interviewer_sessions SET learning_consent = 1 WHERE session_id = ?").run(
+  const db = await getDb();
+  await db.prepare("UPDATE interviewer_sessions SET learning_consent = 1 WHERE session_id = ?").run(
     state.sessionId
   );
 
-  const existing = db
+  const existing = (await db
     .prepare("SELECT example_id FROM interviewer_learning_examples WHERE content_hash = ?")
-    .get(contentHash) as { example_id: string } | undefined;
+    .get(contentHash)) as { example_id: string } | undefined;
 
   const now = new Date().toISOString();
   if (existing) {
     // Update rating/feedback if citizen submitted feedback after collection
-    db.prepare(
+    await db.prepare(
       `UPDATE interviewer_learning_examples
        SET citizen_rating = COALESCE(?, citizen_rating),
            citizen_feedback_notes = COALESCE(?, citizen_feedback_notes),
@@ -187,11 +187,11 @@ export function collectLearningExample(params: {
     return { ok: true as const, collected: true, exampleId: existing.example_id, deduplicated: true };
   }
 
-  const activeModel = db
+  const activeModel = (await db
     .prepare(
       "SELECT version_id FROM ai_model_versions WHERE model_scope = 'INTERVIEWER_LLM' AND status = 'ACTIVE' ORDER BY created_at DESC LIMIT 1"
     )
-    .get() as { version_id: string } | undefined;
+    .get()) as { version_id: string } | undefined;
 
   const exampleId = `LRN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const predictedCat = state.triage?.category?.category_id ?? null;
@@ -205,7 +205,7 @@ export function collectLearningExample(params: {
 
   const qualityScore = computeExampleQualityScore(state, errorFlags);
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO interviewer_learning_examples (
       example_id, session_id, user_id_hash, consent_status, language, source,
       synthetic, anonymized, conversation_json, expected_intent,
@@ -239,15 +239,15 @@ export function collectLearningExample(params: {
   return { ok: true as const, collected: true, exampleId, deduplicated: false };
 }
 
-export function withdrawLearningConsent(params: {
+export async function withdrawLearningConsent(params: {
   sessionId: string;
   userId?: string | null;
 }) {
-  const db = getDb();
-  const res = db
+  const db = await getDb();
+  const res = await db
     .prepare("DELETE FROM interviewer_learning_examples WHERE session_id = ?")
     .run(params.sessionId);
-  db.prepare("UPDATE interviewer_sessions SET learning_consent = 0 WHERE session_id = ?").run(
+  await db.prepare("UPDATE interviewer_sessions SET learning_consent = 0 WHERE session_id = ?").run(
     params.sessionId
   );
 
@@ -262,21 +262,23 @@ export function withdrawLearningConsent(params: {
  * Searches human-approved examples by token + bigram + category/language similarity,
  * applies a configurable threshold, deduplicates, and logs retrieval telemetry.
  */
-export function findSimilarApprovedExamples(
+export async function findSimilarApprovedExamples(
   text: string,
   language: InterviewLanguage,
   opts?: { sessionId?: string; categoryId?: string; minScore?: number; limit?: number }
-): Array<{
-  example_id: string;
-  expected_intent: string;
-  expected_next_question: string;
-  similarity: number;
-}> {
+): Promise<
+  Array<{
+    example_id: string;
+    expected_intent: string;
+    expected_next_question: string;
+    similarity: number;
+  }>
+> {
   const t0 = performance.now();
   const minScore = opts?.minScore ?? 0.22;
   const limit = opts?.limit ?? 3;
-  const db = getDb();
-  const rows = db
+  const db = await getDb();
+  const rows = (await db
     .prepare(
       `SELECT example_id, language, conversation_json, expected_intent, expected_next_question,
               predicted_category, quality_score
@@ -285,7 +287,7 @@ export function findSimilarApprovedExamples(
        ORDER BY quality_score DESC, updated_at DESC
        LIMIT 100`
     )
-    .all() as Array<{
+    .all()) as Array<{
     example_id: string;
     language: string;
     conversation_json: string;
@@ -334,7 +336,7 @@ export function findSimilarApprovedExamples(
   const latencyMs = Number((performance.now() - t0).toFixed(2));
   if (opts?.sessionId) {
     try {
-      db.prepare(
+      await db.prepare(
         `INSERT INTO interviewer_retrieval_logs (
           log_id, session_id, query_language, retrieved_example_ids_json,
           top_similarity, latency_ms, was_useful, created_at
@@ -362,24 +364,24 @@ export function findSimilarApprovedExamples(
   }));
 }
 
-export function getAdminLearningDashboard(session: SessionContext) {
+export async function getAdminLearningDashboard(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
 
   const totalSessions = Number(
-    (db.prepare("SELECT COUNT(*) as c FROM interviewer_sessions").get() as { c: number }).c
+    ((await db.prepare("SELECT COUNT(*) as c FROM interviewer_sessions").get()) as { c: number }).c
   );
   const consentedSessions = Number(
     (
-      db
+      (await db
         .prepare("SELECT COUNT(*) as c FROM interviewer_sessions WHERE learning_consent = 1")
-        .get() as { c: number }
+        .get()) as { c: number }
     ).c
   );
   const nonConsentedSessions = Math.max(0, totalSessions - consentedSessions);
-  const exStats = db
+  const exStats = (await db
     .prepare(
       `SELECT
          COUNT(*) AS total,
@@ -395,9 +397,9 @@ export function getAdminLearningDashboard(session: SessionContext) {
          SUM(CASE WHEN citizen_rating IS NOT NULL THEN 1 ELSE 0 END) AS rated_count
        FROM interviewer_learning_examples`
     )
-    .get() as Record<string, unknown>;
+    .get()) as Record<string, unknown>;
 
-  const examples = db
+  const examples = (await db
     .prepare(
       `SELECT example_id, session_id, language, source, synthetic, anonymized,
               conversation_json, expected_intent, expected_information_json,
@@ -409,23 +411,23 @@ export function getAdminLearningDashboard(session: SessionContext) {
        ORDER BY CASE review_status WHEN 'pending' THEN 0 WHEN 'needs_review' THEN 1 WHEN 'approved' THEN 2 ELSE 3 END, created_at DESC
        LIMIT 100`
     )
-    .all() as Record<string, unknown>[];
+    .all()) as Record<string, unknown>[];
 
-  const datasetVersions = db
+  const datasetVersions = (await db
     .prepare("SELECT * FROM interviewer_dataset_versions ORDER BY created_at DESC LIMIT 20")
-    .all() as Record<string, unknown>[];
+    .all()) as Record<string, unknown>[];
 
-  const trainingJobs = db
+  const trainingJobs = (await db
     .prepare("SELECT * FROM interviewer_training_jobs ORDER BY created_at DESC LIMIT 20")
-    .all() as Record<string, unknown>[];
+    .all()) as Record<string, unknown>[];
 
-  const modelVersions = db
+  const modelVersions = (await db
     .prepare(
       "SELECT * FROM ai_model_versions WHERE model_scope = 'INTERVIEWER_LLM' ORDER BY created_at DESC"
     )
-    .all() as Record<string, unknown>[];
+    .all()) as Record<string, unknown>[];
 
-  const retStats = db
+  const retStats = (await db
     .prepare(
       `SELECT
          COUNT(*) AS total_requests,
@@ -433,11 +435,11 @@ export function getAdminLearningDashboard(session: SessionContext) {
          AVG(latency_ms) AS avg_latency_ms
        FROM interviewer_retrieval_logs`
     )
-    .get() as Record<string, unknown> | undefined;
+    .get()) as Record<string, unknown> | undefined;
 
-  const backgroundJobs = db
+  const backgroundJobs = (await db
     .prepare("SELECT * FROM interviewer_background_jobs ORDER BY created_at DESC LIMIT 15")
-    .all() as Record<string, unknown>[];
+    .all()) as Record<string, unknown>[];
 
   // Aggregate top error flags across collected examples
   const errorCounts: Record<string, number> = {};
@@ -496,7 +498,7 @@ export function getAdminLearningDashboard(session: SessionContext) {
         rated > 0 ? Number(((Number(exStats?.helpful_count ?? 0) / rated) * 100).toFixed(1)) : null,
       ratedCount: rated,
     },
-    preflight: runTrainingPreflight(
+    preflight: await runTrainingPreflight(
       datasetVersions[0]?.version_id ? String(datasetVersions[0].version_id) : undefined
     ),
     examples,
@@ -507,7 +509,7 @@ export function getAdminLearningDashboard(session: SessionContext) {
   };
 }
 
-export function reviewLearningExample(
+export async function reviewLearningExample(
   session: SessionContext,
   input: {
     exampleId: string;
@@ -519,16 +521,16 @@ export function reviewLearningExample(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = (await db
     .prepare("SELECT * FROM interviewer_learning_examples WHERE example_id = ?")
-    .get(input.exampleId) as Record<string, unknown> | undefined;
+    .get(input.exampleId)) as Record<string, unknown> | undefined;
   if (!row) {
     return { ok: false as const, error: "Learning example not found.", httpStatus: 404 as const };
   }
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `UPDATE interviewer_learning_examples
      SET review_status = ?,
          expected_intent = COALESCE(?, expected_intent),
@@ -547,7 +549,7 @@ export function reviewLearningExample(
     input.exampleId
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "AI_CONTINUOUS_LEARNING",
     targetId: input.exampleId,
     session,
@@ -556,7 +558,7 @@ export function reviewLearningExample(
   });
 
   if (input.reviewStatus === "approved") {
-    enqueueBackgroundJob(
+    await enqueueBackgroundJob(
       "INDEX_APPROVED_EXAMPLE",
       { exampleId: input.exampleId },
       `idx-${input.exampleId}`
@@ -566,28 +568,28 @@ export function reviewLearningExample(
   return { ok: true as const };
 }
 
-export function createDatasetVersion(
+export async function createDatasetVersion(
   session: SessionContext,
   minApprovedThreshold = 1
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
 
-  const approved = db
+  const approved = (await db
     .prepare(
       `SELECT * FROM interviewer_learning_examples
        WHERE review_status = 'approved'
        ORDER BY created_at ASC`
     )
-    .all() as Record<string, unknown>[];
+    .all()) as Record<string, unknown>[];
 
   const rejectedCount = Number(
     (
-      db
+      (await db
         .prepare("SELECT COUNT(*) as c FROM interviewer_learning_examples WHERE review_status = 'rejected'")
-        .get() as { c: number }
+        .get()) as { c: number }
     ).c
   );
 
@@ -618,9 +620,9 @@ export function createDatasetVersion(
     idx += 1;
   }
 
-  const countRows = db
+  const countRows = (await db
     .prepare("SELECT COUNT(*) as c FROM interviewer_dataset_versions")
-    .get() as { c: number };
+    .get()) as { c: number };
   const versionId = `DS-V${Number(countRows.c) + 1}`;
   const versionDir = path.join(process.cwd(), "datasets", "interviewer", "versions", versionId);
   fs.mkdirSync(versionDir, { recursive: true });
@@ -662,7 +664,7 @@ export function createDatasetVersion(
     : 0;
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO interviewer_dataset_versions (
       version_id, example_count, train_count, val_count, test_count,
       lang_dist_json, intent_dist_json, source_dist_json,
@@ -684,11 +686,11 @@ export function createDatasetVersion(
     now
   );
 
-  db.prepare(
+  await db.prepare(
     "UPDATE interviewer_learning_examples SET dataset_version = ? WHERE review_status = 'approved' AND dataset_version IS NULL"
   ).run(versionId);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "AI_CONTINUOUS_LEARNING",
     targetId: versionId,
     session,
@@ -696,7 +698,7 @@ export function createDatasetVersion(
     reason: `Created ${versionId} (${trainRows.length} train, ${valRows.length} val, ${testCount} held-out test)`,
   });
 
-  enqueueBackgroundJob(
+  await enqueueBackgroundJob(
     "VALIDATE_DATASET",
     { versionId, versionDir: `datasets/interviewer/versions/${versionId}` },
     `val-${versionId}`
@@ -705,8 +707,8 @@ export function createDatasetVersion(
   return { ok: true as const, versionId, trainCount: trainRows.length, valCount: valRows.length, testCount };
 }
 
-export function runTrainingPreflight(datasetVersion?: string, minExamples = 20) {
-  const db = getDb();
+export async function runTrainingPreflight(datasetVersion?: string, minExamples = 20) {
+  const db = await getDb();
   const missingRequirements: string[] = [];
 
   if (!process.env.TRAINING_SERVER_URL?.trim()) {
@@ -716,9 +718,9 @@ export function runTrainingPreflight(datasetVersion?: string, minExamples = 20) 
 
   let datasetReady = false;
   if (datasetVersion) {
-    const ds = db
+    const ds = (await db
       .prepare("SELECT * FROM interviewer_dataset_versions WHERE version_id = ?")
-      .get(datasetVersion) as Record<string, unknown> | undefined;
+      .get(datasetVersion)) as Record<string, unknown> | undefined;
     if (ds && Number(ds.example_count) >= minExamples) {
       datasetReady = true;
     } else if (ds) {
@@ -741,21 +743,21 @@ export function runTrainingPreflight(datasetVersion?: string, minExamples = 20) 
   };
 }
 
-export function enqueueBackgroundJob(
+export async function enqueueBackgroundJob(
   jobType: string,
   payload: Record<string, unknown>,
   idempotencyKey?: string
 ) {
-  const db = getDb();
+  const db = await getDb();
   if (idempotencyKey) {
-    const existing = db
+    const existing = (await db
       .prepare("SELECT job_id FROM interviewer_background_jobs WHERE idempotency_key = ?")
-      .get(idempotencyKey) as { job_id: string } | undefined;
+      .get(idempotencyKey)) as { job_id: string } | undefined;
     if (existing) return { ok: true as const, jobId: existing.job_id, deduplicated: true };
   }
   const jobId = `BGJ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO interviewer_background_jobs (
       job_id, job_type, status, idempotency_key, payload_json, attempts, max_attempts, created_at, updated_at
     ) VALUES (?, ?, 'QUEUED', ?, ?, 0, 3, ?, ?)`
@@ -763,18 +765,18 @@ export function enqueueBackgroundJob(
   return { ok: true as const, jobId, deduplicated: false };
 }
 
-export function triggerTrainingJob(
+export async function triggerTrainingJob(
   session: SessionContext,
   input: { datasetVersion: string; baseModel?: string; minExamples?: number }
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
 
-  const running = db
+  const running = (await db
     .prepare("SELECT job_id FROM interviewer_training_jobs WHERE status IN ('QUEUED', 'PREFLIGHT', 'RUNNING') LIMIT 1")
-    .get() as { job_id: string } | undefined;
+    .get()) as { job_id: string } | undefined;
   if (running) {
     return {
       ok: false as const,
@@ -783,9 +785,9 @@ export function triggerTrainingJob(
     };
   }
 
-  const ds = db
+  const ds = (await db
     .prepare("SELECT * FROM interviewer_dataset_versions WHERE version_id = ?")
-    .get(input.datasetVersion) as Record<string, unknown> | undefined;
+    .get(input.datasetVersion)) as Record<string, unknown> | undefined;
   if (!ds) {
     return { ok: false as const, error: "Dataset version not found.", httpStatus: 404 as const };
   }
@@ -802,7 +804,7 @@ export function triggerTrainingJob(
   const jobId = `JOB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const now = new Date().toISOString();
   const baseModel = input.baseModel?.trim() || "Qwen/Qwen3-8B-Instruct";
-  const preflight = runTrainingPreflight(input.datasetVersion, minReq);
+  const preflight = await runTrainingPreflight(input.datasetVersion, minReq);
 
   const logs = [
     `[${now}] Created training job ${jobId} on ${input.datasetVersion} (base: ${baseModel}).`,
@@ -812,7 +814,7 @@ export function triggerTrainingJob(
     `  python services/interviewer-backend/train_qlora.py --dataset ${String(ds.file_path)} --base-model ${baseModel}`,
   ].join("\n");
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO interviewer_training_jobs (
       job_id, dataset_version, base_model, fine_tune_method, status,
       logs_text, triggered_by, created_at, updated_at
@@ -827,7 +829,7 @@ export function triggerTrainingJob(
     now
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "AI_CONTINUOUS_LEARNING",
     targetId: jobId,
     session,
@@ -844,30 +846,30 @@ export function triggerTrainingJob(
   };
 }
 
-export function manageModelVersion(
+export async function manageModelVersion(
   session: SessionContext,
   input: { versionId: string; action: "DEPLOY" | "ROLLBACK" }
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const target = db
+  const db = await getDb();
+  const target = (await db
     .prepare("SELECT * FROM ai_model_versions WHERE version_id = ? AND model_scope = 'INTERVIEWER_LLM'")
-    .get(input.versionId) as Record<string, unknown> | undefined;
+    .get(input.versionId)) as Record<string, unknown> | undefined;
   if (!target) {
     return { ok: false as const, error: "Model version not found.", httpStatus: 404 as const };
   }
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     "UPDATE ai_model_versions SET status = 'ARCHIVED' WHERE model_scope = 'INTERVIEWER_LLM' AND status = 'ACTIVE'"
   ).run();
-  db.prepare(
+  await db.prepare(
     "UPDATE ai_model_versions SET status = 'ACTIVE', approved_by = ?, approved_at = ? WHERE version_id = ?"
   ).run(session.userId ?? session.actorName, now, input.versionId);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "AI_CONTINUOUS_LEARNING",
     targetId: input.versionId,
     session,

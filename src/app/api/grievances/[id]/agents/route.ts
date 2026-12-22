@@ -14,11 +14,11 @@ export async function POST(
       { status: 403 }
     );
   }
-  const res = rerunAgentsForGrievance(session, id);
+  const res = await rerunAgentsForGrievance(session, id);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
-  const detail = getGrievanceDetail(session, id);
+  const detail = await getGrievanceDetail(session, id);
   return NextResponse.json(detail);
 }
 

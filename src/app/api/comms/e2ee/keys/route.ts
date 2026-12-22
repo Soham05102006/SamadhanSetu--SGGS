@@ -19,9 +19,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "userId or userIds is required." }, { status: 400 });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const placeholders = userIds.map(() => "?").join(", ");
-  const keys = db
+  const keys = await db
     .prepare(
       `SELECT key_id, user_id, device_label, public_key_jwk, fingerprint, created_at, last_used_at
        FROM user_e2ee_keys
@@ -66,9 +66,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO user_e2ee_keys (
       key_id, user_id, device_label, public_key_jwk, fingerprint, is_active, created_at, last_used_at
     ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)

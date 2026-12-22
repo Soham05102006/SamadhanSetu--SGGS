@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Forbidden: explicit Admin role required." }, { status: 403 });
   }
   const { searchParams } = new URL(req.url);
-  const res = listSupervisedOfficers(session, {
+  const res = await listSupervisedOfficers(session, {
     q: searchParams.get("q") ?? undefined,
     role: searchParams.get("role") ?? undefined,
     status: searchParams.get("status") ?? undefined,
@@ -51,8 +51,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "fullName and emailDemo are required." }, { status: 400 });
   }
 
-  const db = getDb();
-  const dup = db.prepare("SELECT user_id FROM users WHERE email_demo = ?").get(emailDemo);
+  const db = await getDb();
+  const dup = await db.prepare("SELECT user_id FROM users WHERE email_demo = ?").get(emailDemo);
   if (dup) {
     return NextResponse.json({ error: "An account with this demo email already exists." }, { status: 409 });
   }
@@ -64,9 +64,8 @@ export async function POST(req: Request) {
     ...(body.permissions ?? {}),
   };
 
-  db.exec("BEGIN TRANSACTION");
-  try {
-    db.prepare(
+  await db.transaction(async (tx) => {
+    await tx.prepare(
       `INSERT INTO users (
          user_id, email_demo, full_name, role, preferred_language, must_change_password,
          is_active, assigned_region, designation, permissions_json, created_at
@@ -82,22 +81,18 @@ export async function POST(req: Request) {
       now
     );
 
-    const ins = db.prepare(
+    const ins = tx.prepare(
       "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
     );
     for (const d of body.departmentIds ?? []) {
-      ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, d, null, now);
+      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, d, null, now);
     }
     for (const c of body.categoryIds ?? []) {
-      ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, null, c, now);
+      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, null, c, now);
     }
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  });
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "OFFICER_ACCOUNTS",
     targetId: userId,
     session,
@@ -112,7 +107,7 @@ export async function POST(req: Request) {
   });
 
   invalidateAllOperationalCaches();
-  return NextResponse.json({ ok: true, userId, accounts: listDemoAccounts() }, { status: 201 });
+  return NextResponse.json({ ok: true, userId, accounts: await listDemoAccounts() }, { status: 201 });
 }
 
 export async function PATCH(req: Request) {
@@ -149,12 +144,12 @@ export async function PATCH(req: Request) {
     }
   }
 
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = (await db
     .prepare(
       "SELECT user_id, full_name, email_demo, role, is_active, account_status, assigned_region, designation, permissions_json FROM users WHERE user_id = ?"
     )
-    .get(body.userId) as
+    .get(body.userId)) as
     | {
         user_id: string;
         full_name: string;
@@ -202,9 +197,8 @@ export async function PATCH(req: Request) {
     : existingPerms;
 
   const now = new Date().toISOString();
-  db.exec("BEGIN TRANSACTION");
-  try {
-    db.prepare(
+  await db.transaction(async (tx) => {
+    await tx.prepare(
       `UPDATE users
        SET full_name = ?, email_demo = ?, is_active = ?, account_status = ?, assigned_region = ?, designation = ?, permissions_json = ?
        WHERE user_id = ?`
@@ -220,32 +214,28 @@ export async function PATCH(req: Request) {
     );
 
     if (body.departmentIds !== undefined || body.categoryIds !== undefined) {
-      const existingAssigns = db
+      const existingAssigns = (await tx
         .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
-        .all(body.userId) as Array<{ department_id: string | null; category_id: string | null }>;
+        .all(body.userId)) as Array<{ department_id: string | null; category_id: string | null }>;
       const nextDepts =
         body.departmentIds ?? existingAssigns.map((a) => a.department_id).filter(Boolean) as string[];
       const nextCats =
         body.categoryIds ?? existingAssigns.map((a) => a.category_id).filter(Boolean) as string[];
 
-      db.prepare("DELETE FROM staff_assignments WHERE user_id = ?").run(body.userId);
-      const ins = db.prepare(
+      await tx.prepare("DELETE FROM staff_assignments WHERE user_id = ?").run(body.userId);
+      const ins = tx.prepare(
         "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
       );
       for (const d of nextDepts) {
-        ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, body.userId, d, null, now);
+        await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, body.userId, d, null, now);
       }
       for (const c of nextCats) {
-        ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, body.userId, null, c, now);
+        await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, body.userId, null, c, now);
       }
     }
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  });
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "OFFICER_ACCOUNTS",
     targetId: body.userId,
     session,
@@ -272,5 +262,5 @@ export async function PATCH(req: Request) {
   });
 
   invalidateAllOperationalCaches();
-  return NextResponse.json({ ok: true, accounts: listDemoAccounts() });
+  return NextResponse.json({ ok: true, accounts: await listDemoAccounts() });
 }

@@ -15,10 +15,12 @@ export default async function UniversalProfileRoutePage() {
     redirect("/citizen");
   }
 
-  const departments = listDepartments();
-  const categories = listCategories();
-  const accounts = listDemoAccounts();
-  const badgeCounts = getQueueBadgeCounts(session);
+  const [departments, categories, accounts, badgeCounts] = await Promise.all([
+    listDepartments(),
+    listCategories(),
+    listDemoAccounts(),
+    getQueueBadgeCounts(session),
+  ]);
 
   return (
     <ProfileRouteShell

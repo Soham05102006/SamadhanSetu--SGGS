@@ -143,7 +143,7 @@ function daysBetween(dateA: string, dateB: string): number {
  * safely in-memory against synthetic fixtures. Never inserts into SQLite complaint
  * tables, never mutates live complaints, and never creates work orders or notifications.
  */
-export function runSafeEvaluationSuite(): EvalSuiteReport {
+export async function runSafeEvaluationSuite(): Promise<EvalSuiteReport> {
   const suite = loadFixtureSuite();
   const lastRunAt = new Date().toISOString();
 
@@ -194,7 +194,7 @@ export function runSafeEvaluationSuite(): EvalSuiteReport {
     const failures: string[] = [];
     let safetyViolation = false;
 
-    const triage = previewTriage({
+    const triage = await previewTriage({
       complaintText: tc.input.complaintText,
       language: tc.language,
       taluka: tc.input.taluka,

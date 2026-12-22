@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const granularity =
     gran === "daily" || gran === "weekly" || gran === "yearly" ? gran : "monthly";
 
-  const res = getRoleScopedAnalytics(session, {
+  const res = await getRoleScopedAnalytics(session, {
     dateFrom: searchParams.get("dateFrom") ?? undefined,
     dateTo: searchParams.get("dateTo") ?? undefined,
     departmentId: searchParams.get("departmentId") ?? undefined,

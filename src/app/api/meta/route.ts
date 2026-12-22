@@ -4,10 +4,12 @@ import { listCategories, listDepartments } from "@/lib/grievance-service";
 import { SAMPLE_TALUKAS } from "@/lib/triage";
 
 export async function GET() {
-  const session = await getSessionContext();
-  const departments = listDepartments();
-  const categories = listCategories();
-  const accounts = listDemoAccounts();
+  const [session, departments, categories, accounts] = await Promise.all([
+    getSessionContext(),
+    listDepartments(),
+    listCategories(),
+    listDemoAccounts(),
+  ]);
   return NextResponse.json(
     {
       session,

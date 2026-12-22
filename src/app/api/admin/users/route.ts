@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const pageSize = exportFormat ? 100 : Number(searchParams.get("pageSize") ?? 10);
 
   if (exportFormat === "csv" || exportFormat === "xlsx") {
-    const exportRes = listCitizens(session, {
+    const exportRes = await listCitizens(session, {
       filter,
       verificationStatus,
       accountStatus,
@@ -77,7 +77,7 @@ export async function GET(req: Request) {
       c.created_at.slice(0, 10),
     ]);
 
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "USER_DIRECTORY",
       targetId: `CITIZEN_EXPORT_${exportFormat.toUpperCase()}`,
       session,
@@ -107,27 +107,28 @@ export async function GET(req: Request) {
     });
   }
 
-  const statsRes = getCitizenOverviewStats(session);
+  const [statsRes, listRes] = await Promise.all([
+    getCitizenOverviewStats(session),
+    listCitizens(session, {
+      filter,
+      verificationStatus,
+      accountStatus,
+      district,
+      taluka,
+      datePreset,
+      dateFrom,
+      dateTo,
+      flaggedOnly,
+      q,
+      sortBy,
+      sortDir,
+      page,
+      pageSize,
+    }),
+  ]);
   if (!statsRes.ok) {
     return NextResponse.json({ error: statsRes.error }, { status: statsRes.httpStatus });
   }
-
-  const listRes = listCitizens(session, {
-    filter,
-    verificationStatus,
-    accountStatus,
-    district,
-    taluka,
-    datePreset,
-    dateFrom,
-    dateTo,
-    flaggedOnly,
-    q,
-    sortBy,
-    sortDir,
-    page,
-    pageSize,
-  });
   if (!listRes.ok) {
     return NextResponse.json({ error: listRes.error }, { status: listRes.httpStatus });
   }

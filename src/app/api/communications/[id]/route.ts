@@ -9,7 +9,7 @@ export async function PATCH(
   const { id } = await context.params;
   const session = await getSessionContext();
   const body = (await req.json()) as { is_read?: boolean; is_archived?: boolean };
-  const res = updateCommunicationFlags(session, id, body);
+  const res = await updateCommunicationFlags(session, id, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

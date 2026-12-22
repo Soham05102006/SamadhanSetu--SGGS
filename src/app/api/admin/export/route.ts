@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const res = listGrievances(session, {
+  const res = await listGrievances(session, {
     status: searchParams.get("status") ?? undefined,
     departmentId: searchParams.get("departmentId") ?? undefined,
     categoryId: searchParams.get("categoryId") ?? undefined,
@@ -75,7 +75,7 @@ export async function GET(req: Request) {
 
   const csv = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n");
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "ADMIN_EXPORT",
     targetId: "CSV_EXPORT",
     session,

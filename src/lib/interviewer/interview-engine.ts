@@ -471,10 +471,10 @@ function syncCompatibilityMirrors(state: InterviewSessionState): InterviewSessio
   };
 }
 
-function saveSessionToDb(state: InterviewSessionState, userId?: string | null): void {
-  const db = getDb();
+async function saveSessionToDb(state: InterviewSessionState, userId?: string | null): Promise<void> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO interviewer_sessions (session_id, user_id, language, status, state_json, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(session_id) DO UPDATE SET
@@ -493,11 +493,11 @@ function saveSessionToDb(state: InterviewSessionState, userId?: string | null): 
   );
 }
 
-export function getInterviewSession(sessionId: string): InterviewSessionState | null {
-  const db = getDb();
-  const row = db
+export async function getInterviewSession(sessionId: string): Promise<InterviewSessionState | null> {
+  const db = await getDb();
+  const row = (await db
     .prepare("SELECT state_json FROM interviewer_sessions WHERE session_id = ?")
-    .get(sessionId) as { state_json: string } | undefined;
+    .get(sessionId)) as { state_json: string } | undefined;
   if (!row) return null;
   try {
     const parsed = JSON.parse(row.state_json) as InterviewSessionState;
@@ -523,10 +523,10 @@ export function getInterviewSession(sessionId: string): InterviewSessionState | 
   }
 }
 
-export function startInterviewSession(params: {
+export async function startInterviewSession(params: {
   language: InterviewLanguage;
   userId?: string | null;
-}): InterviewSessionState {
+}): Promise<InterviewSessionState> {
   const sessionId = `INT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const lang = params.language;
   const greeting = PROMPTS[lang].greeting;
@@ -565,7 +565,7 @@ export function startInterviewSession(params: {
     updatedAt: now,
   });
 
-  saveSessionToDb(state, params.userId);
+  await saveSessionToDb(state, params.userId);
   return state;
 }
 
@@ -578,7 +578,7 @@ export async function processInterviewTurn(params: {
   userId?: string | null;
 }): Promise<InterviewSessionState | null> {
   const t0 = performance.now();
-  const existing = getInterviewSession(params.sessionId);
+  const existing = await getInterviewSession(params.sessionId);
   if (!existing) return null;
 
   if (params.messageId && existing.processedMessageIds?.includes(params.messageId)) {
@@ -637,7 +637,7 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      saveSessionToDb(updated, params.userId);
+      await saveSessionToDb(updated, params.userId);
       return updated;
     }
 
@@ -672,7 +672,7 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      saveSessionToDb(updated, params.userId);
+      await saveSessionToDb(updated, params.userId);
       return updated;
     }
 
@@ -702,7 +702,7 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      saveSessionToDb(updated, params.userId);
+      await saveSessionToDb(updated, params.userId);
       return updated;
     }
 
@@ -726,7 +726,7 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      saveSessionToDb(updated, params.userId);
+      await saveSessionToDb(updated, params.userId);
       return updated;
     }
 
@@ -748,7 +748,7 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      saveSessionToDb(updated, params.userId);
+      await saveSessionToDb(updated, params.userId);
       return updated;
     }
   }
@@ -756,7 +756,7 @@ export async function processInterviewTurn(params: {
   // Layer 2: Retrieval-Based Learning (Layer A) + Structured Open-Source LLM + Context-Aware NLU
   const retrievedGuidance =
     !params.skip && text
-      ? findSimilarApprovedExamples(text, lang, {
+      ? await findSimilarApprovedExamples(text, lang, {
           sessionId: params.sessionId,
           categoryId: activeDraft.triage?.category?.category_id,
         })
@@ -793,7 +793,7 @@ export async function processInterviewTurn(params: {
       lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
       updatedAt: now,
     });
-    saveSessionToDb(updated, params.userId);
+    await saveSessionToDb(updated, params.userId);
     return updated;
   }
 
@@ -829,7 +829,7 @@ export async function processInterviewTurn(params: {
         activeDraft.title = clauses[0].slice(0, 60);
         for (let i = 1; i < clauses.length; i += 1) {
           const extra = createDraft(grievances.length, clauses[i]);
-          extra.triage = previewTriage({ complaintText: clauses[i], language: lang });
+          extra.triage = await previewTriage({ complaintText: clauses[i], language: lang });
           grievances.push(extra);
         }
         multiGrievanceIntro =
@@ -939,14 +939,14 @@ export async function processInterviewTurn(params: {
       lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
       updatedAt: now,
     });
-    saveSessionToDb(updated, params.userId);
+    await saveSessionToDb(updated, params.userId);
     return updated;
   }
 
   // Update triage via SamadhanSetu category & department master
   const combinedDesc = buildCombinedDescription(activeDraft.slots);
   if (combinedDesc.trim().length >= 5) {
-    activeDraft.triage = previewTriage({
+    activeDraft.triage = await previewTriage({
       complaintText: combinedDesc,
       language: lang,
       taluka: activeDraft.slots.taluka || undefined,
@@ -1069,16 +1069,16 @@ export async function processInterviewTurn(params: {
     updatedAt: now,
   });
 
-  saveSessionToDb(updated, params.userId);
+  await saveSessionToDb(updated, params.userId);
   return updated;
 }
 
-export function switchInterviewLanguage(params: {
+export async function switchInterviewLanguage(params: {
   sessionId: string;
   language: InterviewLanguage;
   userId?: string | null;
-}): InterviewSessionState | null {
-  const existing = getInterviewSession(params.sessionId);
+}): Promise<InterviewSessionState | null> {
+  const existing = await getInterviewSession(params.sessionId);
   if (!existing) return null;
 
   const lang = params.language;
@@ -1104,17 +1104,17 @@ export function switchInterviewLanguage(params: {
     updatedAt: now,
   });
 
-  saveSessionToDb(updated, params.userId);
+  await saveSessionToDb(updated, params.userId);
   return updated;
 }
 
-export function markInterviewSubmitted(
+export async function markInterviewSubmitted(
   sessionId: string,
   userId?: string | null,
   draftId?: string,
   submittedGrievanceId?: string
-): InterviewSessionState | null {
-  const existing = getInterviewSession(sessionId);
+): Promise<InterviewSessionState | null> {
+  const existing = await getInterviewSession(sessionId);
   if (!existing) return null;
 
   const grievances = existing.grievances.map((g) => {
@@ -1136,6 +1136,6 @@ export function markInterviewSubmitted(
     status: allSubmitted ? "SUBMITTED" : existing.status,
     updatedAt: new Date().toISOString(),
   });
-  saveSessionToDb(updated, userId);
+  await saveSessionToDb(updated, userId);
   return updated;
 }

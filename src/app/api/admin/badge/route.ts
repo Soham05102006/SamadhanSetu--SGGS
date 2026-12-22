@@ -7,7 +7,7 @@ export async function GET() {
   if (!isStaffRole(session.role)) {
     return NextResponse.json({ error: "Forbidden: staff or Admin role required." }, { status: 403 });
   }
-  const counts = getQueueBadgeCounts(session);
+  const counts = await getQueueBadgeCounts(session);
   return NextResponse.json({
     ok: true,
     ...counts,

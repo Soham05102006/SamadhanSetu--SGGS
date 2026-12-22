@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const result = previewTriage({
+  const result = await previewTriage({
     complaintText: body.complaintText,
     language: body.language,
     taluka: body.taluka,

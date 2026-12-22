@@ -60,26 +60,27 @@ export interface EligibleReplacementSuggestion {
   matchReason: string;
 }
 
-export function suggestEligibleReplacements(
+export async function suggestEligibleReplacements(
   session: SessionContext,
   targetOfficerUserId: string
-):
+): Promise<
   | { ok: true; suggestions: EligibleReplacementSuggestion[] }
-  | { ok: false; error: string; httpStatus: 403 | 404 } {
+  | { ok: false; error: string; httpStatus: 403 | 404 }
+> {
   if (session.role !== "ADMIN") {
     return { ok: false, error: "Forbidden: explicit Admin role required.", httpStatus: 403 };
   }
-  const db = getDb();
-  const target = db
+  const db = await getDb();
+  const target = await db
     .prepare("SELECT user_id, role FROM users WHERE user_id = ?")
-    .get(targetOfficerUserId) as { user_id: string; role: string } | undefined;
+    .get<{ user_id: string; role: string }>(targetOfficerUserId);
   if (!target) {
     return { ok: false, error: "Target officer not found.", httpStatus: 404 };
   }
 
-  const allAssigns = db
+  const allAssigns = await db
     .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
-    .all() as Array<{ user_id: string; department_id: string | null; category_id: string | null }>;
+    .all<{ user_id: string; department_id: string | null; category_id: string | null }>();
 
   const targetDepts = new Set(
     allAssigns.filter((a) => a.user_id === targetOfficerUserId && a.department_id).map((a) => a.department_id!)
@@ -89,21 +90,21 @@ export function suggestEligibleReplacements(
   );
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const onLeaveRows = db
+  const onLeaveRows = await db
     .prepare(
       "SELECT officer_user_id FROM officer_leave_requests WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?"
     )
-    .all(todayIso, todayIso) as Array<{ officer_user_id: string }>;
+    .all<{ officer_user_id: string }>(todayIso, todayIso);
   const onLeaveIds = new Set(onLeaveRows.map((r) => r.officer_user_id));
 
-  const candidates = db
+  const candidates = await db
     .prepare(
       `SELECT user_id, full_name, role
        FROM users
        WHERE is_active = 1 AND role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER') AND user_id != ?
        ORDER BY role ASC, full_name ASC`
     )
-    .all(targetOfficerUserId) as Array<{ user_id: string; full_name: string; role: string }>;
+    .all<{ user_id: string; full_name: string; role: string }>(targetOfficerUserId);
 
   const suggestions: EligibleReplacementSuggestion[] = [];
   for (const c of candidates) {
@@ -123,12 +124,12 @@ export function suggestEligibleReplacements(
       scopeParams.splice(0, 1, ...catIds);
     }
 
-    const pendingRow = db
+    const pendingRow = await db
       .prepare(
         `SELECT COUNT(*) as cnt FROM grievances
          WHERE (${scopeWhere}) AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0`
       )
-      .get(...scopeParams) as { cnt: number };
+      .get<{ cnt: number }>(...scopeParams);
 
     const deptOverlap = deptIds.filter((d) => targetDepts.has(d)).length;
     const catOverlap = catIds.filter((cat) => targetCats.has(cat)).length;
@@ -157,7 +158,7 @@ export function suggestEligibleReplacements(
   return { ok: true, suggestions };
 }
 
-export function listLeaveAndReassignments(
+export async function listLeaveAndReassignments(
   session: SessionContext,
   filters?: {
     status?: string;
@@ -172,7 +173,7 @@ export function listLeaveAndReassignments(
     return { ok: false as const, error: "Forbidden: staff or Admin role required.", httpStatus: 403 as const };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const isAdmin = session.role === "ADMIN";
   const conds: string[] = [];
   const params: string[] = [];
@@ -208,7 +209,7 @@ export function listLeaveAndReassignments(
   }
 
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const leaveRows = db
+  const leaveRows = await db
     .prepare(
       `SELECT l.*, u_rep.full_name as replacement_name
        FROM officer_leave_requests l
@@ -217,10 +218,10 @@ export function listLeaveAndReassignments(
        ORDER BY CASE l.status WHEN 'Pending' THEN 0 WHEN 'Approved' THEN 1 ELSE 2 END, l.created_at DESC
        LIMIT 100`
     )
-    .all(...params) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(...params);
 
   // Unfiltered database status totals for accurate KPI cards regardless of active table filters
-  const summaryRow = db
+  const summaryRow = await db
     .prepare(
       `SELECT
          COUNT(*) AS total,
@@ -230,23 +231,23 @@ export function listLeaveAndReassignments(
        FROM officer_leave_requests
        ${isAdmin ? "" : "WHERE officer_user_id = ?"}`
     )
-    .get(...(isAdmin ? [] : [session.userId])) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(...(isAdmin ? [] : [session.userId]));
 
-  const leaveTypeRows = db
+  const leaveTypeRows = await db
     .prepare(
       `SELECT DISTINCT leave_type
        FROM officer_leave_requests
        ${isAdmin ? "" : "WHERE officer_user_id = ?"}
        ORDER BY leave_type ASC`
     )
-    .all(...(isAdmin ? [] : [session.userId])) as Array<{ leave_type: string }>;
+    .all<{ leave_type: string }>(...(isAdmin ? [] : [session.userId]));
 
   // Batch enrich officer department assignments
   const officerIds = Array.from(new Set(leaveRows.map((r) => String(r.officer_user_id))));
   const deptIdsByOfficer = new Map<string, string[]>();
   const deptNamesByOfficer = new Map<string, string[]>();
   if (officerIds.length > 0) {
-    const assignRows = db
+    const assignRows = await db
       .prepare(
         `SELECT DISTINCT sa.user_id, sa.department_id, d.department_name
          FROM staff_assignments sa
@@ -255,7 +256,7 @@ export function listLeaveAndReassignments(
            AND sa.department_id IS NOT NULL
          ORDER BY sa.department_id ASC`
       )
-      .all(...officerIds) as Array<{ user_id: string; department_id: string; department_name: string | null }>;
+      .all<{ user_id: string; department_id: string; department_name: string | null }>(...officerIds);
 
     for (const a of assignRows) {
       const ids = deptIdsByOfficer.get(a.user_id) ?? [];
@@ -270,38 +271,38 @@ export function listLeaveAndReassignments(
   }
 
   const reassignHistoryRows = isAdmin
-    ? (db
+    ? await db
         .prepare("SELECT * FROM complaint_reassignments ORDER BY created_at DESC LIMIT 100")
-        .all() as Record<string, unknown>[])
-    : (db
+        .all<Record<string, unknown>>()
+    : await db
         .prepare(
           "SELECT * FROM complaint_reassignments WHERE from_user_id = ? OR to_user_id = ? ORDER BY created_at DESC LIMIT 50"
         )
-        .all(session.userId, session.userId) as Record<string, unknown>[]);
+        .all<Record<string, unknown>>(session.userId, session.userId);
 
   let openCasesOfOfficersOnLeave: Array<Record<string, unknown>> = [];
   let pendingInternalReassignments: Array<Record<string, unknown>> = [];
 
   if (isAdmin) {
     const todayIso = new Date().toISOString().slice(0, 10);
-    const leaveOfficers = db
+    const leaveOfficers = await db
       .prepare(
         `SELECT DISTINCT officer_user_id, officer_name, leave_id, start_date, end_date
          FROM officer_leave_requests
          WHERE status = 'Approved' AND end_date >= ?`
       )
-      .all(todayIso) as Array<{
-      officer_user_id: string;
-      officer_name: string;
-      leave_id: string;
-      start_date: string;
-      end_date: string;
-    }>;
+      .all<{
+        officer_user_id: string;
+        officer_name: string;
+        leave_id: string;
+        start_date: string;
+        end_date: string;
+      }>(todayIso);
 
     if (leaveOfficers.length > 0) {
       const ids = leaveOfficers.map((o) => o.officer_user_id);
       const leaveByOfficer = new Map(leaveOfficers.map((o) => [o.officer_user_id, o]));
-      const cases = db
+      const cases = await db
         .prepare(
           `SELECT g.grievance_id, g.subcategory, g.department_id, g.category_id, g.status, g.priority,
                   g.assigned_to_user_id, g.broad_location_taluka, g.submission_date
@@ -312,7 +313,7 @@ export function listLeaveAndReassignments(
            ORDER BY CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 ELSE 3 END, g.submission_date ASC
            LIMIT 50`
         )
-        .all(...ids) as Array<Record<string, unknown>>;
+        .all<Record<string, unknown>>(...ids);
 
       openCasesOfOfficersOnLeave = cases.map((c) => {
         const meta = leaveByOfficer.get(String(c.assigned_to_user_id));
@@ -325,7 +326,7 @@ export function listLeaveAndReassignments(
       });
     }
 
-    pendingInternalReassignments = db
+    pendingInternalReassignments = await db
       .prepare(
         `SELECT request_id, subject, description, sender_user_id, sender_name, related_grievance_id, status, priority, created_at
          FROM internal_requests
@@ -333,7 +334,7 @@ export function listLeaveAndReassignments(
          ORDER BY created_at DESC
          LIMIT 50`
       )
-      .all() as Array<Record<string, unknown>>;
+      .all<Record<string, unknown>>();
   }
 
   const mappedLeaveRequests = leaveRows.map((row) => {
@@ -372,7 +373,7 @@ export function listLeaveAndReassignments(
   };
 }
 
-export function submitLeaveRequest(
+export async function submitLeaveRequest(
   session: SessionContext,
   input: {
     officerUserId?: string;
@@ -406,17 +407,17 @@ export function submitLeaveRequest(
     return { ok: false as const, error: "End date must be on or after start date.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  const officer = db
+  const db = await getDb();
+  const officer = await db
     .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ?")
-    .get(targetUserId) as { user_id: string; full_name: string; role: string; is_active: number } | undefined;
+    .get<{ user_id: string; full_name: string; role: string; is_active: number }>(targetUserId);
   if (!officer || !officer.is_active || (officer.role !== "DEPT_OFFICER" && officer.role !== "CATEGORY_OFFICER")) {
     return { ok: false as const, error: "Active officer account not found.", httpStatus: 404 as const };
   }
 
   const leaveId = `LVE-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO officer_leave_requests (
       leave_id, officer_user_id, officer_name, officer_role, leave_type,
       start_date, end_date, reason, status, created_at, updated_at
@@ -435,7 +436,7 @@ export function submitLeaveRequest(
   );
 
   invalidateAllOperationalCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "LEAVE_MANAGEMENT",
     targetId: leaveId,
     session,
@@ -446,7 +447,7 @@ export function submitLeaveRequest(
   return { ok: true as const, leaveId };
 }
 
-export function reviewLeaveRequest(
+export async function reviewLeaveRequest(
   session: SessionContext,
   input: {
     leaveId: string;
@@ -459,10 +460,10 @@ export function reviewLeaveRequest(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const leave = db
+  const db = await getDb();
+  const leave = await db
     .prepare("SELECT * FROM officer_leave_requests WHERE leave_id = ?")
-    .get(input.leaveId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(input.leaveId);
   if (!leave) {
     return { ok: false as const, error: "Leave request not found.", httpStatus: 404 as const };
   }
@@ -473,9 +474,9 @@ export function reviewLeaveRequest(
   let replacementId: string | null = null;
   let replacementName: string | null = null;
   if (input.replacementUserId?.trim()) {
-    const rep = db
+    const rep = await db
       .prepare("SELECT user_id, full_name, is_active FROM users WHERE user_id = ?")
-      .get(input.replacementUserId.trim()) as { user_id: string; full_name: string; is_active: number } | undefined;
+      .get<{ user_id: string; full_name: string; is_active: number }>(input.replacementUserId.trim());
     if (!rep || !rep.is_active) {
       return { ok: false as const, error: "Active replacement officer not found.", httpStatus: 404 as const };
     }
@@ -484,7 +485,7 @@ export function reviewLeaveRequest(
   }
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `UPDATE officer_leave_requests
      SET status = ?, replacement_user_id = COALESCE(?, replacement_user_id),
          admin_remarks = ?, reviewed_by_user_id = ?, reviewed_by_name = ?, reviewed_at = ?, updated_at = ?
@@ -504,61 +505,63 @@ export function reviewLeaveRequest(
   if (input.decision === "Approved" && input.reassignOpenCases && replacementId && replacementName) {
     const officerId = String(leave.officer_user_id);
     const officerName = String(leave.officer_name);
-    const openAssigned = db
+    const openAssigned = await db
       .prepare(
         `SELECT grievance_id, department_id FROM grievances
          WHERE assigned_to_user_id = ? AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0`
       )
-      .all(officerId) as Array<{ grievance_id: string; department_id: string }>;
+      .all<{ grievance_id: string; department_id: string }>(officerId);
 
     if (openAssigned.length > 0) {
-      for (const g of openAssigned) {
-        db.prepare("UPDATE grievances SET assigned_to_user_id = ?, updated_at = ? WHERE grievance_id = ?").run(
-          replacementId,
-          now,
-          g.grievance_id
-        );
-        db.prepare(
-          `INSERT INTO complaint_reassignments (
-            reassignment_id, grievance_id, from_user_id, from_user_name,
-            to_user_id, to_user_name, from_department_id, to_department_id,
-            leave_id, reason, status, acted_by_user_id, acted_by_name, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Completed', ?, ?, ?)`
-        ).run(
-          `RAS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-          g.grievance_id,
-          officerId,
-          officerName,
-          replacementId,
-          replacementName,
-          g.department_id,
-          g.department_id,
-          input.leaveId,
-          `Auto-reassigned on leave approval (${input.leaveId})`,
-          session.userId ?? session.role,
-          session.actorName,
-          now
-        );
-        db.prepare(
-          `INSERT INTO audit_events (
-            event_id, grievance_id, actor_type, actor_role, actor_name,
-            action, explanation, evidence_json, policy_rationale, created_at
-          ) VALUES (?, ?, 'HUMAN', ?, ?, 'LEAVE_REASSIGNMENT', ?, '[]', 'Officer unavailable on approved leave', ?)`
-        ).run(
-          `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-          g.grievance_id,
-          session.role,
-          session.actorName,
-          `Reassigned from ${officerName} to ${replacementName} due to leave ${input.leaveId}.`,
-          now
-        );
-        reassignedCount += 1;
-      }
+      await db.transaction(async (tx) => {
+        for (const g of openAssigned) {
+          await tx.prepare("UPDATE grievances SET assigned_to_user_id = ?, updated_at = ? WHERE grievance_id = ?").run(
+            replacementId,
+            now,
+            g.grievance_id
+          );
+          await tx.prepare(
+            `INSERT INTO complaint_reassignments (
+              reassignment_id, grievance_id, from_user_id, from_user_name,
+              to_user_id, to_user_name, from_department_id, to_department_id,
+              leave_id, reason, status, acted_by_user_id, acted_by_name, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Completed', ?, ?, ?)`
+          ).run(
+            `RAS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+            g.grievance_id,
+            officerId,
+            officerName,
+            replacementId,
+            replacementName,
+            g.department_id,
+            g.department_id,
+            input.leaveId,
+            `Auto-reassigned on leave approval (${input.leaveId})`,
+            session.userId ?? session.role,
+            session.actorName,
+            now
+          );
+          await tx.prepare(
+            `INSERT INTO audit_events (
+              event_id, grievance_id, actor_type, actor_role, actor_name,
+              action, explanation, evidence_json, policy_rationale, created_at
+            ) VALUES (?, ?, 'HUMAN', ?, ?, 'LEAVE_REASSIGNMENT', ?, '[]', 'Officer unavailable on approved leave', ?)`
+          ).run(
+            `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+            g.grievance_id,
+            session.role,
+            session.actorName,
+            `Reassigned from ${officerName} to ${replacementName} due to leave ${input.leaveId}.`,
+            now
+          );
+          reassignedCount += 1;
+        }
+      });
     }
   }
 
   invalidateAllOperationalCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "LEAVE_MANAGEMENT",
     targetId: input.leaveId,
     session,
@@ -574,7 +577,7 @@ export function reviewLeaveRequest(
     const remarksLine = input.adminRemarks?.trim() ? `\nAdmin Remarks: ${input.adminRemarks.trim()}` : "";
     const repLine = replacementName ? `\nAssigned Replacement: ${replacementName}` : "";
     const noticeBody = `Your ${String(leave.leave_type)} leave request (${String(leave.start_date)} to ${String(leave.end_date)}) has been ${input.decision} by ${session.actorName}.${repLine}${remarksLine}`;
-    db.prepare(
+    await db.prepare(
       `INSERT INTO official_communications (
         comm_id, comm_type, subject, body,
         sender_user_id, sender_role, sender_name,
@@ -599,17 +602,17 @@ export function reviewLeaveRequest(
   return { ok: true as const, reassignedCount };
 }
 
-export function cancelLeaveRequest(session: SessionContext, leaveId: string) {
+export async function cancelLeaveRequest(session: SessionContext, leaveId: string) {
   if (session.role === "CITIZEN" || !session.userId) {
     return { ok: false as const, error: "Forbidden: staff or Admin role required.", httpStatus: 403 as const };
   }
   if (session.isSupervisory && session.readOnly) {
     return { ok: false as const, error: "Read-only supervisory mode: cannot cancel leave.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const leave = db
+  const db = await getDb();
+  const leave = await db
     .prepare("SELECT * FROM officer_leave_requests WHERE leave_id = ?")
-    .get(leaveId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(leaveId);
   if (!leave) {
     return { ok: false as const, error: "Leave request not found.", httpStatus: 404 as const };
   }
@@ -621,14 +624,14 @@ export function cancelLeaveRequest(session: SessionContext, leaveId: string) {
   }
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `UPDATE officer_leave_requests
      SET status = 'Cancelled', updated_at = ?
      WHERE leave_id = ?`
   ).run(now, leaveId);
 
   invalidateAllOperationalCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "LEAVE_MANAGEMENT",
     targetId: leaveId,
     session,
@@ -639,7 +642,7 @@ export function cancelLeaveRequest(session: SessionContext, leaveId: string) {
   return { ok: true as const, leaveId };
 }
 
-export function reassignComplaintsBulk(
+export async function reassignComplaintsBulk(
   session: SessionContext,
   input: {
     grievanceIds: string[];
@@ -659,16 +662,16 @@ export function reassignComplaintsBulk(
     return { ok: false as const, error: "grievanceIds, toUserId, and reason are required.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  const targetUser = db
+  const db = await getDb();
+  const targetUser = await db
     .prepare("SELECT user_id, full_name, is_active FROM users WHERE user_id = ?")
-    .get(input.toUserId.trim()) as { user_id: string; full_name: string; is_active: number } | undefined;
+    .get<{ user_id: string; full_name: string; is_active: number }>(input.toUserId.trim());
   if (!targetUser || !targetUser.is_active) {
     return { ok: false as const, error: "Active replacement officer not found.", httpStatus: 404 as const };
   }
 
   if (input.toDepartmentId) {
-    const dept = db
+    const dept = await db
       .prepare("SELECT department_id FROM departments WHERE department_id = ?")
       .get(input.toDepartmentId);
     if (!dept) {
@@ -679,32 +682,29 @@ export function reassignComplaintsBulk(
   const now = new Date().toISOString();
   let updated = 0;
 
-  db.exec("BEGIN TRANSACTION");
-  try {
+  await db.transaction(async (tx) => {
     for (const gid of ids) {
-      const gRow = db
+      const gRow = await tx
         .prepare(
           `SELECT g.grievance_id, g.department_id, g.assigned_to_user_id, u.full_name as assigned_name
            FROM grievances g
            LEFT JOIN users u ON g.assigned_to_user_id = u.user_id
            WHERE g.grievance_id = ?`
         )
-        .get(gid) as
-        | {
-            grievance_id: string;
-            department_id: string;
-            assigned_to_user_id: string | null;
-            assigned_name: string | null;
-          }
-        | undefined;
+        .get<{
+          grievance_id: string;
+          department_id: string;
+          assigned_to_user_id: string | null;
+          assigned_name: string | null;
+        }>(gid);
       if (!gRow) continue;
 
       const nextDept = input.toDepartmentId || gRow.department_id;
-      db.prepare(
+      await tx.prepare(
         "UPDATE grievances SET assigned_to_user_id = ?, department_id = ?, assigned_team = ?, updated_at = ? WHERE grievance_id = ?"
       ).run(targetUser.user_id, nextDept, targetUser.full_name, now, gid);
 
-      db.prepare(
+      await tx.prepare(
         `INSERT INTO complaint_reassignments (
           reassignment_id, grievance_id, from_user_id, from_user_name,
           to_user_id, to_user_name, from_department_id, to_department_id,
@@ -726,7 +726,7 @@ export function reassignComplaintsBulk(
         now
       );
 
-      db.prepare(
+      await tx.prepare(
         `INSERT INTO audit_events (
           event_id, grievance_id, actor_type, actor_role, actor_name,
           action, explanation, evidence_json, policy_rationale, created_at
@@ -743,20 +743,15 @@ export function reassignComplaintsBulk(
     }
 
     if (input.requestId) {
-      db.prepare("UPDATE internal_requests SET status = 'Accepted', updated_at = ? WHERE request_id = ?").run(
+      await tx.prepare("UPDATE internal_requests SET status = 'Accepted', updated_at = ? WHERE request_id = ?").run(
         now,
         input.requestId
       );
     }
-
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  });
 
   invalidateAllOperationalCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "COMPLAINT_REASSIGNMENT",
     targetId: targetUser.user_id,
     session,

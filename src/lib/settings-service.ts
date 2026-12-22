@@ -17,7 +17,7 @@ export function getChannelIntegrationStatus() {
   return {
     portalInbox: {
       configured: true,
-      label: "In-App Portal Inbox (SQLite)",
+      label: "In-App Portal Inbox (PostgreSQL)",
       detail: "Operational for citizens, officers, and announcements.",
     },
     email: {
@@ -37,24 +37,22 @@ export function getChannelIntegrationStatus() {
   };
 }
 
-export function getCommunicationCenterData(session: SessionContext) {
+export async function getCommunicationCenterData(session: SessionContext) {
   if (session.role === "CITIZEN" || !session.userId) {
     return { ok: false as const, error: "Forbidden: staff or Admin role required.", httpStatus: 403 as const };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const isAdmin = session.role === "ADMIN";
-  const dispatches = (
-    isAdmin
-      ? db.prepare("SELECT * FROM communication_dispatches ORDER BY created_at DESC LIMIT 100").all()
-      : db
-          .prepare(
-            `SELECT * FROM communication_dispatches
-             WHERE recipient_user_id = ? OR sender_user_id = ? OR audience_type = 'ANNOUNCEMENT'
-             ORDER BY created_at DESC LIMIT 100`
-          )
-          .all(session.userId, session.userId)
-  ) as Record<string, unknown>[];
+  const dispatches = isAdmin
+    ? await db.prepare("SELECT * FROM communication_dispatches ORDER BY created_at DESC LIMIT 100").all<Record<string, unknown>>()
+    : await db
+        .prepare(
+          `SELECT * FROM communication_dispatches
+           WHERE recipient_user_id = ? OR sender_user_id = ? OR audience_type = 'ANNOUNCEMENT'
+           ORDER BY created_at DESC LIMIT 100`
+        )
+        .all<Record<string, unknown>>(session.userId, session.userId);
 
   const mappedDispatches: CommunicationDispatchRecord[] = dispatches.map((r) => ({
     dispatch_id: String(r.dispatch_id),
@@ -72,12 +70,12 @@ export function getCommunicationCenterData(session: SessionContext) {
     created_at: String(r.created_at),
   }));
 
-  const announcements = db
+  const announcements = await db
     .prepare("SELECT * FROM official_communications WHERE comm_type = 'ANNOUNCEMENT' ORDER BY created_at DESC LIMIT 40")
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   const users = isAdmin
-    ? (db
+    ? await db
         .prepare(
           `SELECT u.user_id, u.full_name, u.role, u.email_demo, u.account_status, u.is_active,
                   COALESCE(np.portal_inbox_enabled, 1) as portal_inbox_enabled,
@@ -90,8 +88,8 @@ export function getCommunicationCenterData(session: SessionContext) {
            WHERE u.is_active = 1
            ORDER BY u.role ASC, u.full_name ASC`
         )
-        .all() as Record<string, unknown>[])
-    : (db
+        .all<Record<string, unknown>>()
+    : await db
         .prepare(
           `SELECT u.user_id, u.full_name, u.role, u.email_demo, u.account_status, u.is_active,
                   COALESCE(np.portal_inbox_enabled, 1) as portal_inbox_enabled,
@@ -104,11 +102,11 @@ export function getCommunicationCenterData(session: SessionContext) {
            WHERE u.is_active = 1 AND u.role != 'CITIZEN'
            ORDER BY u.role ASC, u.full_name ASC`
         )
-        .all() as Record<string, unknown>[]);
+        .all<Record<string, unknown>>();
 
-  const policyRows = db
+  const policyRows = await db
     .prepare("SELECT setting_key, setting_value FROM system_settings WHERE category = 'NOTIFICATIONS'")
-    .all() as Array<{ setting_key: string; setting_value: string }>;
+    .all<{ setting_key: string; setting_value: string }>();
 
   return {
     ok: true as const,
@@ -157,17 +155,14 @@ export async function dispatchCommunication(
     return { ok: false as const, error: "Subject and message body are required.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
   const integrations = getChannelIntegrationStatus();
 
-  const policyMap = new Map(
-    (
-      db
-        .prepare("SELECT setting_key, setting_value FROM system_settings WHERE category = 'NOTIFICATIONS'")
-        .all() as Array<{ setting_key: string; setting_value: string }>
-    ).map((r) => [r.setting_key, r.setting_value])
-  );
+  const policyRowsRaw = await db
+    .prepare("SELECT setting_key, setting_value FROM system_settings WHERE category = 'NOTIFICATIONS'")
+    .all<{ setting_key: string; setting_value: string }>();
+  const policyMap = new Map(policyRowsRaw.map((r) => [r.setting_key, r.setting_value]));
 
   // Resolve target user(s)
   let targets: Array<{
@@ -182,7 +177,7 @@ export async function dispatchCommunication(
   }> = [];
 
   if (input.recipientUserId?.trim()) {
-    const row = db
+    const row = await db
       .prepare(
         `SELECT u.user_id, u.full_name, u.role, u.email_demo,
                 COALESCE(np.portal_inbox_enabled, 1) as portal_inbox_enabled,
@@ -193,7 +188,7 @@ export async function dispatchCommunication(
          LEFT JOIN notification_preferences np ON u.user_id = np.user_id
          WHERE u.user_id = ? AND u.is_active = 1`
       )
-      .get(input.recipientUserId.trim()) as typeof targets[number] | undefined;
+      .get<typeof targets[number]>(input.recipientUserId.trim());
     if (!row) {
       return { ok: false as const, error: "Active recipient account not found.", httpStatus: 404 as const };
     }
@@ -207,7 +202,7 @@ export async function dispatchCommunication(
           : input.audienceType === "DEPT_OFFICER"
             ? "u.role = 'DEPT_OFFICER'"
             : "u.role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER')";
-    targets = db
+    targets = await db
       .prepare(
         `SELECT u.user_id, u.full_name, u.role, u.email_demo,
                 COALESCE(np.portal_inbox_enabled, 1) as portal_inbox_enabled,
@@ -218,18 +213,20 @@ export async function dispatchCommunication(
          LEFT JOIN notification_preferences np ON u.user_id = np.user_id
          WHERE u.is_active = 1 AND ${roleFilter}`
       )
-      .all() as typeof targets;
+      .all<typeof targets[number]>();
   }
 
   // Publish announcement into official_communications if audience is ANNOUNCEMENT
   if (input.audienceType === "ANNOUNCEMENT") {
     const commId = `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-    db.prepare(
-      `INSERT INTO official_communications (
-        comm_id, comm_type, subject, body, sender_user_id, sender_role, sender_name,
-        recipient_user_id, recipient_role, department_id, is_read, is_archived, created_at
-      ) VALUES (?, 'ANNOUNCEMENT', ?, ?, ?, ?, ?, NULL, 'ALL_STAFF', NULL, 0, 0, ?)`
-    ).run(commId, subject, body, session.userId ?? "USR-ADMIN-01", session.role, session.actorName, now);
+    await db
+      .prepare(
+        `INSERT INTO official_communications (
+          comm_id, comm_type, subject, body, sender_user_id, sender_role, sender_name,
+          recipient_user_id, recipient_role, department_id, is_read, is_archived, created_at
+        ) VALUES (?, 'ANNOUNCEMENT', ?, ?, ?, ?, ?, NULL, 'ALL_STAFF', NULL, 0, 0, ?)`
+      )
+      .run(commId, subject, body, session.userId ?? "USR-ADMIN-01", session.role, session.actorName, now);
   }
 
   const results: Array<{ dispatchId: string; recipient: string; status: string; detail: string }> = [];
@@ -244,7 +241,7 @@ export async function dispatchCommunication(
   for (const t of targets) {
     const dispatchId = `DSP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     let status: CommunicationDispatchRecord["delivery_status"] = "DELIVERED_IN_PORTAL";
-    let detail = "Recorded in recipient in-app portal inbox (SQLite).";
+    let detail = "Recorded in recipient in-app portal inbox.";
 
     if (input.audienceType === "ANNOUNCEMENT" && !t.announcements_enabled) {
       status = "BLOCKED_OPT_OUT";
@@ -259,35 +256,40 @@ export async function dispatchCommunication(
       } else {
         status = input.audienceType === "ANNOUNCEMENT" ? "PUBLISHED" : "DELIVERED_IN_PORTAL";
         if (t.role !== "CITIZEN" && input.audienceType !== "ANNOUNCEMENT") {
-          db.prepare(
-            `INSERT INTO official_communications (
-              comm_id, comm_type, subject, body, sender_user_id, sender_role, sender_name,
-              recipient_user_id, recipient_role, department_id, is_read, is_archived, created_at
-            ) VALUES (?, 'DIRECT', ?, ?, ?, ?, ?, ?, ?, NULL, 0, 0, ?)`
-          ).run(
-            `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-            subject,
-            body,
-            session.userId ?? "USR-ADMIN-01",
-            session.role,
-            session.actorName,
-            t.user_id,
-            t.role,
-            now
-          );
+          await db
+            .prepare(
+              `INSERT INTO official_communications (
+                comm_id, comm_type, subject, body, sender_user_id, sender_role, sender_name,
+                recipient_user_id, recipient_role, department_id, is_read, is_archived, created_at
+              ) VALUES (?, 'DIRECT', ?, ?, ?, ?, ?, ?, ?, NULL, 0, 0, ?)`
+            )
+            .run(
+              `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+              subject,
+              body,
+              session.userId ?? "USR-ADMIN-01",
+              session.role,
+              session.actorName,
+              t.user_id,
+              t.role,
+              now
+            );
         } else if (t.role === "CITIZEN" && input.relatedGrievanceId?.trim()) {
-          db.prepare(
-            `INSERT OR IGNORE INTO mock_notifications (
-              notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
-            ) VALUES (?, ?, 'CITIZEN_INBOX_DEMO', ?, ?, ?, ?)`
-          ).run(
-            `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-            input.relatedGrievanceId.trim(),
-            t.user_id,
-            `${subject}: ${body}`,
-            `admin-comm:${dispatchId}`,
-            now
-          );
+          await db
+            .prepare(
+              `INSERT INTO mock_notifications (
+                notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
+              ) VALUES (?, ?, 'CITIZEN_INBOX_DEMO', ?, ?, ?, ?)
+              ON CONFLICT DO NOTHING`
+            )
+            .run(
+              `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+              input.relatedGrievanceId.trim(),
+              t.user_id,
+              `${subject}: ${body}`,
+              `admin-comm:${dispatchId}`,
+              now
+            );
         }
       }
     } else if (input.channel === "EMAIL") {
@@ -328,28 +330,31 @@ export async function dispatchCommunication(
           const actualMsgId = info.messageId || msgId;
           status = "PUBLISHED";
           detail = `Delivered via SMTP (${process.env.SMTP_HOST}) · Message ID: ${actualMsgId}`;
-          db.prepare(
-            `INSERT OR IGNORE INTO email_messages (
-              email_id, thread_id, comm_id, dispatch_id, message_id_header,
-              in_reply_to, references_header, direction,
-              sender_email, sender_name, recipient_email, recipient_name,
-              subject, body_text, attachments_json, is_read, matched_status, sync_status,
-              received_at, created_at
-            ) VALUES (?, ?, NULL, ?, ?, NULL, NULL, 'OUTBOUND', ?, ?, ?, ?, ?, ?, '[]', 1, 'MATCHED', 'SYNCED', ?, ?)`
-          ).run(
-            `EML-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-            dispatchId,
-            dispatchId,
-            actualMsgId,
-            String(process.env.SMTP_USER || "admin@samadhansetu.local"),
-            session.actorName,
-            t.email_demo,
-            t.full_name,
-            subject,
-            body,
-            now,
-            now
-          );
+          await db
+            .prepare(
+              `INSERT INTO email_messages (
+                email_id, thread_id, comm_id, dispatch_id, message_id_header,
+                in_reply_to, references_header, direction,
+                sender_email, sender_name, recipient_email, recipient_name,
+                subject, body_text, attachments_json, is_read, matched_status, sync_status,
+                received_at, created_at
+              ) VALUES (?, ?, NULL, ?, ?, NULL, NULL, 'OUTBOUND', ?, ?, ?, ?, ?, ?, '[]', 1, 'MATCHED', 'SYNCED', ?, ?)
+              ON CONFLICT DO NOTHING`
+            )
+            .run(
+              `EML-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+              dispatchId,
+              dispatchId,
+              actualMsgId,
+              String(process.env.SMTP_USER || "admin@samadhansetu.local"),
+              session.actorName,
+              t.email_demo,
+              t.full_name,
+              subject,
+              body,
+              now,
+              now
+            );
         } catch (err) {
           status = "FAILED_NOT_CONFIGURED";
           detail = `SMTP delivery failed: ${err instanceof Error ? err.message : String(err)}`;
@@ -368,7 +373,7 @@ export async function dispatchCommunication(
       }
     }
 
-    insDispatch.run(
+    await insDispatch.run(
       dispatchId,
       input.audienceType,
       t.user_id,
@@ -387,7 +392,7 @@ export async function dispatchCommunication(
     results.push({ dispatchId, recipient: t.full_name, status, detail });
   }
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "COMMUNICATION_CENTER",
     targetId: input.recipientUserId ?? input.audienceType,
     session,
@@ -406,7 +411,7 @@ export async function dispatchCommunication(
   };
 }
 
-export function updateUserNotificationPreferences(
+export async function updateUserNotificationPreferences(
   session: SessionContext,
   input: {
     userId: string;
@@ -420,35 +425,37 @@ export function updateUserNotificationPreferences(
   if (session.role !== "ADMIN" && session.userId !== input.userId) {
     return { ok: false as const, error: "Forbidden.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const exists = db.prepare("SELECT user_id FROM users WHERE user_id = ?").get(input.userId);
+  const db = await getDb();
+  const exists = await db.prepare("SELECT user_id FROM users WHERE user_id = ?").get(input.userId);
   if (!exists) {
     return { ok: false as const, error: "User not found.", httpStatus: 404 as const };
   }
 
   const now = new Date().toISOString();
-  db.prepare(
-    `INSERT INTO notification_preferences (
-      user_id, portal_inbox_enabled, email_enabled, whatsapp_enabled, sla_alerts_enabled, announcements_enabled, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(user_id) DO UPDATE SET
-      portal_inbox_enabled = excluded.portal_inbox_enabled,
-      email_enabled = excluded.email_enabled,
-      whatsapp_enabled = excluded.whatsapp_enabled,
-      sla_alerts_enabled = excluded.sla_alerts_enabled,
-      announcements_enabled = excluded.announcements_enabled,
-      updated_at = excluded.updated_at`
-  ).run(
-    input.userId,
-    input.portal_inbox_enabled ?? true ? 1 : 0,
-    input.email_enabled ?? true ? 1 : 0,
-    input.whatsapp_enabled ?? false ? 1 : 0,
-    input.sla_alerts_enabled ?? true ? 1 : 0,
-    input.announcements_enabled ?? true ? 1 : 0,
-    now
-  );
+  await db
+    .prepare(
+      `INSERT INTO notification_preferences (
+        user_id, portal_inbox_enabled, email_enabled, whatsapp_enabled, sla_alerts_enabled, announcements_enabled, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        portal_inbox_enabled = EXCLUDED.portal_inbox_enabled,
+        email_enabled = EXCLUDED.email_enabled,
+        whatsapp_enabled = EXCLUDED.whatsapp_enabled,
+        sla_alerts_enabled = EXCLUDED.sla_alerts_enabled,
+        announcements_enabled = EXCLUDED.announcements_enabled,
+        updated_at = EXCLUDED.updated_at`
+    )
+    .run(
+      input.userId,
+      input.portal_inbox_enabled ?? true ? 1 : 0,
+      input.email_enabled ?? true ? 1 : 0,
+      input.whatsapp_enabled ?? false ? 1 : 0,
+      input.sla_alerts_enabled ?? true ? 1 : 0,
+      input.announcements_enabled ?? true ? 1 : 0,
+      now
+    );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "NOTIFICATION_PREFERENCES",
     targetId: input.userId,
     session,
@@ -459,15 +466,15 @@ export function updateUserNotificationPreferences(
   return { ok: true as const };
 }
 
-export function getAdminSettingsAndPermissions(session: SessionContext) {
+export async function getAdminSettingsAndPermissions(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
   const settings = (
-    db
+    await db
       .prepare("SELECT * FROM system_settings ORDER BY category ASC, setting_key ASC")
-      .all() as Record<string, unknown>[]
+      .all<Record<string, unknown>>()
   ).map(
     (s): SystemSettingRecord => ({
       setting_key: String(s.setting_key),
@@ -480,9 +487,9 @@ export function getAdminSettingsAndPermissions(session: SessionContext) {
   );
 
   const permissions = (
-    db
+    await db
       .prepare("SELECT * FROM role_permissions ORDER BY role ASC, permission_key ASC")
-      .all() as Record<string, unknown>[]
+      .all<Record<string, unknown>>()
   ).map(
     (p): RolePermissionRecord => ({
       role: String(p.role) as UserRole,
@@ -497,7 +504,7 @@ export function getAdminSettingsAndPermissions(session: SessionContext) {
   return { ok: true as const, settings, permissions };
 }
 
-export function updateAdminSettingsOrPermissions(
+export async function updateAdminSettingsOrPermissions(
   session: SessionContext,
   input: {
     settings?: Array<{ setting_key: string; setting_value: string }>;
@@ -507,7 +514,7 @@ export function updateAdminSettingsOrPermissions(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
 
   if (input.settings?.length) {
@@ -526,11 +533,13 @@ export function updateAdminSettingsOrPermissions(
           httpStatus: 400 as const,
         };
       }
-      db.prepare(
-        "UPDATE system_settings SET setting_value = ?, updated_by = ?, updated_at = ? WHERE setting_key = ?"
-      ).run(String(s.setting_value).trim(), session.actorName, now, s.setting_key);
+      await db
+        .prepare(
+          "UPDATE system_settings SET setting_value = ?, updated_by = ?, updated_at = ? WHERE setting_key = ?"
+        )
+        .run(String(s.setting_value).trim(), session.actorName, now, s.setting_key);
     }
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "SYSTEM_SETTINGS",
       targetId: "SETTINGS_UPDATE",
       session,
@@ -542,9 +551,9 @@ export function updateAdminSettingsOrPermissions(
 
   if (input.permissions?.length) {
     for (const p of input.permissions) {
-      const existing = db
+      const existing = await db
         .prepare("SELECT locked FROM role_permissions WHERE role = ? AND permission_key = ?")
-        .get(p.role, p.permission_key) as { locked: number } | undefined;
+        .get<{ locked: number }>(p.role, p.permission_key);
       if (!existing) {
         return { ok: false as const, error: `Unknown permission ${p.role}.${p.permission_key}.`, httpStatus: 404 as const };
       }
@@ -555,14 +564,11 @@ export function updateAdminSettingsOrPermissions(
           httpStatus: 400 as const,
         };
       }
-      db.prepare("UPDATE role_permissions SET allowed = ?, updated_at = ? WHERE role = ? AND permission_key = ?").run(
-        p.allowed ? 1 : 0,
-        now,
-        p.role,
-        p.permission_key
-      );
+      await db
+        .prepare("UPDATE role_permissions SET allowed = ?, updated_at = ? WHERE role = ? AND permission_key = ?")
+        .run(p.allowed ? 1 : 0, now, p.role, p.permission_key);
     }
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "ROLE_PERMISSIONS",
       targetId: "PERMISSIONS_MATRIX",
       session,

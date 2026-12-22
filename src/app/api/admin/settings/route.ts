@@ -7,7 +7,7 @@ import {
 
 export async function GET() {
   const session = await getSessionContext();
-  const res = getAdminSettingsAndPermissions(session);
+  const res = await getAdminSettingsAndPermissions(session);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -17,7 +17,7 @@ export async function GET() {
 export async function PATCH(req: Request) {
   const session = await getSessionContext();
   const body = (await req.json()) as Parameters<typeof updateAdminSettingsOrPermissions>[1];
-  const res = updateAdminSettingsOrPermissions(session, body);
+  const res = await updateAdminSettingsOrPermissions(session, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

@@ -8,7 +8,7 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = await getSessionContext();
-  const res = getInternalRequestDetail(session, id);
+  const res = await getInternalRequestDetail(session, id);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -22,7 +22,7 @@ export async function PATCH(
   const { id } = await context.params;
   const session = await getSessionContext();
   const body = (await req.json()) as { replyText?: string; status?: string };
-  const res = replyOrUpdateInternalRequest(session, id, body);
+  const res = await replyOrUpdateInternalRequest(session, id, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

@@ -14,14 +14,14 @@ export async function GET(req: Request) {
   const suggestForOfficerId = searchParams.get("suggestForOfficerId");
 
   if (suggestForOfficerId) {
-    const sug = suggestEligibleReplacements(session, suggestForOfficerId);
+    const sug = await suggestEligibleReplacements(session, suggestForOfficerId);
     if (!sug.ok) {
       return NextResponse.json({ error: sug.error }, { status: sug.httpStatus });
     }
     return NextResponse.json(sug);
   }
 
-  const res = listLeaveAndReassignments(session, {
+  const res = await listLeaveAndReassignments(session, {
     status: searchParams.get("status") ?? undefined,
     officerId: searchParams.get("officerId") ?? undefined,
     departmentId: searchParams.get("departmentId") ?? undefined,
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     endDate?: string;
     reason?: string;
   };
-  const res = submitLeaveRequest(session, {
+  const res = await submitLeaveRequest(session, {
     officerUserId: body.officerUserId,
     leaveType: body.leaveType ?? "Annual",
     startDate: body.startDate ?? "",
@@ -74,7 +74,7 @@ export async function PATCH(req: Request) {
   };
 
   if (body.action === "REVIEW_LEAVE") {
-    const res = reviewLeaveRequest(session, {
+    const res = await reviewLeaveRequest(session, {
       leaveId: body.leaveId ?? "",
       decision: body.decision === "Rejected" ? "Rejected" : "Approved",
       adminRemarks: body.adminRemarks,
@@ -88,7 +88,7 @@ export async function PATCH(req: Request) {
   }
 
   if (body.action === "REASSIGN_COMPLAINTS") {
-    const res = reassignComplaintsBulk(session, {
+    const res = await reassignComplaintsBulk(session, {
       grievanceIds: body.grievanceIds ?? [],
       toUserId: body.toUserId ?? "",
       toDepartmentId: body.toDepartmentId,
