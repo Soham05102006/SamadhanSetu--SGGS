@@ -18,8 +18,8 @@ export async function GET() {
     );
   }
 
-  const db = getDb();
-  const userRow = db
+  const db = await getDb();
+  const userRow = (await db
     .prepare(
       `SELECT user_id, email_demo, full_name, first_name, last_name, mobile_demo,
               assigned_region, preferred_language, verification_status, account_status,
@@ -28,13 +28,13 @@ export async function GET() {
        WHERE user_id = ? AND role = 'CITIZEN'
        LIMIT 1`
     )
-    .get(session.userId) as Record<string, unknown> | undefined;
+    .get(session.userId)) as Record<string, unknown> | undefined;
 
   if (!userRow) {
     return NextResponse.json({ error: "Citizen account not found." }, { status: 404 });
   }
 
-  const complaintRows = db
+  const complaintRows = (await db
     .prepare(
       `SELECT g.grievance_id, g.category_id, g.category, g.subcategory,
               g.department_id, d.department_name, g.broad_location_taluka,
@@ -52,7 +52,7 @@ export async function GET() {
        WHERE g.citizen_user_id = ?
        ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC`
     )
-    .all(session.userId) as Array<Record<string, unknown>>;
+    .all(session.userId)) as Array<Record<string, unknown>>;
 
   const complaints = complaintRows.map((r) => ({
     grievance_id: String(r.grievance_id),
@@ -150,14 +150,14 @@ export async function PATCH(req: Request) {
   const firstName = parts[0] ?? fullName;
   const lastName = parts.slice(1).join(" ");
 
-  const db = getDb();
-  db.prepare(
+  const db = await getDb();
+  await db.prepare(
     `UPDATE users
      SET full_name = ?, first_name = ?, last_name = ?, mobile_demo = ?, assigned_region = ?, preferred_language = ?
      WHERE user_id = ? AND role = 'CITIZEN'`
   ).run(fullName, firstName, lastName, normalizedMobile, taluka, preferredLanguage, session.userId);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "CITIZEN_PROFILE",
     targetId: session.userId,
     session,

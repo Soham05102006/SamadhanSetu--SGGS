@@ -29,10 +29,10 @@ export async function GET(req: Request) {
       );
     }
 
-    const db = getDb();
-    const department = db
+    const db = await getDb();
+    const department = (await db
       .prepare("SELECT * FROM departments WHERE department_id = ?")
-      .get(departmentId) as Record<string, unknown> | undefined;
+      .get(departmentId)) as Record<string, unknown> | undefined;
 
     if (!department) {
       return NextResponse.json(
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
       );
     }
 
-    const deptOfficers = db
+    const deptOfficers = (await db
       .prepare(
         `SELECT DISTINCT u.user_id AS staff_id, u.full_name,
                 COALESCE(u.designation, 'Departmental Officer') AS designation,
@@ -57,9 +57,9 @@ export async function GET(req: Request) {
          WHERE sa.department_id = ? AND u.role = 'DEPT_OFFICER'
          ORDER BY u.full_name ASC`
       )
-      .all(departmentId, departmentId) as Record<string, unknown>[];
+      .all(departmentId, departmentId)) as Record<string, unknown>[];
 
-    const fieldStaff = db
+    const fieldStaff = (await db
       .prepare(
         `SELECT staff_id, full_name, designation, department_id, email_demo,
                 mobile_demo, status,
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
          WHERE department_id = ?
          ORDER BY is_team_lead DESC, full_name ASC`
       )
-      .all(departmentId) as Record<string, unknown>[];
+      .all(departmentId)) as Record<string, unknown>[];
 
     return NextResponse.json({
       ok: true,
@@ -80,7 +80,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     ok: true,
-    departments: listDepartmentSummaries(),
-    categories: listCategorySummaries(),
+    departments: await listDepartmentSummaries(),
+    categories: await listCategorySummaries(),
   });
 }

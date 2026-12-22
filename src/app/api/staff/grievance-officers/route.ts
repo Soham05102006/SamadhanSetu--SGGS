@@ -27,10 +27,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, officers: [], categories: [], history: [] });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const catRows = (
     deptScope.length > 0
-      ? db
+      ? await db
           .prepare(
             `SELECT category_id, category, subcategory, responsible_department_id, responsible_department
              FROM categories
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
              ORDER BY category_id`
           )
           .all(...deptScope)
-      : db
+      : await db
           .prepare(
             `SELECT category_id, category, subcategory, responsible_department_id, responsible_department
              FROM categories
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
 
   const allowedCatIds = new Set(catRows.map((c) => c.category_id));
 
-  const officerRows = db
+  const officerRows = (await db
     .prepare(
       `SELECT user_id, email_demo, full_name, role, is_active, COALESCE(account_status, 'Active') as account_status,
               assigned_region, designation, created_at
@@ -63,11 +63,11 @@ export async function GET(req: Request) {
        WHERE role = 'CATEGORY_OFFICER'
        ORDER BY full_name ASC`
     )
-    .all() as Array<Record<string, unknown>>;
+    .all()) as Array<Record<string, unknown>>;
 
-  const assignRows = db
+  const assignRows = (await db
     .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
-    .all() as Array<{ user_id: string; department_id: string | null; category_id: string | null }>;
+    .all()) as Array<{ user_id: string; department_id: string | null; category_id: string | null }>;
 
   const assignByUser = new Map<string, { deptIds: string[]; catIds: string[] }>();
   for (const a of assignRows) {
@@ -117,39 +117,41 @@ export async function GET(req: Request) {
 
   // Workload & performance stats per officer
   const catMap = new Map(catRows.map((c) => [c.category_id, c]));
-  const enriched = scopedOfficers.map((o) => {
-    const cats = o.scopedCategoryIds.length > 0 ? o.scopedCategoryIds : o.categoryIds;
-    let workload = { total: 0, open: 0, resolved: 0, overdue: 0 };
-    if (cats.length > 0) {
-      const stats = db
-        .prepare(
-          `SELECT
-             COUNT(*) as total,
-             SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-             SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count,
-             SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND julianday('now') - julianday(submission_date) > sla_days THEN 1 ELSE 0 END) as overdue_count
-           FROM grievances
-           WHERE category_id IN (${cats.map(() => "?").join(",")})
-             ${deptScope.length > 0 ? `AND department_id IN (${deptScope.map(() => "?").join(",")})` : ""}`
-        )
-        .get(...cats, ...deptScope) as Record<string, number | null>;
-      workload = {
-        total: Number(stats?.total ?? 0),
-        open: Number(stats?.open_count ?? 0),
-        resolved: Number(stats?.resolved_count ?? 0),
-        overdue: Number(stats?.overdue_count ?? 0),
-      };
-    }
+  const enriched = await Promise.all(
+    scopedOfficers.map(async (o) => {
+      const cats = o.scopedCategoryIds.length > 0 ? o.scopedCategoryIds : o.categoryIds;
+      let workload = { total: 0, open: 0, resolved: 0, overdue: 0 };
+      if (cats.length > 0) {
+        const stats = (await db
+          .prepare(
+            `SELECT
+               COUNT(*) as total,
+               SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+               SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count,
+               SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as overdue_count
+             FROM grievances
+             WHERE category_id IN (${cats.map(() => "?").join(",")})
+               ${deptScope.length > 0 ? `AND department_id IN (${deptScope.map(() => "?").join(",")})` : ""}`
+          )
+          .get(...cats, ...deptScope)) as Record<string, number | null>;
+        workload = {
+          total: Number(stats?.total ?? 0),
+          open: Number(stats?.open_count ?? 0),
+          resolved: Number(stats?.resolved_count ?? 0),
+          overdue: Number(stats?.overdue_count ?? 0),
+        };
+      }
 
-    return {
-      ...o,
-      categories: cats.map((cid) => catMap.get(cid)).filter(Boolean),
-      workload: {
-        ...workload,
-        resolutionRate: workload.total > 0 ? Math.round((workload.resolved / workload.total) * 100) : 0,
-      },
-    };
-  });
+      return {
+        ...o,
+        categories: cats.map((cid) => catMap.get(cid)).filter(Boolean),
+        workload: {
+          ...workload,
+          resolutionRate: workload.total > 0 ? Math.round((workload.resolved / workload.total) * 100) : 0,
+        },
+      };
+    })
+  );
 
   return NextResponse.json({
     ok: true,
@@ -184,10 +186,10 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "A reason is required for audit logging." }, { status: 400 });
   }
 
-  const db = getDb();
-  const target = db
+  const db = await getDb();
+  const target = (await db
     .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ?")
-    .get(body.userId) as { user_id: string; full_name: string; role: string; is_active: number } | undefined;
+    .get(body.userId)) as { user_id: string; full_name: string; role: string; is_active: number } | undefined;
 
   if (!target || target.role !== "CATEGORY_OFFICER") {
     return NextResponse.json({ error: "Grievance Officer not found." }, { status: 404 });
@@ -195,7 +197,7 @@ export async function PATCH(req: Request) {
 
   if (session.role === "DEPT_OFFICER") {
     const deptScope = getAuthorizedDeptIds(session);
-    const match = db
+    const match = await db
       .prepare(
         `SELECT 1 FROM staff_assignments sa
          JOIN categories c ON c.category_id = sa.category_id
@@ -214,18 +216,18 @@ export async function PATCH(req: Request) {
   const nextActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : target.is_active;
   const nextStatus = nextActive ? "Active" : "Inactive";
   if (body.assignedRegion !== undefined) {
-    db.prepare(
+    await db.prepare(
       "UPDATE users SET is_active = ?, account_status = ?, assigned_region = ? WHERE user_id = ?"
     ).run(nextActive, nextStatus, body.assignedRegion.trim() || "All Talukas", body.userId);
   } else {
-    db.prepare("UPDATE users SET is_active = ?, account_status = ? WHERE user_id = ?").run(
+    await db.prepare("UPDATE users SET is_active = ?, account_status = ? WHERE user_id = ?").run(
       nextActive,
       nextStatus,
       body.userId
     );
   }
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_GRIEVANCE_OFFICERS",
     targetId: body.userId,
     session,

@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Only EMAIL OTP verification is enabled." }, { status: 400 });
   }
 
-  const result = verifyEmailSignupOtp(String(body.target ?? ""), String(body.code ?? ""));
+  const result = await verifyEmailSignupOtp(String(body.target ?? ""), String(body.code ?? ""));
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.httpStatus });
   }

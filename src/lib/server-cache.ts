@@ -38,6 +38,48 @@ export function getCached<T>(key: string, ttlMs: number, loader: () => T): T {
   return value;
 }
 
+const gInflight = globalThis as typeof globalThis & {
+  __samadhanCacheInflight?: Map<string, Promise<unknown>>;
+};
+
+export async function getCachedAsync<T>(
+  key: string,
+  ttlMs: number,
+  loader: () => Promise<T>
+): Promise<T> {
+  const store = getStore();
+  const now = Date.now();
+  const hit = store.get(key);
+  if (hit && hit.expiresAt > now) {
+    return hit.value as T;
+  }
+
+  if (!gInflight.__samadhanCacheInflight) {
+    gInflight.__samadhanCacheInflight = new Map<string, Promise<unknown>>();
+  }
+  const existing = gInflight.__samadhanCacheInflight.get(key);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+
+  const t0 = performance.now();
+  const promise = loader()
+    .then((value) => {
+      const ms = Math.round((performance.now() - t0) * 10) / 10;
+      if (ms >= 120) {
+        console.info(`[perf] slow computation ${key} (${ms}ms)`);
+      }
+      store.set(key, { value, expiresAt: Date.now() + ttlMs });
+      return value;
+    })
+    .finally(() => {
+      gInflight.__samadhanCacheInflight?.delete(key);
+    });
+
+  gInflight.__samadhanCacheInflight.set(key, promise);
+  return promise;
+}
+
 export function measureSync<T>(label: string, fn: () => T): T {
   const t0 = performance.now();
   const res = fn();

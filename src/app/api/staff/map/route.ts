@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     }
   }
   try {
-    const data = getDepartmentMapData(session, {
+    const data = await getDepartmentMapData(session, {
       departmentId: sp.get("departmentId") || "ALL",
       categoryId: sp.get("categoryId") || "ALL",
       status: sp.get("status") || "ALL",

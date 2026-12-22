@@ -13,7 +13,7 @@ export default async function DepartmentPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const overview = getDepartmentOverview(id.toUpperCase());
+  const overview = await getDepartmentOverview(id.toUpperCase());
   if (!overview) {
     notFound();
   }

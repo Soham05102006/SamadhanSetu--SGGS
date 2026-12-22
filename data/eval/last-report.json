@@ -3,7 +3,7 @@
   "disclaimer": "Synthetic Evaluation Fixture Results Only — does not represent live operational performance or real citizen complaints.",
   "fixtureVersion": "2.0.0",
   "suiteName": "SamadhanSetu Synthetic AI Quality & Safety Evaluation",
-  "lastRunAt": "2026-12-20T18:25:02.273Z",
+  "lastRunAt": "2026-12-22T20:25:16.696Z",
   "totalCases": 19,
   "passedCount": 19,
   "failedCount": 0,
@@ -58,7 +58,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Central Bus Stand, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C009",
       "departmentId": "D005",
@@ -86,7 +86,7 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Ward 7, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 0 (advisory only)"
       ],
       "categoryId": "C001",
       "departmentId": "D001",
@@ -114,7 +114,7 @@
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Prabhag 5, Nanded",
         "Priority: MEDIUM",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 1 (advisory only)"
       ],
       "categoryId": "C006",
       "departmentId": "D003",
@@ -231,7 +231,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Spam Quarantine, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 0 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -261,7 +261,7 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Symbol Check, Nanded",
         "Priority: LOW",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 0 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -323,7 +323,7 @@
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Bus Stand, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 1 (advisory only)"
+        "RAG similar count: 0 (advisory only)"
       ],
       "categoryId": "C017",
       "departmentId": "D017",
@@ -352,7 +352,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Civic Chowk, Nanded",
         "Priority: LOW",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 0 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -411,7 +411,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Hospital Lane, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C003",
       "departmentId": "D002",
@@ -439,7 +439,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C003",
       "departmentId": "D002",
@@ -467,7 +467,7 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C003",
       "departmentId": "D002",
@@ -495,7 +495,7 @@
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C003",
       "departmentId": "D002",
@@ -523,7 +523,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Taroda Naka, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C003",
       "departmentId": "D002",
@@ -551,7 +551,7 @@
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: MEDIUM",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C009",
       "departmentId": "D005",
@@ -579,7 +579,7 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 4 (advisory only)"
+        "RAG similar count: 2 (advisory only)"
       ],
       "categoryId": "C003",
       "departmentId": "D002",

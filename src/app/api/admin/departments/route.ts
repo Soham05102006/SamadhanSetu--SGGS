@@ -9,7 +9,7 @@ import {
 
 export async function GET() {
   const session = await getSessionContext();
-  const res = listDepartmentsWithStats(session);
+  const res = await listDepartmentsWithStats(session);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -19,7 +19,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const session = await getSessionContext();
   const body = (await req.json()) as Parameters<typeof createDepartment>[1];
-  const res = createDepartment(session, body);
+  const res = await createDepartment(session, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const session = await getSessionContext();
   const body = (await req.json()) as Parameters<typeof updateDepartment>[1];
-  const res = updateDepartment(session, body);
+  const res = await updateDepartment(session, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -43,7 +43,7 @@ export async function DELETE(req: Request) {
   if (!departmentId) {
     return NextResponse.json({ error: "departmentId is required." }, { status: 400 });
   }
-  const res = deleteDepartmentSafe(session, departmentId);
+  const res = await deleteDepartmentSafe(session, departmentId);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

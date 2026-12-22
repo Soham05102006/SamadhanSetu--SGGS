@@ -13,10 +13,12 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const session = await getSessionContext();
-  const departments = listDepartments();
-  const categories = listCategories();
-  const accounts = listDemoAccounts();
-  const badgeCounts = isStaffRole(session.role) ? getQueueBadgeCounts(session) : null;
+  const [departments, categories, accounts, badgeCounts] = await Promise.all([
+    listDepartments(),
+    listCategories(),
+    listDemoAccounts(),
+    isStaffRole(session.role) ? getQueueBadgeCounts(session) : Promise.resolve(null),
+  ]);
 
   return (
     <AdminProvider

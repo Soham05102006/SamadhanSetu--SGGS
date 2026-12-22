@@ -24,7 +24,7 @@ export async function POST(
     );
   }
 
-  const result = submitCitizenInfoResponse(id, body.requestId, body.responseText, session);
+  const result = await submitCitizenInfoResponse(id, body.requestId, body.responseText, session);
   if ("error" in result) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

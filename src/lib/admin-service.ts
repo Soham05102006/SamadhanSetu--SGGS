@@ -1,6 +1,6 @@
 import { parseOfficerPermissions } from "./auth";
 import { getDb } from "./db";
-import { getCached } from "./server-cache";
+import { getCachedAsync } from "./server-cache";
 import type { OfficerPermissions, PriorityLevel, SessionContext } from "./types";
 
 export interface AdminAnalyticsPayload {
@@ -89,10 +89,10 @@ export interface AdminAnalyticsPayload {
   }>;
 }
 
-export function getAdminAnalytics(
+export async function getAdminAnalytics(
   session: SessionContext,
   rangeMonths: number | "all" = 12
-): AdminAnalyticsPayload | { ok: false; error: string; httpStatus: 403 } {
+): Promise<AdminAnalyticsPayload | { ok: false; error: string; httpStatus: 403 }> {
   if (session.role !== "ADMIN") {
     return {
       ok: false,
@@ -101,16 +101,16 @@ export function getAdminAnalytics(
     };
   }
 
-  return getCached(`admin:analytics:${rangeMonths}`, 10_000, () =>
+  return getCachedAsync(`admin:analytics:${rangeMonths}`, 10_000, () =>
     computeAdminAnalytics(rangeMonths)
   );
 }
 
-function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPayload {
-  const db = getDb();
+async function computeAdminAnalytics(rangeMonths: number | "all"): Promise<AdminAnalyticsPayload> {
+  const db = await getDb();
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const summaryRow = db
+  const summaryRow = (await db
     .prepare(
       `SELECT
          COUNT(*) as total_grievances,
@@ -120,60 +120,60 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
          SUM(CASE WHEN resolution_date = ? AND status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_today,
          SUM(CASE WHEN status = 'In Progress' AND is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress,
          SUM(CASE WHEN priority = 'CRITICAL' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as critical_count,
-         SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND julianday('now') - julianday(submission_date) > sla_days THEN 1 ELSE 0 END) as sla_breached,
-         AVG(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) ELSE NULL END) as avg_res_days,
+         SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as sla_breached,
+         AVG(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) ELSE NULL END) as avg_res_days,
          SUM(CASE WHEN (sensitive = 1 OR identity_hiding = 1 OR routing_mode = 'HUMAN_REVIEW' OR status = 'Grievance Officer Review' OR status = 'Disputed') AND status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as human_review_holds,
          SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
          SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
          SUM(CASE WHEN incident_match_status = 'POSSIBLE_MATCH' THEN 1 ELSE 0 END) as possible_matches,
          SUM(CASE WHEN is_quarantined = 0 THEN 1 ELSE 0 END) as sla_eval_cnt,
-         SUM(CASE WHEN is_quarantined = 0 AND ((status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days)) THEN 1 ELSE 0 END) as within_sla,
+         SUM(CASE WHEN is_quarantined = 0 AND ((status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days)) THEN 1 ELSE 0 END) as within_sla,
          MIN(submission_date) as min_date,
          MAX(submission_date) as max_date
        FROM grievances`
     )
-    .get(todayIso, todayIso) as Record<string, number | string | null>;
+    .get<Record<string, number | string | null>>(todayIso, todayIso)) ?? {};
 
-  const incCountRow = db.prepare("SELECT COUNT(*) as cnt FROM incidents").get() as { cnt: number };
+  const incCountRow = await db.prepare("SELECT COUNT(*) as cnt FROM incidents").get<{ cnt: number }>();
 
-  const byDept = db
+  const byDept = await db
     .prepare(
       `SELECT d.department_id, d.department_name,
               COUNT(g.grievance_id) as total,
               SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
               SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
               SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
-              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as sla_breached,
-              ROUND(COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND g.resolution_date IS NOT NULL AND g.resolution_date != '' THEN MAX(0, julianday(g.resolution_date) - julianday(g.submission_date)) ELSE NULL END), 0), 1) as avg_resolution_days,
-              ROUND(CASE WHEN COUNT(g.grievance_id) > 0 THEN 100.0 * SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (g.resolution_date IS NULL OR julianday(g.resolution_date) - julianday(g.submission_date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(g.submission_date) <= g.sla_days) THEN 1 ELSE 0 END) / COUNT(g.grievance_id) ELSE 100 END, 1) as sla_compliance_pct
+              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as sla_breached,
+              ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_resolution_days,
+              ROUND((CASE WHEN COUNT(g.grievance_id) > 0 THEN 100.0 * SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (NULLIF(g.resolution_date, '') IS NULL OR (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days) THEN 1 ELSE 0 END) / COUNT(g.grievance_id) ELSE 100 END)::numeric, 1) as sla_compliance_pct
        FROM departments d
        LEFT JOIN grievances g ON d.department_id = g.department_id
        GROUP BY d.department_id, d.department_name
        ORDER BY open_count DESC, d.department_id ASC`
     )
-    .all() as AdminAnalyticsPayload["byDept"];
+    .all<AdminAnalyticsPayload["byDept"][number]>();
 
-  const byStatus = db
+  const byStatus = await db
     .prepare("SELECT status, COUNT(*) as count FROM grievances GROUP BY status ORDER BY count DESC")
-    .all() as AdminAnalyticsPayload["byStatus"];
+    .all<AdminAnalyticsPayload["byStatus"][number]>();
 
-  const byTaluka = db
+  const byTaluka = await db
     .prepare(
       `SELECT broad_location_taluka as taluka,
               COUNT(*) as total,
               SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
               SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
-              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND julianday('now') - julianday(submission_date) > sla_days THEN 1 ELSE 0 END) as sla_breached,
-              ROUND(CASE WHEN COUNT(*) > 0 THEN 100.0 * SUM(CASE WHEN (status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days) THEN 1 ELSE 0 END) / COUNT(*) ELSE 100 END, 1) as sla_compliance_pct
+              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as sla_breached,
+              ROUND((CASE WHEN COUNT(*) > 0 THEN 100.0 * SUM(CASE WHEN (status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days) THEN 1 ELSE 0 END) / COUNT(*) ELSE 100 END)::numeric, 1) as sla_compliance_pct
        FROM grievances
        WHERE broad_location_taluka != ''
        GROUP BY broad_location_taluka
        ORDER BY total DESC
        LIMIT 10`
     )
-    .all() as AdminAnalyticsPayload["byTaluka"];
+    .all<AdminAnalyticsPayload["byTaluka"][number]>();
 
-  const aiStats = db
+  const aiStats = await db
     .prepare(
       `SELECT
          COUNT(*) as total_runs,
@@ -183,18 +183,18 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
          SUM(CASE WHEN outcome = 'QUARANTINED' THEN 1 ELSE 0 END) as spam_quarantines
        FROM agent_runs`
     )
-    .get() as Record<string, number>;
+    .get<Record<string, number>>();
 
-  const routingBreakdown = db
+  const routingBreakdown = await db
     .prepare(
       `SELECT routing_mode, COUNT(*) as count
        FROM grievances
        GROUP BY routing_mode
        ORDER BY count DESC`
     )
-    .all() as AdminAnalyticsPayload["routingBreakdown"];
+    .all<AdminAnalyticsPayload["routingBreakdown"][number]>();
 
-  const intakeRows = db
+  const intakeRows = await db
     .prepare(
       `SELECT substr(submission_date, 1, 7) as month, COUNT(*) as intake_count
        FROM grievances
@@ -202,9 +202,9 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
        GROUP BY substr(submission_date, 1, 7)
        ORDER BY month ASC`
     )
-    .all() as Array<{ month: string; intake_count: number }>;
+    .all<{ month: string; intake_count: number }>();
 
-  const resolvedRows = db
+  const resolvedRows = await db
     .prepare(
       `SELECT substr(resolution_date, 1, 7) as month, COUNT(*) as resolved_count
        FROM grievances
@@ -212,7 +212,7 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
        GROUP BY substr(resolution_date, 1, 7)
        ORDER BY month ASC`
     )
-    .all() as Array<{ month: string; resolved_count: number }>;
+    .all<{ month: string; resolved_count: number }>();
 
   const monthMap = new Map<string, { month: string; intake: number; resolved: number }>();
   for (const r of intakeRows) {
@@ -227,7 +227,7 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
   const trends =
     rangeMonths === "all" ? allTrends : allTrends.slice(-Math.max(1, Number(rangeMonths) || 12));
 
-  const urgentRows = db
+  const urgentRows = await db
     .prepare(
       `SELECT g.grievance_id, g.subcategory, g.department_id, d.department_name,
               g.status, g.priority, g.sla_risk_level, g.sensitive, g.identity_hiding,
@@ -242,7 +242,7 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
          g.submission_date DESC
        LIMIT 8`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   const urgentReview: AdminAnalyticsPayload["urgentReview"] = urgentRows.map((r) => ({
     grievance_id: String(r.grievance_id),
@@ -259,30 +259,30 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
     broad_location_taluka: String(r.broad_location_taluka ?? ""),
   }));
 
-  const woRow = db
+  const woRow = await db
     .prepare(
       `SELECT COUNT(*) as cnt,
               SUM(CASE WHEN status != 'COMPLETED' THEN 1 ELSE 0 END) as pending_cnt
        FROM mock_work_orders`
     )
-    .get() as { cnt: number; pending_cnt: number | null };
-  const notifRow = db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get() as { cnt: number };
-  const byPriority = db
+    .get<{ cnt: number; pending_cnt: number | null }>();
+  const notifRow = await db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get<{ cnt: number }>();
+  const byPriority = await db
     .prepare(
       "SELECT priority, COUNT(*) as count FROM grievances GROUP BY priority ORDER BY CASE priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END"
     )
-    .all() as AdminAnalyticsPayload["byPriority"];
+    .all<AdminAnalyticsPayload["byPriority"][number]>();
 
-  const recentAudit = db
+  const recentAudit = await db
     .prepare(
       `SELECT event_id, grievance_id, actor_type, actor_role, actor_name, action, explanation, created_at
        FROM audit_events
        ORDER BY created_at DESC
        LIMIT 20`
     )
-    .all() as AdminAnalyticsPayload["recentAudit"];
+    .all<AdminAnalyticsPayload["recentAudit"][number]>();
 
-  const officerCountsRow = db
+  const officerCountsRow = await db
     .prepare(
       `SELECT
          SUM(CASE WHEN is_active = 1 AND role IN ('DEPT_OFFICER','CATEGORY_OFFICER') THEN 1 ELSE 0 END) as active_officers,
@@ -290,17 +290,17 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
          SUM(CASE WHEN is_active = 1 AND role = 'DEPT_OFFICER' THEN 1 ELSE 0 END) as active_dept_officers
        FROM users`
     )
-    .get() as Record<string, number | null>;
-  const pendingLeavesRow = db
+    .get<Record<string, number | null>>();
+  const pendingLeavesRow = await db
     .prepare("SELECT COUNT(*) as cnt FROM officer_leave_requests WHERE status = 'Pending'")
-    .get() as { cnt: number };
-  const pendingReassignRow = db
+    .get<{ cnt: number }>();
+  const pendingReassignRow = await db
     .prepare(
       `SELECT
          (SELECT COUNT(*) FROM complaint_reassignments WHERE status = 'Pending') +
          (SELECT COUNT(*) FROM internal_requests WHERE category = 'Complaint Reassignment' AND status IN ('Pending','In Progress')) as cnt`
     )
-    .get() as { cnt: number };
+    .get<{ cnt: number }>();
 
   const totalG = Number(summaryRow?.total_grievances ?? 0);
   const resolvedG = Number(summaryRow?.resolved_grievances ?? 0);
@@ -356,7 +356,7 @@ function computeAdminAnalytics(rangeMonths: number | "all"): AdminAnalyticsPaylo
   };
 }
 
-export function getAdminOperationsData(
+export async function getAdminOperationsData(
   session: SessionContext,
   kind: "work_orders" | "notifications" | "traces" | "audit" | "system_audit" | "security",
   page = 1,
@@ -371,16 +371,16 @@ export function getAdminOperationsData(
     };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const safePage = Math.max(1, page);
   const safeSize = Math.min(50, Math.max(1, pageSize));
   const offset = (safePage - 1) * safeSize;
 
   if (kind === "work_orders") {
     const total = Number(
-      (db.prepare("SELECT COUNT(*) as cnt FROM mock_work_orders").get() as { cnt: number }).cnt
+      (await db.prepare("SELECT COUNT(*) as cnt FROM mock_work_orders").get<{ cnt: number }>())?.cnt ?? 0
     );
-    const items = db
+    const items = await db
       .prepare(
         `SELECT w.work_order_id, w.grievance_id, w.department_id, d.department_name,
                 w.title, w.status, w.actor, w.created_at
@@ -389,22 +389,22 @@ export function getAdminOperationsData(
          ORDER BY w.created_at DESC
          LIMIT ? OFFSET ?`
       )
-      .all(safeSize, offset) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(safeSize, offset);
     return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
   }
 
   if (kind === "notifications") {
     const total = Number(
-      (db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get() as { cnt: number }).cnt
+      (await db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get<{ cnt: number }>())?.cnt ?? 0
     );
-    const items = db
+    const items = await db
       .prepare(
         `SELECT notification_id, grievance_id, channel, recipient_demo, message, created_at
          FROM mock_notifications
          ORDER BY created_at DESC
          LIMIT ? OFFSET ?`
       )
-      .all(safeSize, offset) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(safeSize, offset);
     return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
   }
 
@@ -413,7 +413,7 @@ export function getAdminOperationsData(
     const params: (string | number)[] = [];
     if (filters?.q?.trim()) {
       const term = `%${filters.q.trim()}%`;
-      conds.push("(grievance_id LIKE ? OR actor_name LIKE ? OR action LIKE ? OR explanation LIKE ?)");
+      conds.push("(grievance_id ILIKE ? OR actor_name ILIKE ? OR action ILIKE ? OR explanation ILIKE ?)");
       params.push(term, term, term, term);
     }
     if (filters?.action && filters.action !== "ALL") {
@@ -421,7 +421,7 @@ export function getAdminOperationsData(
       params.push(filters.action);
     }
     if (filters?.actor?.trim()) {
-      conds.push("actor_name LIKE ?");
+      conds.push("actor_name ILIKE ?");
       params.push(`%${filters.actor.trim()}%`);
     }
     if (filters?.dateFrom) {
@@ -438,9 +438,9 @@ export function getAdminOperationsData(
     }
     const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
     const total = Number(
-      (db.prepare(`SELECT COUNT(*) as cnt FROM audit_events ${where}`).get(...params) as { cnt: number }).cnt
+      (await db.prepare(`SELECT COUNT(*) as cnt FROM audit_events ${where}`).get<{ cnt: number }>(...params))?.cnt ?? 0
     );
-    const items = db
+    const items = await db
       .prepare(
         `SELECT event_id, grievance_id, actor_type, actor_role, actor_name, action, explanation, policy_rationale, created_at
          FROM audit_events
@@ -448,7 +448,7 @@ export function getAdminOperationsData(
          ORDER BY created_at DESC
          LIMIT ? OFFSET ?`
       )
-      .all(...params, safeSize, offset) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(...params, safeSize, offset);
     return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
   }
 
@@ -457,7 +457,7 @@ export function getAdminOperationsData(
     const params: (string | number)[] = [];
     if (filters?.q?.trim()) {
       const term = `%${filters.q.trim()}%`;
-      conds.push("(target_id LIKE ? OR actor_name LIKE ? OR action LIKE ? OR reason LIKE ? OR module LIKE ?)");
+      conds.push("(target_id ILIKE ? OR actor_name ILIKE ? OR action ILIKE ? OR reason ILIKE ? OR module ILIKE ?)");
       params.push(term, term, term, term, term);
     }
     if (kind === "security") {
@@ -474,7 +474,7 @@ export function getAdminOperationsData(
       params.push(filters.action);
     }
     if (filters?.actor?.trim()) {
-      conds.push("(actor_name LIKE ? OR actor_user_id LIKE ?)");
+      conds.push("(actor_name ILIKE ? OR actor_user_id ILIKE ?)");
       params.push(`%${filters.actor.trim()}%`, `%${filters.actor.trim()}%`);
     }
     if (filters?.dateFrom) {
@@ -487,9 +487,9 @@ export function getAdminOperationsData(
     }
     const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
     const total = Number(
-      (db.prepare(`SELECT COUNT(*) as cnt FROM system_audit_events ${where}`).get(...params) as { cnt: number }).cnt
+      (await db.prepare(`SELECT COUNT(*) as cnt FROM system_audit_events ${where}`).get<{ cnt: number }>(...params))?.cnt ?? 0
     );
-    const items = db
+    const items = await db
       .prepare(
         `SELECT event_id, module, target_id, actor_user_id, actor_role, actor_name, action, reason, details_json, created_at
          FROM system_audit_events
@@ -497,14 +497,14 @@ export function getAdminOperationsData(
          ORDER BY created_at DESC
          LIMIT ? OFFSET ?`
       )
-      .all(...params, safeSize, offset) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(...params, safeSize, offset);
     return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
   }
 
   const total = Number(
-    (db.prepare("SELECT COUNT(DISTINCT trace_id) as cnt FROM agent_runs").get() as { cnt: number }).cnt
+    (await db.prepare("SELECT COUNT(DISTINCT trace_id) as cnt FROM agent_runs").get<{ cnt: number }>())?.cnt ?? 0
   );
-  const items = db
+  const items = await db
     .prepare(
       `SELECT trace_id, grievance_id, COUNT(*) as steps, SUM(duration_ms) as total_duration_ms,
               MAX(created_at) as created_at,
@@ -514,11 +514,11 @@ export function getAdminOperationsData(
        ORDER BY MAX(created_at) DESC
        LIMIT ? OFFSET ?`
     )
-    .all(safeSize, offset) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(safeSize, offset);
   return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
 }
 
-export function searchAdminPortal(session: SessionContext, rawQuery: string) {
+export async function searchAdminPortal(session: SessionContext, rawQuery: string) {
   if (session.role !== "ADMIN") {
     return {
       ok: false as const,
@@ -538,20 +538,20 @@ export function searchAdminPortal(session: SessionContext, rawQuery: string) {
       incidents: [],
     };
   }
-  const db = getDb();
+  const db = await getDb();
   const term = `%${q}%`;
 
   const grievances = (
-    db
+    await db
       .prepare(
         `SELECT grievance_id, category_id, subcategory, department_id, status, priority,
                 broad_location_taluka, broad_location_locality, sensitive, identity_hiding, submission_date
          FROM grievances
-         WHERE grievance_id LIKE ? OR subcategory LIKE ? OR complaint_text LIKE ? OR broad_location_locality LIKE ? OR broad_location_taluka LIKE ?
+         WHERE grievance_id ILIKE ? OR subcategory ILIKE ? OR complaint_text ILIKE ? OR broad_location_locality ILIKE ? OR broad_location_taluka ILIKE ?
          ORDER BY submission_date DESC
          LIMIT 6`
       )
-      .all(term, term, term, term, term) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(term, term, term, term, term)
   ).map((g) => ({
     grievance_id: String(g.grievance_id),
     subcategory: String(g.subcategory),
@@ -565,57 +565,57 @@ export function searchAdminPortal(session: SessionContext, rawQuery: string) {
     submission_date: String(g.submission_date),
   }));
 
-  const departments = db
+  const departments = await db
     .prepare(
       `SELECT department_id, department_name, service_scope
        FROM departments
-       WHERE department_id LIKE ? OR department_name LIKE ? OR service_scope LIKE ?
+       WHERE department_id ILIKE ? OR department_name ILIKE ? OR service_scope ILIKE ?
        ORDER BY department_id ASC
        LIMIT 6`
     )
-    .all(term, term, term) as Array<{ department_id: string; department_name: string; service_scope: string }>;
+    .all<{ department_id: string; department_name: string; service_scope: string }>(term, term, term);
 
-  const categories = db
+  const categories = await db
     .prepare(
       `SELECT category_id, category, subcategory, responsible_department_id
        FROM categories
-       WHERE category_id LIKE ? OR category LIKE ? OR subcategory LIKE ?
+       WHERE category_id ILIKE ? OR category ILIKE ? OR subcategory ILIKE ?
        ORDER BY category_id ASC
        LIMIT 6`
     )
-    .all(term, term, term) as Array<{
-    category_id: string;
-    category: string;
-    subcategory: string;
-    responsible_department_id: string;
-  }>;
+    .all<{
+      category_id: string;
+      category: string;
+      subcategory: string;
+      responsible_department_id: string;
+    }>(term, term, term);
 
-  const staff = db
+  const staff = await db
     .prepare(
       `SELECT user_id, full_name, role, is_active
        FROM users
-       WHERE (user_id LIKE ? OR full_name LIKE ? OR role LIKE ?) AND role != 'CITIZEN'
+       WHERE (user_id ILIKE ? OR full_name ILIKE ? OR role ILIKE ?) AND role != 'CITIZEN'
        ORDER BY user_id ASC
        LIMIT 6`
     )
-    .all(term, term, term) as Array<{ user_id: string; full_name: string; role: string; is_active: number }>;
+    .all<{ user_id: string; full_name: string; role: string; is_active: number }>(term, term, term);
 
-  const incidents = db
+  const incidents = await db
     .prepare(
       `SELECT incident_id, title, department_id, taluka, complaint_count, status
        FROM incidents
-       WHERE incident_id LIKE ? OR title LIKE ? OR taluka LIKE ? OR locality LIKE ?
+       WHERE incident_id ILIKE ? OR title ILIKE ? OR taluka ILIKE ? OR locality ILIKE ?
        ORDER BY updated_at DESC
        LIMIT 6`
     )
-    .all(term, term, term, term) as Array<{
-    incident_id: string;
-    title: string;
-    department_id: string;
-    taluka: string;
-    complaint_count: number;
-    status: string;
-  }>;
+    .all<{
+      incident_id: string;
+      title: string;
+      department_id: string;
+      taluka: string;
+      complaint_count: number;
+      status: string;
+    }>(term, term, term, term);
 
   return {
     ok: true as const,
@@ -677,65 +677,65 @@ function getOfficerScopeSql(role: string, departmentIds: string[], categoryIds: 
   return { clause: "1=0", params: [] as string[] };
 }
 
-export function listSupervisedOfficers(
+export async function listSupervisedOfficers(
   session: SessionContext,
   filters?: { q?: string; role?: string; status?: string; departmentId?: string; region?: string }
 ) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const users = db
+  const db = await getDb();
+  const users = await db
     .prepare(
       `SELECT user_id, full_name, email_demo, role, is_active, account_status, assigned_region, designation, permissions_json, created_at
        FROM users
        WHERE role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER')
        ORDER BY is_active DESC, role ASC, user_id ASC`
     )
-    .all() as Array<Record<string, unknown>>;
+    .all<Record<string, unknown>>();
 
-  const assignments = db
+  const assignments = await db
     .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
-    .all() as Array<{ user_id: string; department_id: string | null; category_id: string | null }>;
+    .all<{ user_id: string; department_id: string | null; category_id: string | null }>();
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const activeLeaves = db
+  const activeLeaves = await db
     .prepare(
       "SELECT officer_user_id FROM officer_leave_requests WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?"
     )
-    .all(todayIso, todayIso) as Array<{ officer_user_id: string }>;
+    .all<{ officer_user_id: string }>(todayIso, todayIso);
   const onLeaveSet = new Set(activeLeaves.map((l) => l.officer_user_id));
 
   // Single-pass group aggregations by department and by category (eliminates N+1 per-officer table scans)
-  const deptAggRows = db
+  const deptAggRows = await db
     .prepare(
       `SELECT department_id as k,
               COUNT(*) as total,
               SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
               SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
               SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla,
-              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) ELSE 0 END) as res_days_sum,
-              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN 1 ELSE 0 END) as res_days_cnt,
-              SUM(CASE WHEN (status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days) THEN 1 ELSE 0 END) as within_sla
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) ELSE 0 END) as res_days_sum,
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN 1 ELSE 0 END) as res_days_cnt,
+              SUM(CASE WHEN (status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days) THEN 1 ELSE 0 END) as within_sla
        FROM grievances
        GROUP BY department_id`
     )
-    .all() as unknown as Array<{ k: string } & AggBucket>;
+    .all<{ k: string } & AggBucket>();
 
-  const catAggRows = db
+  const catAggRows = await db
     .prepare(
       `SELECT category_id as k,
               COUNT(*) as total,
               SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
               SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
               SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla,
-              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) ELSE 0 END) as res_days_sum,
-              SUM(CASE WHEN status IN ('Resolved','Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN 1 ELSE 0 END) as res_days_cnt,
-              SUM(CASE WHEN (status IN ('Resolved','Closed') AND (resolution_date IS NULL OR julianday(resolution_date) - julianday(submission_date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND julianday('now') - julianday(submission_date) <= sla_days) THEN 1 ELSE 0 END) as within_sla
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) ELSE 0 END) as res_days_sum,
+              SUM(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN 1 ELSE 0 END) as res_days_cnt,
+              SUM(CASE WHEN (status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days) THEN 1 ELSE 0 END) as within_sla
        FROM grievances
        GROUP BY category_id`
     )
-    .all() as unknown as Array<{ k: string } & AggBucket>;
+    .all<{ k: string } & AggBucket>();
 
   const deptMap = new Map(deptAggRows.map((r) => [String(r.k), r]));
   const catMap = new Map(catAggRows.map((r) => [String(r.k), r]));
@@ -823,29 +823,29 @@ export function listSupervisedOfficers(
   return { ok: true as const, officers: filtered };
 }
 
-export function getSupervisedOfficerDetail(session: SessionContext, officerId: string) {
+export async function getSupervisedOfficerDetail(session: SessionContext, officerId: string) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const u = db
+  const db = await getDb();
+  const u = await db
     .prepare("SELECT user_id, full_name, email_demo, role, is_active FROM users WHERE user_id = ?")
-    .get(officerId) as
-    | { user_id: string; full_name: string; email_demo: string; role: string; is_active: number }
-    | undefined;
+    .get<{ user_id: string; full_name: string; email_demo: string; role: string; is_active: number }>(
+      officerId
+    );
 
   if (!u || (u.role !== "DEPT_OFFICER" && u.role !== "CATEGORY_OFFICER")) {
     return { ok: false as const, error: "Officer account not found.", httpStatus: 404 as const };
   }
 
-  const userAsns = db
+  const userAsns = await db
     .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
-    .all(officerId) as Array<{ department_id: string | null; category_id: string | null }>;
+    .all<{ department_id: string | null; category_id: string | null }>(officerId);
   const departmentIds = userAsns.map((a) => a.department_id).filter(Boolean) as string[];
   const categoryIds = userAsns.map((a) => a.category_id).filter(Boolean) as string[];
   const scope = getOfficerScopeSql(u.role, departmentIds, categoryIds);
 
-  const stats = db
+  const stats = await db
     .prepare(
       `SELECT
          COUNT(*) as total,
@@ -855,10 +855,10 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
        FROM grievances
        WHERE ${scope.clause}`
     )
-    .get(...scope.params) as Record<string, number | null>;
+    .get<Record<string, number | null>>(...scope.params);
 
   const cases = (
-    db
+    await db
       .prepare(
         `SELECT grievance_id, category_id, subcategory, department_id, status, priority,
                 sla_risk_level, broad_location_taluka, broad_location_locality,
@@ -868,7 +868,7 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
          ORDER BY CASE priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, submission_date DESC
          LIMIT 20`
       )
-      .all(...scope.params) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(...scope.params)
   ).map((g) => ({
     grievance_id: String(g.grievance_id),
     category_id: String(g.category_id),
@@ -886,7 +886,7 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
     submission_date: String(g.submission_date),
   }));
 
-  const recentActivity = db
+  const recentActivity = await db
     .prepare(
       `SELECT event_id, grievance_id, action, explanation, created_at
        FROM audit_events
@@ -894,16 +894,16 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
        ORDER BY created_at DESC
        LIMIT 10`
     )
-    .all(u.full_name) as Array<{
-    event_id: string;
-    grievance_id: string;
-    action: string;
-    explanation: string;
-    created_at: string;
-  }>;
+    .all<{
+      event_id: string;
+      grievance_id: string;
+      action: string;
+      explanation: string;
+      created_at: string;
+    }>(u.full_name);
 
   const statusHistory = (
-    db
+    await db
       .prepare(
         `SELECT event_id, action, actor_name, reason, details_json, created_at
          FROM system_audit_events
@@ -911,7 +911,7 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
          ORDER BY created_at DESC
          LIMIT 15`
       )
-      .all(officerId) as Array<Record<string, unknown>>
+      .all<Record<string, unknown>>(officerId)
   ).map((ev) => {
     let details: Record<string, unknown> = {};
     try {
@@ -953,24 +953,24 @@ export function getSupervisedOfficerDetail(session: SessionContext, officerId: s
   };
 }
 
-export function getAdminSlaOverview(session: SessionContext) {
+export async function getAdminSlaOverview(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const breached = db
+  const db = await getDb();
+  const breached = await db
     .prepare(
       `SELECT g.grievance_id, g.subcategory, g.department_id, g.status, g.priority, g.sla_days, g.submission_date,
-              ROUND(julianday('now') - julianday(g.submission_date), 1) as age_days
+              ROUND((EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0)::numeric, 1) as age_days
        FROM grievances g
        WHERE g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0
-         AND julianday('now') - julianday(g.submission_date) > g.sla_days
+         AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days
        ORDER BY age_days DESC
        LIMIT 20`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
-  const atRisk = db
+  const atRisk = await db
     .prepare(
       `SELECT g.grievance_id, g.subcategory, g.department_id, g.status, g.priority, g.sla_days, g.sla_risk_score, g.submission_date
        FROM grievances g
@@ -978,9 +978,9 @@ export function getAdminSlaOverview(session: SessionContext) {
        ORDER BY g.sla_risk_score DESC, g.submission_date ASC
        LIMIT 20`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
-  const escalations = db
+  const escalations = await db
     .prepare(
       `SELECT grievance_id, subcategory, department_id, status, priority, submission_date
        FROM grievances
@@ -988,13 +988,13 @@ export function getAdminSlaOverview(session: SessionContext) {
        ORDER BY submission_date DESC
        LIMIT 15`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
-  const deptCompliance = db
+  const deptCompliance = await db
     .prepare(
       `SELECT d.department_id, d.department_name,
               COUNT(g.grievance_id) as total,
-              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 1 ELSE 0 END) as breached,
+              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached,
               SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as high_risk,
               SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved
        FROM departments d
@@ -1002,7 +1002,7 @@ export function getAdminSlaOverview(session: SessionContext) {
        GROUP BY d.department_id, d.department_name
        ORDER BY breached DESC, high_risk DESC`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   return {
     ok: true as const,

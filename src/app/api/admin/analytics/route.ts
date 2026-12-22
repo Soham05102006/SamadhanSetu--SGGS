@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const rangeMonths: number | "all" =
     rawRange === "all" ? "all" : rawRange === "6" ? 6 : 12;
 
-  const res = getAdminAnalytics(session, rangeMonths);
+  const res = await getAdminAnalytics(session, rangeMonths);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

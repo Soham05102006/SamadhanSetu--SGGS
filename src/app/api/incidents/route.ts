@@ -18,7 +18,7 @@ export async function GET(req: Request) {
       ? groupingParam
       : "ALL";
 
-  const result = listIncidentClusters(session, {
+  const result = await listIncidentClusters(session, {
     groupingFilter,
     language: searchParams.get("language") ?? undefined,
     status: searchParams.get("status") ?? undefined,
@@ -60,7 +60,7 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const res = reviewPossibleIncidentMatch(
+  const res = await reviewPossibleIncidentMatch(
     session,
     body.candidateGrievanceId,
     body.decision,

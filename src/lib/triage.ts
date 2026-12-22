@@ -1,4 +1,5 @@
 import { computeCrossLanguageSimilarity } from "./concepts";
+import type { DbClient } from "./db";
 import { getDb } from "./db";
 import { getLocalizedFollowUp } from "./i18n";
 import type {
@@ -232,16 +233,17 @@ function computePriority(
 
 export const INCIDENT_WINDOW_DAYS = 14;
 
-export function previewTriage(input: {
+export async function previewTriage(input: {
   complaintText: string;
   language?: string;
   taluka?: string;
   locality?: string;
   overrideCategoryId?: string;
   submissionDate?: string;
-}): TriagePreviewResult {
-  const db = getDb();
-  const catRows = db.prepare("SELECT * FROM categories ORDER BY category_id").all() as Record<string, unknown>[];
+  dbClient?: DbClient;
+}): Promise<TriagePreviewResult> {
+  const db = input.dbClient ?? (await getDb());
+  const catRows = await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>();
   const categories = catRows.map(rowToCategory);
 
   const lower = input.complaintText.toLowerCase();
@@ -280,10 +282,10 @@ export function previewTriage(input: {
     }
   }
 
-  const deptRow = db
+  const deptRow = await db
     .prepare("SELECT * FROM departments WHERE department_id = ?")
-    .get(matchedCategory.responsible_department_id) as Record<string, unknown>;
-  const department = rowToDepartment(deptRow);
+    .get<Record<string, unknown>>(matchedCategory.responsible_department_id);
+  const department = rowToDepartment(deptRow!);
 
   const loc = extractLocation(input.complaintText, input.taluka, input.locality);
   const spam = detectSpam(input.complaintText);
@@ -314,7 +316,7 @@ export function previewTriage(input: {
   if (missingFields.length > 0) policyFlags.push("NEEDS_CITIZEN_INFO");
 
   // Find similar cases in same category and/or taluka/locality
-  const similarRows = db
+  const similarRows = await db
     .prepare(
       `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
        FROM grievances
@@ -323,7 +325,7 @@ export function previewTriage(input: {
        ORDER BY submission_date DESC
        LIMIT 4`
     )
-    .all(matchedCategory.category_id, loc.taluka, loc.taluka) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(matchedCategory.category_id, loc.taluka, loc.taluka);
 
   const similarCases = similarRows.map((r) => {
     const sameLocality =
@@ -356,7 +358,7 @@ export function previewTriage(input: {
   let possibleMatchGrievanceId: string | null = null;
 
   if (loc.taluka && loc.locality && !spam.suspected) {
-    const candidates = db
+    const candidates = await db
       .prepare(
         `SELECT g.grievance_id, g.complaint_text, g.language, g.submission_date, g.incident_id
          FROM grievances g
@@ -364,23 +366,23 @@ export function previewTriage(input: {
            AND g.broad_location_taluka = ?
            AND LOWER(g.broad_location_locality) = LOWER(?)
            AND g.is_quarantined = 0
-           AND ABS(julianday(g.submission_date) - julianday(?)) <= ?
+           AND ABS(NULLIF(g.submission_date, '')::date - NULLIF(?::text, '')::date) <= ?
          ORDER BY g.submission_date DESC, g.grievance_id DESC
          LIMIT 10`
       )
-      .all(
+      .all<{
+        grievance_id: string;
+        complaint_text: string;
+        language: string;
+        submission_date: string;
+        incident_id: string | null;
+      }>(
         matchedCategory.category_id,
         loc.taluka,
         loc.locality,
         refDate,
         INCIDENT_WINDOW_DAYS
-      ) as Array<{
-      grievance_id: string;
-      complaint_text: string;
-      language: string;
-      submission_date: string;
-      incident_id: string | null;
-    }>;
+      );
 
     let bestConfirmed: (typeof candidates)[0] | null = null;
     let bestConfirmedConcepts: string[] = [];
@@ -406,9 +408,9 @@ export function previewTriage(input: {
         `Matched report ${bestConfirmed.grievance_id} (${bestConfirmed.language}, ${bestConfirmed.submission_date})`
       );
       if (bestConfirmed.incident_id) {
-        const incRow = db
+        const incRow = await db
           .prepare("SELECT * FROM incidents WHERE incident_id = ? AND status != 'Closed'")
-          .get(bestConfirmed.incident_id) as Record<string, unknown> | undefined;
+          .get<Record<string, unknown>>(bestConfirmed.incident_id);
         if (incRow) {
           matchedIncident = {
             incident_id: String(incRow.incident_id),

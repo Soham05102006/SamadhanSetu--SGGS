@@ -14,13 +14,15 @@ export async function GET() {
     return NextResponse.json({ error: check.error }, { status: check.status });
   }
 
-  const profile = getStaffProfile(session);
+  const [profile, sessions] = await Promise.all([
+    getStaffProfile(session),
+    listStaffSessions(session),
+  ]);
   if (!profile) {
     return NextResponse.json({ error: "Staff profile not found." }, { status: 404 });
   }
-  const sessions = listStaffSessions(session) ?? [];
 
-  return NextResponse.json({ ok: true, profile, sessions });
+  return NextResponse.json({ ok: true, profile, sessions: sessions ?? [] });
 }
 
 export async function PATCH(req: Request) {
@@ -46,7 +48,7 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const result = updateStaffPersonalInfo(session, body);
+  const result = await updateStaffPersonalInfo(session, body);
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error, fieldErrors: result.fieldErrors },

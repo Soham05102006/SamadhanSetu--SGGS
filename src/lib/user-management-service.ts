@@ -35,13 +35,13 @@ function parseCitizenRegion(
   return { district: "Not specified", taluka: "Not specified" };
 }
 
-export function getCitizenOverviewStats(session: SessionContext) {
+export async function getCitizenOverviewStats(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
   const today = new Date().toISOString().slice(0, 10);
-  const row = db
+  const row = await db
     .prepare(
       `SELECT
          COUNT(*) as total_citizens,
@@ -54,9 +54,9 @@ export function getCitizenOverviewStats(session: SessionContext) {
        FROM users
        WHERE role = 'CITIZEN'`
     )
-    .get(today) as Record<string, number | null>;
+    .get<Record<string, number | null>>(today);
 
-  const recentVerifications = db
+  const recentVerifications = await db
     .prepare(
       `SELECT uv.verification_id, uv.user_id, u.full_name, uv.decision, uv.reason, uv.reviewed_by_name, uv.created_at
        FROM user_verifications uv
@@ -64,9 +64,9 @@ export function getCitizenOverviewStats(session: SessionContext) {
        ORDER BY uv.created_at DESC
        LIMIT 5`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
-  const recentSuspensions = db
+  const recentSuspensions = await db
     .prepare(
       `SELECT us.suspension_id, us.user_id, u.full_name, us.action, us.suspension_type, us.reason, us.created_at
        FROM user_suspensions us
@@ -74,7 +74,7 @@ export function getCitizenOverviewStats(session: SessionContext) {
        ORDER BY us.created_at DESC
        LIMIT 5`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   return {
     ok: true as const,
@@ -92,7 +92,7 @@ export function getCitizenOverviewStats(session: SessionContext) {
   };
 }
 
-export function listCitizens(
+export async function listCitizens(
   session: SessionContext,
   opts?: {
     filter?: string;
@@ -115,7 +115,7 @@ export function listCitizens(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
+  const db = await getDb();
   const conds: string[] = ["u.role = 'CITIZEN'"];
   const params: (string | number)[] = [];
 
@@ -188,7 +188,7 @@ export function listCitizens(
 
   const where = `WHERE ${conds.join(" AND ")}`;
 
-  const rawRows = db
+  const rawRows = await db
     .prepare(
       `SELECT u.user_id, u.full_name, u.email_demo, u.mobile_demo, u.assigned_region,
               u.verification_status, u.account_status, u.is_flagged, u.flag_reason,
@@ -201,7 +201,7 @@ export function listCitizens(
        ${where}
        GROUP BY u.user_id`
     )
-    .all(...params) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(...params);
 
   const allMapped = rawRows.map((r) => {
     const region = parseCitizenRegion(r.assigned_region, r.latest_taluka);
@@ -246,11 +246,11 @@ export function listCitizens(
     }
   };
   for (const item of allMapped) addRegionOption(item.district, item.taluka);
-  const dbTalukas = db
+  const dbTalukas = await db
     .prepare(
       "SELECT DISTINCT broad_location_taluka FROM grievances WHERE broad_location_taluka IS NOT NULL AND broad_location_taluka != 'Unspecified' ORDER BY broad_location_taluka ASC"
     )
-    .all() as Array<{ broad_location_taluka: string }>;
+    .all<{ broad_location_taluka: string }>();
   for (const t of dbTalukas) addRegionOption("Nanded", t.broad_location_taluka);
   for (const d of Object.keys(talukasByDistrict)) talukasByDistrict[d].sort();
 
@@ -292,19 +292,19 @@ export function listCitizens(
   };
 }
 
-export function getCitizenProfile(session: SessionContext, userId: string) {
+export async function getCitizenProfile(session: SessionContext, userId: string) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const u = db
+  const db = await getDb();
+  const u = await db
     .prepare("SELECT * FROM users WHERE user_id = ? AND role = 'CITIZEN'")
-    .get(userId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(userId);
   if (!u) {
     return { ok: false as const, error: "Citizen account not found.", httpStatus: 404 as const };
   }
 
-  const counts = db
+  const counts = await db
     .prepare(
       `SELECT
          COUNT(*) as total,
@@ -315,9 +315,9 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
        FROM grievances
        WHERE citizen_user_id = ?`
     )
-    .get(userId) as Record<string, number | null>;
+    .get<Record<string, number | null>>(userId);
 
-  const complaints = db
+  const complaints = await db
     .prepare(
       `SELECT grievance_id, subcategory, department_id, status, priority, is_quarantined, submission_date, broad_location_taluka, broad_location_locality, sensitive, identity_hiding
        FROM grievances
@@ -325,7 +325,7 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
        ORDER BY submission_date DESC
        LIMIT 20`
     )
-    .all(userId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(userId);
 
   const latestWithTaluka = complaints.find(
     (c) => c.broad_location_taluka && String(c.broad_location_taluka) !== "Unspecified"
@@ -337,17 +337,17 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
       : String(latestWithTaluka.broad_location_locality ?? "Not specified")
     : "Not specified";
 
-  const verifications = db
+  const verifications = await db
     .prepare("SELECT * FROM user_verifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
-    .all(userId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(userId);
 
-  const suspensions = db
+  const suspensions = await db
     .prepare("SELECT * FROM user_suspensions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
-    .all(userId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(userId);
 
-  const flags = db
+  const flags = await db
     .prepare("SELECT * FROM user_flags WHERE user_id = ? ORDER BY created_at DESC LIMIT 20")
-    .all(userId) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(userId);
 
   const rawStatus = String(u.account_status ?? "Active");
   const isActive = Boolean(u.is_active);
@@ -392,7 +392,7 @@ export function getCitizenProfile(session: SessionContext, userId: string) {
   };
 }
 
-export function updateCitizenProfile(
+export async function updateCitizenProfile(
   session: SessionContext,
   userId: string,
   input: {
@@ -411,8 +411,8 @@ export function updateCitizenProfile(
     return { ok: false as const, error: "Valid full name and email are required.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  const existing = db
+  const db = await getDb();
+  const existing = await db
     .prepare("SELECT user_id FROM users WHERE user_id = ? AND role = 'CITIZEN'")
     .get(userId);
   if (!existing) {
@@ -430,14 +430,14 @@ export function updateCitizenProfile(
           ? district
           : null;
 
-  db.prepare("UPDATE users SET full_name = ?, email_demo = ?, assigned_region = ? WHERE user_id = ?").run(
+  await db.prepare("UPDATE users SET full_name = ?, email_demo = ?, assigned_region = ? WHERE user_id = ?").run(
     fullName,
     email,
     assignedRegion,
     userId
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "USER_DIRECTORY",
     targetId: userId,
     session,
@@ -449,7 +449,7 @@ export function updateCitizenProfile(
   return getCitizenProfile(session, userId);
 }
 
-export function moderateCitizenVerification(
+export async function moderateCitizenVerification(
   session: SessionContext,
   userId: string,
   input: {
@@ -469,8 +469,8 @@ export function moderateCitizenVerification(
     return { ok: false as const, error: "A reason is required when rejecting or requesting info.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  const u = db.prepare("SELECT user_id, full_name FROM users WHERE user_id = ? AND role = 'CITIZEN'").get(userId);
+  const db = await getDb();
+  const u = await db.prepare("SELECT user_id, full_name FROM users WHERE user_id = ? AND role = 'CITIZEN'").get(userId);
   if (!u) {
     return { ok: false as const, error: "Citizen account not found.", httpStatus: 404 as const };
   }
@@ -478,13 +478,13 @@ export function moderateCitizenVerification(
   const now = new Date().toISOString();
   const verificationId = `VER-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
-  db.prepare("UPDATE users SET verification_status = ? WHERE user_id = ?").run(input.decision, userId);
-  db.prepare(
+  await db.prepare("UPDATE users SET verification_status = ? WHERE user_id = ?").run(input.decision, userId);
+  await db.prepare(
     `INSERT INTO user_verifications (verification_id, user_id, decision, reason, reviewed_by_user_id, reviewed_by_name, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   ).run(verificationId, userId, input.decision, reason || "Verified by Admin (Demo)", session.userId ?? "ADMIN", session.actorName, now);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "USER_VERIFICATION",
     targetId: userId,
     session,
@@ -496,7 +496,7 @@ export function moderateCitizenVerification(
   return getCitizenProfile(session, userId);
 }
 
-export function moderateCitizenAccount(
+export async function moderateCitizenAccount(
   session: SessionContext,
   userId: string,
   input: {
@@ -515,8 +515,8 @@ export function moderateCitizenAccount(
     return { ok: false as const, error: "A mandatory reason is required for account moderation.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  const u = db.prepare("SELECT user_id, full_name FROM users WHERE user_id = ? AND role = 'CITIZEN'").get(userId);
+  const db = await getDb();
+  const u = await db.prepare("SELECT user_id, full_name FROM users WHERE user_id = ? AND role = 'CITIZEN'").get(userId);
   if (!u) {
     return { ok: false as const, error: "Citizen account not found.", httpStatus: 404 as const };
   }
@@ -526,13 +526,13 @@ export function moderateCitizenAccount(
   if (input.action === "FLAG" || input.action === "WARN" || input.action === "CLEAR_FLAG") {
     const isFlagged = input.action === "FLAG" ? 1 : input.action === "CLEAR_FLAG" ? 0 : undefined;
     if (isFlagged !== undefined) {
-      db.prepare("UPDATE users SET is_flagged = ?, flag_reason = ? WHERE user_id = ?").run(
+      await db.prepare("UPDATE users SET is_flagged = ?, flag_reason = ? WHERE user_id = ?").run(
         isFlagged,
         isFlagged ? reason : null,
         userId
       );
     }
-    db.prepare(
+    await db.prepare(
       `INSERT INTO user_flags (flag_id, user_id, flag_type, reason, acted_by_user_id, acted_by_name, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     ).run(
@@ -547,8 +547,8 @@ export function moderateCitizenAccount(
   } else if (input.action === "SUSPEND" || input.action === "DISABLE") {
     const nextStatus = input.action === "DISABLE" ? "Disabled" : "Suspended";
     const suspType = input.action === "DISABLE" ? "Permanent" : (input.suspensionType ?? "Temporary");
-    db.prepare("UPDATE users SET account_status = ?, is_active = 0 WHERE user_id = ?").run(nextStatus, userId);
-    db.prepare(
+    await db.prepare("UPDATE users SET account_status = ?, is_active = 0 WHERE user_id = ?").run(nextStatus, userId);
+    await db.prepare(
       `INSERT INTO user_suspensions (
         suspension_id, user_id, action, suspension_type, duration_days, reason, evidence_ids_json, acted_by_user_id, acted_by_name, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -565,8 +565,8 @@ export function moderateCitizenAccount(
       now
     );
   } else if (input.action === "REINSTATE") {
-    db.prepare("UPDATE users SET account_status = 'Active', is_active = 1, is_flagged = 0, flag_reason = NULL WHERE user_id = ?").run(userId);
-    db.prepare(
+    await db.prepare("UPDATE users SET account_status = 'Active', is_active = 1, is_flagged = 0, flag_reason = NULL WHERE user_id = ?").run(userId);
+    await db.prepare(
       `INSERT INTO user_suspensions (
         suspension_id, user_id, action, suspension_type, duration_days, reason, evidence_ids_json, acted_by_user_id, acted_by_name, created_at
       ) VALUES (?, ?, 'REINSTATE', 'Reinstated', NULL, ?, '[]', ?, ?, ?)`
@@ -580,7 +580,7 @@ export function moderateCitizenAccount(
     );
   }
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "USER_MODERATION",
     targetId: userId,
     session,

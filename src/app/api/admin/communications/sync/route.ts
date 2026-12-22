@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const page = Number(searchParams.get("page") ?? 1);
   const pageSize = Number(searchParams.get("pageSize") ?? 25);
 
-  const res = listEmailThreads(session, { folder, q, page, pageSize });
+  const res = await listEmailThreads(session, { folder, q, page, pageSize });
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -83,7 +83,7 @@ export async function PATCH(req: Request) {
   if (!body.threadId && !body.emailId) {
     return NextResponse.json({ error: "threadId or emailId is required." }, { status: 400 });
   }
-  const res = updateEmailFlags(session, body);
+  const res = await updateEmailFlags(session, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

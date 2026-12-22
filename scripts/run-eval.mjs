@@ -1,29 +1,50 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { Pool } from "pg";
 
 const BASE_URL = process.env.SAMADHAN_BASE_URL || "http://127.0.0.1:3000";
-const DB_PATH = path.join(process.cwd(), "data", "samadhansetu.db");
 
-function snapshotTableCounts() {
-  if (!fs.existsSync(DB_PATH)) return null;
-  const db = new DatabaseSync(DB_PATH);
+function loadDatabaseUrl() {
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  const envPath = path.join(process.cwd(), ".env.local");
+  if (!fs.existsSync(envPath)) return null;
+  for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq > 0 && trimmed.slice(0, eq).trim() === "DATABASE_URL") {
+      return trimmed.slice(eq + 1).trim();
+    }
+  }
+  return null;
+}
+
+async function snapshotTableCounts() {
+  const dbUrl = loadDatabaseUrl();
+  if (!dbUrl) return null;
+  const pool = new Pool({ connectionString: dbUrl, ssl: { rejectUnauthorized: false }, max: 1 });
   try {
-    const g = db.prepare("SELECT COUNT(*) AS cnt FROM grievances").get();
-    const w = db.prepare("SELECT COUNT(*) AS cnt FROM mock_work_orders").get();
-    const n = db.prepare("SELECT COUNT(*) AS cnt FROM mock_notifications").get();
+    const { rows } = await pool.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM grievances) AS grievances,
+        (SELECT COUNT(*)::int FROM mock_work_orders) AS work_orders,
+        (SELECT COUNT(*)::int FROM mock_notifications) AS notifications
+    `);
+    const r = rows[0];
     return {
-      grievances: Number(g.cnt),
-      workOrders: Number(w.cnt),
-      notifications: Number(n.cnt),
+      grievances: Number(r.grievances),
+      workOrders: Number(r.work_orders),
+      notifications: Number(r.notifications),
     };
+  } catch {
+    return null;
   } finally {
-    db.close();
+    await pool.end();
   }
 }
 
 async function run() {
-  const before = snapshotTableCounts();
+  const before = await snapshotTableCounts();
 
   const res = await fetch(`${BASE_URL}/api/admin/eval`, {
     method: "POST",
@@ -39,7 +60,7 @@ async function run() {
     process.exit(1);
   }
 
-  const after = snapshotTableCounts();
+  const after = await snapshotTableCounts();
   if (before && after) {
     if (
       before.grievances !== after.grievances ||

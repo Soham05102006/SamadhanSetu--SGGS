@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     confirmPassword?: string;
   };
 
-  const result = changeStaffPassword(session, body);
+  const result = await changeStaffPassword(session, body);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

@@ -3,12 +3,12 @@ import { recordSystemAuditEvent } from "./grievance-service";
 import { invalidateReferenceCaches } from "./server-cache";
 import type { PriorityLevel, SessionContext, SlaEscalationRuleRecord } from "./types";
 
-export function listDepartmentsWithStats(session: SessionContext) {
+export async function listDepartmentsWithStats(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const rows = db
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT d.*,
               (SELECT COUNT(*) FROM categories c WHERE c.responsible_department_id = d.department_id) as category_count,
@@ -19,7 +19,7 @@ export function listDepartmentsWithStats(session: SessionContext) {
        FROM departments d
        ORDER BY d.department_id ASC`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   return {
     ok: true as const,
@@ -45,7 +45,7 @@ export function listDepartmentsWithStats(session: SessionContext) {
   };
 }
 
-export function createDepartment(
+export async function createDepartment(
   session: SessionContext,
   input: {
     department_id: string;
@@ -70,13 +70,13 @@ export function createDepartment(
     return { ok: false as const, error: "department_id, department_name, and service_scope are required.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  const exists = db.prepare("SELECT department_id FROM departments WHERE department_id = ?").get(deptId);
+  const db = await getDb();
+  const exists = await db.prepare("SELECT department_id FROM departments WHERE department_id = ?").get(deptId);
   if (exists) {
     return { ok: false as const, error: `Department ${deptId} already exists.`, httpStatus: 409 as const };
   }
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO departments (
       department_id, department_name, service_scope, jurisdiction_type,
       jurisdiction_mapping, contact_email_demo, contact_channel,
@@ -97,7 +97,7 @@ export function createDepartment(
   );
 
   invalidateReferenceCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_CATEGORY_SLA",
     targetId: deptId,
     session,
@@ -108,7 +108,7 @@ export function createDepartment(
   return { ok: true as const, departmentId: deptId };
 }
 
-export function updateDepartment(
+export async function updateDepartment(
   session: SessionContext,
   input: {
     department_id: string;
@@ -126,15 +126,15 @@ export function updateDepartment(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT * FROM departments WHERE department_id = ?")
-    .get(input.department_id) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(input.department_id);
   if (!row) {
     return { ok: false as const, error: "Department not found.", httpStatus: 404 as const };
   }
 
-  db.prepare(
+  await db.prepare(
     `UPDATE departments
      SET department_name = ?, service_scope = ?, jurisdiction_type = ?, jurisdiction_mapping = ?,
          contact_email_demo = ?, contact_channel = ?, assignment_rule = ?, escalation_hours = ?, notes = ?
@@ -153,7 +153,7 @@ export function updateDepartment(
   );
 
   invalidateReferenceCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_CATEGORY_SLA",
     targetId: input.department_id,
     session,
@@ -164,20 +164,20 @@ export function updateDepartment(
   return { ok: true as const };
 }
 
-export function deleteDepartmentSafe(session: SessionContext, departmentId: string) {
+export async function deleteDepartmentSafe(session: SessionContext, departmentId: string) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const row = db.prepare("SELECT department_id FROM departments WHERE department_id = ?").get(departmentId);
+  const db = await getDb();
+  const row = await db.prepare("SELECT department_id FROM departments WHERE department_id = ?").get(departmentId);
   if (!row) {
     return { ok: false as const, error: "Department not found.", httpStatus: 404 as const };
   }
 
-  const grvCnt = Number((db.prepare("SELECT COUNT(*) as cnt FROM grievances WHERE department_id = ?").get(departmentId) as { cnt: number }).cnt);
-  const catCnt = Number((db.prepare("SELECT COUNT(*) as cnt FROM categories WHERE responsible_department_id = ?").get(departmentId) as { cnt: number }).cnt);
-  const incCnt = Number((db.prepare("SELECT COUNT(*) as cnt FROM incidents WHERE department_id = ?").get(departmentId) as { cnt: number }).cnt);
-  const stfCnt = Number((db.prepare("SELECT COUNT(*) as cnt FROM staff_assignments WHERE department_id = ?").get(departmentId) as { cnt: number }).cnt);
+  const grvCnt = Number((await db.prepare("SELECT COUNT(*) as cnt FROM grievances WHERE department_id = ?").get<{ cnt: number }>(departmentId))?.cnt ?? 0);
+  const catCnt = Number((await db.prepare("SELECT COUNT(*) as cnt FROM categories WHERE responsible_department_id = ?").get<{ cnt: number }>(departmentId))?.cnt ?? 0);
+  const incCnt = Number((await db.prepare("SELECT COUNT(*) as cnt FROM incidents WHERE department_id = ?").get<{ cnt: number }>(departmentId))?.cnt ?? 0);
+  const stfCnt = Number((await db.prepare("SELECT COUNT(*) as cnt FROM staff_assignments WHERE department_id = ?").get<{ cnt: number }>(departmentId))?.cnt ?? 0);
 
   if (grvCnt > 0 || catCnt > 0 || incCnt > 0 || stfCnt > 0) {
     return {
@@ -187,9 +187,9 @@ export function deleteDepartmentSafe(session: SessionContext, departmentId: stri
     };
   }
 
-  db.prepare("DELETE FROM departments WHERE department_id = ?").run(departmentId);
+  await db.prepare("DELETE FROM departments WHERE department_id = ?").run(departmentId);
   invalidateReferenceCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_CATEGORY_SLA",
     targetId: departmentId,
     session,
@@ -199,12 +199,12 @@ export function deleteDepartmentSafe(session: SessionContext, departmentId: stri
   return { ok: true as const };
 }
 
-export function listCategoriesWithStats(session: SessionContext) {
+export async function listCategoriesWithStats(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const rows = db
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT c.*,
               (SELECT COUNT(*) FROM grievances g WHERE g.category_id = c.category_id) as grievance_count,
@@ -213,7 +213,7 @@ export function listCategoriesWithStats(session: SessionContext) {
        FROM categories c
        ORDER BY c.category_id ASC`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   return {
     ok: true as const,
@@ -237,7 +237,7 @@ export function listCategoriesWithStats(session: SessionContext) {
   };
 }
 
-export function createCategory(
+export async function createCategory(
   session: SessionContext,
   input: {
     category_id: string;
@@ -264,13 +264,13 @@ export function createCategory(
     return { ok: false as const, error: "category_id, category, subcategory, and responsible_department_id are required.", httpStatus: 400 as const };
   }
 
-  const db = getDb();
-  if (db.prepare("SELECT category_id FROM categories WHERE category_id = ?").get(catId)) {
+  const db = await getDb();
+  if (await db.prepare("SELECT category_id FROM categories WHERE category_id = ?").get(catId)) {
     return { ok: false as const, error: `Category ${catId} already exists.`, httpStatus: 409 as const };
   }
-  const dept = db
+  const dept = await db
     .prepare("SELECT department_id, department_name FROM departments WHERE department_id = ?")
-    .get(deptId) as { department_id: string; department_name: string } | undefined;
+    .get<{ department_id: string; department_name: string }>(deptId);
   if (!dept) {
     return { ok: false as const, error: `Responsible department ${deptId} not found.`, httpStatus: 404 as const };
   }
@@ -278,7 +278,7 @@ export function createCategory(
   const isSens = Boolean(input.sensitive);
   const autoAllowed = isSens ? 0 : (input.auto_resolution_allowed ?? true) ? 1 : 0;
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO categories (
       category_id, category, subcategory, responsible_department_id,
       responsible_department, default_assignee, sla_days, sensitive,
@@ -300,7 +300,7 @@ export function createCategory(
   );
 
   invalidateReferenceCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_CATEGORY_SLA",
     targetId: catId,
     session,
@@ -311,7 +311,7 @@ export function createCategory(
   return { ok: true as const, categoryId: catId };
 }
 
-export function updateCategory(
+export async function updateCategory(
   session: SessionContext,
   input: {
     category_id: string;
@@ -330,10 +330,10 @@ export function updateCategory(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT * FROM categories WHERE category_id = ?")
-    .get(input.category_id) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(input.category_id);
   if (!row) {
     return { ok: false as const, error: "Category not found.", httpStatus: 404 as const };
   }
@@ -341,9 +341,9 @@ export function updateCategory(
   let deptId = String(row.responsible_department_id);
   let deptName = String(row.responsible_department);
   if (input.responsible_department_id && input.responsible_department_id !== deptId) {
-    const dept = db
+    const dept = await db
       .prepare("SELECT department_id, department_name FROM departments WHERE department_id = ?")
-      .get(input.responsible_department_id) as { department_id: string; department_name: string } | undefined;
+      .get<{ department_id: string; department_name: string }>(input.responsible_department_id);
     if (!dept) {
       return { ok: false as const, error: "Responsible department not found.", httpStatus: 404 as const };
     }
@@ -356,7 +356,7 @@ export function updateCategory(
   const nextAuto = nextSens === 1 ? 0 : input.auto_resolution_allowed !== undefined ? (input.auto_resolution_allowed ? 1 : 0) : Number(row.auto_resolution_allowed);
   const nextSla = input.sla_days !== undefined ? Math.max(1, Number(input.sla_days) || 5) : Number(row.sla_days);
 
-  db.prepare(
+  await db.prepare(
     `UPDATE categories
      SET category = ?, subcategory = ?, responsible_department_id = ?, responsible_department = ?,
          default_assignee = ?, sla_days = ?, sensitive = ?, identity_hiding = ?,
@@ -378,7 +378,7 @@ export function updateCategory(
   );
 
   invalidateReferenceCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_CATEGORY_SLA",
     targetId: input.category_id,
     session,
@@ -389,19 +389,19 @@ export function updateCategory(
   return { ok: true as const };
 }
 
-export function deleteCategorySafe(session: SessionContext, categoryId: string) {
+export async function deleteCategorySafe(session: SessionContext, categoryId: string) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const row = db.prepare("SELECT category_id FROM categories WHERE category_id = ?").get(categoryId);
+  const db = await getDb();
+  const row = await db.prepare("SELECT category_id FROM categories WHERE category_id = ?").get(categoryId);
   if (!row) {
     return { ok: false as const, error: "Category not found.", httpStatus: 404 as const };
   }
 
-  const grvCnt = Number((db.prepare("SELECT COUNT(*) as cnt FROM grievances WHERE category_id = ?").get(categoryId) as { cnt: number }).cnt);
-  const incCnt = Number((db.prepare("SELECT COUNT(*) as cnt FROM incidents WHERE category_id = ?").get(categoryId) as { cnt: number }).cnt);
-  const stfCnt = Number((db.prepare("SELECT COUNT(*) as cnt FROM staff_assignments WHERE category_id = ?").get(categoryId) as { cnt: number }).cnt);
+  const grvCnt = Number((await db.prepare("SELECT COUNT(*) as cnt FROM grievances WHERE category_id = ?").get<{ cnt: number }>(categoryId))?.cnt ?? 0);
+  const incCnt = Number((await db.prepare("SELECT COUNT(*) as cnt FROM incidents WHERE category_id = ?").get<{ cnt: number }>(categoryId))?.cnt ?? 0);
+  const stfCnt = Number((await db.prepare("SELECT COUNT(*) as cnt FROM staff_assignments WHERE category_id = ?").get<{ cnt: number }>(categoryId))?.cnt ?? 0);
 
   if (grvCnt > 0 || incCnt > 0 || stfCnt > 0) {
     return {
@@ -411,9 +411,9 @@ export function deleteCategorySafe(session: SessionContext, categoryId: string) 
     };
   }
 
-  db.prepare("DELETE FROM categories WHERE category_id = ?").run(categoryId);
+  await db.prepare("DELETE FROM categories WHERE category_id = ?").run(categoryId);
   invalidateReferenceCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_CATEGORY_SLA",
     targetId: categoryId,
     session,
@@ -423,14 +423,14 @@ export function deleteCategorySafe(session: SessionContext, categoryId: string) 
   return { ok: true as const };
 }
 
-export function listSlaEscalationRules(session: SessionContext) {
+export async function listSlaEscalationRules(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const rows = db
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT * FROM sla_escalation_rules ORDER BY level_order ASC, rule_id ASC")
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   const rules: SlaEscalationRuleRecord[] = rows.map((r) => ({
     rule_id: String(r.rule_id),
@@ -447,7 +447,7 @@ export function listSlaEscalationRules(session: SessionContext) {
   return { ok: true as const, rules };
 }
 
-export function upsertSlaEscalationRule(
+export async function upsertSlaEscalationRule(
   session: SessionContext,
   input: {
     rule_id: string;
@@ -462,16 +462,16 @@ export function upsertSlaEscalationRule(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const existing = db
+  const db = await getDb();
+  const existing = await db
     .prepare("SELECT * FROM sla_escalation_rules WHERE rule_id = ?")
-    .get(input.rule_id) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(input.rule_id);
   if (!existing) {
     return { ok: false as const, error: "SLA escalation rule not found.", httpStatus: 404 as const };
   }
 
   const now = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     `UPDATE sla_escalation_rules
      SET level_name = ?, threshold_pct = ?, escalate_to_role = ?, auto_notify = ?, description = ?, is_active = ?, updated_at = ?
      WHERE rule_id = ?`
@@ -487,7 +487,7 @@ export function upsertSlaEscalationRule(
   );
 
   invalidateReferenceCaches();
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "DEPT_CATEGORY_SLA",
     targetId: input.rule_id,
     session,

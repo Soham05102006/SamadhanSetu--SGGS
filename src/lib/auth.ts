@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { getDb } from "./db";
-import { getCached } from "./server-cache";
+import { getCachedAsync } from "./server-cache";
 import type { OfficerPermissions, SessionContext, UserAccountRecord, UserRole } from "./types";
 
 export function parseUserAgentMeta(ua: string): {
@@ -28,30 +28,32 @@ export function parseUserAgentMeta(ua: string): {
   return { browserLabel, deviceLabel };
 }
 
-export function createUserSessionRecord(
+export async function createUserSessionRecord(
   userId: string,
   userAgent: string,
   ipHint = "Local Session"
-): string {
-  const db = getDb();
+): Promise<string> {
+  const db = await getDb();
   const sessionId = `SES-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
   const now = new Date().toISOString();
   const { browserLabel, deviceLabel } = parseUserAgentMeta(userAgent);
-  db.prepare(
-    `INSERT INTO user_sessions (
-      session_id, user_id, user_agent, browser_label, device_label, ip_hint,
-      status, created_at, last_active_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`
-  ).run(
-    sessionId,
-    userId,
-    userAgent.slice(0, 300),
-    browserLabel,
-    deviceLabel,
-    ipHint.slice(0, 64),
-    now,
-    now
-  );
+  await db
+    .prepare(
+      `INSERT INTO user_sessions (
+        session_id, user_id, user_agent, browser_label, device_label, ip_hint,
+        status, created_at, last_active_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`
+    )
+    .run(
+      sessionId,
+      userId,
+      userAgent.slice(0, 300),
+      browserLabel,
+      deviceLabel,
+      ipHint.slice(0, 64),
+      now,
+      now
+    );
   return sessionId;
 }
 
@@ -138,15 +140,15 @@ const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
   CITIZEN_REOPEN: ["CITIZEN", "ADMIN"],
 };
 
-export function listDemoAccounts(): UserAccountRecord[] {
-  return getCached("meta:demo_accounts", 30_000, () => {
-    const db = getDb();
-    const users = db
+export async function listDemoAccounts(): Promise<UserAccountRecord[]> {
+  return getCachedAsync("meta:demo_accounts", 30_000, async () => {
+    const db = await getDb();
+    const users = await db
       .prepare("SELECT * FROM users WHERE is_active = 1 ORDER BY role, user_id")
-      .all() as Record<string, unknown>[];
-    const assigns = db
+      .all<Record<string, unknown>>();
+    const assigns = await db
       .prepare("SELECT * FROM staff_assignments")
-      .all() as Record<string, unknown>[];
+      .all<Record<string, unknown>>();
 
     const assignMap = new Map<string, Record<string, unknown>[]>();
     for (const a of assigns) {
@@ -180,13 +182,11 @@ export function listDemoAccounts(): UserAccountRecord[] {
   });
 }
 
-export function resolveAccountSession(userId: string): SessionContext | null {
-  const db = getDb();
-  const row = db
+export async function resolveAccountSession(userId: string): Promise<SessionContext | null> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ? LIMIT 1")
-    .get(userId) as
-    | { user_id: string; full_name: string; role: string; is_active: number }
-    | undefined;
+    .get<{ user_id: string; full_name: string; role: string; is_active: number }>(userId);
   if (!row) return null;
 
   const normalizedRole = (row.role === "DEPT_OPERATOR" ? "DEPT_OFFICER" : row.role) as UserRole;
@@ -194,9 +194,9 @@ export function resolveAccountSession(userId: string): SessionContext | null {
 
   if (normalizedRole !== "CITIZEN") {
     if (!row.is_active) return null;
-    const assigns = db
+    const assigns = await db
       .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
-      .all(userId) as Array<{ department_id: string | null; category_id: string | null }>;
+      .all<{ department_id: string | null; category_id: string | null }>(userId);
     const departmentIds = assigns
       .map((a) => (a.department_id ? String(a.department_id) : null))
       .filter((v): v is string => Boolean(v));
@@ -225,40 +225,40 @@ export function resolveAccountSession(userId: string): SessionContext | null {
   };
 }
 
-function normalizeParsedSession(
+async function normalizeParsedSession(
   parsed: Partial<SessionContext> & { supervisoryTargetUserId?: string }
-): SessionContext | null {
-  // Always resolve role and assignments from persisted SQLite users/staff_assignments
+): Promise<SessionContext | null> {
+  // Always resolve role and assignments from persisted Postgres users/staff_assignments
   // so client cookies/headers cannot spoof roles, departmentIds, or categoryIds.
   if (parsed.userId) {
-    const fromDb = resolveAccountSession(parsed.userId);
+    const fromDb = await resolveAccountSession(parsed.userId);
     if (!fromDb) return null;
 
     if (parsed.sessionId) {
-      const db = getDb();
-      const sRow = db
+      const db = await getDb();
+      const sRow = await db
         .prepare(
           "SELECT session_id, status, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1"
         )
-        .get(parsed.sessionId, parsed.userId) as
-        | { session_id: string; status: string; last_active_at: string }
-        | undefined;
+        .get<{ session_id: string; status: string; last_active_at: string }>(
+          parsed.sessionId,
+          parsed.userId
+        );
       if (sRow) {
         if (sRow.status !== "ACTIVE") {
           return null;
         }
         const elapsedMs = Date.now() - Date.parse(sRow.last_active_at || "");
         if (!Number.isFinite(elapsedMs) || elapsedMs > 60_000) {
-          db.prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?").run(
-            new Date().toISOString(),
-            sRow.session_id
-          );
+          await db
+            .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
+            .run(new Date().toISOString(), sRow.session_id);
         }
       }
     }
 
     if (fromDb.role === "ADMIN" && parsed.supervisoryTargetUserId) {
-      const target = resolveAccountSession(parsed.supervisoryTargetUserId);
+      const target = await resolveAccountSession(parsed.supervisoryTargetUserId);
       if (target && (target.role === "DEPT_OFFICER" || target.role === "CATEGORY_OFFICER")) {
         return {
           ...target,
@@ -284,7 +284,7 @@ export const getSessionContext = cache(async (): Promise<SessionContext> => {
   const rawHeader = headerStore.get("x-samadhan-session");
   if (rawHeader) {
     try {
-      const norm = normalizeParsedSession(JSON.parse(rawHeader) as Partial<SessionContext>);
+      const norm = await normalizeParsedSession(JSON.parse(rawHeader) as Partial<SessionContext>);
       if (norm) return norm;
     } catch {
       // fall through to cookie
@@ -295,7 +295,7 @@ export const getSessionContext = cache(async (): Promise<SessionContext> => {
   const rawCookie = cookieStore.get("samadhan_session")?.value;
   if (rawCookie) {
     try {
-      const norm = normalizeParsedSession(
+      const norm = await normalizeParsedSession(
         JSON.parse(decodeURIComponent(rawCookie)) as Partial<SessionContext>
       );
       if (norm) return norm;
@@ -324,10 +324,10 @@ export function canPerformAction(role: UserRole, action: WorkflowAction): boolea
   return ACTION_PERMISSIONS[action]?.includes(role) ?? false;
 }
 
-export function getEffectiveOfficerPermissions(
+export async function getEffectiveOfficerPermissions(
   userId: string | null | undefined,
   role: UserRole
-): OfficerPermissions {
+): Promise<OfficerPermissions> {
   if (role === "ADMIN") return { ...DEFAULT_OFFICER_PERMISSIONS };
   if (!userId || role === "CITIZEN") {
     return {
@@ -339,14 +339,14 @@ export function getEffectiveOfficerPermissions(
       can_reassign_team: false,
     };
   }
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT permissions_json FROM users WHERE user_id = ?")
-    .get(userId) as { permissions_json?: string } | undefined;
+    .get<{ permissions_json?: string }>(userId);
   const userPerms = parseOfficerPermissions(row?.permissions_json);
-  const roleRows = db
+  const roleRows = await db
     .prepare("SELECT permission_key, allowed FROM role_permissions WHERE role = ?")
-    .all(role) as Array<{ permission_key: string; allowed: number }>;
+    .all<{ permission_key: string; allowed: number }>(role);
   const roleMap = new Map(roleRows.map((r) => [r.permission_key, Boolean(r.allowed)]));
 
   return {

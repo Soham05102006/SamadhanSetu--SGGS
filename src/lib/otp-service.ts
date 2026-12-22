@@ -7,26 +7,6 @@ const VERIFIED_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds
 const MAX_VERIFY_ATTEMPTS = 5;
 
-function ensureOtpTable() {
-  const db = getDb();
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS signup_otps (
-      otp_id TEXT PRIMARY KEY,
-      channel TEXT NOT NULL,
-      target TEXT NOT NULL,
-      otp_hash TEXT NOT NULL,
-      attempts INTEGER NOT NULL DEFAULT 0,
-      verified_token TEXT,
-      expires_at TEXT NOT NULL,
-      verified_at TEXT,
-      consumed_at TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_signup_otps_lookup
-      ON signup_otps(channel, target, created_at DESC);
-  `);
-}
-
 export function normalizeEmailTarget(
   rawEmail: string
 ): { ok: true; value: string } | { ok: false; error: string } {
@@ -110,12 +90,11 @@ export async function issueEmailSignupOtp(rawEmail: string) {
   }
   const target = norm.value;
 
-  ensureOtpTable();
-  const db = getDb();
+  const db = await getDb();
 
-  const existingEmail = db
+  const existingEmail = await db
     .prepare("SELECT user_id FROM users WHERE LOWER(email_demo) = LOWER(?) LIMIT 1")
-    .get(target) as { user_id: string } | undefined;
+    .get<{ user_id: string }>(target);
   if (existingEmail) {
     return {
       ok: false as const,
@@ -124,11 +103,11 @@ export async function issueEmailSignupOtp(rawEmail: string) {
     };
   }
 
-  const recent = db
+  const recent = await db
     .prepare(
       "SELECT created_at FROM signup_otps WHERE channel = 'EMAIL' AND target = ? ORDER BY created_at DESC LIMIT 1"
     )
-    .get(target) as { created_at: string } | undefined;
+    .get<{ created_at: string }>(target);
 
   if (recent) {
     const elapsed = Date.now() - new Date(recent.created_at).getTime();
@@ -153,7 +132,7 @@ export async function issueEmailSignupOtp(rawEmail: string) {
     return { ok: false as const, error: mailRes.error, httpStatus: 502 as const };
   }
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO signup_otps (
       otp_id, channel, target, otp_hash, attempts, verified_token, expires_at, verified_at, consumed_at, created_at
     ) VALUES (?, 'EMAIL', ?, ?, 0, NULL, ?, NULL, NULL, ?)`
@@ -168,7 +147,7 @@ export async function issueEmailSignupOtp(rawEmail: string) {
   };
 }
 
-export function verifyEmailSignupOtp(rawEmail: string, rawCode: string) {
+export async function verifyEmailSignupOtp(rawEmail: string, rawCode: string) {
   const norm = normalizeEmailTarget(rawEmail);
   if (!norm.ok) {
     return { ok: false as const, error: norm.error, httpStatus: 400 as const };
@@ -179,23 +158,20 @@ export function verifyEmailSignupOtp(rawEmail: string, rawCode: string) {
     return { ok: false as const, error: "Please enter the 6-digit OTP code.", httpStatus: 400 as const };
   }
 
-  ensureOtpTable();
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT * FROM signup_otps
        WHERE channel = 'EMAIL' AND target = ? AND consumed_at IS NULL
        ORDER BY created_at DESC LIMIT 1`
     )
-    .get(target) as
-    | {
-        otp_id: string;
-        otp_hash: string;
-        attempts: number;
-        verified_token: string | null;
-        expires_at: string;
-      }
-    | undefined;
+    .get<{
+      otp_id: string;
+      otp_hash: string;
+      attempts: number;
+      verified_token: string | null;
+      expires_at: string;
+    }>(target);
 
   if (!row) {
     return {
@@ -222,7 +198,7 @@ export function verifyEmailSignupOtp(rawEmail: string, rawCode: string) {
   }
 
   if (!verifyOtpHash(code, row.otp_hash)) {
-    db.prepare("UPDATE signup_otps SET attempts = attempts + 1 WHERE otp_id = ?").run(row.otp_id);
+    await db.prepare("UPDATE signup_otps SET attempts = attempts + 1 WHERE otp_id = ?").run(row.otp_id);
     const remaining = Math.max(0, MAX_VERIFY_ATTEMPTS - (row.attempts + 1));
     return {
       ok: false as const,
@@ -236,7 +212,7 @@ export function verifyEmailSignupOtp(rawEmail: string, rawCode: string) {
 
   const verificationToken = row.verified_token || crypto.randomUUID();
   const nowIso = new Date().toISOString();
-  db.prepare(
+  await db.prepare(
     "UPDATE signup_otps SET verified_token = ?, verified_at = COALESCE(verified_at, ?) WHERE otp_id = ?"
   ).run(verificationToken, nowIso, row.otp_id);
 
@@ -249,22 +225,22 @@ export function verifyEmailSignupOtp(rawEmail: string, rawCode: string) {
   };
 }
 
-export function validateAndConsumeEmailOtp(input: {
+export async function validateAndConsumeEmailOtp(input: {
   email: string;
   emailVerificationToken: string;
-}): { ok: true } | { ok: false; error: string } {
-  ensureOtpTable();
-  const db = getDb();
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const db = await getDb();
 
-  const emailRow = db
+  const emailRow = await db
     .prepare(
       `SELECT otp_id, verified_at FROM signup_otps
        WHERE channel = 'EMAIL' AND target = ? AND verified_token = ? AND consumed_at IS NULL
        LIMIT 1`
     )
-    .get(input.email.trim().toLowerCase(), input.emailVerificationToken.trim()) as
-    | { otp_id: string; verified_at: string | null }
-    | undefined;
+    .get<{ otp_id: string; verified_at: string | null }>(
+      input.email.trim().toLowerCase(),
+      input.emailVerificationToken.trim()
+    );
 
   if (!emailRow || !emailRow.verified_at) {
     return { ok: false, error: "Please verify your Email OTP before creating an account." };
@@ -274,7 +250,7 @@ export function validateAndConsumeEmailOtp(input: {
   }
 
   const nowIso = new Date().toISOString();
-  db.prepare("UPDATE signup_otps SET consumed_at = ? WHERE otp_id = ?").run(
+  await db.prepare("UPDATE signup_otps SET consumed_at = ? WHERE otp_id = ?").run(
     nowIso,
     emailRow.otp_id
   );

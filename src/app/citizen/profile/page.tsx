@@ -17,7 +17,7 @@ export default async function CitizenProfilePage() {
     redirect("/profile");
   }
 
-  const departments = listDepartments();
+  const departments = await listDepartments();
 
   return (
     <CitizenProfileDashboard

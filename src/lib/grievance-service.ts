@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
@@ -10,8 +9,10 @@ import {
   isStaffRole,
   type WorkflowAction,
 } from "./auth";
-import { getDb, UPLOADS_DIR } from "./db";
-import { getCached, invalidateAllOperationalCaches } from "./server-cache";
+import type { DbClient } from "./db";
+import { getDb } from "./db";
+import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
+import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
 import { buildTraceLinks } from "./observability";
 import { previewTriage, SAMPLE_TALUKAS } from "./triage";
@@ -107,10 +108,10 @@ function mapGrievance(row: Record<string, unknown>, _maskIdentity = false): Grie
   };
 }
 
-export function listDepartments(): DepartmentRecord[] {
-  return getCached("meta:departments", 60_000, () => {
-    const db = getDb();
-    const rows = db.prepare("SELECT * FROM departments ORDER BY department_id").all() as Record<string, unknown>[];
+export async function listDepartments(): Promise<DepartmentRecord[]> {
+  return getCachedAsync("meta:departments", 60_000, async () => {
+    const db = await getDb();
+    const rows = await db.prepare("SELECT * FROM departments ORDER BY department_id").all<Record<string, unknown>>();
     return rows.map((r) => ({
       department_id: String(r.department_id),
       department_name: String(r.department_name),
@@ -128,10 +129,10 @@ export function listDepartments(): DepartmentRecord[] {
   });
 }
 
-export function listCategories(): CategoryRecord[] {
-  return getCached("meta:categories", 60_000, () => {
-    const db = getDb();
-    const rows = db.prepare("SELECT * FROM categories ORDER BY category_id").all() as Record<string, unknown>[];
+export async function listCategories(): Promise<CategoryRecord[]> {
+  return getCachedAsync("meta:categories", 60_000, async () => {
+    const db = await getDb();
+    const rows = await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>();
     return rows.map((r) => ({
       category_id: String(r.category_id),
       category: String(r.category),
@@ -152,18 +153,18 @@ export function listCategories(): CategoryRecord[] {
 /**
  * Return strictly aggregate public counts for the homepage statistics band.
  */
-export function getPublicPortalStats(): {
+export async function getPublicPortalStats(): Promise<{
   totalDepartments: number;
   totalCategories: number;
   totalComplaints: number;
   resolvedComplaints: number;
   processingComplaints: number;
-} {
-  return getCached("meta:public_stats", 15_000, () => {
-    const db = getDb();
-    const deptRow = db.prepare("SELECT COUNT(*) as cnt FROM departments").get() as { cnt: number };
-    const catRow = db.prepare("SELECT COUNT(*) as cnt FROM categories").get() as { cnt: number };
-    const grvRow = db
+}> {
+  return getCachedAsync("meta:public_stats", 15_000, async () => {
+    const db = await getDb();
+    const deptRow = await db.prepare("SELECT COUNT(*) as cnt FROM departments").get<{ cnt: number }>();
+    const catRow = await db.prepare("SELECT COUNT(*) as cnt FROM categories").get<{ cnt: number }>();
+    const grvRow = await db
       .prepare(
         `SELECT
            COUNT(*) as total,
@@ -171,7 +172,7 @@ export function getPublicPortalStats(): {
            SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as processing
          FROM grievances`
       )
-      .get() as { total: number; resolved: number | null; processing: number | null };
+      .get<{ total: number; resolved: number | null; processing: number | null }>();
 
     return {
       totalDepartments: Number(deptRow?.cnt ?? 0),
@@ -200,10 +201,10 @@ export interface PublicLatestUpdateItem {
  * Return privacy-safe recent grievance status snapshots for the public homepage.
  * Excludes quarantined items and omits citizen PII and sensitive localities.
  */
-export function getPublicLatestUpdates(limit = 5): PublicLatestUpdateItem[] {
-  return getCached(`meta:public_latest:${limit}`, 15_000, () => {
-    const db = getDb();
-    const rows = db
+export async function getPublicLatestUpdates(limit = 5): Promise<PublicLatestUpdateItem[]> {
+  return getCachedAsync(`meta:public_latest:${limit}`, 15_000, async () => {
+    const db = await getDb();
+    const rows = await db
       .prepare(
         `SELECT g.grievance_id, g.subcategory, g.department_id,
                 COALESCE(d.department_name, g.department_id) as department_name,
@@ -215,7 +216,7 @@ export function getPublicLatestUpdates(limit = 5): PublicLatestUpdateItem[] {
          ORDER BY g.submission_date DESC, g.grievance_id DESC
          LIMIT ?`
       )
-      .all(limit) as Array<Record<string, unknown>>;
+      .all<Record<string, unknown>>(limit);
 
     return rows.map((r) => ({
       grievance_id: String(r.grievance_id),
@@ -232,7 +233,7 @@ export function getPublicLatestUpdates(limit = 5): PublicLatestUpdateItem[] {
   });
 }
 
-export function listGrievances(
+export async function listGrievances(
   session: SessionContext,
   filters: {
     status?: string;
@@ -255,7 +256,7 @@ export function listGrievances(
     pageSize?: number;
   }
 ) {
-  const db = getDb();
+  const db = await getDb();
   const conditions: string[] = [];
   const params: (string | number)[] = [];
 
@@ -331,7 +332,7 @@ export function listGrievances(
   }
   if (filters.search) {
     conditions.push(
-      "(g.grievance_id LIKE ? OR g.complaint_text LIKE ? OR g.broad_location_locality LIKE ? OR g.subcategory LIKE ?)"
+      "(g.grievance_id ILIKE ? OR g.complaint_text ILIKE ? OR g.broad_location_locality ILIKE ? OR g.subcategory ILIKE ?)"
     );
     const term = `%${filters.search}%`;
     params.push(term, term, term, term);
@@ -339,7 +340,7 @@ export function listGrievances(
 
   if (filters.overdueOnly) {
     conditions.push(
-      "g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days"
+      "g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days"
     );
   }
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -347,9 +348,9 @@ export function listGrievances(
   const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
   const offset = (page - 1) * pageSize;
 
-  const totalRow = db
+  const totalRow = (await db
     .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
-    .get(...params) as { total: number };
+    .get<{ total: number }>(...params)) ?? { total: 0 };
 
   const orderByClause =
     filters.sort === "newest"
@@ -357,9 +358,9 @@ export function listGrievances(
       : filters.sort === "oldest" || filters.sort === "longest_pending"
         ? "g.submission_date ASC, g.grievance_id ASC"
         : filters.sort === "overdue_first"
-          ? "CASE WHEN g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND julianday('now') - julianday(g.submission_date) > g.sla_days THEN 0 ELSE 1 END, (julianday('now') - julianday(g.submission_date) - g.sla_days) DESC, g.grievance_id DESC"
+          ? "CASE WHEN g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 0 ELSE 1 END, ((EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) - g.sla_days) DESC, g.grievance_id DESC"
           : "CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, g.submission_date DESC, g.grievance_id DESC";
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
        FROM grievances g
@@ -369,7 +370,7 @@ export function listGrievances(
        ORDER BY ${orderByClause}
        LIMIT ? OFFSET ?`
     )
-    .all(...params, pageSize, offset) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(...params, pageSize, offset);
 
   const maskIdentity = session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78);
   const items = rows.map((r) => mapGrievance(r, maskIdentity));
@@ -378,32 +379,32 @@ export function listGrievances(
   const scopeConds: string[] = [];
   const scopeParams: (string | number)[] = [];
   if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
-    scopeConds.push(`category_id IN (${catScope.map(() => "?").join(",")})`);
+    scopeConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     scopeParams.push(...catScope);
   } else if (
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
   ) {
-    scopeConds.push(`department_id IN (${deptScope.map(() => "?").join(",")})`);
+    scopeConds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
     scopeParams.push(...deptScope);
   }
   const scopeWhere = scopeConds.length > 0 ? `WHERE ${scopeConds.join(" AND ")}` : "";
-  const kpi = db
+  const kpi = (await db
     .prepare(
       `SELECT
          COUNT(*) as total,
-         SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-         SUM(CASE WHEN (priority = 'CRITICAL' OR sensitive = 1) AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as critical_sensitive_count,
-         SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress') AND is_quarantined = 0 AND sla_days <= 2 THEN 1 ELSE 0 END) as urgent_sla_count,
-         SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
-         SUM(CASE WHEN status = 'In Progress' AND is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress_count,
-         SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND julianday('now') - julianday(submission_date) > sla_days THEN 1 ELSE 0 END) as overdue_count,
-         SUM(CASE WHEN status = 'Disputed' AND is_quarantined = 0 THEN 1 ELSE 0 END) as disputed_count,
-         SUM(CASE WHEN status = 'Needs Info' AND is_quarantined = 0 THEN 1 ELSE 0 END) as needs_info_count,
-         SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count
-       FROM grievances ${scopeWhere}`
+         SUM(CASE WHEN g.status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+         SUM(CASE WHEN (g.priority = 'CRITICAL' OR g.sensitive = 1) AND g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as critical_sensitive_count,
+         SUM(CASE WHEN g.status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress') AND g.is_quarantined = 0 AND g.sla_days <= 2 THEN 1 ELSE 0 END) as urgent_sla_count,
+         SUM(CASE WHEN g.is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
+         SUM(CASE WHEN g.status = 'In Progress' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress_count,
+         SUM(CASE WHEN g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as overdue_count,
+         SUM(CASE WHEN g.status = 'Disputed' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as disputed_count,
+         SUM(CASE WHEN g.status = 'Needs Info' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as needs_info_count,
+         SUM(CASE WHEN g.status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count
+       FROM grievances g ${scopeWhere}`
     )
-    .get(...scopeParams) as Record<string, number>;
+    .get<Record<string, number>>(...scopeParams)) ?? {};
 
   const criticalScopeConds = [
     ...scopeConds,
@@ -411,7 +412,7 @@ export function listGrievances(
     "g.status NOT IN ('Resolved', 'Closed')",
     "(g.priority = 'CRITICAL' OR g.sensitive = 1 OR g.status = 'Disputed' OR (g.sla_risk_level = 'HIGH' AND (g.reopen_count > 0 OR g.priority = 'HIGH')))",
   ];
-  const criticalRows = db
+  const criticalRows = await db
     .prepare(
       `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
        FROM grievances g
@@ -421,7 +422,7 @@ export function listGrievances(
        ORDER BY CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, g.sla_risk_score DESC, g.submission_date ASC
        LIMIT 15`
     )
-    .all(...scopeParams) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(...scopeParams);
   const criticalItems = criticalRows.map((r) => mapGrievance(r, maskIdentity));
 
   return {
@@ -446,14 +447,14 @@ export function listGrievances(
   };
 }
 
-export function getQueueBadgeCounts(session: SessionContext): {
+export async function getQueueBadgeCounts(session: SessionContext): Promise<{
   totalComplaints: number;
   openComplaints: number;
   overdueComplaints: number;
   quarantinedComplaints: number;
-} {
-  const loader = () => {
-    const db = getDb();
+}> {
+  const loader = async () => {
+    const db = await getDb();
     const catScope = getEffectiveCatScope(session);
     const deptScope = getEffectiveDeptScope(session);
     const scopeConds: string[] = [];
@@ -466,16 +467,16 @@ export function getQueueBadgeCounts(session: SessionContext): {
       scopeParams.push(...deptScope);
     }
     const scopeWhere = scopeConds.length > 0 ? `WHERE ${scopeConds.join(" AND ")}` : "";
-    const row = db
+    const row = await db
       .prepare(
         `SELECT
            COUNT(*) as total,
            SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-           SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND julianday('now') - julianday(submission_date) > sla_days THEN 1 ELSE 0 END) as overdue_count,
+           SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as overdue_count,
            SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count
          FROM grievances ${scopeWhere}`
       )
-      .get(...scopeParams) as Record<string, number | null>;
+      .get<Record<string, number | null>>(...scopeParams);
 
     return {
       totalComplaints: Number(row?.total ?? 0),
@@ -486,12 +487,12 @@ export function getQueueBadgeCounts(session: SessionContext): {
   };
 
   if (session.role === "ADMIN") {
-    return getCached("admin:badge_counts", 5_000, loader);
+    return getCachedAsync("admin:badge_counts", 5_000, loader);
   }
   return loader();
 }
 
-export function listCitizenGrievances(
+export async function listCitizenGrievances(
   session: SessionContext,
   filters: { page?: number; pageSize?: number; status?: string }
 ) {
@@ -505,7 +506,7 @@ export function listCitizenGrievances(
     };
   }
 
-  const db = getDb();
+  const db = await getDb();
   const ownerId = session.userId || "USR-CITIZEN-01";
   const conditions: string[] = [];
   const params: (string | number)[] = [];
@@ -528,11 +529,11 @@ export function listCitizenGrievances(
   const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? 10));
   const offset = (page - 1) * pageSize;
 
-  const totalRow = db
+  const totalRow = (await db
     .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
-    .get(...params) as { total: number };
+    .get<{ total: number }>(...params)) ?? { total: 0 };
 
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
        FROM grievances g
@@ -542,7 +543,7 @@ export function listCitizenGrievances(
        ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC
        LIMIT ? OFFSET ?`
     )
-    .all(...params, pageSize, offset) as Record<string, unknown>[];
+    .all<Record<string, unknown>>(...params, pageSize, offset);
 
   return {
     items: rows.map((r) => mapGrievance(r, true)),
@@ -553,13 +554,13 @@ export function listCitizenGrievances(
   };
 }
 
-export function getGrievanceDetail(
+export async function getGrievanceDetail(
   session: SessionContext,
   grievanceId: string,
   options?: { publicTrack?: boolean }
 ) {
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name, d.contact_email_demo, d.mock_webhook_id, d.contact_channel
        FROM grievances g
@@ -567,7 +568,7 @@ export function getGrievanceDetail(
        LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
        WHERE g.grievance_id = ?`
     )
-    .get(grievanceId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(grievanceId);
 
   if (!row) return null;
 
@@ -581,9 +582,9 @@ export function getGrievanceDetail(
   }
 
   const attachments = (
-    db
+    await db
       .prepare("SELECT * FROM attachments WHERE grievance_id = ? ORDER BY uploaded_at DESC")
-      .all(grievanceId) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(grievanceId)
   ).map(
     (a): AttachmentRecord => ({
       attachment_id: String(a.attachment_id),
@@ -598,9 +599,9 @@ export function getGrievanceDetail(
   );
 
   const auditEvents = (
-    db
+    await db
       .prepare("SELECT * FROM audit_events WHERE grievance_id = ? ORDER BY created_at ASC")
-      .all(grievanceId) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(grievanceId)
   ).map(
     (e): AuditEventRecord => ({
       event_id: String(e.event_id),
@@ -619,9 +620,9 @@ export function getGrievanceDetail(
   );
 
   const infoRequests = (
-    db
+    await db
       .prepare("SELECT * FROM info_requests WHERE grievance_id = ? ORDER BY created_at DESC")
-      .all(grievanceId) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(grievanceId)
   ).map(
     (ir): InfoRequestRecord => ({
       request_id: String(ir.request_id),
@@ -639,9 +640,9 @@ export function getGrievanceDetail(
   let incident: IncidentRecord | null = null;
   let incidentMembers: GrievanceRecord[] = [];
   if (grievance.incident_id) {
-    const incRow = db
+    const incRow = await db
       .prepare("SELECT * FROM incidents WHERE incident_id = ?")
-      .get(grievance.incident_id) as Record<string, unknown> | undefined;
+      .get<Record<string, unknown>>(grievance.incident_id);
     if (incRow) {
       incident = {
         incident_id: String(incRow.incident_id),
@@ -656,17 +657,17 @@ export function getGrievanceDetail(
         created_at: String(incRow.created_at),
         updated_at: String(incRow.updated_at),
       };
-      const memRows = db
+      const memRows = await db
         .prepare(
           `SELECT * FROM grievances WHERE incident_id = ? AND grievance_id != ? ORDER BY submission_date DESC LIMIT 10`
         )
-        .all(grievance.incident_id, grievanceId) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(grievance.incident_id, grievanceId);
       incidentMembers = memRows.map((m) => mapGrievance(m, true));
     }
   }
 
   const similarCases = (
-    db
+    await db
       .prepare(
         `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
          FROM grievances
@@ -674,7 +675,7 @@ export function getGrievanceDetail(
          ORDER BY CASE WHEN broad_location_taluka = ? THEN 0 ELSE 1 END, submission_date DESC
          LIMIT 5`
       )
-      .all(grievance.category_id, grievanceId, grievance.broad_location_taluka) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(grievance.category_id, grievanceId, grievance.broad_location_taluka)
   ).map((r) => {
     const sameLoc =
       String(r.broad_location_locality).toLowerCase() ===
@@ -697,9 +698,9 @@ export function getGrievanceDetail(
   });
 
   const agentRuns = (
-    db
+    await db
       .prepare("SELECT * FROM agent_runs WHERE grievance_id = ? ORDER BY created_at DESC, step_order ASC")
-      .all(grievanceId) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(grievanceId)
   ).map(
     (ar): AgentRunRecord => ({
       run_id: String(ar.run_id),
@@ -719,9 +720,9 @@ export function getGrievanceDetail(
   );
 
   const workOrders = (
-    db
+    await db
       .prepare("SELECT * FROM mock_work_orders WHERE grievance_id = ? ORDER BY created_at DESC")
-      .all(grievanceId) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(grievanceId)
   ).map(
     (wo): MockWorkOrderRecord => ({
       work_order_id: String(wo.work_order_id),
@@ -736,9 +737,9 @@ export function getGrievanceDetail(
   );
 
   const notifications = (
-    db
+    await db
       .prepare("SELECT * FROM mock_notifications WHERE grievance_id = ? ORDER BY created_at DESC")
-      .all(grievanceId) as Record<string, unknown>[]
+      .all<Record<string, unknown>>(grievanceId)
   ).map(
     (n): MockNotificationRecord => ({
       notification_id: String(n.notification_id),
@@ -784,11 +785,11 @@ export async function createConfirmedGrievance(input: {
   submissionDate?: string;
   files?: File[];
 }) {
-  const db = getDb();
+  const db = await getDb();
   const nowIso = new Date().toISOString();
   const today = input.submissionDate?.trim() || nowIso.slice(0, 10);
 
-  const triage = previewTriage({
+  const triage = await previewTriage({
     complaintText: input.complaintText,
     language: input.language,
     taluka: input.taluka,
@@ -798,9 +799,9 @@ export async function createConfirmedGrievance(input: {
   });
 
   // Generate sequential GRV-XXXXX ID
-  const maxRow = db
+  const maxRow = await db
     .prepare("SELECT grievance_id FROM grievances ORDER BY grievance_id DESC LIMIT 1")
-    .get() as { grievance_id: string } | undefined;
+    .get<{ grievance_id: string }>();
   const lastNum = maxRow ? Number(maxRow.grievance_id.replace("GRV-", "")) || 800 : 800;
   const grievanceId = `GRV-${String(lastNum + 1).padStart(5, "0")}`;
 
@@ -816,41 +817,79 @@ export async function createConfirmedGrievance(input: {
       ? triage.matchedIncident?.incident_id ?? null
       : null;
 
-  db.exec("BEGIN TRANSACTION");
-  try {
+  // Upload attachments to Supabase Storage prior to committing the DB record
+  const uploadedFiles: Array<{
+    attId: string;
+    originalName: string;
+    storedName: string;
+    mimeType: string;
+    sizeBytes: number;
+    storagePath: string;
+  }> = [];
+
+  if (input.files && input.files.length > 0) {
+    for (const file of input.files) {
+      if (!file || file.size === 0) continue;
+      const ext = path.extname(file.name) || ".bin";
+      const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const storedName = `${attId}${ext}`;
+      const storageKey = `grievances/${grievanceId}/${storedName}`;
+      const mimeType = file.type || "application/octet-stream";
+      const buffer = Buffer.from(await file.arrayBuffer());
+      await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storageKey, buffer, mimeType);
+      uploadedFiles.push({
+        attId,
+        originalName: file.name,
+        storedName,
+        mimeType,
+        sizeBytes: file.size,
+        storagePath: storageKey,
+      });
+    }
+  }
+
+  return db.transaction(async (tx) => {
     if (
       !isQuarantined &&
       triage.incidentMatchStatus === "CONFIRMED_GROUP" &&
       !incidentId &&
       triage.possibleMatchGrievanceId
     ) {
-      const incCountRow = db.prepare("SELECT COUNT(*) as cnt FROM incidents").get() as { cnt: number };
+      const incCountRow = (await tx
+        .prepare("SELECT COUNT(*) as cnt FROM incidents")
+        .get<{ cnt: number }>()) ?? { cnt: 0 };
       incidentId = `INC-${String((incCountRow.cnt || 0) + 1).padStart(4, "0")}`;
-      db.prepare(
-        `INSERT INTO incidents (
-          incident_id, title, category_id, department_id, taluka, locality,
-          status, priority, complaint_count, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        incidentId,
-        `${triage.category.subcategory} in ${triage.locality} (${triage.taluka})`,
-        triage.category.category_id,
-        triage.department.department_id,
-        triage.taluka,
-        triage.locality,
-        "Active Cluster",
-        triage.priority,
-        2,
-        nowIso,
-        nowIso
-      );
-      db.prepare(
-        "UPDATE grievances SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP' WHERE grievance_id = ?"
-      ).run(incidentId, triage.possibleMatchGrievanceId);
+      await tx
+        .prepare(
+          `INSERT INTO incidents (
+            incident_id, title, category_id, department_id, taluka, locality,
+            status, priority, complaint_count, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          incidentId,
+          `${triage.category.subcategory} in ${triage.locality} (${triage.taluka})`,
+          triage.category.category_id,
+          triage.department.department_id,
+          triage.taluka,
+          triage.locality,
+          "Active Cluster",
+          triage.priority,
+          2,
+          nowIso,
+          nowIso
+        );
+      await tx
+        .prepare(
+          "UPDATE grievances SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP' WHERE grievance_id = ?"
+        )
+        .run(incidentId, triage.possibleMatchGrievanceId);
     } else if (incidentId) {
-      db.prepare(
-        "UPDATE incidents SET complaint_count = complaint_count + 1, updated_at = ? WHERE incident_id = ?"
-      ).run(nowIso, incidentId);
+      await tx
+        .prepare(
+          "UPDATE incidents SET complaint_count = complaint_count + 1, updated_at = ? WHERE incident_id = ?"
+        )
+        .run(nowIso, incidentId);
     }
 
     const finalMatchStatus = incidentId
@@ -861,133 +900,135 @@ export async function createConfirmedGrievance(input: {
     const possibleMatchRef =
       finalMatchStatus === "POSSIBLE_MATCH" ? triage.possibleMatchGrievanceId : null;
 
-    db.prepare(
-      `INSERT INTO grievances (
-        grievance_id, complaint_text, language, category_id, category, subcategory,
-        department_id, broad_location_taluka, broad_location_locality,
-        submission_date, resolution_date, status, resolution_text, citizen_feedback,
-        priority, sla_days, sensitive, identity_hiding, resolution_actor, ai_auto_closed,
-        data_origin, incident_id, incident_match_status, incident_match_evidence_json, possible_incident_id,
-        ai_summary, ai_confidence, policy_flags_json,
-        completeness_status, missing_fields_json, citizen_name, citizen_contact, citizen_user_id,
-        is_quarantined, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      grievanceId,
-      input.complaintText.trim(),
-      input.language || "en",
-      triage.category.category_id,
-      triage.category.category,
-      triage.category.subcategory,
-      triage.department.department_id,
-      triage.taluka || "Unspecified",
-      triage.locality || "Unspecified",
-      today,
-      status,
-      triage.priority,
-      triage.category.sla_days,
-      triage.category.sensitive ? 1 : 0,
-      triage.category.identity_hiding ? 1 : 0,
-      incidentId,
-      finalMatchStatus,
-      JSON.stringify(triage.incidentMatchEvidence),
-      possibleMatchRef,
-      triage.aiSummary,
-      triage.confidence,
-      JSON.stringify(triage.policyFlags),
-      triage.completenessStatus,
-      JSON.stringify(triage.missingFields),
-      triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
-      triage.category.identity_hiding ? null : input.citizenContact?.trim() || null,
-      input.citizenUserId ?? null,
-      isQuarantined,
-      nowIso,
-      nowIso
-    );
+    await tx
+      .prepare(
+        `INSERT INTO grievances (
+          grievance_id, complaint_text, language, category_id, category, subcategory,
+          department_id, broad_location_taluka, broad_location_locality,
+          submission_date, resolution_date, status, resolution_text, citizen_feedback,
+          priority, sla_days, sensitive, identity_hiding, resolution_actor, ai_auto_closed,
+          data_origin, incident_id, incident_match_status, incident_match_evidence_json, possible_incident_id,
+          ai_summary, ai_confidence, policy_flags_json,
+          completeness_status, missing_fields_json, citizen_name, citizen_contact, citizen_user_id,
+          is_quarantined, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        grievanceId,
+        input.complaintText.trim(),
+        input.language || "en",
+        triage.category.category_id,
+        triage.category.category,
+        triage.category.subcategory,
+        triage.department.department_id,
+        triage.taluka || "Unspecified",
+        triage.locality || "Unspecified",
+        today,
+        status,
+        triage.priority,
+        triage.category.sla_days,
+        triage.category.sensitive ? 1 : 0,
+        triage.category.identity_hiding ? 1 : 0,
+        incidentId,
+        finalMatchStatus,
+        JSON.stringify(triage.incidentMatchEvidence),
+        possibleMatchRef,
+        triage.aiSummary,
+        triage.confidence,
+        JSON.stringify(triage.policyFlags),
+        triage.completenessStatus,
+        JSON.stringify(triage.missingFields),
+        triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
+        triage.category.identity_hiding ? null : input.citizenContact?.trim() || null,
+        input.citizenUserId ?? null,
+        isQuarantined,
+        nowIso,
+        nowIso
+      );
 
     // Log Citizen Confirmation + AI Triage Audit Events
-    db.prepare(
-      `INSERT INTO audit_events (
-        event_id, grievance_id, actor_type, actor_role, actor_name,
-        model_name, confidence, action, explanation, evidence_json,
-        policy_rationale, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      grievanceId,
-      "AI",
-      "TRIAGE_AGENT",
-      "SamadhanSetu Triage Engine",
-      "multilingual-policy-router-v1",
-      triage.confidence,
-      isQuarantined ? "QUARANTINED_SUSPECTED_SPAM" : "AI_TRIAGED_AND_ROUTED",
-      triage.suspectedSpam
-        ? triage.spamReason!
-        : `Classified as ${triage.category.category_id} (${triage.category.subcategory}) and routed to ${triage.department.department_name}. ${triage.priorityRationale}`,
-      JSON.stringify(triage.evidence),
-      triage.policyRationale,
-      nowIso
-    );
+    await tx
+      .prepare(
+        `INSERT INTO audit_events (
+          event_id, grievance_id, actor_type, actor_role, actor_name,
+          model_name, confidence, action, explanation, evidence_json,
+          policy_rationale, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        grievanceId,
+        "AI",
+        "TRIAGE_AGENT",
+        "SamadhanSetu Triage Engine",
+        "multilingual-policy-router-v1",
+        triage.confidence,
+        isQuarantined ? "QUARANTINED_SUSPECTED_SPAM" : "AI_TRIAGED_AND_ROUTED",
+        triage.suspectedSpam
+          ? triage.spamReason!
+          : `Classified as ${triage.category.category_id} (${triage.category.subcategory}) and routed to ${triage.department.department_name}. ${triage.priorityRationale}`,
+        JSON.stringify(triage.evidence),
+        triage.policyRationale,
+        nowIso
+      );
 
-    db.prepare(
-      `INSERT INTO audit_events (
-        event_id, grievance_id, actor_type, actor_role, actor_name,
-        model_name, confidence, action, explanation, evidence_json,
-        policy_rationale, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      grievanceId,
-      "CITIZEN",
-      "CITIZEN",
-      triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
-      null,
-      null,
-      "CITIZEN_CONFIRMED_SUBMISSION",
-      "Citizen reviewed AI-structured classification and confirmed final submission.",
-      JSON.stringify([`Language: ${input.language || "en"}`, `Status: ${status}`]),
-      "Citizen confirmation required before intake.",
-      nowIso
-    );
+    await tx
+      .prepare(
+        `INSERT INTO audit_events (
+          event_id, grievance_id, actor_type, actor_role, actor_name,
+          model_name, confidence, action, explanation, evidence_json,
+          policy_rationale, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        grievanceId,
+        "CITIZEN",
+        "CITIZEN",
+        triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
+        null,
+        null,
+        "CITIZEN_CONFIRMED_SUBMISSION",
+        "Citizen reviewed AI-structured classification and confirmed final submission.",
+        JSON.stringify([`Language: ${input.language || "en"}`, `Status: ${status}`]),
+        "Citizen confirmation required before intake.",
+        nowIso
+      );
 
-    // Save attachments separately on disk + metadata in DB
     const savedAttachments: AttachmentRecord[] = [];
-    if (input.files && input.files.length > 0) {
-      const grvUploadDir = path.join(UPLOADS_DIR, grievanceId);
-      if (!fs.existsSync(grvUploadDir)) fs.mkdirSync(grvUploadDir, { recursive: true });
-
-      for (const file of input.files) {
-        if (!file || file.size === 0) continue;
-        const ext = path.extname(file.name) || ".bin";
-        const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-        const storedName = `${attId}${ext}`;
-        const fullPath = path.join(grvUploadDir, storedName);
-        const buffer = Buffer.from(await file.arrayBuffer());
-        fs.writeFileSync(fullPath, buffer);
-
-        const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, "/");
-        db.prepare(
+    for (const uf of uploadedFiles) {
+      await tx
+        .prepare(
           `INSERT INTO attachments (
             attachment_id, grievance_id, original_name, stored_name,
             mime_type, size_bytes, storage_path, uploaded_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(attId, grievanceId, file.name, storedName, file.type || "application/octet-stream", file.size, relPath, nowIso);
+        )
+        .run(
+          uf.attId,
+          grievanceId,
+          uf.originalName,
+          uf.storedName,
+          uf.mimeType,
+          uf.sizeBytes,
+          uf.storagePath,
+          nowIso
+        );
 
-        savedAttachments.push({
-          attachment_id: attId,
-          grievance_id: grievanceId,
-          original_name: file.name,
-          stored_name: storedName,
-          mime_type: file.type || "application/octet-stream",
-          size_bytes: file.size,
-          storage_path: relPath,
-          uploaded_at: nowIso,
-        });
-      }
+      savedAttachments.push({
+        attachment_id: uf.attId,
+        grievance_id: grievanceId,
+        original_name: uf.originalName,
+        stored_name: uf.storedName,
+        mime_type: uf.mimeType,
+        size_bytes: uf.sizeBytes,
+        storage_path: uf.storagePath,
+        uploaded_at: nowIso,
+      });
     }
 
-    // Run 6-Agent Pipeline (Intake -> Policy Gate -> Case Memory RAG -> Incident Grouping -> SLA Risk -> Action Tools)
-    const pipeline = runSixAgentPipeline({
+    // Run 6-Agent Pipeline within the same transaction client
+    const pipeline = await runSixAgentPipeline({
       grievanceId,
       complaintText: input.complaintText,
       language: input.language || "en",
@@ -997,13 +1038,13 @@ export async function createConfirmedGrievance(input: {
       isQuarantined: Boolean(isQuarantined),
       existingIncidentId: incidentId,
       triageResult: triage,
+      dbClient: tx,
     });
 
-    const finalStatusRow = db
+    const finalStatusRow = (await tx
       .prepare("SELECT status FROM grievances WHERE grievance_id = ?")
-      .get(grievanceId) as { status: string };
+      .get<{ status: string }>(grievanceId)) ?? { status };
 
-    db.exec("COMMIT");
     invalidateAllOperationalCaches();
     return {
       grievanceId,
@@ -1015,10 +1056,7 @@ export async function createConfirmedGrievance(input: {
       triage,
       attachments: savedAttachments,
     };
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  });
 }
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
@@ -1089,31 +1127,33 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   "Quarantined for Review": ["Quarantined for Review", "Submitted"],
 };
 
-function logDeniedAudit(
+async function logDeniedAudit(
   grievanceId: string,
   session: SessionContext,
   action: string,
   reason: string
 ) {
-  const db = getDb();
-  db.prepare(
-    `INSERT INTO audit_events (
-      event_id, grievance_id, actor_type, actor_role, actor_name,
-      model_name, confidence, action, explanation, evidence_json,
-      policy_rationale, created_at
-    ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 'ACCESS_DENIED', ?, '[]', 'Server-side RBAC/Policy enforcement', ?)`
-  ).run(
-    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-    grievanceId,
-    session.role === "CITIZEN" ? "CITIZEN" : "HUMAN",
-    session.role,
-    session.actorName,
-    `Denied ${action}: ${reason}`,
-    new Date().toISOString()
-  );
+  const db = await getDb();
+  await db
+    .prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json,
+        policy_rationale, created_at
+      ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 'ACCESS_DENIED', ?, '[]', 'Server-side RBAC/Policy enforcement', ?)`
+    )
+    .run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      grievanceId,
+      session.role === "CITIZEN" ? "CITIZEN" : "HUMAN",
+      session.role,
+      session.actorName,
+      `Denied ${action}: ${reason}`,
+      new Date().toISOString()
+    );
 }
 
-export function performWorkflowAction(
+export async function performWorkflowAction(
   session: SessionContext,
   grievanceId: string,
   payload: {
@@ -1129,29 +1169,29 @@ export function performWorkflowAction(
     assignedTeam?: string;
   }
 ) {
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT * FROM grievances WHERE grievance_id = ?")
-    .get(grievanceId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(grievanceId);
   if (!row) return { ok: false as const, error: "Grievance not found.", httpStatus: 404 as const };
 
   if (!canPerformAction(session.role, payload.action)) {
     const msg = "Forbidden: your role cannot perform this action.";
-    logDeniedAudit(grievanceId, session, payload.action, msg);
+    await logDeniedAudit(grievanceId, session, payload.action, msg);
     return { ok: false as const, error: msg, httpStatus: 403 as const };
   }
 
   const grievance = mapGrievance(row, true);
   if (!canAccessGrievance(session, grievance)) {
     const msg = "Forbidden: grievance outside your department/category scope.";
-    logDeniedAudit(grievanceId, session, payload.action, msg);
+    await logDeniedAudit(grievanceId, session, payload.action, msg);
     return { ok: false as const, error: msg, httpStatus: 403 as const };
   }
 
   const nowIso = new Date().toISOString();
   const today = nowIso.slice(0, 10);
   if (session.role !== "ADMIN" && session.role !== "CITIZEN") {
-    const perms = getEffectiveOfficerPermissions(session.userId, session.role);
+    const perms = await getEffectiveOfficerPermissions(session.userId, session.role);
     const permDenials: Array<[boolean, string]> = [
       [payload.action === "CREATE_MOCK_WORK_ORDER" && !perms.can_create_work_order, "Creating work orders is disabled for your officer permissions."],
       [payload.action === "QUARANTINE_SPAM" && !perms.can_quarantine_spam, "Quarantining suspected spam is disabled for your officer permissions."],
@@ -1162,7 +1202,7 @@ export function performWorkflowAction(
     ];
     const denied = permDenials.find(([cond]) => cond);
     if (denied) {
-      logDeniedAudit(grievanceId, session, payload.action, denied[1]);
+      await logDeniedAudit(grievanceId, session, payload.action, denied[1]);
       return { ok: false as const, error: `Forbidden: ${denied[1]}`, httpStatus: 403 as const };
     }
   }
@@ -1209,7 +1249,7 @@ export function performWorkflowAction(
       break;
     case "ASSIGN_OPERATOR_TEAM":
       if (payload.targetDepartmentId && payload.targetDepartmentId !== grievance.department_id) {
-        const dRow = db
+        const dRow = await db
           .prepare("SELECT department_id FROM departments WHERE department_id = ?")
           .get(payload.targetDepartmentId);
         if (!dRow) {
@@ -1218,33 +1258,35 @@ export function performWorkflowAction(
         nextDept = payload.targetDepartmentId;
       }
       if (payload.assignedUserId) {
-        const uRow = db
+        const uRow = await db
           .prepare("SELECT user_id, full_name, is_active FROM users WHERE user_id = ?")
-          .get(payload.assignedUserId) as { user_id: string; full_name: string; is_active: number } | undefined;
+          .get<{ user_id: string; full_name: string; is_active: number }>(payload.assignedUserId);
         if (!uRow || !uRow.is_active) {
           return { ok: false as const, error: "Active target officer not found.", httpStatus: 404 as const };
         }
         nextAssignedUser = uRow.user_id;
-        db.prepare(
-          `INSERT INTO complaint_reassignments (
-            reassignment_id, grievance_id, from_user_id, from_user_name,
-            to_user_id, to_user_name, from_department_id, to_department_id,
-            leave_id, reason, status, acted_by_user_id, acted_by_name, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'Completed', ?, ?, ?)`
-        ).run(
-          `RAS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-          grievanceId,
-          grievance.assigned_to_user_id,
-          grievance.assigned_officer_name ?? null,
-          uRow.user_id,
-          uRow.full_name,
-          grievance.department_id,
-          nextDept,
-          explanation || `Assigned/reassigned to ${uRow.full_name}`,
-          session.userId ?? session.role,
-          session.actorName,
-          nowIso
-        );
+        await db
+          .prepare(
+            `INSERT INTO complaint_reassignments (
+              reassignment_id, grievance_id, from_user_id, from_user_name,
+              to_user_id, to_user_name, from_department_id, to_department_id,
+              leave_id, reason, status, acted_by_user_id, acted_by_name, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'Completed', ?, ?, ?)`
+          )
+          .run(
+            `RAS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+            grievanceId,
+            grievance.assigned_to_user_id,
+            grievance.assigned_officer_name ?? null,
+            uRow.user_id,
+            uRow.full_name,
+            grievance.department_id,
+            nextDept,
+            explanation || `Assigned/reassigned to ${uRow.full_name}`,
+            session.userId ?? session.role,
+            session.actorName,
+            nowIso
+          );
       } else {
         nextAssignedUser = payload.assignedUserId ?? nextAssignedUser;
       }
@@ -1254,19 +1296,21 @@ export function performWorkflowAction(
     case "CREATE_MOCK_WORK_ORDER": {
       const woId = `WO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       const idemKey = `manual-wo:${grievanceId}:${nowIso}`;
-      db.prepare(
-        `INSERT INTO mock_work_orders (
-          work_order_id, grievance_id, department_id, title, status, actor, idempotency_key, created_at
-        ) VALUES (?, ?, ?, ?, 'CREATED_DEMO', ?, ?, ?)`
-      ).run(
-        woId,
-        grievanceId,
-        grievance.department_id,
-        `[DEMO] ${grievance.subcategory} — ${grievance.broad_location_locality}`,
-        session.actorName,
-        idemKey,
-        nowIso
-      );
+      await db
+        .prepare(
+          `INSERT INTO mock_work_orders (
+            work_order_id, grievance_id, department_id, title, status, actor, idempotency_key, created_at
+          ) VALUES (?, ?, ?, ?, 'CREATED_DEMO', ?, ?, ?)`
+        )
+        .run(
+          woId,
+          grievanceId,
+          grievance.department_id,
+          `[DEMO] ${grievance.subcategory} — ${grievance.broad_location_locality}`,
+          session.actorName,
+          idemKey,
+          nowIso
+        );
       if (grievance.status === "Forwarded to Officer" || grievance.status === "Submitted") {
         nextStatus = "In Progress";
       }
@@ -1284,9 +1328,9 @@ export function performWorkflowAction(
     case "APPROVE_ROUTING":
     case "DIRECT_DEPT_OFFICER":
       if (payload.targetCategoryId && payload.targetCategoryId !== grievance.category_id) {
-        const catRow = db
+        const catRow = await db
           .prepare("SELECT * FROM categories WHERE category_id = ?")
-          .get(payload.targetCategoryId) as Record<string, unknown> | undefined;
+          .get<Record<string, unknown>>(payload.targetCategoryId);
         if (!catRow) {
           return { ok: false as const, error: "Invalid targetCategoryId.", httpStatus: 400 as const };
         }
@@ -1313,11 +1357,13 @@ export function performWorkflowAction(
       }
       nextStatus = "Needs Info";
       const reqId = `REQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      db.prepare(
-        `INSERT INTO info_requests (
-          request_id, grievance_id, requested_by_role, requested_by_name, question, status, created_at
-        ) VALUES (?, ?, ?, ?, ?, 'OPEN', ?)`
-      ).run(reqId, grievanceId, session.role, session.actorName, payload.question.trim(), nowIso);
+      await db
+        .prepare(
+          `INSERT INTO info_requests (
+            request_id, grievance_id, requested_by_role, requested_by_name, question, status, created_at
+          ) VALUES (?, ?, ?, ?, ?, 'OPEN', ?)`
+        )
+        .run(reqId, grievanceId, session.role, session.actorName, payload.question.trim(), nowIso);
       explanation = `Requested citizen clarification: "${payload.question.trim()}"`;
       policyRationale = "Missing critical information requested; case remains traceable.";
       break;
@@ -1339,11 +1385,9 @@ export function performWorkflowAction(
       break;
     case "RESOLVE":
     case "CLOSE": {
-      const catPolicy = db
+      const catPolicy = await db
         .prepare("SELECT sensitive, identity_hiding, auto_resolution_allowed FROM categories WHERE category_id = ?")
-        .get(grievance.category_id) as
-        | { sensitive: number; identity_hiding: number; auto_resolution_allowed: number }
-        | undefined;
+        .get<{ sensitive: number; identity_hiding: number; auto_resolution_allowed: number }>(grievance.category_id);
       const isPolicyRestricted =
         grievance.sensitive ||
         grievance.identity_hiding ||
@@ -1359,7 +1403,7 @@ export function performWorkflowAction(
       if (requiresGrievanceOfficer && session.role !== "CATEGORY_OFFICER" && session.role !== "ADMIN") {
         const msg =
           "Sensitive, identity-hidden, disputed, reopened, or low-confidence cases require Category Grievance Officer or Admin resolution.";
-        logDeniedAudit(grievanceId, session, payload.action, msg);
+        await logDeniedAudit(grievanceId, session, payload.action, msg);
         return {
           ok: false as const,
           error: msg,
@@ -1391,9 +1435,9 @@ export function performWorkflowAction(
       explanation = explanation || "Restored from quarantine to active intake queue after human verification.";
       break;
     case "DEMO_DISPATCH": {
-      const dept = db
+      const dept = (await db
         .prepare("SELECT * FROM departments WHERE department_id = ?")
-        .get(grievance.department_id) as Record<string, unknown>;
+        .get<Record<string, unknown>>(grievance.department_id)) ?? {};
       explanation = `DEMO ACTION ONLY: Simulated dispatch to ${String(dept.department_name)} via ${String(
         dept.contact_email_demo
       )} and ${String(dept.mock_webhook_id)} (synthetic demo channel; no real external email/webhook sent).`;
@@ -1417,7 +1461,7 @@ export function performWorkflowAction(
     case "CITIZEN_REOPEN": {
       if (session.role === "CITIZEN" && grievance.citizen_user_id !== session.userId) {
         const msg = "Forbidden: only the citizen who owns this complaint can dispute or reopen it.";
-        logDeniedAudit(grievanceId, session, payload.action, msg);
+        await logDeniedAudit(grievanceId, session, payload.action, msg);
         return { ok: false as const, error: msg, httpStatus: 403 as const };
       }
       if (!["Resolved", "Closed"].includes(grievance.status)) {
@@ -1447,53 +1491,57 @@ export function performWorkflowAction(
     };
   }
 
-  db.prepare(
-    `UPDATE grievances
-     SET status = ?, priority = ?, department_id = ?, category_id = ?, category = ?, subcategory = ?,
-         sla_days = ?, sensitive = ?, identity_hiding = ?, resolution_text = ?, resolution_date = ?,
-         resolution_actor = ?, is_quarantined = ?, assigned_to_user_id = ?, assigned_team = ?,
-         dispute_reason = ?, reopen_count = ?, updated_at = ?
-     WHERE grievance_id = ?`
-  ).run(
-    nextStatus,
-    nextPriority,
-    nextDept,
-    nextCatId,
-    nextCat,
-    nextSubcat,
-    nextSlaDays,
-    nextSensitive,
-    nextIdentityHiding,
-    nextResolution,
-    nextResolutionDate,
-    nextResolutionActor,
-    nextQuarantined,
-    nextAssignedUser,
-    nextAssignedTeam,
-    nextDisputeReason,
-    nextReopenCount,
-    nowIso,
-    grievanceId
-  );
+  await db
+    .prepare(
+      `UPDATE grievances
+       SET status = ?, priority = ?, department_id = ?, category_id = ?, category = ?, subcategory = ?,
+           sla_days = ?, sensitive = ?, identity_hiding = ?, resolution_text = ?, resolution_date = ?,
+           resolution_actor = ?, is_quarantined = ?, assigned_to_user_id = ?, assigned_team = ?,
+           dispute_reason = ?, reopen_count = ?, updated_at = ?
+       WHERE grievance_id = ?`
+    )
+    .run(
+      nextStatus,
+      nextPriority,
+      nextDept,
+      nextCatId,
+      nextCat,
+      nextSubcat,
+      nextSlaDays,
+      nextSensitive,
+      nextIdentityHiding,
+      nextResolution,
+      nextResolutionDate,
+      nextResolutionActor,
+      nextQuarantined,
+      nextAssignedUser,
+      nextAssignedTeam,
+      nextDisputeReason,
+      nextReopenCount,
+      nowIso,
+      grievanceId
+    );
 
-  db.prepare(
-    `INSERT INTO audit_events (
-      event_id, grievance_id, actor_type, actor_role, actor_name,
-      model_name, confidence, action, explanation, evidence_json,
-      policy_rationale, created_at
-    ) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`
-  ).run(
-    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-    grievanceId,
-    session.role === "CITIZEN" ? "CITIZEN" : "HUMAN",
-    session.role,
-    session.actorName,
-    payload.action,
-    explanation,
-    JSON.stringify([`Previous status: ${grievance.status}`, `New status: ${nextStatus}`]),
-    policyRationale,
-    nowIso
-  );
+  await db
+    .prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json,
+        policy_rationale, created_at
+      ) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      grievanceId,
+      session.role === "CITIZEN" ? "CITIZEN" : "HUMAN",
+      session.role,
+      session.actorName,
+      payload.action,
+      explanation,
+      JSON.stringify([`Previous status: ${grievance.status}`, `New status: ${nextStatus}`]),
+      policyRationale,
+      nowIso
+    );
 
   const resDays =
     nextResolutionDate && grievance.submission_date
@@ -1508,7 +1556,7 @@ export function performWorkflowAction(
         )
       : null;
 
-  recordWorkflowDecisionForLearning({
+  await recordWorkflowDecisionForLearning({
     grievanceId,
     session,
     workflowAction: payload.action,
@@ -1526,17 +1574,17 @@ export function performWorkflowAction(
   return { ok: true as const, status: nextStatus };
 }
 
-export function submitCitizenInfoResponse(
+export async function submitCitizenInfoResponse(
   grievanceId: string,
   requestId: string,
   responseText: string,
   session?: SessionContext
 ) {
-  const db = getDb();
+  const db = await getDb();
   if (session && session.role === "CITIZEN") {
-    const grv = db
+    const grv = await db
       .prepare("SELECT citizen_user_id FROM grievances WHERE grievance_id = ?")
-      .get(grievanceId) as { citizen_user_id?: string | null } | undefined;
+      .get<{ citizen_user_id?: string | null }>(grievanceId);
     if (!grv) return { error: "Complaint not found.", status: 404 as const };
     if (!session.isAuthenticated || !session.userId || grv.citizen_user_id !== session.userId) {
       return {
@@ -1546,55 +1594,59 @@ export function submitCitizenInfoResponse(
     }
   }
 
-  const reqRow = db
+  const reqRow = await db
     .prepare("SELECT * FROM info_requests WHERE request_id = ? AND grievance_id = ?")
-    .get(requestId, grievanceId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(requestId, grievanceId);
   if (!reqRow) return { error: "Info request not found.", status: 404 as const };
 
   const nowIso = new Date().toISOString();
-  db.prepare(
-    `UPDATE info_requests
-     SET citizen_response = ?, status = 'ANSWERED', responded_at = ?
-     WHERE request_id = ?`
-  ).run(responseText.trim(), nowIso, requestId);
+  await db
+    .prepare(
+      `UPDATE info_requests
+       SET citizen_response = ?, status = 'ANSWERED', responded_at = ?
+       WHERE request_id = ?`
+    )
+    .run(responseText.trim(), nowIso, requestId);
 
-  db.prepare(
-    `UPDATE grievances
-     SET status = CASE WHEN status = 'Needs Info' THEN 'Under Operator Review' ELSE status END,
-         completeness_status = 'COMPLETE',
-         updated_at = ?
-     WHERE grievance_id = ?`
-  ).run(nowIso, grievanceId);
+  await db
+    .prepare(
+      `UPDATE grievances
+       SET status = CASE WHEN status = 'Needs Info' THEN 'Under Operator Review' ELSE status END,
+           completeness_status = 'COMPLETE',
+           updated_at = ?
+       WHERE grievance_id = ?`
+    )
+    .run(nowIso, grievanceId);
 
-  db.prepare(
-    `INSERT INTO audit_events (
-      event_id, grievance_id, actor_type, actor_role, actor_name,
-      model_name, confidence, action, explanation, evidence_json,
-      policy_rationale, created_at
-    ) VALUES (?, ?, 'CITIZEN', 'CITIZEN', ?, NULL, NULL, 'CITIZEN_PROVIDED_INFO', ?, ?, 'Citizen responded to officer information request.', ?)`
-  ).run(
-    `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-    grievanceId,
-    session?.actorName || "Citizen",
-    `Citizen provided requested details: "${responseText.trim()}"`,
-    JSON.stringify([`Request ID: ${requestId}`]),
-    nowIso
-  );
+  await db
+    .prepare(
+      `INSERT INTO audit_events (
+        event_id, grievance_id, actor_type, actor_role, actor_name,
+        model_name, confidence, action, explanation, evidence_json,
+        policy_rationale, created_at
+      ) VALUES (?, ?, 'CITIZEN', 'CITIZEN', ?, NULL, NULL, 'CITIZEN_PROVIDED_INFO', ?, ?, 'Citizen responded to officer information request.', ?)`
+    )
+    .run(
+      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      grievanceId,
+      session?.actorName || "Citizen",
+      `Citizen provided requested details: "${responseText.trim()}"`,
+      JSON.stringify([`Request ID: ${requestId}`]),
+      nowIso
+    );
 
   invalidateAllOperationalCaches();
   return { ok: true as const };
 }
 
-
-
-export function rerunAgentsForGrievance(session: SessionContext, grievanceId: string) {
+export async function rerunAgentsForGrievance(session: SessionContext, grievanceId: string) {
   if (!isStaffRole(session.role)) {
     return { ok: false as const, error: "Staff role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const row = db.prepare("SELECT * FROM grievances WHERE grievance_id = ?").get(grievanceId) as
-    | Record<string, unknown>
-    | undefined;
+  const db = await getDb();
+  const row = await db
+    .prepare("SELECT * FROM grievances WHERE grievance_id = ?")
+    .get<Record<string, unknown>>(grievanceId);
   if (!row) {
     return { ok: false as const, error: "Grievance not found.", httpStatus: 404 as const };
   }
@@ -1603,7 +1655,7 @@ export function rerunAgentsForGrievance(session: SessionContext, grievanceId: st
     return { ok: false as const, error: "Forbidden for your role scope.", httpStatus: 403 as const };
   }
 
-  const pipeline = runSixAgentPipeline({
+  const pipeline = await runSixAgentPipeline({
     grievanceId: g.grievance_id,
     complaintText: g.complaint_text,
     language: g.language,
@@ -1680,12 +1732,12 @@ export async function runDemoScenario(
   };
 }
 
-export function getAdminAnalytics(session: SessionContext) {
+export async function getAdminAnalytics(session: SessionContext) {
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const byDept = db
+  const db = await getDb();
+  const byDept = await db
     .prepare(
       `SELECT d.department_id, d.department_name,
               COUNT(g.grievance_id) as total,
@@ -1696,13 +1748,13 @@ export function getAdminAnalytics(session: SessionContext) {
        GROUP BY d.department_id, d.department_name
        ORDER BY open_count DESC, d.department_id ASC`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
-  const byStatus = db
+  const byStatus = await db
     .prepare("SELECT status, COUNT(*) as count FROM grievances GROUP BY status ORDER BY count DESC")
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
-  const aiStats = db
+  const aiStats = await db
     .prepare(
       `SELECT
          COUNT(*) as total_runs,
@@ -1711,16 +1763,16 @@ export function getAdminAnalytics(session: SessionContext) {
          SUM(CASE WHEN outcome = 'QUARANTINED' THEN 1 ELSE 0 END) as spam_quarantines
        FROM agent_runs`
     )
-    .get() as Record<string, number>;
+    .get<Record<string, number>>();
 
-  const recentAudit = db
+  const recentAudit = await db
     .prepare(
       `SELECT event_id, grievance_id, actor_type, actor_role, actor_name, action, explanation, created_at
        FROM audit_events
        ORDER BY created_at DESC
        LIMIT 20`
     )
-    .all() as Record<string, unknown>[];
+    .all<Record<string, unknown>>();
 
   return {
     ok: true as const,
@@ -1736,36 +1788,39 @@ export function getAdminAnalytics(session: SessionContext) {
   };
 }
 
-export function recordSystemAuditEvent(input: {
+export async function recordSystemAuditEvent(input: {
   module: string;
   targetId: string;
   session: SessionContext;
   action: string;
   reason?: string;
   details?: Record<string, unknown>;
+  dbClient?: DbClient;
 }) {
-  const db = getDb();
+  const db = input.dbClient ?? (await getDb());
   const eventId = `SYS-${crypto.randomUUID().slice(0, 10).toUpperCase()}`;
-  db.prepare(
-    `INSERT INTO system_audit_events (
-      event_id, module, target_id, actor_user_id, actor_role, actor_name, action, reason, details_json, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    eventId,
-    input.module,
-    input.targetId,
-    input.session.userId ?? input.session.role,
-    input.session.role,
-    input.session.actorName,
-    input.action,
-    input.reason ?? "",
-    JSON.stringify(input.details ?? {}),
-    new Date().toISOString()
-  );
+  await db
+    .prepare(
+      `INSERT INTO system_audit_events (
+        event_id, module, target_id, actor_user_id, actor_role, actor_name, action, reason, details_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      eventId,
+      input.module,
+      input.targetId,
+      input.session.userId ?? input.session.role,
+      input.session.role,
+      input.session.actorName,
+      input.action,
+      input.reason ?? "",
+      JSON.stringify(input.details ?? {}),
+      new Date().toISOString()
+    );
   return eventId;
 }
 
-export function updateUserAssignments(
+export async function updateUserAssignments(
   session: SessionContext,
   payload: {
     userId: string;
@@ -1777,22 +1832,21 @@ export function updateUserAssignments(
   if (session.role !== "ADMIN") {
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
-  const db = getDb();
-  const userRow = db.prepare("SELECT * FROM users WHERE user_id = ?").get(payload.userId) as
-    | Record<string, unknown>
-    | undefined;
+  const db = await getDb();
+  const userRow = await db
+    .prepare("SELECT * FROM users WHERE user_id = ?")
+    .get<Record<string, unknown>>(payload.userId);
   if (!userRow) {
     return { ok: false as const, error: "User account not found.", httpStatus: 404 as const };
   }
 
   const now = new Date().toISOString();
-  db.exec("BEGIN TRANSACTION");
-  try {
+  await db.transaction(async (tx) => {
     if (payload.role) {
-      db.prepare("UPDATE users SET role = ? WHERE user_id = ?").run(payload.role, payload.userId);
+      await tx.prepare("UPDATE users SET role = ? WHERE user_id = ?").run(payload.role, payload.userId);
     }
-    db.prepare("DELETE FROM staff_assignments WHERE user_id = ?").run(payload.userId);
-    recordSystemAuditEvent({
+    await tx.prepare("DELETE FROM staff_assignments WHERE user_id = ?").run(payload.userId);
+    await recordSystemAuditEvent({
       module: "STAFF_ASSIGNMENTS",
       targetId: payload.userId,
       session,
@@ -1804,21 +1858,18 @@ export function updateUserAssignments(
         departmentIds: payload.departmentIds,
         categoryIds: payload.categoryIds,
       },
+      dbClient: tx,
     });
-    const ins = db.prepare(
+    const ins = tx.prepare(
       "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
     );
     for (const d of payload.departmentIds) {
-      ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payload.userId, d, null, now);
+      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payload.userId, d, null, now);
     }
     for (const c of payload.categoryIds) {
-      ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payload.userId, null, c, now);
+      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payload.userId, null, c, now);
     }
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+  });
 
   invalidateAllOperationalCaches();
   return { ok: true as const };
@@ -1843,7 +1894,7 @@ export interface IncidentClusterSummary {
   members: GrievanceRecord[];
 }
 
-export function listIncidentClusters(
+export async function listIncidentClusters(
   session: SessionContext,
   filters: {
     groupingFilter?: "ALL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
@@ -1857,13 +1908,13 @@ export function listIncidentClusters(
     page?: number;
     pageSize?: number;
   }
-): {
+): Promise<{
   clusters: IncidentClusterSummary[];
   total: number;
   page: number;
   pageSize: number;
-} {
-  const db = getDb();
+}> {
+  const db = await getDb();
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? 10));
   const offset = (page - 1) * pageSize;
@@ -1902,7 +1953,7 @@ export function listIncidentClusters(
   }
   if (filters.search) {
     baseConds.push(
-      "(g.grievance_id LIKE ? OR g.incident_id LIKE ? OR g.complaint_text LIKE ? OR g.broad_location_locality LIKE ? OR g.subcategory LIKE ?)"
+      "(g.grievance_id ILIKE ? OR g.incident_id ILIKE ? OR g.complaint_text ILIKE ? OR g.broad_location_locality ILIKE ? OR g.subcategory ILIKE ?)"
     );
     const term = `%${filters.search}%`;
     baseParams.push(term, term, term, term, term);
@@ -1915,7 +1966,7 @@ export function listIncidentClusters(
 
   if (mode === "ALL" || mode === "CONFIRMED_GROUPS") {
     const confirmedWhere = `WHERE ${[...baseConds, "g.incident_id IS NOT NULL"].join(" AND ")}`;
-    const countRow = db
+    const countRow = await db
       .prepare(
         `SELECT COUNT(*) AS cnt FROM (
            SELECT g.incident_id
@@ -1923,18 +1974,18 @@ export function listIncidentClusters(
            ${confirmedWhere}
            GROUP BY g.incident_id
            HAVING COUNT(*) >= 2
-         )`
+         ) AS sub`
       )
-      .get(...baseParams) as { cnt: number };
+      .get<{ cnt: number }>(...baseParams);
     total += Number(countRow?.cnt ?? 0);
 
-    const groupRows = db
+    const groupRows = await db
       .prepare(
         `SELECT g.incident_id,
                 COUNT(*) AS member_count,
                 MIN(g.submission_date) AS min_date,
                 MAX(g.submission_date) AS max_date,
-                GROUP_CONCAT(DISTINCT g.language) AS langs
+                STRING_AGG(DISTINCT g.language, ',') AS langs
          FROM grievances g
          ${confirmedWhere}
          GROUP BY g.incident_id
@@ -1942,24 +1993,24 @@ export function listIncidentClusters(
          ORDER BY MAX(g.submission_date) DESC, COUNT(*) DESC
          LIMIT ? OFFSET ?`
       )
-      .all(...baseParams, pageSize, mode === "CONFIRMED_GROUPS" ? offset : 0) as Array<{
+      .all<{
         incident_id: string;
         member_count: number;
         min_date: string;
         max_date: string;
         langs: string | null;
-      }>;
+      }>(...baseParams, pageSize, mode === "CONFIRMED_GROUPS" ? offset : 0);
 
     if (groupRows.length > 0) {
       const incIds = groupRows.map((g) => g.incident_id);
       const incPh = incIds.map(() => "?").join(",");
 
-      const incRows = db
+      const incRows = await db
         .prepare(`SELECT * FROM incidents WHERE incident_id IN (${incPh})`)
-        .all(...incIds) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(...incIds);
       const incById = new Map(incRows.map((row) => [String(row.incident_id), row]));
 
-      const allMemberRows = db
+      const allMemberRows = await db
         .prepare(
           `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
            FROM grievances g
@@ -1968,7 +2019,7 @@ export function listIncidentClusters(
            ${confirmedWhere} AND g.incident_id IN (${incPh})
            ORDER BY g.submission_date DESC, g.grievance_id DESC`
         )
-        .all(...baseParams, ...incIds) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(...baseParams, ...incIds);
 
       const membersByInc = new Map<string, GrievanceRecord[]>();
       for (const row of allMemberRows) {
@@ -2021,22 +2072,22 @@ export function listIncidentClusters(
 
   if (mode === "ALL" || mode === "POSSIBLE_MATCHES") {
     const pmWhere = `WHERE ${[...baseConds, "g.incident_match_status = 'POSSIBLE_MATCH'"].join(" AND ")}`;
-    const pmCountRow = db
+    const pmCountRow = await db
       .prepare(`SELECT COUNT(*) AS cnt FROM grievances g ${pmWhere}`)
-      .get(...baseParams) as { cnt: number };
+      .get<{ cnt: number }>(...baseParams);
     total += Number(pmCountRow?.cnt ?? 0);
 
-    const pmRows = db
+    const pmRows = await db
       .prepare(
         `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
          FROM grievances g
          LEFT JOIN departments d ON g.department_id = d.department_id
-       LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
+         LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
          ${pmWhere}
          ORDER BY g.submission_date DESC, g.grievance_id DESC
          LIMIT ? OFFSET ?`
       )
-      .all(...baseParams, pageSize, mode === "POSSIBLE_MATCHES" ? offset : 0) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(...baseParams, pageSize, mode === "POSSIBLE_MATCHES" ? offset : 0);
 
     const pmCandidates = pmRows.map((r) => mapGrievance(r, maskIdentity));
     const targetIds = Array.from(
@@ -2045,7 +2096,7 @@ export function listIncidentClusters(
     const targetsById = new Map<string, GrievanceRecord>();
     if (targetIds.length > 0) {
       const targetPh = targetIds.map(() => "?").join(",");
-      const targetRows = db
+      const targetRows = await db
         .prepare(
           `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
            FROM grievances g
@@ -2053,7 +2104,7 @@ export function listIncidentClusters(
            LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
            WHERE g.grievance_id IN (${targetPh})`
         )
-        .all(...targetIds) as Record<string, unknown>[];
+        .all<Record<string, unknown>>(...targetIds);
       for (const row of targetRows) {
         const target = mapGrievance(row, maskIdentity);
         targetsById.set(target.grievance_id, target);
@@ -2109,7 +2160,7 @@ export function listIncidentClusters(
   };
 }
 
-export function reviewPossibleIncidentMatch(
+export async function reviewPossibleIncidentMatch(
   session: SessionContext,
   candidateGrievanceId: string,
   decision: "CONFIRM" | "SEPARATE",
@@ -2119,10 +2170,10 @@ export function reviewPossibleIncidentMatch(
     return { ok: false as const, error: "Forbidden: staff role required.", httpStatus: 403 as const };
   }
 
-  const db = getDb();
-  const candRow = db
+  const db = await getDb();
+  const candRow = await db
     .prepare("SELECT * FROM grievances WHERE grievance_id = ?")
-    .get(candidateGrievanceId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(candidateGrievanceId);
 
   if (!candRow) {
     return { ok: false as const, error: "Candidate grievance not found.", httpStatus: 404 as const };
@@ -2142,29 +2193,33 @@ export function reviewPossibleIncidentMatch(
   const targetId = candRow.possible_incident_id ? String(candRow.possible_incident_id) : null;
 
   if (decision === "SEPARATE") {
-    db.prepare(
-      `UPDATE grievances
-       SET incident_match_status = 'NONE',
-           possible_incident_id = NULL,
-           updated_at = ?
-       WHERE grievance_id = ?`
-    ).run(now, candidateGrievanceId);
+    await db
+      .prepare(
+        `UPDATE grievances
+         SET incident_match_status = 'NONE',
+             possible_incident_id = NULL,
+             updated_at = ?
+         WHERE grievance_id = ?`
+      )
+      .run(now, candidateGrievanceId);
 
-    db.prepare(
-      `INSERT INTO audit_events (
-        event_id, grievance_id, actor_type, actor_role, actor_name,
-        model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
-      ) VALUES (?, ?, 'HUMAN', ?, ?, NULL, NULL, 'INCIDENT_MATCH_KEPT_SEPARATE', ?, ?, ?, ?)`
-    ).run(
-      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      candidateGrievanceId,
-      session.role,
-      session.actorName,
-      note?.trim() || `Staff reviewed possible match with ${targetId ?? "candidate"} and kept reports separate.`,
-      JSON.stringify([`Decision: Keep separate from ${targetId ?? "unknown"}`]),
-      "INCIDENT-REVIEW-01: Human reviewer confirmed reports should remain separate without altering priority or status.",
-      now
-    );
+    await db
+      .prepare(
+        `INSERT INTO audit_events (
+          event_id, grievance_id, actor_type, actor_role, actor_name,
+          model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
+        ) VALUES (?, ?, 'HUMAN', ?, ?, NULL, NULL, 'INCIDENT_MATCH_KEPT_SEPARATE', ?, ?, ?, ?)`
+      )
+      .run(
+        `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        candidateGrievanceId,
+        session.role,
+        session.actorName,
+        note?.trim() || `Staff reviewed possible match with ${targetId ?? "candidate"} and kept reports separate.`,
+        JSON.stringify([`Decision: Keep separate from ${targetId ?? "unknown"}`]),
+        "INCIDENT-REVIEW-01: Human reviewer confirmed reports should remain separate without altering priority or status.",
+        now
+      );
 
     invalidateAllOperationalCaches();
     return { ok: true as const, decision: "SEPARATE", incidentId: null };
@@ -2175,9 +2230,9 @@ export function reviewPossibleIncidentMatch(
     return { ok: false as const, error: "No target grievance linked for this possible match.", httpStatus: 400 as const };
   }
 
-  const targetRow = db
+  const targetRow = await db
     .prepare("SELECT * FROM grievances WHERE grievance_id = ?")
-    .get(targetId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(targetId);
 
   if (!targetRow) {
     return { ok: false as const, error: "Target grievance not found.", httpStatus: 404 as const };
@@ -2194,71 +2249,75 @@ export function reviewPossibleIncidentMatch(
   }
 
   let incidentId = targetRow.incident_id ? String(targetRow.incident_id) : null;
-  db.exec("BEGIN TRANSACTION");
-  try {
+  await db.transaction(async (tx) => {
     if (!incidentId) {
-      const maxRow = db
-        .prepare("SELECT COALESCE(MAX(CAST(SUBSTR(incident_id, 5) AS INTEGER)), 0) AS max_num FROM incidents")
-        .get() as { max_num: number };
+      const maxRow = (await tx
+        .prepare("SELECT COALESCE(MAX(CAST(NULLIF(SUBSTR(incident_id, 5), '') AS INTEGER)), 0) AS max_num FROM incidents")
+        .get<{ max_num: number }>()) ?? { max_num: 0 };
       incidentId = `INC-${String(Number(maxRow.max_num ?? 0) + 1).padStart(4, "0")}`;
 
-      db.prepare(
-        `INSERT INTO incidents (
-          incident_id, title, category_id, department_id, taluka, locality,
-          status, priority, complaint_count, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'Open', ?, 2, ?, ?)`
-      ).run(
-        incidentId,
-        `${String(targetRow.subcategory)} in ${String(targetRow.broad_location_locality)}`,
-        String(targetRow.category_id),
-        String(targetRow.department_id),
-        String(targetRow.broad_location_taluka),
-        String(targetRow.broad_location_locality),
-        String(targetRow.priority),
-        now,
-        now
-      );
+      await tx
+        .prepare(
+          `INSERT INTO incidents (
+            incident_id, title, category_id, department_id, taluka, locality,
+            status, priority, complaint_count, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'Open', ?, 2, ?, ?)`
+        )
+        .run(
+          incidentId,
+          `${String(targetRow.subcategory)} in ${String(targetRow.broad_location_locality)}`,
+          String(targetRow.category_id),
+          String(targetRow.department_id),
+          String(targetRow.broad_location_taluka),
+          String(targetRow.broad_location_locality),
+          String(targetRow.priority),
+          now,
+          now
+        );
 
-      db.prepare(
-        `UPDATE grievances
-         SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP', updated_at = ?
-         WHERE grievance_id = ?`
-      ).run(incidentId, now, targetId);
+      await tx
+        .prepare(
+          `UPDATE grievances
+           SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP', updated_at = ?
+           WHERE grievance_id = ?`
+        )
+        .run(incidentId, now, targetId);
     } else {
-      db.prepare(
-        `UPDATE incidents
-         SET complaint_count = complaint_count + 1, updated_at = ?
-         WHERE incident_id = ?`
-      ).run(now, incidentId);
+      await tx
+        .prepare(
+          `UPDATE incidents
+           SET complaint_count = complaint_count + 1, updated_at = ?
+           WHERE incident_id = ?`
+        )
+        .run(now, incidentId);
     }
 
-    db.prepare(
-      `UPDATE grievances
-       SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP', possible_incident_id = NULL, updated_at = ?
-       WHERE grievance_id = ?`
-    ).run(incidentId, now, candidateGrievanceId);
+    await tx
+      .prepare(
+        `UPDATE grievances
+         SET incident_id = ?, incident_match_status = 'CONFIRMED_GROUP', possible_incident_id = NULL, updated_at = ?
+         WHERE grievance_id = ?`
+      )
+      .run(incidentId, now, candidateGrievanceId);
 
-    db.prepare(
-      `INSERT INTO audit_events (
-        event_id, grievance_id, actor_type, actor_role, actor_name,
-        model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
-      ) VALUES (?, ?, 'HUMAN', ?, ?, NULL, NULL, 'INCIDENT_MATCH_CONFIRMED', ?, ?, ?, ?)`
-    ).run(
-      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      candidateGrievanceId,
-      session.role,
-      session.actorName,
-      note?.trim() || `Staff confirmed possible match and linked to ${incidentId} (separate grievance IDs and statuses preserved).`,
-      JSON.stringify([`Linked Incident: ${incidentId}`, `Target Report: ${targetId}`]),
-      "INCIDENT-REVIEW-02: Confirmed link only; priority, status, and Category Master policy unchanged.",
-      now
-    );
-
-    db.exec("COMMIT");
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
-  }
+    await tx
+      .prepare(
+        `INSERT INTO audit_events (
+          event_id, grievance_id, actor_type, actor_role, actor_name,
+          model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
+        ) VALUES (?, ?, 'HUMAN', ?, ?, NULL, NULL, 'INCIDENT_MATCH_CONFIRMED', ?, ?, ?, ?)`
+      )
+      .run(
+        `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        candidateGrievanceId,
+        session.role,
+        session.actorName,
+        note?.trim() || `Staff confirmed possible match and linked to ${incidentId} (separate grievance IDs and statuses preserved).`,
+        JSON.stringify([`Linked Incident: ${incidentId}`, `Target Report: ${targetId}`]),
+        "INCIDENT-REVIEW-02: Confirmed link only; priority, status, and Category Master policy unchanged.",
+        now
+      );
+  });
 
   invalidateAllOperationalCaches();
   return { ok: true as const, decision: "CONFIRM", incidentId };
@@ -2277,13 +2336,13 @@ export interface DepartmentSummary {
   avgResolutionDays: number;
 }
 
-export function listDepartmentSummaries(): DepartmentSummary[] {
-  return getCached("meta:dept_summaries", 15_000, () => {
-    const db = getDb();
-    const departments = listDepartments();
-    const categories = listCategories();
+export async function listDepartmentSummaries(): Promise<DepartmentSummary[]> {
+  return getCachedAsync("meta:dept_summaries", 15_000, async () => {
+    const db = await getDb();
+    const departments = await listDepartments();
+    const categories = await listCategories();
 
-    const statsRows = db
+    const statsRows = await db
       .prepare(
         `SELECT
            department_id,
@@ -2292,20 +2351,20 @@ export function listDepartmentSummaries(): DepartmentSummary[] {
            SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS resolved_count,
            SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) AS high_sla_risk,
            SUM(CASE WHEN sensitive = 1 THEN 1 ELSE 0 END) AS sensitive_count,
-           AVG(CASE WHEN resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) END) AS avg_days
+           AVG(CASE WHEN resolution_date IS NOT NULL AND resolution_date != '' THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) END) AS avg_days
          FROM grievances
          GROUP BY department_id`
       )
-      .all() as Record<string, unknown>[];
+      .all<Record<string, unknown>>();
 
-    const incidentRows = db
+    const incidentRows = await db
       .prepare(
         `SELECT department_id, COUNT(*) AS cnt
          FROM incidents
          WHERE status NOT IN ('Resolved', 'Closed')
          GROUP BY department_id`
       )
-      .all() as Record<string, unknown>[];
+      .all<Record<string, unknown>>();
 
     const statsByDept = new Map(statsRows.map((r) => [String(r.department_id), r]));
     const incByDept = new Map(incidentRows.map((r) => [String(r.department_id), Number(r.cnt ?? 0)]));
@@ -2354,14 +2413,14 @@ export interface CategorySummary {
   }>;
 }
 
-export function listCategorySummaries(): CategorySummary[] {
-  return getCached("meta:cat_summaries", 15_000, () => {
-    const db = getDb();
-    const departments = listDepartments();
-    const categories = listCategories();
+export async function listCategorySummaries(): Promise<CategorySummary[]> {
+  return getCachedAsync("meta:cat_summaries", 15_000, async () => {
+    const db = await getDb();
+    const departments = await listDepartments();
+    const categories = await listCategories();
     const deptNameMap = new Map(departments.map((d) => [d.department_id, d.department_name]));
 
-    const statsRows = db
+    const statsRows = await db
       .prepare(
         `SELECT
            category_id,
@@ -2371,13 +2430,13 @@ export function listCategorySummaries(): CategorySummary[] {
            SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) AS high_sla_risk,
            SUM(CASE WHEN priority = 'CRITICAL' AND status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) AS critical_count,
            SUM(CASE WHEN sensitive = 1 THEN 1 ELSE 0 END) AS sensitive_count,
-           AVG(CASE WHEN resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, julianday(resolution_date) - julianday(submission_date)) END) AS avg_days
+           AVG(CASE WHEN resolution_date IS NOT NULL AND resolution_date != '' THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) END) AS avg_days
          FROM grievances
          GROUP BY category_id`
       )
-      .all() as Record<string, unknown>[];
+      .all<Record<string, unknown>>();
 
-    const officerRows = db
+    const officerRows = await db
       .prepare(
         `SELECT DISTINCT sa.category_id, u.user_id, u.full_name, u.email_demo, u.is_active
          FROM staff_assignments sa
@@ -2385,13 +2444,13 @@ export function listCategorySummaries(): CategorySummary[] {
          WHERE sa.category_id IS NOT NULL AND u.role = 'CATEGORY_OFFICER'
          ORDER BY u.full_name ASC`
       )
-      .all() as Array<{
-      category_id: string;
-      user_id: string;
-      full_name: string;
-      email_demo: string;
-      is_active: number;
-    }>;
+      .all<{
+        category_id: string;
+        user_id: string;
+        full_name: string;
+        email_demo: string;
+        is_active: number;
+      }>();
 
     const statsByCat = new Map(statsRows.map((r) => [String(r.category_id), r]));
     const officersByCat = new Map<
@@ -2429,16 +2488,16 @@ export function listCategorySummaries(): CategorySummary[] {
   });
 }
 
-export function getDepartmentOverview(departmentId: string) {
-  return getCached(`dept:overview:${departmentId}`, 15_000, () => {
-    const db = getDb();
-    const departments = listDepartments();
+export async function getDepartmentOverview(departmentId: string) {
+  return getCachedAsync(`dept:overview:${departmentId}`, 15_000, async () => {
+    const db = await getDb();
+    const departments = await listDepartments();
     const department = departments.find((d) => d.department_id === departmentId);
     if (!department) return null;
 
-    const categories = listCategories().filter((c) => c.responsible_department_id === departmentId);
+    const categories = (await listCategories()).filter((c) => c.responsible_department_id === departmentId);
 
-    const metricsRow = db
+    const metricsRow = (await db
       .prepare(
         `SELECT
            COUNT(*) AS total,
@@ -2448,13 +2507,13 @@ export function getDepartmentOverview(departmentId: string) {
            SUM(CASE WHEN sensitive = 1 THEN 1 ELSE 0 END) AS sensitive_count,
            SUM(CASE WHEN ai_auto_closed = 1 THEN 1 ELSE 0 END) AS ai_auto_closed_count,
            SUM(CASE WHEN status IN ('Resolved', 'Closed') AND resolution_actor = 'HUMAN_OFFICER' THEN 1 ELSE 0 END) AS human_resolved_count,
-           AVG(CASE WHEN status IN ('Resolved', 'Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN MAX(0, CAST(ROUND(julianday(resolution_date) - julianday(submission_date)) AS INTEGER)) END) AS avg_res_days,
+           AVG(CASE WHEN status IN ('Resolved', 'Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) END) AS avg_res_days,
            SUM(CASE WHEN status IN ('Resolved', 'Closed') AND resolution_date IS NOT NULL AND resolution_date != '' THEN 1 ELSE 0 END) AS sla_measured_count,
-           SUM(CASE WHEN status IN ('Resolved', 'Closed') AND resolution_date IS NOT NULL AND resolution_date != '' AND MAX(0, CAST(ROUND(julianday(resolution_date) - julianday(submission_date)) AS INTEGER)) <= sla_days THEN 1 ELSE 0 END) AS sla_met_count
+           SUM(CASE WHEN status IN ('Resolved', 'Closed') AND resolution_date IS NOT NULL AND resolution_date != '' AND GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)) <= sla_days THEN 1 ELSE 0 END) AS sla_met_count
          FROM grievances
          WHERE department_id = ? AND is_quarantined = 0`
       )
-      .get(departmentId) as Record<string, unknown>;
+      .get<Record<string, unknown>>(departmentId)) ?? {};
 
     const avgResolutionDays =
       metricsRow?.avg_res_days != null ? Number(Number(metricsRow.avg_res_days).toFixed(1)) : 0;
@@ -2463,7 +2522,7 @@ export function getDepartmentOverview(departmentId: string) {
     const slaCompliancePct =
       slaMeasured > 0 ? Number(((slaMetCount / slaMeasured) * 100).toFixed(1)) : 100;
 
-    const talukaRows = db
+    const talukaRows = await db
       .prepare(
         `SELECT broad_location_taluka AS taluka, COUNT(*) AS count
          FROM grievances
@@ -2471,13 +2530,13 @@ export function getDepartmentOverview(departmentId: string) {
          GROUP BY broad_location_taluka
          ORDER BY count DESC`
       )
-      .all(departmentId) as Array<{ taluka: string; count: number }>;
+      .all<{ taluka: string; count: number }>(departmentId);
     const talukaBreakdown = talukaRows.map((r) => ({
       taluka: String(r.taluka),
       count: Number(r.count ?? 0),
     }));
 
-    const rawGrievances = db
+    const rawGrievances = await db
       .prepare(
         `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
          FROM grievances g
@@ -2487,18 +2546,18 @@ export function getDepartmentOverview(departmentId: string) {
          ORDER BY g.submission_date DESC, g.grievance_id DESC
          LIMIT 120`
       )
-      .all(departmentId) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(departmentId);
 
     const grievances = rawGrievances.map((row) => mapGrievance(row, true));
 
-    const incidentRows = db
+    const incidentRows = await db
       .prepare(
         `SELECT * FROM incidents
          WHERE department_id = ?
          ORDER BY complaint_count DESC, updated_at DESC
          LIMIT 100`
       )
-      .all(departmentId) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(departmentId);
 
     const incidents: IncidentRecord[] = incidentRows.map((r) => ({
       incident_id: String(r.incident_id),
@@ -2569,7 +2628,7 @@ export function getDepartmentOverview(departmentId: string) {
       .sort((a, b) => b.overdueBy - a.overdueBy || b.sla_risk_score - a.sla_risk_score)
       .slice(0, 8);
 
-    const workOrderRows = db
+    const workOrderRows = await db
       .prepare(
         `SELECT work_order_id, grievance_id, department_id, title, status, actor, created_at
          FROM mock_work_orders
@@ -2577,7 +2636,7 @@ export function getDepartmentOverview(departmentId: string) {
          ORDER BY created_at DESC
          LIMIT 8`
       )
-      .all(departmentId) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(departmentId);
 
     const workOrders = workOrderRows.map((w) => ({
       work_order_id: String(w.work_order_id),
@@ -2588,7 +2647,7 @@ export function getDepartmentOverview(departmentId: string) {
       created_at: String(w.created_at),
     }));
 
-    const notifRows = db
+    const notifRows = await db
       .prepare(
         `SELECT n.notification_id, n.grievance_id, n.channel, n.recipient_demo, n.message, n.created_at, g.identity_hiding
          FROM mock_notifications n
@@ -2597,7 +2656,7 @@ export function getDepartmentOverview(departmentId: string) {
          ORDER BY n.created_at DESC
          LIMIT 8`
       )
-      .all(departmentId) as Record<string, unknown>[];
+      .all<Record<string, unknown>>(departmentId);
 
     const notifications = notifRows.map((n) => ({
       notification_id: String(n.notification_id),

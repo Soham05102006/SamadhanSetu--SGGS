@@ -17,12 +17,12 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized: no active user ID." }, { status: 401 });
   }
 
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = (await db
     .prepare(
       "SELECT user_id, email_demo, full_name, role, preferred_language, is_active, created_at FROM users WHERE user_id = ?"
     )
-    .get(session.userId) as Record<string, unknown> | undefined;
+    .get(session.userId)) as Record<string, unknown> | undefined;
 
   if (!row || String(row.role) !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden: Admin account not found." }, { status: 403 });
@@ -85,22 +85,22 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const db = getDb();
-  const existing = db
+  const db = await getDb();
+  const existing = (await db
     .prepare("SELECT user_id, email_demo, full_name, role, preferred_language, is_active, created_at FROM users WHERE user_id = ?")
-    .get(session.userId) as Record<string, unknown> | undefined;
+    .get(session.userId)) as Record<string, unknown> | undefined;
 
   if (!existing || String(existing.role) !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden: Admin account not found." }, { status: 403 });
   }
 
-  db.prepare("UPDATE users SET full_name = ?, preferred_language = ? WHERE user_id = ?").run(
+  await db.prepare("UPDATE users SET full_name = ?, preferred_language = ? WHERE user_id = ?").run(
     fullName,
     preferredLang,
     session.userId
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "ADMIN_PROFILE",
     targetId: session.userId,
     session,

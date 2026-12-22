@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const granularityParam = searchParams.get("granularity");
   const granularity = granularityParam === "yearly" ? "yearly" : "monthly";
 
-  const res = getDetailedAnalytics(session, {
+  const res = await getDetailedAnalytics(session, {
     dateFrom: searchParams.get("dateFrom") ?? undefined,
     dateTo: searchParams.get("dateTo") ?? undefined,
     departmentId: searchParams.get("departmentId") ?? undefined,

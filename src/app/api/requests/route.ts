@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const boxParam = searchParams.get("box");
   const box =
     boxParam === "inbox" || boxParam === "sent" ? boxParam : "all";
-  const res = listInternalRequests(session, {
+  const res = await listInternalRequests(session, {
     box,
     status: searchParams.get("status") ?? undefined,
     q: searchParams.get("q") ?? undefined,
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     relatedGrievanceId?: string;
     deadline?: string;
   };
-  const res = createInternalRequest(session, {
+  const res = await createInternalRequest(session, {
     subject: body.subject ?? "",
     description: body.description ?? "",
     category: body.category ?? "General Request",

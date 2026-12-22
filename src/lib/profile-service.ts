@@ -1,11 +1,16 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 import { getEffectiveOfficerPermissions, ROLE_LABELS } from "./auth";
-import { getDb, UPLOADS_DIR } from "./db";
+import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
 import { validatePasswordComplexity } from "./password-rules";
 import { hashPasswordScrypt, verifyPasswordScrypt } from "./password-utils";
+import {
+  deleteStorageObject,
+  downloadStorageObject,
+  GRIEVANCE_UPLOADS_BUCKET,
+  uploadStorageObject,
+} from "./supabase";
 import type {
   SessionContext,
   StaffProfileData,
@@ -13,7 +18,6 @@ import type {
   UserRole,
 } from "./types";
 
-const AVATARS_DIR = path.join(UPLOADS_DIR, "avatars");
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
 const VALID_LANGS = new Set(["en", "hi", "mr"]);
 
@@ -77,12 +81,12 @@ function deriveDesignation(fullName: string, storedDesignation: string | null, r
   return ROLE_LABELS[role] ?? role;
 }
 
-export function getStaffProfile(session: SessionContext): StaffProfileData | null {
+export async function getStaffProfile(session: SessionContext): Promise<StaffProfileData | null> {
   const check = assertInternalStaffSession(session);
   if (!check.ok) return null;
 
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT user_id, email_demo, full_name, first_name, last_name, mobile_demo, role,
               preferred_language, must_change_password, last_login_at, password_hash,
@@ -91,25 +95,25 @@ export function getStaffProfile(session: SessionContext): StaffProfileData | nul
        FROM users
        WHERE user_id = ? LIMIT 1`
     )
-    .get(check.userId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(check.userId);
 
   if (!row) return null;
   const rawRole = String(row.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : String(row.role);
   if (rawRole === "CITIZEN") return null;
   const role = rawRole as Exclude<UserRole, "CITIZEN">;
 
-  const assigns = db
+  const assigns = await db
     .prepare(
       `SELECT sa.department_id, sa.category_id, d.department_name
        FROM staff_assignments sa
        LEFT JOIN departments d ON d.department_id = sa.department_id
        WHERE sa.user_id = ?`
     )
-    .all(check.userId) as Array<{
-    department_id: string | null;
-    category_id: string | null;
-    department_name: string | null;
-  }>;
+    .all<{
+      department_id: string | null;
+      category_id: string | null;
+      department_name: string | null;
+    }>(check.userId);
 
   const deptIds = Array.from(
     new Set(assigns.map((a) => a.department_id).filter((v): v is string => Boolean(v)))
@@ -177,13 +181,13 @@ export function getStaffProfile(session: SessionContext): StaffProfileData | nul
     last_login_at: row.last_login_at ? String(row.last_login_at) : null,
     password_updated_at: row.password_updated_at ? String(row.password_updated_at) : null,
     created_at: String(row.created_at),
-    permissions: getEffectiveOfficerPermissions(check.userId, role),
+    permissions: await getEffectiveOfficerPermissions(check.userId, role),
     read_only_supervisory: Boolean(session.isSupervisory || session.readOnly),
-    auth_mode: "SamadhanSetu Session RBAC (SQLite)",
+    auth_mode: "SamadhanSetu Session RBAC (PostgreSQL)",
   };
 }
 
-export function updateStaffPersonalInfo(
+export async function updateStaffPersonalInfo(
   session: SessionContext,
   input: {
     first_name?: string;
@@ -192,7 +196,10 @@ export function updateStaffPersonalInfo(
     phone?: string;
     preferred_language?: string;
   }
-): { ok: true; profile: StaffProfileData } | { ok: false; status: number; error: string; fieldErrors?: Record<string, string> } {
+): Promise<
+  | { ok: true; profile: StaffProfileData }
+  | { ok: false; status: number; error: string; fieldErrors?: Record<string, string> }
+> {
   const check = assertMutableStaffSession(session);
   if (!check.ok) return check;
 
@@ -231,18 +238,18 @@ export function updateStaffPersonalInfo(
     };
   }
 
-  const db = getDb();
-  const existing = db
+  const db = await getDb();
+  const existing = await db
     .prepare("SELECT user_id, email_demo, full_name, first_name, last_name, mobile_demo, preferred_language, designation FROM users WHERE user_id = ? LIMIT 1")
-    .get(check.userId) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(check.userId);
   if (!existing) {
     return { ok: false, status: 404, error: "User account not found." };
   }
 
   // Enforce unique email across users
-  const duplicateEmail = db
+  const duplicateEmail = await db
     .prepare("SELECT user_id FROM users WHERE LOWER(email_demo) = ? AND user_id != ? LIMIT 1")
-    .get(email, check.userId) as { user_id: string } | undefined;
+    .get<{ user_id: string }>(email, check.userId);
   if (duplicateEmail) {
     return {
       ok: false,
@@ -255,7 +262,7 @@ export function updateStaffPersonalInfo(
   const combinedName = lastName ? `${firstName} ${lastName}` : firstName;
   const existingDesig = existing.designation ? String(existing.designation) : deriveDesignation(String(existing.full_name), null, check.role);
 
-  db.prepare(
+  await db.prepare(
     `UPDATE users
      SET first_name = ?,
          last_name = ?,
@@ -276,7 +283,7 @@ export function updateStaffPersonalInfo(
     check.userId
   );
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "STAFF_PROFILE",
     targetId: check.userId,
     session,
@@ -298,7 +305,7 @@ export function updateStaffPersonalInfo(
     },
   });
 
-  const updated = getStaffProfile(session);
+  const updated = await getStaffProfile(session);
   if (!updated) {
     return { ok: false, status: 500, error: "Failed to reload updated profile." };
   }
@@ -354,74 +361,56 @@ export async function saveStaffAvatar(
     };
   }
 
-  if (!fs.existsSync(AVATARS_DIR)) {
-    fs.mkdirSync(AVATARS_DIR, { recursive: true });
-  }
-
-  const db = getDb();
-  const prevRow = db
+  const db = await getDb();
+  const prevRow = await db
     .prepare("SELECT avatar_path FROM users WHERE user_id = ? LIMIT 1")
-    .get(check.userId) as { avatar_path?: string | null } | undefined;
+    .get<{ avatar_path?: string | null }>(check.userId);
 
   const safeUserPrefix = check.userId.replace(/[^A-Za-z0-9_-]/g, "");
   const fileName = `${safeUserPrefix}-${crypto.randomUUID().slice(0, 8)}.${detected.ext}`;
-  const fullPath = path.join(AVATARS_DIR, fileName);
+  const objectKey = `avatars/${fileName}`;
 
-  fs.writeFileSync(fullPath, bytes);
+  await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, objectKey, bytes, detected.mime);
 
-  // Clean up previous avatar file if stored
+  // Clean up previous avatar object if stored
   if (prevRow?.avatar_path) {
     const prevSafe = path.basename(String(prevRow.avatar_path));
-    const prevFull = path.join(AVATARS_DIR, prevSafe);
-    if (fs.existsSync(prevFull)) {
-      try {
-        fs.unlinkSync(prevFull);
-      } catch {
-        // ignore cleanup failure
-      }
-    }
+    await deleteStorageObject(GRIEVANCE_UPLOADS_BUCKET, `avatars/${prevSafe}`).catch(() => {});
   }
 
-  db.prepare("UPDATE users SET avatar_path = ? WHERE user_id = ?").run(fileName, check.userId);
+  await db.prepare("UPDATE users SET avatar_path = ? WHERE user_id = ?").run(fileName, check.userId);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "STAFF_PROFILE",
     targetId: check.userId,
     session,
     action: "UPDATE_PROFILE_AVATAR",
     reason: `Staff member updated profile picture (${detected.mime}, ${file.size} bytes)`,
-    details: { fileName, mime: detected.mime, sizeBytes: file.size },
+    details: { fileName, objectKey, mime: detected.mime, sizeBytes: file.size },
   });
 
   return { ok: true, avatar_url: `/api/profile/avatar?v=${encodeURIComponent(fileName)}` };
 }
 
-export function removeStaffAvatar(
+export async function removeStaffAvatar(
   session: SessionContext
-): { ok: true } | { ok: false; status: number; error: string } {
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const check = assertMutableStaffSession(session);
   if (!check.ok) return check;
 
-  const db = getDb();
-  const prevRow = db
+  const db = await getDb();
+  const prevRow = await db
     .prepare("SELECT avatar_path FROM users WHERE user_id = ? LIMIT 1")
-    .get(check.userId) as { avatar_path?: string | null } | undefined;
+    .get<{ avatar_path?: string | null }>(check.userId);
 
   if (prevRow?.avatar_path) {
     const prevSafe = path.basename(String(prevRow.avatar_path));
-    const prevFull = path.join(AVATARS_DIR, prevSafe);
-    if (fs.existsSync(prevFull)) {
-      try {
-        fs.unlinkSync(prevFull);
-      } catch {
-        // ignore
-      }
-    }
+    await deleteStorageObject(GRIEVANCE_UPLOADS_BUCKET, `avatars/${prevSafe}`).catch(() => {});
   }
 
-  db.prepare("UPDATE users SET avatar_path = NULL WHERE user_id = ?").run(check.userId);
+  await db.prepare("UPDATE users SET avatar_path = NULL WHERE user_id = ?").run(check.userId);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "STAFF_PROFILE",
     targetId: check.userId,
     session,
@@ -432,28 +421,27 @@ export function removeStaffAvatar(
   return { ok: true };
 }
 
-export function readStaffAvatarFile(
+export async function readStaffAvatarFile(
   session: SessionContext
-): { ok: true; bytes: Buffer; mime: string } | { ok: false; status: number; error: string } {
+): Promise<{ ok: true; bytes: Buffer; mime: string } | { ok: false; status: number; error: string }> {
   const check = assertInternalStaffSession(session);
   if (!check.ok) return check;
 
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT avatar_path FROM users WHERE user_id = ? LIMIT 1")
-    .get(check.userId) as { avatar_path?: string | null } | undefined;
+    .get<{ avatar_path?: string | null }>(check.userId);
 
   if (!row?.avatar_path) {
     return { ok: false, status: 404, error: "No profile avatar uploaded." };
   }
 
   const safeName = path.basename(String(row.avatar_path));
-  const fullPath = path.join(AVATARS_DIR, safeName);
-  if (!fs.existsSync(fullPath)) {
+  const bytes = await downloadStorageObject(GRIEVANCE_UPLOADS_BUCKET, `avatars/${safeName}`);
+  if (!bytes) {
     return { ok: false, status: 404, error: "Avatar file not found." };
   }
 
-  const bytes = fs.readFileSync(fullPath);
   const ext = path.extname(safeName).toLowerCase();
   const mime =
     ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
@@ -462,16 +450,17 @@ export function readStaffAvatarFile(
 
 export { validatePasswordComplexity };
 
-export function changeStaffPassword(
+export async function changeStaffPassword(
   session: SessionContext,
   input: {
     currentPassword?: string;
     newPassword?: string;
     confirmPassword?: string;
   }
-):
+): Promise<
   | { ok: true; password_updated_at: string; revoked_other_sessions: number }
-  | { ok: false; status: number; error: string } {
+  | { ok: false; status: number; error: string }
+> {
   const check = assertMutableStaffSession(session);
   if (!check.ok) return check;
 
@@ -495,10 +484,10 @@ export function changeStaffPassword(
     };
   }
 
-  const db = getDb();
-  const row = db
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT password_hash FROM users WHERE user_id = ? LIMIT 1")
-    .get(check.userId) as { password_hash?: string | null } | undefined;
+    .get<{ password_hash?: string | null }>(check.userId);
 
   if (!row) {
     return { ok: false, status: 404, error: "User account not found." };
@@ -515,13 +504,13 @@ export function changeStaffPassword(
     if (!currentValid) {
       // Also check if an active admin-issued one-time reset code matches
       const tokenHash = crypto.createHash("sha256").update(currentPassword.trim()).digest("hex");
-      const resetRow = db
+      const resetRow = await db
         .prepare(
           `SELECT reset_id, expires_at FROM password_resets
            WHERE user_id = ? AND token_hash = ? AND used_at IS NULL
            ORDER BY created_at DESC LIMIT 1`
         )
-        .get(check.userId, tokenHash) as { reset_id: string; expires_at: string } | undefined;
+        .get<{ reset_id: string; expires_at: string }>(check.userId, tokenHash);
       if (resetRow && Date.parse(resetRow.expires_at) > Date.now()) {
         currentValid = true;
         usedResetId = resetRow.reset_id;
@@ -541,7 +530,7 @@ export function changeStaffPassword(
     }
 
     if (usedResetId) {
-      db.prepare("UPDATE password_resets SET used_at = ? WHERE reset_id = ?").run(
+      await db.prepare("UPDATE password_resets SET used_at = ? WHERE reset_id = ?").run(
         new Date().toISOString(),
         usedResetId
       );
@@ -557,7 +546,7 @@ export function changeStaffPassword(
   const nextHash = hashPasswordScrypt(newPassword);
   const now = new Date().toISOString();
 
-  db.prepare(
+  await db.prepare(
     `UPDATE users
      SET password_hash = ?, password_updated_at = ?, must_change_password = 0
      WHERE user_id = ?`
@@ -565,14 +554,14 @@ export function changeStaffPassword(
 
   // Invalidate all other active sessions for this user
   const revokeInfo = session.sessionId
-    ? db
+    ? await db
         .prepare(
           `UPDATE user_sessions
            SET status = 'REVOKED', revoked_at = ?
            WHERE user_id = ? AND status = 'ACTIVE' AND session_id != ?`
         )
         .run(now, check.userId, session.sessionId)
-    : db
+    : await db
         .prepare(
           `UPDATE user_sessions
            SET status = 'REVOKED', revoked_at = ?
@@ -582,7 +571,7 @@ export function changeStaffPassword(
 
   const revokedCount = Number(revokeInfo.changes ?? 0);
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "SECURITY_AUTH",
     targetId: check.userId,
     session,
@@ -598,14 +587,14 @@ export function changeStaffPassword(
   };
 }
 
-export function listStaffSessions(
+export async function listStaffSessions(
   session: SessionContext
-): StaffProfileSessionRecord[] | null {
+): Promise<StaffProfileSessionRecord[] | null> {
   const check = assertInternalStaffSession(session);
   if (!check.ok) return null;
 
-  const db = getDb();
-  const rows = db
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT session_id, browser_label, device_label, ip_hint, status, created_at, last_active_at
        FROM user_sessions
@@ -613,7 +602,7 @@ export function listStaffSessions(
        ORDER BY last_active_at DESC
        LIMIT 25`
     )
-    .all(check.userId) as Array<Record<string, unknown>>;
+    .all<Record<string, unknown>>(check.userId);
 
   return rows.map((r) => ({
     session_id: String(r.session_id),
@@ -627,14 +616,14 @@ export function listStaffSessions(
   }));
 }
 
-export function revokeStaffSessions(
+export async function revokeStaffSessions(
   session: SessionContext,
   target: { mode: "ONE"; sessionId: string } | { mode: "ALL_OTHERS" }
-): { ok: true; revokedCount: number } | { ok: false; status: number; error: string } {
+): Promise<{ ok: true; revokedCount: number } | { ok: false; status: number; error: string }> {
   const check = assertMutableStaffSession(session);
   if (!check.ok) return check;
 
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
 
   if (target.mode === "ONE") {
@@ -645,11 +634,11 @@ export function revokeStaffSessions(
         error: "You cannot revoke your active current session from this list. Use Logout instead.",
       };
     }
-    const existing = db
+    const existing = await db
       .prepare(
         "SELECT session_id, user_id, status FROM user_sessions WHERE session_id = ? LIMIT 1"
       )
-      .get(target.sessionId) as { session_id: string; user_id: string; status: string } | undefined;
+      .get<{ session_id: string; user_id: string; status: string }>(target.sessionId);
 
     if (!existing) {
       return { ok: false, status: 404, error: "Session not found." };
@@ -666,11 +655,11 @@ export function revokeStaffSessions(
       return { ok: true, revokedCount: 0 };
     }
 
-    db.prepare(
+    await db.prepare(
       "UPDATE user_sessions SET status = 'REVOKED', revoked_at = ? WHERE session_id = ? AND user_id = ?"
     ).run(now, target.sessionId, check.userId);
 
-    recordSystemAuditEvent({
+    await recordSystemAuditEvent({
       module: "SECURITY_AUTH",
       targetId: check.userId,
       session,
@@ -683,14 +672,14 @@ export function revokeStaffSessions(
   }
 
   const res = session.sessionId
-    ? db
+    ? await db
         .prepare(
           `UPDATE user_sessions
            SET status = 'REVOKED', revoked_at = ?
            WHERE user_id = ? AND status = 'ACTIVE' AND session_id != ?`
         )
         .run(now, check.userId, session.sessionId)
-    : db
+    : await db
         .prepare(
           `UPDATE user_sessions
            SET status = 'REVOKED', revoked_at = ?
@@ -699,7 +688,7 @@ export function revokeStaffSessions(
         .run(now, check.userId);
 
   const revokedCount = Number(res.changes ?? 0);
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "SECURITY_AUTH",
     targetId: check.userId,
     session,

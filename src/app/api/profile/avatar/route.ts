@@ -14,7 +14,7 @@ export async function GET() {
     return NextResponse.json({ error: check.error }, { status: check.status });
   }
 
-  const res = readStaffAvatarFile(session);
+  const res = await readStaffAvatarFile(session);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.status });
   }
@@ -56,7 +56,7 @@ export async function DELETE() {
     return NextResponse.json({ error: check.error }, { status: check.status });
   }
 
-  const result = removeStaffAvatar(session);
+  const result = await removeStaffAvatar(session);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }

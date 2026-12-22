@@ -9,7 +9,7 @@ import {
 
 export async function GET() {
   const session = await getSessionContext();
-  const res = listCategoriesWithStats(session);
+  const res = await listCategoriesWithStats(session);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -19,7 +19,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const session = await getSessionContext();
   const body = (await req.json()) as Parameters<typeof createCategory>[1];
-  const res = createCategory(session, body);
+  const res = await createCategory(session, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const session = await getSessionContext();
   const body = (await req.json()) as Parameters<typeof updateCategory>[1];
-  const res = updateCategory(session, body);
+  const res = await updateCategory(session, body);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -43,7 +43,7 @@ export async function DELETE(req: Request) {
   if (!categoryId) {
     return NextResponse.json({ error: "categoryId is required." }, { status: 400 });
   }
-  const res = deleteCategorySafe(session, categoryId);
+  const res = await deleteCategorySafe(session, categoryId);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }

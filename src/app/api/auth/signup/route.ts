@@ -28,11 +28,11 @@ function splitFullName(fullName: string): { firstName: string; lastName: string 
   return { firstName, lastName };
 }
 
-function generateCitizenUserId(): string {
-  const db = getDb();
-  const rows = db
+async function generateCitizenUserId(): Promise<string> {
+  const db = await getDb();
+  const rows = (await db
     .prepare("SELECT user_id FROM users WHERE user_id LIKE 'USR-CITIZEN-%'")
-    .all() as Array<{ user_id: string }>;
+    .all()) as Array<{ user_id: string }>;
 
   let maxNum = 4;
   for (const r of rows) {
@@ -43,7 +43,7 @@ function generateCitizenUserId(): string {
     }
   }
   const candidate = `USR-CITIZEN-${String(maxNum + 1).padStart(2, "0")}`;
-  const exists = db.prepare("SELECT 1 FROM users WHERE user_id = ? LIMIT 1").get(candidate);
+  const exists = await db.prepare("SELECT 1 FROM users WHERE user_id = ? LIMIT 1").get(candidate);
   if (!exists) return candidate;
   return `USR-CITIZEN-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
@@ -101,10 +101,10 @@ export async function POST(req: Request) {
     );
   }
 
-  const db = getDb();
-  const existing = db
+  const db = await getDb();
+  const existing = (await db
     .prepare("SELECT user_id FROM users WHERE LOWER(email_demo) = LOWER(?) LIMIT 1")
-    .get(email) as { user_id: string } | undefined;
+    .get(email)) as { user_id: string } | undefined;
 
   if (existing) {
     return NextResponse.json(
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const otpCheck = validateAndConsumeEmailOtp({
+  const otpCheck = await validateAndConsumeEmailOtp({
     email,
     emailVerificationToken: String(body.emailVerificationToken ?? ""),
   });
@@ -121,12 +121,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: otpCheck.error }, { status: 400 });
   }
 
-  const userId = generateCitizenUserId();
+  const userId = await generateCitizenUserId();
   const now = new Date().toISOString();
   const { firstName, lastName } = splitFullName(fullName);
   const passwordHash = hashPasswordScrypt(password);
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO users (
       user_id, email_demo, full_name, first_name, last_name, role,
       preferred_language, mobile_demo, assigned_region,
@@ -148,7 +148,7 @@ export async function POST(req: Request) {
     now
   );
 
-  const session = resolveAccountSession(userId);
+  const session = await resolveAccountSession(userId);
   if (!session) {
     return NextResponse.json({ error: "Unable to initialize citizen session." }, { status: 500 });
   }
@@ -156,12 +156,12 @@ export async function POST(req: Request) {
   try {
     const ua = req.headers.get("user-agent") ?? "";
     const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Local Session";
-    session.sessionId = createUserSessionRecord(userId, ua, forwardedFor);
+    session.sessionId = await createUserSessionRecord(userId, ua, forwardedFor);
   } catch {
     // ignore non-critical session metadata error
   }
 
-  recordSystemAuditEvent({
+  await recordSystemAuditEvent({
     module: "SECURITY_AUTH",
     targetId: userId,
     session,

@@ -14,7 +14,7 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = await getSessionContext();
-  const res = getCitizenProfile(session, id);
+  const res = await getCitizenProfile(session, id);
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   }
@@ -42,7 +42,7 @@ export async function PATCH(
   };
 
   if (body.kind === "edit") {
-    const res = updateCitizenProfile(session, id, {
+    const res = await updateCitizenProfile(session, id, {
       fullName: body.fullName,
       email: body.email,
       district: body.district,
@@ -56,7 +56,7 @@ export async function PATCH(
   }
 
   if (body.kind === "verification" && body.decision) {
-    const res = moderateCitizenVerification(session, id, {
+    const res = await moderateCitizenVerification(session, id, {
       decision: body.decision,
       reason: body.reason,
     });
@@ -68,7 +68,7 @@ export async function PATCH(
   }
 
   if (body.kind === "moderation" && body.action) {
-    const res = moderateCitizenAccount(session, id, {
+    const res = await moderateCitizenAccount(session, id, {
       action: body.action,
       reason: body.reason ?? "",
       suspensionType: body.suspensionType,

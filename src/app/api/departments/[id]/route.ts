@@ -8,7 +8,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const overview = getDepartmentOverview(id.toUpperCase());
+  const overview = await getDepartmentOverview(id.toUpperCase());
   if (!overview) {
     return NextResponse.json({ error: `Department ${id} not found` }, { status: 404 });
   }

@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db";
 import type { PriorityLevel, SessionContext } from "@/lib/types";
 import { getEffectiveCatScope, getEffectiveDeptScope, isStaffRole } from "@/lib/auth";
-import { getCached } from "@/lib/server-cache";
+import { getCachedAsync } from "@/lib/server-cache";
 
 export type SlaState = "BREACHED" | "APPROACHING" | "MODERATE" | "ON_TRACK" | "RESOLVED";
 
@@ -232,7 +232,7 @@ const SLA_STATE_SORT_WEIGHT: Record<SlaState, number> = {
   RESOLVED: 4,
 };
 
-export function getDepartmentMapData(session: SessionContext, filters: MapFilterInput) {
+export async function getDepartmentMapData(session: SessionContext, filters: MapFilterInput) {
   if (!isStaffRole(session.role)) {
     throw new Error("FORBIDDEN_MAP_ACCESS");
   }
@@ -243,12 +243,12 @@ export function getDepartmentMapData(session: SessionContext, filters: MapFilter
       : `dept:map:${session.role}:${getEffectiveDeptScope(session).join(",")}:${getEffectiveCatScope(session).join(",")}`;
   const cacheKey = `${scopeKey}:${JSON.stringify(filters)}`;
 
-  return getCached(cacheKey, 15_000, () => computeDepartmentMapData(session, filters));
+  return getCachedAsync(cacheKey, 15_000, () => computeDepartmentMapData(session, filters));
 }
 
-function computeDepartmentMapData(session: SessionContext, filters: MapFilterInput) {
+async function computeDepartmentMapData(session: SessionContext, filters: MapFilterInput) {
 
-  const db = getDb();
+  const db = await getDb();
   const whereClauses: string[] = ["g.is_quarantined = 0"];
   const params: Array<string | number> = [];
 
@@ -333,7 +333,7 @@ function computeDepartmentMapData(session: SessionContext, filters: MapFilterInp
     ORDER BY g.submission_date DESC, g.grievance_id DESC
   `;
 
-  const rows = db.prepare(sql).all(...params) as Array<{
+  const rows = await db.prepare(sql).all<{
     grievance_id: string;
     category_id: string;
     category: string;
@@ -355,7 +355,7 @@ function computeDepartmentMapData(session: SessionContext, filters: MapFilterInp
     incident_id: string | null;
     ai_summary: string | null;
     assigned_officer_name: string;
-  }>;
+  }>(...params);
 
   const summary: MapSummaryTotals = {
     total: 0,
@@ -618,7 +618,7 @@ function computeDepartmentMapData(session: SessionContext, filters: MapFilterInp
   return {
     ok: true,
     precisionNotice:
-      "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in SQLite; markers and area zones are anchored to verified Nanded district taluka centroids and sensitive cases mask exact locality.",
+      "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in PostgreSQL; markers and area zones are anchored to verified Nanded district taluka centroids and sensitive cases mask exact locality.",
     riskThresholds: AREA_RISK_THRESHOLDS,
     scopeRole: session.role,
     summary,
