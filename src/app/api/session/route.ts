@@ -12,7 +12,50 @@ import type { SessionContext, UserRole } from "@/lib/types";
 
 export async function GET() {
   const session = await getSessionContext();
-  return NextResponse.json({ session });
+  return NextResponse.json(
+    {
+      session,
+      authenticated: Boolean(session.isAuthenticated),
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
+export async function DELETE() {
+  const session = await getSessionContext();
+  if (session.userId && session.sessionId) {
+    try {
+      getDb()
+        .prepare("UPDATE user_sessions SET status = 'REVOKED', revoked_at = ? WHERE session_id = ? AND user_id = ?")
+        .run(new Date().toISOString(), session.sessionId, session.userId);
+    } catch {
+      // ignore session revocation cleanup error
+    }
+  }
+  if (session.userId) {
+    recordSystemAuditEvent({
+      module: "SECURITY_AUTH",
+      targetId: session.userId,
+      session,
+      action: "SESSION_LOGOUT",
+      reason: `${session.actorName} signed out`,
+    });
+  }
+
+  const res = NextResponse.json({
+    ok: true,
+    authenticated: false,
+    session: {
+      userId: null,
+      isAuthenticated: false,
+      role: "CITIZEN" as const,
+      actorName: "Guest User",
+      departmentIds: [],
+      categoryIds: [],
+    },
+  });
+  res.cookies.delete("samadhan_session");
+  return res;
 }
 
 export async function POST(req: Request) {

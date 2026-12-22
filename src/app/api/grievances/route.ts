@@ -49,6 +49,14 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const session = await getSessionContext();
+  if (!session.isAuthenticated || !session.userId) {
+    return NextResponse.json(
+      { error: "Please sign in or create a citizen account before submitting a complaint." },
+      { status: 401 }
+    );
+  }
+
   const contentType = req.headers.get("content-type") ?? "";
   let complaintText = "";
   let language = "en";
@@ -98,20 +106,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Complaint text is required." }, { status: 400 });
   }
 
-  const session = await getSessionContext();
-  if (session.userId) {
-    const db = getDb();
-    const userStatus = db
-      .prepare("SELECT account_status FROM users WHERE user_id = ?")
-      .get(session.userId) as { account_status?: string } | undefined;
-    if (userStatus?.account_status === "Suspended" || userStatus?.account_status === "Disabled") {
-      return NextResponse.json(
-        {
-          error: `Account is ${userStatus.account_status.toLowerCase()} and cannot submit new complaints. Existing complaints remain preserved for review.`,
-        },
-        { status: 403 }
-      );
-    }
+  const db = getDb();
+  const userStatus = db
+    .prepare("SELECT account_status FROM users WHERE user_id = ?")
+    .get(session.userId) as { account_status?: string } | undefined;
+  if (userStatus?.account_status === "Suspended" || userStatus?.account_status === "Disabled") {
+    return NextResponse.json(
+      {
+        error: `Account is ${userStatus.account_status.toLowerCase()} and cannot submit new complaints. Existing complaints remain preserved for review.`,
+      },
+      { status: 403 }
+    );
   }
   const created = await createConfirmedGrievance({
     complaintText,
@@ -121,7 +126,7 @@ export async function POST(req: Request) {
     categoryId,
     citizenName,
     citizenContact,
-    citizenUserId: session.userId ?? "USR-CITIZEN-01",
+    citizenUserId: session.userId,
     submissionDate,
     files,
   });

@@ -474,6 +474,16 @@ export function listCitizenGrievances(
   session: SessionContext,
   filters: { page?: number; pageSize?: number; status?: string }
 ) {
+  if (session.role === "CITIZEN" && (!session.isAuthenticated || !session.userId)) {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: Math.min(50, Math.max(1, filters.pageSize ?? 10)),
+      totalPages: 1,
+    };
+  }
+
   const db = getDb();
   const ownerId = session.userId || "USR-CITIZEN-01";
   const conditions: string[] = [];
@@ -860,7 +870,7 @@ export async function createConfirmedGrievance(input: {
       JSON.stringify(triage.missingFields),
       triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
       triage.category.identity_hiding ? null : input.citizenContact?.trim() || null,
-      input.citizenUserId ?? "USR-CITIZEN-01",
+      input.citizenUserId ?? null,
       isQuarantined,
       nowIso,
       nowIso
@@ -1444,8 +1454,26 @@ export function performWorkflowAction(
   return { ok: true as const, status: nextStatus };
 }
 
-export function submitCitizenInfoResponse(grievanceId: string, requestId: string, responseText: string) {
+export function submitCitizenInfoResponse(
+  grievanceId: string,
+  requestId: string,
+  responseText: string,
+  session?: SessionContext
+) {
   const db = getDb();
+  if (session && session.role === "CITIZEN") {
+    const grv = db
+      .prepare("SELECT citizen_user_id FROM grievances WHERE grievance_id = ?")
+      .get(grievanceId) as { citizen_user_id?: string | null } | undefined;
+    if (!grv) return { error: "Complaint not found.", status: 404 as const };
+    if (!session.isAuthenticated || !session.userId || grv.citizen_user_id !== session.userId) {
+      return {
+        error: "Forbidden: you can only respond to information requests on your own complaints.",
+        status: 403 as const,
+      };
+    }
+  }
+
   const reqRow = db
     .prepare("SELECT * FROM info_requests WHERE request_id = ? AND grievance_id = ?")
     .get(requestId, grievanceId) as Record<string, unknown> | undefined;
@@ -1471,10 +1499,11 @@ export function submitCitizenInfoResponse(grievanceId: string, requestId: string
       event_id, grievance_id, actor_type, actor_role, actor_name,
       model_name, confidence, action, explanation, evidence_json,
       policy_rationale, created_at
-    ) VALUES (?, ?, 'CITIZEN', 'CITIZEN', 'Citizen', NULL, NULL, 'CITIZEN_PROVIDED_INFO', ?, ?, 'Citizen responded to officer information request.', ?)`
+    ) VALUES (?, ?, 'CITIZEN', 'CITIZEN', ?, NULL, NULL, 'CITIZEN_PROVIDED_INFO', ?, ?, 'Citizen responded to officer information request.', ?)`
   ).run(
     `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
     grievanceId,
+    session?.actorName || "Citizen",
     `Citizen provided requested details: "${responseText.trim()}"`,
     JSON.stringify([`Request ID: ${requestId}`]),
     nowIso

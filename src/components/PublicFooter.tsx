@@ -51,8 +51,8 @@ export function PublicFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/citizen?tab=track" className="hover:text-white hover:underline transition-colors">
-                    Track Complaint
+                  <Link href="/citizen/profile" className="hover:text-white hover:underline transition-colors">
+                    Citizen Profile
                   </Link>
                 </li>
                 <li>
@@ -74,13 +74,13 @@ export function PublicFooter() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/departments" className="hover:text-white hover:underline transition-colors">
-                    Departments
+                  <Link href="/citizen?tab=help" className="hover:text-white hover:underline transition-colors">
+                    How It Works
                   </Link>
                 </li>
                 <li>
-                  <Link href="/citizen?tab=help" className="hover:text-white hover:underline transition-colors">
-                    How It Works
+                  <Link href="/about" className="hover:text-white hover:underline transition-colors">
+                    About Us
                   </Link>
                 </li>
               </ul>
@@ -93,17 +93,17 @@ export function PublicFooter() {
               <ul className="space-y-2.5 text-[#F6F8FA]/90">
                 <li>
                   <Link href="/login" className="hover:text-white hover:underline transition-colors">
-                    Demo Sign-In
+                    Login
                   </Link>
                 </li>
                 <li>
-                  <Link href="/staff" className="hover:text-white hover:underline transition-colors">
-                    Staff Workbench
+                  <Link href="/signup" className="hover:text-white hover:underline transition-colors">
+                    Citizen Sign Up
                   </Link>
                 </li>
                 <li>
-                  <Link href="/admin" className="hover:text-white hover:underline transition-colors">
-                    Admin Command Center
+                  <Link href="/citizen" className="hover:text-white hover:underline transition-colors">
+                    Citizen Portal
                   </Link>
                 </li>
               </ul>

@@ -6,20 +6,13 @@ import {
   Clock,
   Loader2,
   Search,
-  Sparkles,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import type { UI_COPY } from "@/lib/i18n";
 import type { GrievanceRecord } from "@/lib/types";
 
 type CopyType = (typeof UI_COPY)["en"];
-
-const SAMPLE_IDS = [
-  { id: "GRV-00001", hint: "Sample Demo Record" },
-  { id: "GRV-00003", hint: "Sample Demo Record" },
-  { id: "GRV-00007", hint: "Sample Demo Record" },
-  { id: "GRV-00023", hint: "Sample Demo Record" },
-];
 
 interface TrackSearchPanelProps {
   t: CopyType;
@@ -47,33 +40,24 @@ export function TrackSearchPanel({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
 
+  const myCaseIdSet = useMemo(
+    () => new Set(myCases.map((c) => c.grievance_id)),
+    [myCases]
+  );
+
+  // Only suggest complaints owned by the logged-in citizen
+  const ownRecentIds = useMemo(
+    () => recentIds.filter((rid) => myCaseIdSet.has(rid)),
+    [recentIds, myCaseIdSet]
+  );
+
   const suggestions = useMemo(() => {
     const query = trackId.trim().toUpperCase();
-    const pool: Array<{ id: string; label: string; source: string }> = [];
-    const seen = new Set<string>();
-
-    for (const c of myCases) {
-      if (!seen.has(c.grievance_id)) {
-        seen.add(c.grievance_id);
-        pool.push({
-          id: c.grievance_id,
-          label: `${c.subcategory} • ${c.status}`,
-          source: "My Case",
-        });
-      }
-    }
-    for (const rid of recentIds) {
-      if (!seen.has(rid)) {
-        seen.add(rid);
-        pool.push({ id: rid, label: "Recently searched", source: "Recent" });
-      }
-    }
-    for (const s of SAMPLE_IDS) {
-      if (!seen.has(s.id)) {
-        seen.add(s.id);
-        pool.push({ id: s.id, label: s.hint, source: "Demo Sample" });
-      }
-    }
+    const pool = myCases.map((c) => ({
+      id: c.grievance_id,
+      label: `${c.subcategory} • ${c.status}`,
+      source: "My Case",
+    }));
 
     if (!query) return pool.slice(0, 5);
     return pool
@@ -83,7 +67,7 @@ export function TrackSearchPanel({
           item.label.toUpperCase().includes(query)
       )
       .slice(0, 6);
-  }, [trackId, myCases, recentIds]);
+  }, [trackId, myCases]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -106,9 +90,19 @@ export function TrackSearchPanel({
       aria-label={t.trackTitle}
       className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-5 no-print"
     >
-      <div>
-        <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E]">{t.trackTitle}</h2>
-        <p className="text-xs sm:text-sm text-[#6B615A] mt-1">{t.trackSubtitle}</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E]">
+            Track My Submitted Complaints
+          </h2>
+          <p className="text-xs sm:text-sm text-[#6B615A] mt-1">
+            Enter a Grievance ID from your own submitted complaints to view real-time status and updates.
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F]">
+          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+          Own Cases Only
+        </span>
       </div>
 
       <form onSubmit={handleSubmit} className="relative" noValidate>
@@ -127,7 +121,7 @@ export function TrackSearchPanel({
                 setValidationError(null);
                 onChangeTrackId(e.target.value);
               }}
-              placeholder={t.trackPlaceholder}
+              placeholder="Enter your Grievance ID (e.g. GRV-00801)"
               aria-label={t.trackTitle}
               aria-invalid={Boolean(validationError || trackError)}
               className={`w-full rounded-lg border pl-12 pr-10 py-3.5 text-sm sm:text-base font-medium text-[#15110E] placeholder:text-slate-400 transition-all focus:bg-[#FFFDFB] focus:ring-4 focus:outline-none ${
@@ -153,11 +147,11 @@ export function TrackSearchPanel({
             {focused && suggestions.length > 0 && (
               <div
                 role="listbox"
-                aria-label="Complaint ID suggestions"
+                aria-label="Your complaint ID suggestions"
                 className="absolute left-0 right-0 top-full mt-2 z-30 rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] shadow-lg overflow-hidden animate-fade-slide-up"
               >
                 <div className="px-3.5 py-2 bg-[#FBF4EC] border-b border-[#E9DDD0] text-[11px] font-semibold uppercase tracking-wider text-[#6B615A]">
-                  Suggestions
+                  My Submitted Complaints
                 </div>
                 <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
                   {suggestions.map((s) => (
@@ -216,67 +210,41 @@ export function TrackSearchPanel({
             <span className="font-semibold">{validationError ?? trackError}</span>
             {trackError && (
               <p className="text-xs text-rose-700 mt-0.5">
-                Verify the Grievance ID (for example, GRV-00001) or choose from your submitted cases or synthetic demo samples below.
+                Verify the Grievance ID from your submitted cases below. You can only track complaints submitted from your account.
               </p>
             )}
           </div>
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#EFE5DA] text-xs">
-        <div className="flex flex-wrap items-center gap-2">
+      {ownRecentIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#EFE5DA] text-xs">
           <span className="inline-flex items-center gap-1 text-[#6B615A] font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
-            {t.sampleIdsLabel}:
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            {t.recentSearchesLabel}:
           </span>
-          {SAMPLE_IDS.map((item) => (
+          {ownRecentIds.map((rid) => (
             <button
-              key={item.id}
+              key={rid}
               type="button"
               onClick={() => {
                 setValidationError(null);
-                onLookup(item.id);
+                onLookup(rid);
               }}
-              className={`px-2.5 py-1 rounded-md font-mono font-semibold border transition-all cursor-pointer ${
-                trackId === item.id
-                  ? "bg-[#C24A18] text-white border-[#C24A18]"
-                  : "bg-[#FCEEE5] text-[#C24A18] border-[#E8D7C3] hover:bg-blue-100"
-              }`}
+              className="px-2.5 py-1 rounded-md bg-[#F7ECDF] hover:bg-[#FCEEE5] text-[#15110E] font-mono font-semibold border border-[#E9DDD0] transition-colors cursor-pointer"
             >
-              {item.id}
+              {rid}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={onClearRecent}
+            className="text-[11px] text-[#6B615A] hover:text-rose-700 underline cursor-pointer"
+          >
+            Clear
+          </button>
         </div>
-
-        {recentIds.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[#6B615A] font-semibold">
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              {t.recentSearchesLabel}:
-            </span>
-            {recentIds.map((rid) => (
-              <button
-                key={rid}
-                type="button"
-                onClick={() => {
-                  setValidationError(null);
-                  onLookup(rid);
-                }}
-                className="px-2.5 py-1 rounded-md bg-[#F7ECDF] hover:bg-slate-200 text-[#15110E] font-mono font-semibold border border-[#E9DDD0] transition-colors cursor-pointer"
-              >
-                {rid}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={onClearRecent}
-              className="text-[11px] text-[#6B615A] hover:text-rose-700 underline cursor-pointer"
-            >
-              Clear
-            </button>
-          </div>
-        )}
-      </div>
+      )}
     </section>
   );
 }

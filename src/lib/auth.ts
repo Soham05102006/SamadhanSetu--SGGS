@@ -271,6 +271,7 @@ function normalizeParsedSession(
     return {
       ...fromDb,
       sessionId: parsed.sessionId ?? null,
+      isAuthenticated: true,
     };
   }
   return null;
@@ -297,14 +298,15 @@ export const getSessionContext = cache(async (): Promise<SessionContext> => {
       );
       if (norm) return norm;
     } catch {
-      // fall through to default
+      // fall through to guest
     }
   }
 
   return {
-    userId: "USR-CITIZEN-01",
+    userId: null,
+    isAuthenticated: false,
     role: "CITIZEN",
-    actorName: "Aarav Citizen (Demo)",
+    actorName: "Guest User",
     departmentId: null,
     categoryId: null,
     departmentIds: [],
@@ -373,10 +375,22 @@ export function getEffectiveCatScope(session: SessionContext): string[] {
 
 export function canAccessGrievance(
   session: SessionContext,
-  grievance: { department_id: string; category_id: string; sensitive: boolean }
+  grievance: {
+    department_id: string;
+    category_id: string;
+    sensitive: boolean;
+    citizen_user_id?: string | null;
+  }
 ): boolean {
   if (session.role === "ADMIN") return true;
-  if (session.role === "CITIZEN") return true;
+  if (session.role === "CITIZEN") {
+    return Boolean(
+      session.isAuthenticated &&
+        session.userId &&
+        grievance.citizen_user_id &&
+        grievance.citizen_user_id === session.userId
+    );
+  }
   if (session.role === "CATEGORY_OFFICER") {
     const cats = getEffectiveCatScope(session);
     return cats.length === 0 ? true : cats.includes(grievance.category_id);
@@ -385,5 +399,5 @@ export function canAccessGrievance(
     const depts = getEffectiveDeptScope(session);
     return depts.length === 0 ? true : depts.includes(grievance.department_id);
   }
-  return true;
+  return false;
 }

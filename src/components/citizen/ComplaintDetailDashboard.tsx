@@ -776,14 +776,6 @@ export function ComplaintDetailDashboard({
                 </div>
               )}
             </div>
-
-            <Link
-              href={`/departments/${encodeURIComponent(grievance.department_id)}`}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#FDF8F3] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors no-print"
-            >
-              <span>Open Department Directory Page</span>
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
           </section>
 
           <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs">

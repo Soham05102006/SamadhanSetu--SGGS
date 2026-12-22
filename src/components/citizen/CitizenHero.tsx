@@ -1,15 +1,18 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   Clock,
   FileText,
   HelpCircle,
   Inbox,
+  LogIn,
   Search,
   ShieldCheck,
   Sparkles,
+  UserPlus,
 } from "lucide-react";
 import type { UI_COPY } from "@/lib/i18n";
 
@@ -17,9 +20,11 @@ type CopyType = (typeof UI_COPY)["en"];
 
 interface CitizenHeroProps {
   t: CopyType;
-  activeTab: "submit" | "track" | "help";
-  onSelectTab: (tab: "submit" | "track" | "help") => void;
+  activeTab: "submit" | "track" | "help" | "guide";
+  onSelectTab: (tab: "submit" | "track" | "help" | "guide") => void;
   submitStage: 1 | 2 | 3;
+  isAuthenticated?: boolean;
+  actorName?: string;
   citizenStats?: {
     total: number;
     pending: number;
@@ -32,6 +37,8 @@ export function CitizenHero({
   activeTab,
   onSelectTab,
   submitStage,
+  isAuthenticated = false,
+  actorName = "Guest User",
   citizenStats = { total: 0, pending: 0, resolved: 0 },
 }: CitizenHeroProps) {
   const stages = [
@@ -43,13 +50,13 @@ export function CitizenHero({
   const stats = [
     {
       icon: Inbox,
-      label: "My Total Cases",
+      label: "Total Cases",
       value: citizenStats.total,
       tone: "text-[#15110E]",
     },
     {
       icon: Clock,
-      label: "Pending / Open",
+      label: "Pending",
       value: citizenStats.pending,
       tone: "text-[#C24A18]",
     },
@@ -98,24 +105,26 @@ export function CitizenHero({
                 {t.submitCta}
               </button>
 
-              <button
-                type="button"
-                onClick={() => onSelectTab("track")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
-                  activeTab === "track"
-                    ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
-                    : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
-                }`}
-              >
-                <Search className="w-4 h-4" aria-hidden="true" />
-                {t.trackCta}
-              </button>
+              {isAuthenticated && (
+                <button
+                  type="button"
+                  onClick={() => onSelectTab("track")}
+                  className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                    activeTab === "track"
+                      ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
+                      : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
+                  }`}
+                >
+                  <Search className="w-4 h-4" aria-hidden="true" />
+                  <span>My Complaints &amp; Track</span>
+                </button>
+              )}
 
               <button
                 type="button"
-                onClick={() => onSelectTab("help")}
+                onClick={() => onSelectTab("guide")}
                 className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
-                  activeTab === "help"
+                  activeTab === "guide"
                     ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
                     : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
@@ -126,39 +135,66 @@ export function CitizenHero({
             </div>
           </div>
 
-          {/* Citizen Dashboard Summary Stats Card */}
-          <div className="shrink-0 w-full lg:w-72 rounded-[16px] bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-[#15110E]">Citizen Dashboard</span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FCEEE5] border border-[#E8D7C3] text-[11px] font-semibold text-[#C24A18]">
-                <Sparkles className="w-3 h-3" aria-hidden="true" />
-                Session Live
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {stats.map((st) => {
-                const Icon = st.icon;
-                return (
-                  <div
-                    key={st.label}
-                    className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-2.5 text-center"
-                  >
-                    <Icon className={`w-3.5 h-3.5 mx-auto ${st.tone}`} aria-hidden="true" />
-                    <div className={`text-lg font-bold mt-0.5 tabular-nums ${st.tone}`}>
-                      {st.value}
+          {/* Right Summary Card: Own Stats (Authenticated) or Login/Signup Access (Guest) */}
+          {isAuthenticated ? (
+            <div className="shrink-0 w-full lg:w-72 rounded-[16px] bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="font-bold text-[#15110E] truncate">{actorName}</span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F] shrink-0">
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  Signed In
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {stats.map((st) => {
+                  const Icon = st.icon;
+                  return (
+                    <div
+                      key={st.label}
+                      className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-2.5 text-center"
+                    >
+                      <Icon className={`w-3.5 h-3.5 mx-auto ${st.tone}`} aria-hidden="true" />
+                      <div className={`text-lg font-bold mt-0.5 tabular-nums ${st.tone}`}>
+                        {st.value}
+                      </div>
+                      <div className="text-[10px] font-medium text-[#6B615A] truncate">
+                        {st.label}
+                      </div>
                     </div>
-                    <div className="text-[10px] font-medium text-[#6B615A] truncate">
-                      {st.label}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="shrink-0 w-full lg:w-72 rounded-[16px] bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-3">
+              <div className="text-xs font-bold text-[#15110E]">
+                Citizen Account Access
+              </div>
+              <p className="text-[11px] text-[#6B615A] leading-relaxed">
+                Sign in or create a citizen account to submit complaints, view updates, and track your own cases.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/login"
+                  className="h-9 px-3 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Login</span>
+                </Link>
+                <Link
+                  href="/signup"
+                  className="h-9 px-3 rounded-lg bg-white hover:bg-[#F7ECDF] border border-[#E5D6C6] text-[#15110E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <UserPlus className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
+                  <span>Sign Up</span>
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Workflow Progress Bar (Submit tab) */}
-        {activeTab === "submit" && (
+        {/* Workflow Progress Bar (Submit tab, authenticated) */}
+        {activeTab === "submit" && isAuthenticated && (
           <div className="relative mt-6 pt-5 border-t border-[#E9DDD0]">
             <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" aria-label="Submission progress">
               {stages.map((s) => {
