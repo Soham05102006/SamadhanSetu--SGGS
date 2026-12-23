@@ -586,7 +586,7 @@ export const NAV_COPY: Record<
     aboutUs: "About Us",
     submit: "Submit Complaint",
     track: "Track Complaint",
-    citizenLogin: "Citizen Portal",
+    citizenLogin: "Complaint Portal",
     citizenProfile: "Citizen Profile",
     signUp: "Sign Up",
     staffLogin: "Login",
@@ -602,7 +602,7 @@ export const NAV_COPY: Record<
     aboutUs: "हमारे बारे में",
     submit: "शिकायत दर्ज करें",
     track: "शिकायत ट्रैक करें",
-    citizenLogin: "नागरिक पोर्टल",
+    citizenLogin: "शिकायत पोर्टल",
     citizenProfile: "नागरिक प्रोफ़ाइल",
     signUp: "साइन अप",
     staffLogin: "लॉगिन",
@@ -618,7 +618,7 @@ export const NAV_COPY: Record<
     aboutUs: "आमच्याबद्दल",
     submit: "तक्रार नोंदवा",
     track: "तक्रार ट्रॅक करा",
-    citizenLogin: "नागरिक पोर्टल",
+    citizenLogin: "तक्रार पोर्टल",
     citizenProfile: "नागरिक प्रोफाइल",
     signUp: "साइन अप",
     staffLogin: "लॉगिन",
@@ -686,7 +686,7 @@ export const HOME_COPY: Record<
   }
 > = {
   en: {
-    heroBadge: "DIGITAL CIVIC GOVERNANCE • NANDED DISTRICT (DEMO)",
+    heroBadge: "DIGITAL CIVIC GOVERNANCE • NANDED DISTRICT",
     heroTitleLead: "Your Voice. Your Rights.",
     heroTitleHighlight: "Our Responsibility.",
     heroDesc:
@@ -749,7 +749,7 @@ export const HOME_COPY: Record<
     illusCare: "Human-in-the-Loop Oversight",
   },
   hi: {
-    heroBadge: "डिजिटल नागरिक प्रशासन • नांदेड़ जिला (डेमो)",
+    heroBadge: "डिजिटल नागरिक प्रशासन • नांदेड़ जिला",
     heroTitleLead: "आपकी आवाज़। आपके अधिकार।",
     heroTitleHighlight: "हमारी ज़िम्मेदारी।",
     heroDesc:
@@ -807,7 +807,7 @@ export const HOME_COPY: Record<
     illusCare: "मानव-सत्यापित निगरानी",
   },
   mr: {
-    heroBadge: "डिजिटल नागरी प्रशासन • नांदेड जिल्हा (डेमो)",
+    heroBadge: "डिजिटल नागरी प्रशासन • नांदेड जिल्हा",
     heroTitleLead: "तुमचा आवाज. तुमचे हक्क.",
     heroTitleHighlight: "आमची जबाबदारी.",
     heroDesc:

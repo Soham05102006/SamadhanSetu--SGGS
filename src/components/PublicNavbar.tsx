@@ -85,9 +85,6 @@ export function PublicNavbar({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-[#17212B] border-b border-[#E1E6EB] no-print">
-      {/* 4px Primary Navy Top Accent Bar */}
-      <div className="h-[4px] w-full bg-[#173B5E]" aria-hidden="true" />
-
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-[64px] flex items-center justify-between gap-3">
         {/* Left: Official SamadhanSetu Brand Logo */}
         <Link
@@ -192,17 +189,19 @@ export function PublicNavbar({
             )}
           </div>
 
-          <Link
-            href="/citizen?tab=submit"
-            className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors whitespace-nowrap border ${
-              activePath === "submit"
-                ? "bg-[#EAF0F6] text-[#173B5E] border-[#173B5E]/30"
-                : "bg-white hover:bg-[#F2F4F6] text-[#17212B] border-[#D1D9E0]"
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5 text-[#173B5E]" aria-hidden="true" />
-            <span>{navT.citizenLogin}</span>
-          </Link>
+          {isCitizen && (
+            <Link
+              href="/citizen?tab=submit"
+              className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors whitespace-nowrap border ${
+                activePath === "submit"
+                  ? "bg-[#EAF0F6] text-[#173B5E] border-[#173B5E]/30"
+                  : "bg-white hover:bg-[#F2F4F6] text-[#17212B] border-[#D1D9E0]"
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5 text-[#173B5E]" aria-hidden="true" />
+              <span>{navT.citizenLogin}</span>
+            </Link>
+          )}
 
           {isCitizen ? (
             <>
@@ -323,14 +322,16 @@ export function PublicNavbar({
           })}
 
           <div className="pt-2 border-t border-[#E1E6EB] grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <Link
-              href="/citizen?tab=submit"
-              onClick={() => setMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[8px] bg-white border border-[#D1D9E0] text-[#17212B] text-xs font-semibold"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#173B5E]" />
-              <span>{navT.citizenLogin}</span>
-            </Link>
+            {isCitizen && (
+              <Link
+                href="/citizen?tab=submit"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-[8px] bg-white border border-[#D1D9E0] text-[#17212B] text-xs font-semibold"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#173B5E]" />
+                <span>{navT.citizenLogin}</span>
+              </Link>
+            )}
 
             {isCitizen ? (
               <>

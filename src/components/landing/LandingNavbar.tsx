@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  Building2,
   Globe,
   HelpCircle,
   Home,
@@ -94,9 +93,6 @@ export function LandingNavbar({
 
   return (
     <>
-      {/* Thin 4px Black Top Accent Bar */}
-      <div className="h-1 w-full bg-[#111111]" aria-hidden="true" />
-
       {/* Sticky Top Navbar (~62px) */}
       <header className="bg-[#FFFCF8]/95 backdrop-blur-md border-b border-[#EFE5DA] sticky top-0 z-40">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-12 h-[62px] flex items-center justify-between gap-2 sm:gap-4">
@@ -160,30 +156,6 @@ export function LandingNavbar({
               <span>{navT.home}</span>
             </Link>
             <Link
-              href="/about"
-              aria-current={activePath === "about" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors ${
-                activePath === "about"
-                  ? "text-[#C24A18] font-semibold"
-                  : "hover:text-[#C24A18]"
-              }`}
-            >
-              <Info className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{navT.aboutUs}</span>
-            </Link>
-            <Link
-              href="/departments"
-              aria-current={activePath === "departments" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors ${
-                activePath === "departments"
-                  ? "text-[#C24A18] font-semibold"
-                  : "hover:text-[#C24A18]"
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{navT.departments}</span>
-            </Link>
-            <Link
               href="/citizen?tab=help"
               aria-current={activePath === "help" ? "page" : undefined}
               className={`inline-flex items-center gap-1.5 transition-colors ${
@@ -209,6 +181,18 @@ export function LandingNavbar({
                 <span>{navT.track}</span>
               </Link>
             )}
+            <Link
+              href="/about"
+              aria-current={activePath === "about" ? "page" : undefined}
+              className={`inline-flex items-center gap-1.5 transition-colors ${
+                activePath === "about"
+                  ? "text-[#C24A18] font-semibold"
+                  : "hover:text-[#C24A18]"
+              }`}
+            >
+              <Info className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{navT.aboutUs}</span>
+            </Link>
           </nav>
 
           {/* Right Controls */}
@@ -279,17 +263,19 @@ export function LandingNavbar({
               )}
             </Link>
 
-            <Link
-              href="/citizen?tab=submit"
-              className={`hidden md:inline-flex h-9 px-3 rounded-[10px] border text-[13px] font-medium items-center gap-1.5 transition-colors whitespace-nowrap ${
-                activePath === "submit"
-                  ? "border-[#C24A18] bg-[#FCEEE5] text-[#C24A18] font-semibold"
-                  : "border-[#E5D6C6] bg-[#FFFDFB] hover:bg-[#FBF4EC] text-[#2B2420]"
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{navT.citizenLogin}</span>
-            </Link>
+            {isCitizen && (
+              <Link
+                href="/citizen?tab=submit"
+                className={`hidden md:inline-flex h-9 px-3 rounded-[10px] border text-[13px] font-medium items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  activePath === "submit"
+                    ? "border-[#C24A18] bg-[#FCEEE5] text-[#C24A18] font-semibold"
+                    : "border-[#E5D6C6] bg-[#FFFDFB] hover:bg-[#FBF4EC] text-[#2B2420]"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{navT.citizenLogin}</span>
+              </Link>
+            )}
 
             {isCitizen ? (
               <>

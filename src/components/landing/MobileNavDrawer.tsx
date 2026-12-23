@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   BookOpen,
-  Building2,
   ChevronRight,
   HelpCircle,
   Home,
@@ -13,6 +12,7 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  Search,
   User,
   UserPlus,
   X,
@@ -280,24 +280,26 @@ export function MobileNavDrawer({
               onSelect={onClose}
             />
             <DrawerLinkItem
-              href="/about"
-              icon={Info}
-              label={navT.aboutUs}
-              active={activePath === "about"}
-              onSelect={onClose}
-            />
-            <DrawerLinkItem
-              href="/departments"
-              icon={Building2}
-              label={navT.departments}
-              active={activePath === "departments"}
-              onSelect={onClose}
-            />
-            <DrawerLinkItem
               href="/citizen?tab=help"
               icon={HelpCircle}
               label={navT.howItWorks}
               active={activePath === "help"}
+              onSelect={onClose}
+            />
+            {isCitizen && (
+              <DrawerLinkItem
+                href="/citizen?tab=track"
+                icon={Search}
+                label={navT.track}
+                active={activePath === "track"}
+                onSelect={onClose}
+              />
+            )}
+            <DrawerLinkItem
+              href="/about"
+              icon={Info}
+              label={navT.aboutUs}
+              active={activePath === "about"}
               onSelect={onClose}
             />
           </div>
