@@ -133,8 +133,8 @@ function getPool(): Pool {
     const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
-      max: 10,
-      idleTimeoutMillis: 15000,
+      max: 20,
+      idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
       keepAlive: true,
       keepAliveInitialDelayMillis: 10000,

@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  serverExternalPackages: ["node:sqlite"],
   experimental: {
     optimizePackageImports: ["lucide-react", "@hugeicons/core-free-icons", "@hugeicons/react"],
   },

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
-import { invalidateAllOperationalCaches } from "./server-cache";
+import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
 import type {
   ComplaintReassignmentRecord,
   OfficerLeaveRequestRecord,
@@ -173,6 +173,9 @@ export async function listLeaveAndReassignments(
     return { ok: false as const, error: "Forbidden: staff or Admin role required.", httpStatus: 403 as const };
   }
 
+  const actorUserId = session.userId;
+  const cacheKey = `leave:${actorUserId}:${session.role}:${JSON.stringify(filters ?? {})}`;
+  return getCachedAsync(cacheKey, 20_000, async () => {
   const db = await getDb();
   const isAdmin = session.role === "ADMIN";
   const conds: string[] = [];
@@ -180,7 +183,7 @@ export async function listLeaveAndReassignments(
 
   if (!isAdmin) {
     conds.push("l.officer_user_id = ?");
-    params.push(session.userId);
+    params.push(actorUserId);
   } else if (filters?.officerId && filters.officerId !== "ALL") {
     conds.push("l.officer_user_id = ?");
     params.push(filters.officerId);
@@ -209,38 +212,47 @@ export async function listLeaveAndReassignments(
   }
 
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const leaveRows = await db
-    .prepare(
-      `SELECT l.*, u_rep.full_name as replacement_name
-       FROM officer_leave_requests l
-       LEFT JOIN users u_rep ON l.replacement_user_id = u_rep.user_id
-       ${where}
-       ORDER BY CASE l.status WHEN 'Pending' THEN 0 WHEN 'Approved' THEN 1 ELSE 2 END, l.created_at DESC
-       LIMIT 100`
-    )
-    .all<Record<string, unknown>>(...params);
-
-  // Unfiltered database status totals for accurate KPI cards regardless of active table filters
-  const summaryRow = await db
-    .prepare(
-      `SELECT
-         COUNT(*) AS total,
-         SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending,
-         SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) AS approved,
-         SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END) AS rejected
-       FROM officer_leave_requests
-       ${isAdmin ? "" : "WHERE officer_user_id = ?"}`
-    )
-    .get<Record<string, unknown>>(...(isAdmin ? [] : [session.userId]));
-
-  const leaveTypeRows = await db
-    .prepare(
-      `SELECT DISTINCT leave_type
-       FROM officer_leave_requests
-       ${isAdmin ? "" : "WHERE officer_user_id = ?"}
-       ORDER BY leave_type ASC`
-    )
-    .all<{ leave_type: string }>(...(isAdmin ? [] : [session.userId]));
+  const [leaveRows, summaryRow, leaveTypeRows, reassignHistoryRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT l.*, u_rep.full_name as replacement_name
+         FROM officer_leave_requests l
+         LEFT JOIN users u_rep ON l.replacement_user_id = u_rep.user_id
+         ${where}
+         ORDER BY CASE l.status WHEN 'Pending' THEN 0 WHEN 'Approved' THEN 1 ELSE 2 END, l.created_at DESC
+         LIMIT 100`
+      )
+      .all<Record<string, unknown>>(...params),
+    // Unfiltered database status totals for accurate KPI cards regardless of active table filters
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) AS total,
+           SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending,
+           SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) AS approved,
+           SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END) AS rejected
+         FROM officer_leave_requests
+         ${isAdmin ? "" : "WHERE officer_user_id = ?"}`
+      )
+      .get<Record<string, unknown>>(...(isAdmin ? [] : [actorUserId])),
+    db
+      .prepare(
+        `SELECT DISTINCT leave_type
+         FROM officer_leave_requests
+         ${isAdmin ? "" : "WHERE officer_user_id = ?"}
+         ORDER BY leave_type ASC`
+      )
+      .all<{ leave_type: string }>(...(isAdmin ? [] : [actorUserId])),
+    isAdmin
+      ? db
+          .prepare("SELECT * FROM complaint_reassignments ORDER BY created_at DESC LIMIT 100")
+          .all<Record<string, unknown>>()
+      : db
+          .prepare(
+            "SELECT * FROM complaint_reassignments WHERE from_user_id = ? OR to_user_id = ? ORDER BY created_at DESC LIMIT 50"
+          )
+          .all<Record<string, unknown>>(actorUserId, actorUserId),
+  ]);
 
   // Batch enrich officer department assignments
   const officerIds = Array.from(new Set(leaveRows.map((r) => String(r.officer_user_id))));
@@ -269,16 +281,6 @@ export async function listLeaveAndReassignments(
       deptNamesByOfficer.set(a.user_id, names);
     }
   }
-
-  const reassignHistoryRows = isAdmin
-    ? await db
-        .prepare("SELECT * FROM complaint_reassignments ORDER BY created_at DESC LIMIT 100")
-        .all<Record<string, unknown>>()
-    : await db
-        .prepare(
-          "SELECT * FROM complaint_reassignments WHERE from_user_id = ? OR to_user_id = ? ORDER BY created_at DESC LIMIT 50"
-        )
-        .all<Record<string, unknown>>(session.userId, session.userId);
 
   let openCasesOfOfficersOnLeave: Array<Record<string, unknown>> = [];
   let pendingInternalReassignments: Array<Record<string, unknown>> = [];
@@ -371,6 +373,7 @@ export async function listLeaveAndReassignments(
     pendingLeaveCases: openCasesOfOfficersOnLeave,
     pendingReassignmentRequests: pendingInternalReassignments,
   };
+  });
 }
 
 export async function submitLeaveRequest(

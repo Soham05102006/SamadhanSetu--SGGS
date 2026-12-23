@@ -1829,16 +1829,6 @@ export function StaffWorkbench({
                               </button>
                             )}
 
-                          <OfficerFieldTaskPanel
-                            grievanceId={detail.grievance.grievance_id}
-                            departmentId={detail.grievance.department_id}
-                            defaultTitle={`${detail.grievance.subcategory} — ${detail.grievance.broad_location_locality || detail.grievance.broad_location_taluka}`}
-                            defaultLocation={[detail.grievance.broad_location_locality, detail.grievance.broad_location_taluka].filter(Boolean).join(", ")}
-                            defaultPriority={detail.grievance.priority}
-                            complaintStatus={detail.grievance.status}
-                            canAssign={session.role === "DEPT_OFFICER" || session.role === "ADMIN"}
-                          />
-
                           {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
                             <>
                               <button
@@ -1895,6 +1885,16 @@ export function StaffWorkbench({
                             </>
                           )}
                         </div>
+
+                        <OfficerFieldTaskPanel
+                          grievanceId={detail.grievance.grievance_id}
+                          departmentId={detail.grievance.department_id}
+                          defaultTitle={`${detail.grievance.subcategory} — ${detail.grievance.broad_location_locality || detail.grievance.broad_location_taluka}`}
+                          defaultLocation={[detail.grievance.broad_location_locality, detail.grievance.broad_location_taluka].filter(Boolean).join(", ")}
+                          defaultPriority={detail.grievance.priority}
+                          complaintStatus={detail.grievance.status}
+                          canAssign={session.role === "DEPT_OFFICER" || session.role === "ADMIN"}
+                        />
                       </div>
                     );
                   })()}

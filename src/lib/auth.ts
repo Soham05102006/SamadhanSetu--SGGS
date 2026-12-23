@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { getDb } from "./db";
-import { getCachedAsync } from "./server-cache";
+import { getCachedAsync, invalidateCache } from "./server-cache";
 import type { OfficerPermissions, SessionContext, UserAccountRecord, UserRole } from "./types";
 
 export function parseUserAgentMeta(ua: string): {
@@ -142,15 +142,28 @@ const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
   CITIZEN_REOPEN: ["CITIZEN", "ADMIN"],
 };
 
+export function invalidateUserAuthCache(userId?: string, sessionId?: string) {
+  const prefixes: string[] = [];
+  if (userId) {
+    prefixes.push(`auth:session:${userId}`, `auth:profile:${userId}`, `auth:sessions:${userId}`, "meta:demo_accounts");
+  }
+  if (sessionId) {
+    prefixes.push(`auth:ses_status:${sessionId}`);
+  }
+  if (prefixes.length > 0) {
+    invalidateCache(prefixes);
+  }
+}
+
 export async function listDemoAccounts(): Promise<UserAccountRecord[]> {
-  return getCachedAsync("meta:demo_accounts", 30_000, async () => {
+  return getCachedAsync("meta:demo_accounts", 120_000, async () => {
     const db = await getDb();
-    const users = await db
-      .prepare("SELECT * FROM users WHERE is_active = 1 ORDER BY role, user_id")
-      .all<Record<string, unknown>>();
-    const assigns = await db
-      .prepare("SELECT * FROM staff_assignments")
-      .all<Record<string, unknown>>();
+    const [users, assigns] = await Promise.all([
+      db
+        .prepare("SELECT * FROM users WHERE is_active = 1 ORDER BY role, user_id")
+        .all<Record<string, unknown>>(),
+      db.prepare("SELECT * FROM staff_assignments").all<Record<string, unknown>>(),
+    ]);
 
     const assignMap = new Map<string, Record<string, unknown>[]>();
     for (const a of assigns) {
@@ -185,46 +198,50 @@ export async function listDemoAccounts(): Promise<UserAccountRecord[]> {
 }
 
 export async function resolveAccountSession(userId: string): Promise<SessionContext | null> {
-  const db = await getDb();
-  const row = await db
-    .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ? LIMIT 1")
-    .get<{ user_id: string; full_name: string; role: string; is_active: number }>(userId);
-  if (!row) return null;
+  return getCachedAsync(`auth:session:${userId}`, 60_000, async () => {
+    const db = await getDb();
+    const [row, assigns] = await Promise.all([
+      db
+        .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ? LIMIT 1")
+        .get<{ user_id: string; full_name: string; role: string; is_active: number }>(userId),
+      db
+        .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
+        .all<{ department_id: string | null; category_id: string | null }>(userId),
+    ]);
+    if (!row) return null;
 
-  const normalizedRole = (row.role === "DEPT_OPERATOR" ? "DEPT_OFFICER" : row.role) as UserRole;
-  if (!VALID_ROLES.has(normalizedRole)) return null;
+    const normalizedRole = (row.role === "DEPT_OPERATOR" ? "DEPT_OFFICER" : row.role) as UserRole;
+    if (!VALID_ROLES.has(normalizedRole)) return null;
 
-  if (normalizedRole !== "CITIZEN") {
-    if (!row.is_active) return null;
-    const assigns = await db
-      .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
-      .all<{ department_id: string | null; category_id: string | null }>(userId);
-    const departmentIds = assigns
-      .map((a) => (a.department_id ? String(a.department_id) : null))
-      .filter((v): v is string => Boolean(v));
-    const categoryIds = assigns
-      .map((a) => (a.category_id ? String(a.category_id) : null))
-      .filter((v): v is string => Boolean(v));
+    if (normalizedRole !== "CITIZEN") {
+      if (!row.is_active) return null;
+      const departmentIds = assigns
+        .map((a) => (a.department_id ? String(a.department_id) : null))
+        .filter((v): v is string => Boolean(v));
+      const categoryIds = assigns
+        .map((a) => (a.category_id ? String(a.category_id) : null))
+        .filter((v): v is string => Boolean(v));
+      return {
+        userId: row.user_id,
+        role: normalizedRole,
+        actorName: row.full_name,
+        departmentId: departmentIds[0] ?? null,
+        categoryId: categoryIds[0] ?? null,
+        departmentIds,
+        categoryIds,
+      };
+    }
+
     return {
       userId: row.user_id,
-      role: normalizedRole,
+      role: "CITIZEN",
       actorName: row.full_name,
-      departmentId: departmentIds[0] ?? null,
-      categoryId: categoryIds[0] ?? null,
-      departmentIds,
-      categoryIds,
+      departmentId: null,
+      categoryId: null,
+      departmentIds: [],
+      categoryIds: [],
     };
-  }
-
-  return {
-    userId: row.user_id,
-    role: "CITIZEN",
-    actorName: row.full_name,
-    departmentId: null,
-    categoryId: null,
-    departmentIds: [],
-    categoryIds: [],
-  };
+  });
 }
 
 async function normalizeParsedSession(
@@ -237,24 +254,32 @@ async function normalizeParsedSession(
     if (!fromDb) return null;
 
     if (parsed.sessionId) {
-      const db = await getDb();
-      const sRow = await db
-        .prepare(
-          "SELECT session_id, status, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1"
-        )
-        .get<{ session_id: string; status: string; last_active_at: string }>(
-          parsed.sessionId,
-          parsed.userId
-        );
+      const sRow = await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, 30_000, async () => {
+        const db = await getDb();
+        return db
+          .prepare(
+            "SELECT session_id, status, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1"
+          )
+          .get<{ session_id: string; status: string; last_active_at: string }>(
+            parsed.sessionId,
+            parsed.userId
+          );
+      });
       if (sRow) {
         if (sRow.status !== "ACTIVE") {
           return null;
         }
         const elapsedMs = Date.now() - Date.parse(sRow.last_active_at || "");
         if (!Number.isFinite(elapsedMs) || elapsedMs > 60_000) {
-          await db
-            .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
-            .run(new Date().toISOString(), sRow.session_id);
+          // Non-blocking activity timestamp update so API responses are never delayed
+          sRow.last_active_at = new Date().toISOString();
+          void getDb()
+            .then((db) =>
+              db
+                .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
+                .run(sRow.last_active_at, sRow.session_id)
+            )
+            .catch(() => {});
         }
       }
     }

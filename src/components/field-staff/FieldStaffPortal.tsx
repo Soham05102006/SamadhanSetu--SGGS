@@ -34,6 +34,11 @@ import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
 import { ActiveSessionsPageView } from "@/components/profile/ActiveSessionsPageView";
 import { UniversalProfilePage } from "@/components/profile/UniversalProfilePage";
 import { StaffLeavePanel } from "@/components/StaffLeavePanel";
+import {
+  DetailPanelSkeleton,
+  InlineRefreshIndicator,
+  TableSkeleton,
+} from "@/components/shared/LoadingSkeletons";
 import { TaskEvidenceGallery } from "@/components/shared/TaskEvidenceGallery";
 import {
   buildGoogleMapsDirectionsUrl,
@@ -682,23 +687,26 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                   {/* Left: Recent Assigned Tasks */}
                   <div className="lg:col-span-7 h-full flex flex-col bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-4 space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-bold text-[#142B49] dark:text-white">
                         Recent Assigned Tasks
                       </h3>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter("ALL");
-                          setTab("tasks");
-                        }}
-                        className="text-xs font-semibold text-[#C24A18] hover:underline"
-                      >
-                        View All Tasks →
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <InlineRefreshIndicator active={loadingTasks && tasks.length > 0} />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStatusFilter("ALL");
+                            setTab("tasks");
+                          }}
+                          className="text-xs font-semibold text-[#C24A18] hover:underline"
+                        >
+                          View All Tasks →
+                        </button>
+                      </div>
                     </div>
-                    {loadingTasks ? (
-                      <div className="py-10 text-center text-xs text-[#64748B] dark:text-slate-400">Loading tasks...</div>
+                    {loadingTasks && tasks.length === 0 ? (
+                      <TableSkeleton rows={4} />
                     ) : tasks.length === 0 ? (
                       <div className="py-10 text-center text-xs text-[#64748B] dark:text-slate-400 space-y-2">
                         <ClipboardList className="w-7 h-7 text-slate-400 mx-auto" />
@@ -927,9 +935,9 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                   {/* Task List */}
                   <div className="lg:col-span-5 space-y-2.5">
-                    {loadingTasks ? (
-                      <div className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-8 text-center text-xs text-[#64748B] dark:text-slate-400">
-                        Loading tasks...
+                    {loadingTasks && tasks.length === 0 ? (
+                      <div className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800">
+                        <TableSkeleton rows={5} />
                       </div>
                     ) : tasks.length === 0 ? (
                       <div className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-8 text-center space-y-2">
@@ -1024,9 +1032,11 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                       <div className="py-14 text-center text-xs text-[#64748B]">
                         Select a task from the list to inspect complaint details, open the map, and manage evidence.
                       </div>
-                    ) : loadingDetail || !taskDetail ? (
-                      <div className="py-14 text-center text-xs text-[#64748B] inline-flex items-center gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin" /> Loading task details...
+                    ) : loadingDetail && !taskDetail ? (
+                      <DetailPanelSkeleton />
+                    ) : !taskDetail ? (
+                      <div className="py-14 text-center text-xs text-[#64748B]">
+                        Unable to load task details.
                       </div>
                     ) : (
                       <>

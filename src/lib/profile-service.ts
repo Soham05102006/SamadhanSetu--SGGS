@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import path from "node:path";
-import { getEffectiveOfficerPermissions, ROLE_LABELS } from "./auth";
+import { getEffectiveOfficerPermissions, invalidateUserAuthCache, ROLE_LABELS } from "./auth";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
+import { getCachedAsync } from "./server-cache";
 import {
   DUPLICATE_MOBILE_MESSAGE,
   isMobileNumberRegistered,
@@ -90,35 +91,37 @@ export async function getStaffProfile(session: SessionContext): Promise<StaffPro
   const check = assertInternalStaffSession(session);
   if (!check.ok) return null;
 
-  const db = await getDb();
-  const row = await db
-    .prepare(
-      `SELECT user_id, email_demo, full_name, first_name, last_name, mobile_demo, role,
-              preferred_language, must_change_password, last_login_at, password_hash,
-              password_updated_at, avatar_path, assigned_region, designation,
-              account_status, is_active, created_at
-       FROM users
-       WHERE user_id = ? LIMIT 1`
-    )
-    .get<Record<string, unknown>>(check.userId);
+  return getCachedAsync(`auth:profile:${check.userId}`, 30_000, async () => {
+    const db = await getDb();
+    const [row, assigns] = await Promise.all([
+      db
+        .prepare(
+          `SELECT user_id, email_demo, full_name, first_name, last_name, mobile_demo, role,
+                  preferred_language, must_change_password, last_login_at, password_hash,
+                  password_updated_at, avatar_path, assigned_region, designation,
+                  account_status, is_active, created_at
+           FROM users
+           WHERE user_id = ? LIMIT 1`
+        )
+        .get<Record<string, unknown>>(check.userId),
+      db
+        .prepare(
+          `SELECT sa.department_id, sa.category_id, d.department_name
+           FROM staff_assignments sa
+           LEFT JOIN departments d ON d.department_id = sa.department_id
+           WHERE sa.user_id = ?`
+        )
+        .all<{
+          department_id: string | null;
+          category_id: string | null;
+          department_name: string | null;
+        }>(check.userId),
+    ]);
 
-  if (!row) return null;
-  const rawRole = String(row.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : String(row.role);
-  if (rawRole === "CITIZEN") return null;
-  const role = rawRole as Exclude<UserRole, "CITIZEN">;
-
-  const assigns = await db
-    .prepare(
-      `SELECT sa.department_id, sa.category_id, d.department_name
-       FROM staff_assignments sa
-       LEFT JOIN departments d ON d.department_id = sa.department_id
-       WHERE sa.user_id = ?`
-    )
-    .all<{
-      department_id: string | null;
-      category_id: string | null;
-      department_name: string | null;
-    }>(check.userId);
+    if (!row) return null;
+    const rawRole = String(row.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : String(row.role);
+    if (rawRole === "CITIZEN") return null;
+    const role = rawRole as Exclude<UserRole, "CITIZEN">;
 
   const deptIds = Array.from(
     new Set(assigns.map((a) => a.department_id).filter((v): v is string => Boolean(v)))
@@ -190,6 +193,7 @@ export async function getStaffProfile(session: SessionContext): Promise<StaffPro
     read_only_supervisory: Boolean(session.isSupervisory || session.readOnly),
     auth_mode: "SamadhanSetu Session RBAC (PostgreSQL)",
   };
+  });
 }
 
 export async function updateStaffPersonalInfo(
@@ -325,6 +329,7 @@ export async function updateStaffPersonalInfo(
     },
   });
 
+  invalidateUserAuthCache(check.userId);
   const updated = await getStaffProfile(session);
   if (!updated) {
     return { ok: false, status: 500, error: "Failed to reload updated profile." };
@@ -613,27 +618,29 @@ export async function listStaffSessions(
   const check = assertInternalStaffSession(session);
   if (!check.ok) return null;
 
-  const db = await getDb();
-  const rows = await db
-    .prepare(
-      `SELECT session_id, browser_label, device_label, ip_hint, status, created_at, last_active_at
-       FROM user_sessions
-       WHERE user_id = ? AND status = 'ACTIVE'
-       ORDER BY last_active_at DESC
-       LIMIT 25`
-    )
-    .all<Record<string, unknown>>(check.userId);
+  return getCachedAsync(`auth:sessions:${check.userId}`, 20_000, async () => {
+    const db = await getDb();
+    const rows = await db
+      .prepare(
+        `SELECT session_id, browser_label, device_label, ip_hint, status, created_at, last_active_at
+         FROM user_sessions
+         WHERE user_id = ? AND status = 'ACTIVE'
+         ORDER BY last_active_at DESC
+         LIMIT 25`
+      )
+      .all<Record<string, unknown>>(check.userId);
 
-  return rows.map((r) => ({
-    session_id: String(r.session_id),
-    browser_label: String(r.browser_label),
-    device_label: String(r.device_label),
-    ip_hint: String(r.ip_hint),
-    status: String(r.status) as "ACTIVE" | "REVOKED",
-    created_at: String(r.created_at),
-    last_active_at: String(r.last_active_at),
-    is_current: Boolean(session.sessionId && String(r.session_id) === session.sessionId),
-  }));
+    return rows.map((r) => ({
+      session_id: String(r.session_id),
+      browser_label: String(r.browser_label),
+      device_label: String(r.device_label),
+      ip_hint: String(r.ip_hint),
+      status: String(r.status) as "ACTIVE" | "REVOKED",
+      created_at: String(r.created_at),
+      last_active_at: String(r.last_active_at),
+      is_current: Boolean(session.sessionId && String(r.session_id) === session.sessionId),
+    }));
+  });
 }
 
 export async function revokeStaffSessions(
@@ -678,6 +685,7 @@ export async function revokeStaffSessions(
     await db.prepare(
       "UPDATE user_sessions SET status = 'REVOKED', revoked_at = ? WHERE session_id = ? AND user_id = ?"
     ).run(now, target.sessionId, check.userId);
+    invalidateUserAuthCache(check.userId, target.sessionId);
 
     await recordSystemAuditEvent({
       module: "SECURITY_AUTH",

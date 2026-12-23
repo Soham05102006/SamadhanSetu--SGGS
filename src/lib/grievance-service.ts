@@ -109,7 +109,7 @@ function mapGrievance(row: Record<string, unknown>, _maskIdentity = false): Grie
 }
 
 export async function listDepartments(): Promise<DepartmentRecord[]> {
-  return getCachedAsync("meta:departments", 60_000, async () => {
+  return getCachedAsync("meta:departments", 300_000, async () => {
     const db = await getDb();
     const rows = await db.prepare("SELECT * FROM departments ORDER BY department_id").all<Record<string, unknown>>();
     return rows.map((r) => ({
@@ -130,7 +130,7 @@ export async function listDepartments(): Promise<DepartmentRecord[]> {
 }
 
 export async function listCategories(): Promise<CategoryRecord[]> {
-  return getCachedAsync("meta:categories", 60_000, async () => {
+  return getCachedAsync("meta:categories", 300_000, async () => {
     const db = await getDb();
     const rows = await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>();
     return rows.map((r) => ({
@@ -257,13 +257,15 @@ export async function listGrievances(
     pageSize?: number;
   }
 ) {
-  const db = await getDb();
-  const conditions: string[] = [];
-  const params: (string | number)[] = [];
-
   // Role scoping (assignment-based)
   const catScope = getEffectiveCatScope(session);
   const deptScope = getEffectiveDeptScope(session);
+  const listCacheKey = `queue:list:${session.role}:${session.userId ?? "anon"}:${catScope.join(",")}:${deptScope.join(",")}:${JSON.stringify(filters)}`;
+
+  return getCachedAsync(listCacheKey, 15_000, async () => {
+  const db = await getDb();
+  const conditions: string[] = [];
+  const params: (string | number)[] = [];
   if (session.role === "CATEGORY_OFFICER" && catScope.length > 0 && !filters.wrongRoutedOnly) {
     conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     params.push(...catScope);
@@ -356,10 +358,6 @@ export async function listGrievances(
   const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
   const offset = (page - 1) * pageSize;
 
-  const totalRow = (await db
-    .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
-    .get<{ total: number }>(...params)) ?? { total: 0 };
-
   const orderByClause =
     filters.sort === "newest"
       ? "g.submission_date DESC, g.grievance_id DESC"
@@ -368,52 +366,28 @@ export async function listGrievances(
         : filters.sort === "overdue_first"
           ? "CASE WHEN g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 0 ELSE 1 END, ((EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) - g.sla_days) DESC, g.grievance_id DESC"
           : "CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, g.submission_date DESC, g.grievance_id DESC";
-  const rows = await db
-    .prepare(
-      `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
-       FROM grievances g
-       LEFT JOIN departments d ON g.department_id = d.department_id
-       LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
-       ${whereClause}
-       ORDER BY ${orderByClause}
-       LIMIT ? OFFSET ?`
-    )
-    .all<Record<string, unknown>>(...params, pageSize, offset);
 
   const maskIdentity = session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78);
-  const items = rows.map((r) => mapGrievance(r, maskIdentity));
 
-  // KPI stats scoped to role (without status/search filter so KPIs reflect queue health)
+  // KPI stats & critical queue scoped to role (without status/search filter so KPIs reflect queue health)
   const scopeConds: string[] = [];
   const scopeParams: (string | number)[] = [];
+  let scopeKey = "all";
   if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
     scopeConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     scopeParams.push(...catScope);
+    scopeKey = `cat:${catScope.join(",")}`;
   } else if (
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
   ) {
     scopeConds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
     scopeParams.push(...deptScope);
+    scopeKey = `dept:${deptScope.join(",")}`;
+  } else if (session.role === "CITIZEN" && session.userId) {
+    scopeKey = `cit:${session.userId}`;
   }
   const scopeWhere = scopeConds.length > 0 ? `WHERE ${scopeConds.join(" AND ")}` : "";
-  const kpi = (await db
-    .prepare(
-      `SELECT
-         COUNT(*) as total,
-         SUM(CASE WHEN g.status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-         SUM(CASE WHEN (g.priority = 'CRITICAL' OR g.sensitive = 1) AND g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as critical_sensitive_count,
-         SUM(CASE WHEN g.status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress') AND g.is_quarantined = 0 AND g.sla_days <= 2 THEN 1 ELSE 0 END) as urgent_sla_count,
-         SUM(CASE WHEN g.is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
-         SUM(CASE WHEN g.status = 'In Progress' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress_count,
-         SUM(CASE WHEN g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as overdue_count,
-         SUM(CASE WHEN g.status = 'Disputed' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as disputed_count,
-         SUM(CASE WHEN g.status = 'Needs Info' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as needs_info_count,
-         SUM(CASE WHEN g.status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count
-       FROM grievances g ${scopeWhere}`
-    )
-    .get<Record<string, number>>(...scopeParams)) ?? {};
-
   const criticalScopeConds = [
     ...(session.role === "CATEGORY_OFFICER" && catScope.length > 0
       ? [`g.category_id IN (${catScope.map(() => "?").join(",")})`]
@@ -424,18 +398,63 @@ export async function listGrievances(
     "g.status NOT IN ('Resolved', 'Closed')",
     "(g.priority = 'CRITICAL' OR g.sensitive = 1 OR g.status = 'Disputed' OR (g.sla_risk_level = 'HIGH' AND (g.reopen_count > 0 OR g.priority = 'HIGH')))",
   ];
-  const criticalRows = await db
-    .prepare(
-      `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
-       FROM grievances g
-       LEFT JOIN departments d ON g.department_id = d.department_id
-       LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
-       WHERE ${criticalScopeConds.join(" AND ")}
-       ORDER BY CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, g.sla_risk_score DESC, g.submission_date ASC
-       LIMIT 15`
-    )
-    .all<Record<string, unknown>>(...scopeParams);
-  const criticalItems = criticalRows.map((r) => mapGrievance(r, maskIdentity));
+
+  // Run COUNT, paginated rows, and cached role-scoped KPI/critical queries concurrently
+  const [totalRowRes, rows, scopeSummary] = await Promise.all([
+    db
+      .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
+      .get<{ total: number }>(...params),
+    db
+      .prepare(
+        `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
+         FROM grievances g
+         LEFT JOIN departments d ON g.department_id = d.department_id
+         LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
+         ${whereClause}
+         ORDER BY ${orderByClause}
+         LIMIT ? OFFSET ?`
+      )
+      .all<Record<string, unknown>>(...params, pageSize, offset),
+    getCachedAsync(`queue:kpi:${scopeKey}:${maskIdentity ? "m" : "u"}`, 15_000, async () => {
+      const [kpiRow, critRows] = await Promise.all([
+        db
+          .prepare(
+            `SELECT
+               COUNT(*) as total,
+               SUM(CASE WHEN g.status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+               SUM(CASE WHEN (g.priority = 'CRITICAL' OR g.sensitive = 1) AND g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as critical_sensitive_count,
+               SUM(CASE WHEN g.status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress') AND g.is_quarantined = 0 AND g.sla_days <= 2 THEN 1 ELSE 0 END) as urgent_sla_count,
+               SUM(CASE WHEN g.is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
+               SUM(CASE WHEN g.status = 'In Progress' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress_count,
+               SUM(CASE WHEN g.status NOT IN ('Resolved', 'Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as overdue_count,
+               SUM(CASE WHEN g.status = 'Disputed' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as disputed_count,
+               SUM(CASE WHEN g.status = 'Needs Info' AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as needs_info_count,
+               SUM(CASE WHEN g.status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count
+             FROM grievances g ${scopeWhere}`
+          )
+          .get<Record<string, number>>(...scopeParams),
+        db
+          .prepare(
+            `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
+             FROM grievances g
+             LEFT JOIN departments d ON g.department_id = d.department_id
+             LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
+             WHERE ${criticalScopeConds.join(" AND ")}
+             ORDER BY CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, g.sla_risk_score DESC, g.submission_date ASC
+             LIMIT 15`
+          )
+          .all<Record<string, unknown>>(...scopeParams),
+      ]);
+      return {
+        kpi: kpiRow ?? {},
+        criticalItems: critRows.map((r) => mapGrievance(r, maskIdentity)),
+      };
+    }),
+  ]);
+
+  const totalRow = totalRowRes ?? { total: 0 };
+  const items = rows.map((r) => mapGrievance(r, maskIdentity));
+  const { kpi, criticalItems } = scopeSummary;
 
   return {
     items,
@@ -457,6 +476,7 @@ export async function listGrievances(
       resolved: kpi.resolved_count ?? 0,
     },
   };
+  });
 }
 
 export async function getQueueBadgeCounts(session: SessionContext): Promise<{
@@ -537,7 +557,7 @@ export async function getQueueBadgeCounts(session: SessionContext): Promise<{
   };
 
   if (session.role === "ADMIN") {
-    return getCachedAsync("admin:badge_counts", 2_000, loader);
+    return getCachedAsync("admin:badge_counts", 15_000, loader);
   }
   return loader();
 }
@@ -631,11 +651,24 @@ export async function getGrievanceDetail(
     return { forbidden: true as const };
   }
 
-  const attachments = (
-    await db
+  const [attachmentRows, auditRows, infoRows, incRow] = await Promise.all([
+    db
       .prepare("SELECT * FROM attachments WHERE grievance_id = ? ORDER BY uploaded_at DESC")
-      .all<Record<string, unknown>>(grievanceId)
-  ).map(
+      .all<Record<string, unknown>>(grievanceId),
+    db
+      .prepare("SELECT * FROM audit_events WHERE grievance_id = ? ORDER BY created_at ASC")
+      .all<Record<string, unknown>>(grievanceId),
+    db
+      .prepare("SELECT * FROM info_requests WHERE grievance_id = ? ORDER BY created_at DESC")
+      .all<Record<string, unknown>>(grievanceId),
+    grievance.incident_id
+      ? db
+          .prepare("SELECT * FROM incidents WHERE incident_id = ?")
+          .get<Record<string, unknown>>(grievance.incident_id)
+      : Promise.resolve(undefined),
+  ]);
+
+  const attachments = attachmentRows.map(
     (a): AttachmentRecord => ({
       attachment_id: String(a.attachment_id),
       grievance_id: String(a.grievance_id),
@@ -648,11 +681,7 @@ export async function getGrievanceDetail(
     })
   );
 
-  const auditEvents = (
-    await db
-      .prepare("SELECT * FROM audit_events WHERE grievance_id = ? ORDER BY created_at ASC")
-      .all<Record<string, unknown>>(grievanceId)
-  ).map(
+  const auditEvents = auditRows.map(
     (e): AuditEventRecord => ({
       event_id: String(e.event_id),
       grievance_id: String(e.grievance_id),
@@ -669,11 +698,7 @@ export async function getGrievanceDetail(
     })
   );
 
-  const infoRequests = (
-    await db
-      .prepare("SELECT * FROM info_requests WHERE grievance_id = ? ORDER BY created_at DESC")
-      .all<Record<string, unknown>>(grievanceId)
-  ).map(
+  const infoRequests = infoRows.map(
     (ir): InfoRequestRecord => ({
       request_id: String(ir.request_id),
       grievance_id: String(ir.grievance_id),
@@ -690,9 +715,6 @@ export async function getGrievanceDetail(
   let incident: IncidentRecord | null = null;
   let incidentMembers: GrievanceRecord[] = [];
   if (grievance.incident_id) {
-    const incRow = await db
-      .prepare("SELECT * FROM incidents WHERE incident_id = ?")
-      .get<Record<string, unknown>>(grievance.incident_id);
     if (incRow) {
       incident = {
         incident_id: String(incRow.incident_id),
@@ -2388,7 +2410,7 @@ export interface DepartmentSummary {
 }
 
 export async function listDepartmentSummaries(): Promise<DepartmentSummary[]> {
-  return getCachedAsync("meta:dept_summaries", 15_000, async () => {
+  return getCachedAsync("meta:dept_summaries", 60_000, async () => {
     const db = await getDb();
     const departments = await listDepartments();
     const categories = await listCategories();
@@ -2465,7 +2487,7 @@ export interface CategorySummary {
 }
 
 export async function listCategorySummaries(): Promise<CategorySummary[]> {
-  return getCachedAsync("meta:cat_summaries", 15_000, async () => {
+  return getCachedAsync("meta:cat_summaries", 60_000, async () => {
     const db = await getDb();
     const departments = await listDepartments();
     const categories = await listCategories();

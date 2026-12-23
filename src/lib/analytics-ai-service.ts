@@ -364,7 +364,7 @@ export async function getRoleScopedAnalytics(
         : `dept:${deptScope.join(",")}`;
   const cacheKey = `analytics:${scopeTag}:${JSON.stringify(filters)}`;
 
-  return getCachedAsync(cacheKey, 10_000, async () => {
+  return getCachedAsync(cacheKey, 30_000, async () => {
     const db = await getDb();
     const conds: string[] = ["g.is_quarantined = 0"];
     const params: string[] = [];
@@ -441,58 +441,120 @@ export async function getRoleScopedAnalytics(
             ? "to_char(NULLIF(g.resolution_date, '')::date, 'IYYY-\"W\"IW')"
             : "substr(g.resolution_date, 1, 7)";
 
-    const overviewRow = await db
-      .prepare(
-        `SELECT
-           COUNT(*) as total,
-           SUM(CASE WHEN g.status IN ('Submitted','Under Operator Review','Forwarded to Officer','Needs Info','Grievance Officer Review','Returned for Correction','Disputed','Reopened') THEN 1 ELSE 0 END) as pending_count,
-           SUM(CASE WHEN g.status = 'In Progress' THEN 1 ELSE 0 END) as in_progress_count,
-           SUM(CASE WHEN g.status = 'Resolved' THEN 1 ELSE 0 END) as resolved_count,
-           SUM(CASE WHEN g.status = 'Closed' THEN 1 ELSE 0 END) as closed_count,
-           SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as overdue_count,
-           SUM(CASE WHEN g.priority = 'CRITICAL' THEN 1 ELSE 0 END) as critical_count,
-           SUM(CASE WHEN g.status = 'Reopened' OR g.reopen_count > 0 THEN 1 ELSE 0 END) as reopened_count,
-           SUM(CASE WHEN g.status IN ('Grievance Officer Review','Disputed') THEN 1 ELSE 0 END) as escalated_count
-         FROM grievances g ${where}`
-      )
-      .get<Record<string, number | null>>(...params);
+    const [
+      overviewRow,
+      categoryRows,
+      intakeRows,
+      resRows,
+      regionalStats,
+      localityBreakdown,
+      slaRow,
+      officerWorkload,
+    ] = await Promise.all([
+      db
+        .prepare(
+          `SELECT
+             COUNT(*) as total,
+             SUM(CASE WHEN g.status IN ('Submitted','Under Operator Review','Forwarded to Officer','Needs Info','Grievance Officer Review','Returned for Correction','Disputed','Reopened') THEN 1 ELSE 0 END) as pending_count,
+             SUM(CASE WHEN g.status = 'In Progress' THEN 1 ELSE 0 END) as in_progress_count,
+             SUM(CASE WHEN g.status = 'Resolved' THEN 1 ELSE 0 END) as resolved_count,
+             SUM(CASE WHEN g.status = 'Closed' THEN 1 ELSE 0 END) as closed_count,
+             SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as overdue_count,
+             SUM(CASE WHEN g.priority = 'CRITICAL' THEN 1 ELSE 0 END) as critical_count,
+             SUM(CASE WHEN g.status = 'Reopened' OR g.reopen_count > 0 THEN 1 ELSE 0 END) as reopened_count,
+             SUM(CASE WHEN g.status IN ('Grievance Officer Review','Disputed') THEN 1 ELSE 0 END) as escalated_count
+           FROM grievances g ${where}`
+        )
+        .get<Record<string, number | null>>(...params),
+      db
+        .prepare(
+          `SELECT g.category_id, g.category, g.subcategory,
+                  COUNT(*) as total,
+                  SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as pending_count,
+                  SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count
+           FROM grievances g
+           ${where}
+           GROUP BY g.category_id, g.category, g.subcategory
+           ORDER BY total DESC`
+        )
+        .all<Record<string, unknown>>(...params),
+      db
+        .prepare(
+          `SELECT ${periodExpr} as period,
+                  COUNT(*) as intake,
+                  SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached
+           FROM grievances g
+           ${where} AND length(g.submission_date) >= 7
+           GROUP BY ${periodExpr}
+           ORDER BY period ASC`
+        )
+        .all<{ period: string; intake: number; breached: number }>(...params),
+      db
+        .prepare(
+          `SELECT ${resPeriodExpr} as period, COUNT(*) as resolved
+           FROM grievances g
+           ${where} AND g.resolution_date IS NOT NULL AND length(g.resolution_date) >= 7
+           GROUP BY ${resPeriodExpr}
+           ORDER BY period ASC`
+        )
+        .all<{ period: string; resolved: number }>(...params),
+      db
+        .prepare(
+          `SELECT g.broad_location_taluka as taluka,
+                  COUNT(*) as total,
+                  SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as open_count,
+                  SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
+                  SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached_count,
+                  SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as high_risk_count
+           FROM grievances g
+           ${where} AND g.broad_location_taluka != ''
+           GROUP BY g.broad_location_taluka
+           ORDER BY total DESC`
+        )
+        .all<Record<string, unknown>>(...params),
+      db
+        .prepare(
+          `SELECT g.broad_location_locality as locality, g.broad_location_taluka as taluka,
+                  COUNT(*) as total,
+                  SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as open_count
+           FROM grievances g
+           ${where} AND g.broad_location_locality != '' AND g.identity_hiding = 0
+           GROUP BY g.broad_location_locality, g.broad_location_taluka
+           ORDER BY total DESC
+           LIMIT 12`
+        )
+        .all<{ locality: string; taluka: string; total: number; open_count: number }>(...params),
+      db
+        .prepare(
+          `SELECT
+             COUNT(*) as total_evaluated,
+             SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (NULLIF(g.resolution_date, '') IS NULL OR (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days) THEN 1 ELSE 0 END) as within_sla,
+             SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached,
+             SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as at_risk,
+             ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_days
+           FROM grievances g ${where}`
+        )
+        .get<Record<string, number | null>>(...params),
+      session.role === "DEPT_OFFICER"
+        ? db
+            .prepare(
+              `SELECT COALESCE(u.full_name, g.assigned_team, 'Unassigned') as officer_name,
+                      COUNT(*) as assigned,
+                      SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
+                      SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as pending,
+                      ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_days
+               FROM grievances g
+               LEFT JOIN users u ON g.assigned_to_user_id = u.user_id
+               ${where}
+               GROUP BY officer_name
+               ORDER BY assigned DESC
+               LIMIT 15`
+            )
+            .all<Record<string, unknown>>(...params)
+        : Promise.resolve([]),
+    ]);
 
     const totalAll = Number(overviewRow?.total ?? 0);
-
-    const categoryRows = await db
-      .prepare(
-        `SELECT g.category_id, g.category, g.subcategory,
-                COUNT(*) as total,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as pending_count,
-                SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count
-         FROM grievances g
-         ${where}
-         GROUP BY g.category_id, g.category, g.subcategory
-         ORDER BY total DESC`
-      )
-      .all<Record<string, unknown>>(...params);
-
-    const intakeRows = await db
-      .prepare(
-        `SELECT ${periodExpr} as period,
-                COUNT(*) as intake,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached
-         FROM grievances g
-         ${where} AND length(g.submission_date) >= 7
-         GROUP BY ${periodExpr}
-         ORDER BY period ASC`
-      )
-      .all<{ period: string; intake: number; breached: number }>(...params);
-
-    const resRows = await db
-      .prepare(
-        `SELECT ${resPeriodExpr} as period, COUNT(*) as resolved
-         FROM grievances g
-         ${where} AND g.resolution_date IS NOT NULL AND length(g.resolution_date) >= 7
-         GROUP BY ${resPeriodExpr}
-         ORDER BY period ASC`
-      )
-      .all<{ period: string; resolved: number }>(...params);
 
     const trendMap = new Map<string, { period: string; intake: number; resolved: number; breached: number }>();
     for (const r of intakeRows) {
@@ -511,65 +573,6 @@ export async function getRoleScopedAnalytics(
       trendMap.set(r.period, cur);
     }
     const trends = Array.from(trendMap.values()).sort((a, b) => a.period.localeCompare(b.period)).slice(-24);
-
-    const regionalStats = await db
-      .prepare(
-        `SELECT g.broad_location_taluka as taluka,
-                COUNT(*) as total,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as open_count,
-                SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached_count,
-                SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as high_risk_count
-         FROM grievances g
-         ${where} AND g.broad_location_taluka != ''
-         GROUP BY g.broad_location_taluka
-         ORDER BY total DESC`
-      )
-      .all<Record<string, unknown>>(...params);
-
-    const localityBreakdown = await db
-      .prepare(
-        `SELECT g.broad_location_locality as locality, g.broad_location_taluka as taluka,
-                COUNT(*) as total,
-                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as open_count
-         FROM grievances g
-         ${where} AND g.broad_location_locality != '' AND g.identity_hiding = 0
-         GROUP BY g.broad_location_locality, g.broad_location_taluka
-         ORDER BY total DESC
-         LIMIT 12`
-      )
-      .all<{ locality: string; taluka: string; total: number; open_count: number }>(...params);
-
-    const slaRow = await db
-      .prepare(
-        `SELECT
-           COUNT(*) as total_evaluated,
-           SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (NULLIF(g.resolution_date, '') IS NULL OR (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days) THEN 1 ELSE 0 END) as within_sla,
-           SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as breached,
-           SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as at_risk,
-           ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_days
-         FROM grievances g ${where}`
-      )
-      .get<Record<string, number | null>>(...params);
-
-    const officerWorkload =
-      session.role === "DEPT_OFFICER"
-        ? await db
-            .prepare(
-              `SELECT COALESCE(u.full_name, g.assigned_team, 'Unassigned') as officer_name,
-                      COUNT(*) as assigned,
-                      SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
-                      SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as pending,
-                      ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_days
-               FROM grievances g
-               LEFT JOIN users u ON g.assigned_to_user_id = u.user_id
-               ${where}
-               GROUP BY officer_name
-               ORDER BY assigned DESC
-               LIMIT 15`
-            )
-            .all<Record<string, unknown>>(...params)
-        : [];
 
     const totalEvaluated = Number(slaRow?.total_evaluated ?? 0);
     const withinSla = Number(slaRow?.within_sla ?? 0);
