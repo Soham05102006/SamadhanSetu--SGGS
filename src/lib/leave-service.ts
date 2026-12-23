@@ -411,7 +411,11 @@ export async function submitLeaveRequest(
   const officer = await db
     .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ?")
     .get<{ user_id: string; full_name: string; role: string; is_active: number }>(targetUserId);
-  if (!officer || !officer.is_active || (officer.role !== "DEPT_OFFICER" && officer.role !== "CATEGORY_OFFICER")) {
+  if (
+    !officer ||
+    !officer.is_active ||
+    (officer.role !== "DEPT_OFFICER" && officer.role !== "CATEGORY_OFFICER" && officer.role !== "DEPT_STAFF")
+  ) {
     return { ok: false as const, error: "Active officer account not found.", httpStatus: 404 as const };
   }
 

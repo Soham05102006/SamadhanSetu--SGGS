@@ -85,6 +85,7 @@ export function parseOfficerPermissions(raw: unknown): OfficerPermissions {
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   CITIZEN: "Citizen",
+  DEPT_STAFF: "Department Staff",
   DEPT_OFFICER: "Department Officer",
   CATEGORY_OFFICER: "Category Grievance Officer",
   ADMIN: "Admin",
@@ -92,6 +93,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 const VALID_ROLES = new Set<UserRole>([
   "CITIZEN",
+  "DEPT_STAFF",
   "DEPT_OFFICER",
   "CATEGORY_OFFICER",
   "ADMIN",
@@ -317,7 +319,11 @@ export const getSessionContext = cache(async (): Promise<SessionContext> => {
 });
 
 export function isStaffRole(role: UserRole): boolean {
-  return role !== "CITIZEN";
+  return role !== "CITIZEN" && role !== "DEPT_STAFF";
+}
+
+export function isDepartmentStaffRole(role: UserRole): boolean {
+  return role === "DEPT_STAFF";
 }
 
 export function canPerformAction(role: UserRole, action: WorkflowAction): boolean {

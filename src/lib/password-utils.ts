@@ -26,6 +26,10 @@ export function getSeededDemoPassword(userId: string): string | null {
     const match = userId.toUpperCase().match(/^USR-OFF-(D\d{3})$/);
     if (match) return `Officer@${match[1]}!`;
   }
+  if (/^USR-STAFF-(D\d{3})$/i.test(userId)) {
+    const match = userId.toUpperCase().match(/^USR-STAFF-(D\d{3})$/);
+    if (match) return `Staff@${match[1]}!`;
+  }
   if (/^USR-CITIZEN-\d+$/i.test(userId)) {
     return "Citizen@2026";
   }

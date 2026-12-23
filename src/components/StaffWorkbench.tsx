@@ -36,6 +36,7 @@ const AgentPipelineVisualizer = dynamic(
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { AiRecommendationPanel } from "@/components/AiRecommendationPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { OfficerFieldTaskPanel } from "@/components/officer/OfficerFieldTaskPanel";
 const IncidentClusterPanel = dynamic(
   () => import("@/components/IncidentClusterPanel").then((m) => m.IncidentClusterPanel),
   { ssr: false, loading: () => <div className="h-44 rounded-xl bg-slate-100 animate-pulse" /> }
@@ -1827,6 +1828,16 @@ export function StaffWorkbench({
                                 Mark Resolved
                               </button>
                             )}
+
+                          <OfficerFieldTaskPanel
+                            grievanceId={detail.grievance.grievance_id}
+                            departmentId={detail.grievance.department_id}
+                            defaultTitle={`${detail.grievance.subcategory} — ${detail.grievance.broad_location_locality || detail.grievance.broad_location_taluka}`}
+                            defaultLocation={[detail.grievance.broad_location_locality, detail.grievance.broad_location_taluka].filter(Boolean).join(", ")}
+                            defaultPriority={detail.grievance.priority}
+                            complaintStatus={detail.grievance.status}
+                            canAssign={session.role === "DEPT_OFFICER" || session.role === "ADMIN"}
+                          />
 
                           {(session.role === "CATEGORY_OFFICER" || session.role === "ADMIN") && (
                             <>

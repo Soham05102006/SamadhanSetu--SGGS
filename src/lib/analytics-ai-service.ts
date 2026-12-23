@@ -2,6 +2,7 @@ import { getDecisionSupportMonitoringSummary } from "./ai-decision-service";
 import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb } from "./db";
 import { getEvaluationFixtureMeta, getLastEvaluationReport } from "./eval-runner";
+import { getInterviewTelemetrySummary } from "./interviewer/learning-service";
 import { getCachedAsync } from "./server-cache";
 import type { SessionContext } from "./types";
 
@@ -782,6 +783,7 @@ async function computeAiMonitoringData() {
     })),
     recentRuns,
     decisionSupport: await getDecisionSupportMonitoringSummary(),
+    interviewerTelemetry: await getInterviewTelemetrySummary(),
     evalMeta: getEvaluationFixtureMeta(),
     evalReport: getLastEvaluationReport(),
   };

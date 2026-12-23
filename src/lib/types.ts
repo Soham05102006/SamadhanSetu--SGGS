@@ -1,5 +1,6 @@
 export type UserRole =
   | "CITIZEN"
+  | "DEPT_STAFF"
   | "DEPT_OFFICER"
   | "CATEGORY_OFFICER"
   | "ADMIN";
@@ -294,6 +295,7 @@ export interface OfficerLeaveRequestRecord {
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+  evidence?: StaffTaskEvidenceRecord[];
 }
 
 export interface ComplaintReassignmentRecord {
@@ -455,4 +457,61 @@ export interface StaffProfileData {
   permissions: OfficerPermissions;
   read_only_supervisory: boolean;
   auth_mode: string;
+}
+
+export type StaffTaskStatus =
+  | "Assigned"
+  | "In Progress"
+  | "Evidence Submitted"
+  | "Under Review"
+  | "Returned for Correction"
+  | "Completed"
+  | "Cancelled";
+
+export interface StaffTaskRecord {
+  task_id: string;
+  grievance_id: string;
+  department_id: string;
+  department_name?: string;
+  assigned_staff_id: string;
+  assigned_user_id: string | null;
+  assigned_staff_name?: string;
+  assigned_by_user_id: string;
+  assigned_by_name?: string;
+  title: string;
+  instructions: string;
+  priority: PriorityLevel;
+  location_text: string;
+  taluka: string;
+  locality: string;
+  due_date: string | null;
+  status: StaffTaskStatus;
+  progress_note: string | null;
+  incomplete_reason: string | null;
+  is_incomplete_report: boolean;
+  reviewer_user_id: string | null;
+  reviewer_comment: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  evidence?: StaffTaskEvidenceRecord[];
+}
+
+export interface StaffTaskEvidenceRecord {
+  evidence_id: string;
+  task_id: string;
+  grievance_id: string;
+  submitted_by_user_id: string;
+  completion_status: "COMPLETED" | "INCOMPLETE";
+  work_performed: string;
+  completion_notes: string;
+  incomplete_reason: string | null;
+  work_completed_date: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number;
+  storage_path: string | null;
+  review_status: "PENDING" | "APPROVED" | "RETURNED";
+  reviewer_comment: string | null;
+  created_at: string;
 }

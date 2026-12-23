@@ -3,6 +3,11 @@ import path from "node:path";
 import { getEffectiveOfficerPermissions, ROLE_LABELS } from "./auth";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
+import {
+  DUPLICATE_MOBILE_MESSAGE,
+  isMobileNumberRegistered,
+  normalizeMobileNumber,
+} from "./mobile-validation";
 import { validatePasswordComplexity } from "./password-rules";
 import { hashPasswordScrypt, verifyPasswordScrypt } from "./password-utils";
 import {
@@ -257,6 +262,21 @@ export async function updateStaffPersonalInfo(
       error: "This email address is already assigned to another account.",
       fieldErrors: { email: "Email address is already in use." },
     };
+  }
+
+  if (phone) {
+    const normalizedPhone = normalizeMobileNumber(phone);
+    if (normalizedPhone) {
+      const duplicateMobile = await isMobileNumberRegistered(db, normalizedPhone, check.userId);
+      if (duplicateMobile) {
+        return {
+          ok: false,
+          status: 409,
+          error: DUPLICATE_MOBILE_MESSAGE,
+          fieldErrors: { phone: DUPLICATE_MOBILE_MESSAGE },
+        };
+      }
+    }
   }
 
   const combinedName = lastName ? `${firstName} ${lastName}` : firstName;

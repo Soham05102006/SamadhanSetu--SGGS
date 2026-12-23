@@ -43,6 +43,8 @@ export default function LoginPage() {
       router.push(safeNext && safeNext.startsWith("/citizen") ? safeNext : "/citizen/profile");
     } else if (role === "ADMIN") {
       router.push("/admin");
+    } else if (role === "DEPT_STAFF") {
+      router.push("/field-staff");
     } else {
       router.push("/staff");
     }

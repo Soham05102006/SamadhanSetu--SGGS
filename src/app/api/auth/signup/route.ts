@@ -4,6 +4,11 @@ import { createUserSessionRecord, resolveAccountSession } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import { validateAndConsumeEmailOtp } from "@/lib/otp-service";
+import {
+  DUPLICATE_MOBILE_MESSAGE,
+  isMobileNumberRegistered,
+  normalizeMobileNumber,
+} from "@/lib/mobile-validation";
 import { validatePasswordComplexity } from "@/lib/password-rules";
 import { hashPasswordScrypt } from "@/lib/password-utils";
 import type { LangCode } from "@/lib/i18n";
@@ -77,14 +82,14 @@ export async function POST(req: Request) {
 
   let normalizedMobile: string | null = null;
   if (mobileRaw) {
-    const digits = mobileRaw.replace(/[\s\-()]/g, "").replace(/^\+91/, "");
-    if (!/^\d{10}$/.test(digits)) {
+    const parsed = normalizeMobileNumber(mobileRaw);
+    if (!parsed) {
       return NextResponse.json(
         { error: "Mobile number must be a valid 10-digit Indian mobile number." },
         { status: 400 }
       );
     }
-    normalizedMobile = digits;
+    normalizedMobile = parsed;
   }
 
   const issues = validatePasswordComplexity(password);
@@ -111,6 +116,16 @@ export async function POST(req: Request) {
       { error: "An account with this email already exists. Please sign in instead." },
       { status: 409 }
     );
+  }
+
+  if (normalizedMobile) {
+    const mobileTaken = await isMobileNumberRegistered(db, normalizedMobile);
+    if (mobileTaken) {
+      return NextResponse.json(
+        { error: DUPLICATE_MOBILE_MESSAGE },
+        { status: 409 }
+      );
+    }
   }
 
   const otpCheck = await validateAndConsumeEmailOtp({
