@@ -278,7 +278,7 @@ export async function listGrievances(
 
   if (filters.wrongRoutedOnly) {
     conditions.push(
-      "(g.category_id = 'C028' OR g.subcategory LIKE '%wrong department%' OR (g.routing_mode = 'HUMAN_REVIEW' AND g.ai_confidence < 0.65))"
+      "(g.category_id = 'C028' OR g.subcategory ILIKE '%wrong department%' OR (g.routing_mode = 'HUMAN_REVIEW' AND g.ai_confidence < 0.65))"
     );
   }
 

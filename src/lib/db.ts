@@ -130,13 +130,19 @@ function getPool(): Pool {
     }
     const isLocal =
       connectionString.includes("localhost") || connectionString.includes("127.0.0.1");
-    globalForDb.__samadhanPgPool = new Pool({
+    const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
       max: 10,
-      idleTimeoutMillis: 30000,
+      idleTimeoutMillis: 15000,
       connectionTimeoutMillis: 15000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10000,
     });
+    pool.on("error", (err) => {
+      console.warn("[pg pool] idle client error:", err.message);
+    });
+    globalForDb.__samadhanPgPool = pool;
   }
   return globalForDb.__samadhanPgPool;
 }
