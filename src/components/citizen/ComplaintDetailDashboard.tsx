@@ -16,7 +16,6 @@ import {
   Copy,
   Download,
   ExternalLink,
-  Eye,
   EyeOff,
   FileText,
   GitMerge,
@@ -27,7 +26,6 @@ import {
   MessageSquare,
   Paperclip,
   Printer,
-  QrCode,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -159,8 +157,6 @@ export function ComplaintDetailDashboard({
 
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [showQr, setShowQr] = useState(false);
-  const [showFullComplaint, setShowFullComplaint] = useState(false);
   const [showAuditLog, setShowAuditLog] = useState(false);
   const [replyingId, setReplyingId] = useState<string | null>(null);
   const [submittingDispute, setSubmittingDispute] = useState(false);
@@ -324,17 +320,6 @@ export function ComplaintDetailDashboard({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowFullComplaint((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FDF8F3] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors cursor-pointer"
-              >
-                <Eye className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
-                <span>
-                  {showFullComplaint ? t.hideFullComplaintBtn : t.viewFullComplaintBtn}
-                </span>
-              </button>
-
-              <button
-                type="button"
                 onClick={handleCopyId}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FDF8F3] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors cursor-pointer"
               >
@@ -371,20 +356,6 @@ export function ComplaintDetailDashboard({
 
               <button
                 type="button"
-                onClick={() => setShowQr((v) => !v)}
-                aria-expanded={showQr}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                  showQr
-                    ? "bg-[#FCEEE5] border-[#C24A18] text-[#C24A18]"
-                    : "bg-[#FDF8F3] hover:bg-[#F7ECDF] border-[#E9DDD0] text-[#C24A18]"
-                }`}
-              >
-                <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{showQr ? "Hide QR" : "QR Track"}</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={handlePrintReceipt}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
@@ -398,24 +369,6 @@ export function ComplaintDetailDashboard({
               Last updated: <span className="font-semibold text-[#15110E]">{lastUpdatedFormatted}</span>
             </div>
           </div>
-
-          {showQr && (
-            <div className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] p-4 flex flex-col sm:flex-row items-center gap-4 no-print animate-fade-slide-up">
-              <TrackQrCode grievanceId={grievance.grievance_id} size={112} />
-              <div className="space-y-1.5 text-center sm:text-left">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#C24A18]">
-                  Instant Mobile Tracking QR Code
-                </div>
-                <p className="text-xs text-[#2B2420]">
-                  Scan this QR code from any phone camera to directly open tracking for{" "}
-                  <strong className="font-mono">{grievance.grievance_id}</strong>.
-                </p>
-                <div className="text-[11px] font-mono text-[#6B615A] break-all">
-                  {buildTrackUrl(grievance.grievance_id)}
-                </div>
-              </div>
-            </div>
-          )}
 
           <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B615A]">
@@ -495,82 +448,44 @@ export function ComplaintDetailDashboard({
             </div>
           )}
 
-          {showFullComplaint && (
-            <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-4 sm:p-5 space-y-4 animate-fade-slide-up">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#C24A18]">
-                  {t.fullComplaintHeading}
-                </h4>
-                {grievance.trace_id && (
-                  <span className="text-[11px] font-mono text-[#6B615A]">
-                    Trace: {grievance.trace_id}
-                  </span>
-                )}
+          {attachments.length > 0 && (
+            <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-[#C24A18] flex items-center gap-1.5">
+                <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
+                Submitted Attachments ({attachments.length})
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="bg-[#FFFDFB] rounded-lg p-3 border border-[#E9DDD0]">
-                  <div className="text-[#6B615A]">Data Origin</div>
-                  <div className="font-semibold text-[#15110E] mt-0.5">
-                    {grievance.data_origin}
-                  </div>
-                </div>
-                <div className="bg-[#FFFDFB] rounded-lg p-3 border border-[#E9DDD0]">
-                  <div className="text-[#6B615A]">Routing Mode</div>
-                  <div className="font-semibold text-[#15110E] mt-0.5">
-                    {grievance.routing_mode.replace(/_/g, " ")}
-                  </div>
-                </div>
-                <div className="bg-[#FFFDFB] rounded-lg p-3 border border-[#E9DDD0]">
-                  <div className="text-[#6B615A]">Recorded Citizen Feedback</div>
-                  <div className="font-semibold text-[#15110E] mt-0.5">
-                    {grievance.citizen_feedback || "Not yet provided"}
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {attachments.map((att) => {
+                  const isImage = att.mime_type.startsWith("image/");
+                  return (
+                    <a
+                      key={att.attachment_id}
+                      href={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex flex-col gap-2 bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-2.5 text-xs hover:border-[#C24A18] transition-colors"
+                    >
+                      {isImage && isAuthenticated && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
+                          alt={att.original_name}
+                          className="w-full h-32 object-cover rounded-md border border-[#EFE5DA] bg-[#FDF8F3]"
+                        />
+                      )}
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <FileText className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
+                          <span className="font-semibold text-[#15110E] truncate">
+                            {att.original_name}
+                          </span>
+                        </div>
+                        <ExternalLink className="w-3.5 h-3.5 text-[#6B615A] shrink-0" aria-hidden="true" />
+                      </div>
+                    </a>
+                  );
+                })}
               </div>
-
-              {attachments.length > 0 ? (
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#C24A18] flex items-center gap-1.5">
-                    <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
-                    Submitted Attachments ({attachments.length})
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {attachments.map((att) => {
-                      const isImage = att.mime_type.startsWith("image/");
-                      return (
-                        <a
-                          key={att.attachment_id}
-                          href={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex flex-col gap-2 bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-2.5 text-xs hover:border-[#C24A18] transition-colors"
-                        >
-                          {isImage && isAuthenticated && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
-                              alt={att.original_name}
-                              className="w-full h-32 object-cover rounded-md border border-[#EFE5DA] bg-[#FDF8F3]"
-                            />
-                          )}
-                          <div className="flex items-center justify-between gap-2 px-1">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <FileText className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
-                              <span className="font-semibold text-[#15110E] truncate">
-                                {att.original_name}
-                              </span>
-                            </div>
-                            <ExternalLink className="w-3.5 h-3.5 text-[#6B615A] shrink-0" aria-hidden="true" />
-                          </div>
-                        </a>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <div className="text-xs text-[#6B615A]">No files attached to this complaint.</div>
-              )}
             </div>
           )}
         </div>

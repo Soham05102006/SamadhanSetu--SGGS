@@ -134,10 +134,10 @@ function getPool(): Pool {
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
       max: 20,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 15000,
+      idleTimeoutMillis: 20000,
+      connectionTimeoutMillis: 25000,
       keepAlive: true,
-      keepAliveInitialDelayMillis: 10000,
+      keepAliveInitialDelayMillis: 5000,
     });
     pool.on("error", (err) => {
       console.warn("[pg pool] idle client error:", err.message);
@@ -147,6 +147,21 @@ function getPool(): Pool {
   return globalForDb.__samadhanPgPool;
 }
 
+function isTransientConnectionError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const msg = err.message || "";
+  const causeMsg = err.cause instanceof Error ? err.cause.message : "";
+  const combined = `${msg} ${causeMsg}`.toLowerCase();
+  return (
+    combined.includes("connection terminated") ||
+    combined.includes("connection timeout") ||
+    combined.includes("econnreset") ||
+    combined.includes("etimedout") ||
+    combined.includes("epipe") ||
+    combined.includes("eai_again")
+  );
+}
+
 function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbClient {
   const client: DbClient = {
     async query<T extends QueryResultRow = Record<string, unknown>>(
@@ -154,8 +169,16 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
       params: unknown[] = []
     ) {
       const pgSql = convertPlaceholders(sql);
-      const res = await runner.query<T>(pgSql, params);
-      return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
+      try {
+        const res = await runner.query<T>(pgSql, params);
+        return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
+      } catch (err) {
+        if (poolForTx && isTransientConnectionError(err)) {
+          const res = await runner.query<T>(pgSql, params);
+          return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
+        }
+        throw err;
+      }
     },
     async get<T = Record<string, unknown>>(sql: string, ...params: unknown[]) {
       const { rows } = await client.query(sql, params);

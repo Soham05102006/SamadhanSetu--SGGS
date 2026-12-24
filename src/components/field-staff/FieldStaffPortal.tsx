@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   AlertTriangle,
+  ArrowRight,
+  Bell,
   CalendarCheck,
   CheckCircle2,
   ChevronLeft,
@@ -19,11 +21,11 @@ import {
   LogOut,
   MapPin,
   Menu,
-  Monitor,
   Navigation,
   Play,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   Upload,
   UserCircle,
@@ -31,7 +33,6 @@ import {
 } from "lucide-react";
 import { OfficerNavbar } from "@/components/officer/OfficerNavbar";
 import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
-import { ActiveSessionsPageView } from "@/components/profile/ActiveSessionsPageView";
 import { UniversalProfilePage } from "@/components/profile/UniversalProfilePage";
 import { StaffLeavePanel } from "@/components/StaffLeavePanel";
 import {
@@ -58,8 +59,7 @@ type StaffNavTab =
   | "history"
   | "leave"
   | "reports"
-  | "profile"
-  | "sessions";
+  | "profile";
 
 interface TaskKpi {
   total: number;
@@ -120,10 +120,6 @@ const SECTION_META: Record<StaffNavTab, { title: string; subtitle: string }> = {
     title: "My Profile",
     subtitle: "View department assignment and manage permitted contact details.",
   },
-  sessions: {
-    title: "Active Session",
-    subtitle: "Monitor signed-in devices and revoke unfamiliar sessions.",
-  },
 };
 
 export function FieldStaffPortal({ initialSession }: { initialSession: SessionContext }) {
@@ -142,7 +138,8 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
     overdue: 0,
   });
   const [notifications, setNotifications] = useState<StaffNotificationItem[]>([]);
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ACTIVE");
+  const [reportStatusFilter, setReportStatusFilter] = useState("ALL");
   const [historyFilter, setHistoryFilter] = useState<"Completed" | "Returned for Correction" | "Cancelled">("Completed");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -176,18 +173,27 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
     setTimeout(() => setToast(null), 5000);
   }, []);
 
+  const isDashboardTab = tab === "dashboard";
   const isHistoryTab = tab === "history";
-  const isDataTab = tab === "dashboard" || tab === "tasks" || tab === "history" || tab === "reports";
+  const isDataTab = isDashboardTab || tab === "tasks" || tab === "history" || tab === "reports";
 
   const loadTasks = useCallback(
     async (force = false) => {
       setLoadingTasks(true);
       try {
         const params = new URLSearchParams();
-        const effectiveStatus = isHistoryTab ? historyFilter : statusFilter;
+        const effectiveStatus = isDashboardTab
+          ? "ALL"
+          : isHistoryTab
+            ? historyFilter
+            : tab === "reports"
+              ? reportStatusFilter
+              : statusFilter;
+        const effectivePriority = isDashboardTab ? "ALL" : priorityFilter;
+        const effectiveSearch = isDashboardTab ? "" : searchQuery.trim();
         if (effectiveStatus !== "ALL") params.set("status", effectiveStatus);
-        if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
-        if (searchQuery.trim()) params.set("search", searchQuery.trim());
+        if (effectivePriority !== "ALL") params.set("priority", effectivePriority);
+        if (effectiveSearch) params.set("search", effectiveSearch);
         params.set("includeEvidence", "true");
         const url = `/api/field-staff/tasks?${params.toString()}`;
         if (force) invalidateClientCache("/api/field-staff/tasks");
@@ -201,7 +207,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
         setLoadingTasks(false);
       }
     },
-    [isHistoryTab, statusFilter, historyFilter, priorityFilter, searchQuery]
+    [isDashboardTab, isHistoryTab, tab, statusFilter, reportStatusFilter, historyFilter, priorityFilter, searchQuery]
   );
 
   const loadNotifications = useCallback(async () => {
@@ -355,7 +361,6 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
       group: "ACCOUNT",
       items: [
         { id: "profile", label: "My Profile", icon: UserCircle },
-        { id: "sessions", label: "Active Session", icon: Monitor },
       ],
     },
   ];
@@ -390,7 +395,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
   const selectTab = (next: StaffNavTab) => {
     setTab(next);
     setMobileNavOpen(false);
-    if (next === "tasks" && statusFilter === "Completed") setStatusFilter("ALL");
+    if (next === "tasks" && statusFilter === "Completed") setStatusFilter("ACTIVE");
   };
 
   return (
@@ -605,7 +610,6 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                 ]}
                 profileLinks={[
                   { label: "My Profile", onClick: () => selectTab("profile"), icon: "settings" },
-                  { label: "Active Session", onClick: () => selectTab("sessions"), icon: "external" },
                   { label: "Sign Out", onClick: logout, icon: "logout" },
                 ]}
               />
@@ -630,253 +634,437 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
             )}
 
             {/* DASHBOARD */}
-            {tab === "dashboard" && (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-[#142B49] dark:text-white">
-                      Operational Overview
-                    </h2>
-                    <p className="text-xs text-[#64748B]">
-                      {departmentLabel} • Real-time task metrics and fieldwork schedule
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void Promise.all([loadTasks(true), loadNotifications()])}
-                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-[#F8FAFC] dark:hover:bg-slate-700 text-xs font-semibold text-[#142B49] dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loadingTasks ? "animate-spin" : ""}`} />
-                    Refresh
-                  </button>
-                </div>
+            {tab === "dashboard" && (() => {
+              const completionRate = kpi.total > 0 ? Math.round((kpi.completed / kpi.total) * 100) : 0;
+              const activeLoad = kpi.pending + kpi.inProgress + kpi.awaitingVerification + kpi.returned;
+              const staffFirstName =
+                (initialSession.actorName.split("—")[0]?.trim() || initialSession.actorName).split(/\s+/)[0] ||
+                "Staff";
 
-                {/* 6 Interactive Summary Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                  {[
-                    { label: "Total Tasks", value: kpi.total, filter: "ALL", color: "text-[#142B49]", border: "border-t-[#142B49]" },
-                    { label: "Pending", value: kpi.pending, filter: "Assigned", color: "text-sky-700", border: "border-t-sky-600" },
-                    { label: "In Progress", value: kpi.inProgress, filter: "In Progress", color: "text-amber-700", border: "border-t-amber-600" },
-                    { label: "Awaiting Review", value: kpi.awaitingVerification, filter: "AWAITING_VERIFICATION", color: "text-indigo-700", border: "border-t-indigo-600" },
-                    { label: "Completed", value: kpi.completed, filter: "Completed", color: "text-emerald-700", border: "border-t-emerald-600" },
-                    { label: "Overdue", value: kpi.overdue, filter: "OVERDUE", color: "text-rose-700", border: "border-t-rose-600" },
-                  ].map((card) => (
-                    <button
-                      key={card.label}
-                      type="button"
-                      onClick={() => {
-                        if (card.filter === "Completed") {
-                          setHistoryFilter("Completed");
-                          setTab("history");
-                        } else {
-                          setStatusFilter(card.filter);
-                          setTab("tasks");
-                        }
-                      }}
-                      className={`h-full text-left bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 border-t-4 ${card.border} p-3.5 hover:shadow-sm transition flex flex-col justify-between`}
-                    >
-                      <p className="text-[11px] font-semibold text-[#64748B]">{card.label}</p>
-                      <p className={`text-2xl font-bold mt-1.5 tabular-nums ${card.color}`}>
-                        {card.value}
-                      </p>
-                    </button>
-                  ))}
-                </div>
+              return (
+                <div className="space-y-5">
+                  {/* Operational Welcome & Quick-Action Hero */}
+                  <div className="rounded-2xl border border-[#E9DDD0] dark:border-slate-800 bg-gradient-to-br from-[#FFFDFB] via-[#FDF8F3] to-[#FCEEE5]/70 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 p-5 shadow-2xs">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-[#FCEEE5] dark:bg-slate-800 border border-[#E8D7C3] dark:border-slate-700 text-[11px] font-semibold text-[#C24A18] dark:text-[#E59866]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#2F6B4F] animate-pulse" />
+                          <span>{departmentLabel} • Live Field Ops</span>
+                        </div>
+                        <h2 className="text-xl sm:text-2xl font-bold text-[#15110E] dark:text-white tracking-tight">
+                          Welcome back, {staffFirstName}
+                        </h2>
+                        <p className="text-xs text-[#6B615A] dark:text-slate-400">
+                          {activeLoad === 0
+                            ? `All ${kpi.total} assigned tasks are completed. Check Task History or reports anytime.`
+                            : `You have ${activeLoad} active fieldwork task(s) requiring attention across ${departmentLabel}.`}
+                        </p>
+                      </div>
 
-                {/* Balanced 12-Col Operational Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                  {/* Left: Recent Assigned Tasks */}
-                  <div className="lg:col-span-7 h-full flex flex-col bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-[#142B49] dark:text-white">
-                        Recent Assigned Tasks
-                      </h3>
-                      <div className="flex items-center gap-3">
-                        <InlineRefreshIndicator active={loadingTasks && tasks.length > 0} />
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => {
-                            setStatusFilter("ALL");
-                            setTab("tasks");
+                            setStatusFilter("ACTIVE");
+                            selectTab("tasks");
                           }}
-                          className="text-xs font-semibold text-[#C24A18] hover:underline"
+                          className="h-9 px-3.5 rounded-xl bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
                         >
-                          View All Tasks →
+                          <ClipboardList className="w-3.5 h-3.5" />
+                          <span>My Tasks</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => selectTab("leave")}
+                          className="h-9 px-3.5 rounded-xl border border-[#E9DDD0] dark:border-slate-700 bg-[#FFFDFB] dark:bg-slate-800 hover:bg-[#F7ECDF] dark:hover:bg-slate-700 text-xs font-semibold text-[#15110E] dark:text-slate-100 inline-flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                          <CalendarCheck className="w-3.5 h-3.5 text-[#C24A18]" />
+                          <span>Apply Leave</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => selectTab("reports")}
+                          className="h-9 px-3.5 rounded-xl border border-[#E9DDD0] dark:border-slate-700 bg-[#FFFDFB] dark:bg-slate-800 hover:bg-[#F7ECDF] dark:hover:bg-slate-700 text-xs font-semibold text-[#15110E] dark:text-slate-100 inline-flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#2F6B4F]" />
+                          <span>Reports</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void Promise.all([loadTasks(true), loadNotifications()])}
+                          className="h-9 px-3 rounded-xl border border-[#E9DDD0] dark:border-slate-700 bg-[#FFFDFB] dark:bg-slate-800 hover:bg-[#F7ECDF] dark:hover:bg-slate-700 text-xs font-semibold text-[#15110E] dark:text-slate-100 inline-flex items-center gap-1.5 transition cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 text-[#C24A18] ${loadingTasks ? "animate-spin" : ""}`} />
+                          <span>Refresh</span>
                         </button>
                       </div>
                     </div>
-                    {loadingTasks && tasks.length === 0 ? (
-                      <TableSkeleton rows={4} />
-                    ) : tasks.length === 0 ? (
-                      <div className="py-10 text-center text-xs text-[#64748B] dark:text-slate-400 space-y-2">
-                        <ClipboardList className="w-7 h-7 text-slate-400 mx-auto" />
-                        <p className="font-semibold text-[#142B49] dark:text-slate-200">No assigned tasks yet</p>
-                        <p>Tasks assigned by your Departmental Officer will appear here.</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5">
-                        {tasks.slice(0, 5).map((t) => (
-                          <div
-                            key={t.task_id}
-                            className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-[#142B49]/40 dark:hover:border-slate-500 transition"
-                          >
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-xs font-mono font-bold text-[#142B49] dark:text-slate-100">
-                                  {t.task_id}
-                                </span>
-                                <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
-                                  ({t.grievance_id})
-                                </span>
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                    PRIORITY_STYLE[t.priority] ?? ""
-                                  }`}
-                                >
-                                  {t.priority}
-                                </span>
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                                    STATUS_STYLE[t.status] ?? ""
-                                  }`}
-                                >
-                                  {t.status}
-                                </span>
-                              </div>
-                              <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100 truncate">{t.title}</p>
-                              <p className="text-[11px] text-[#64748B] dark:text-slate-400 inline-flex items-center gap-1">
-                                <MapPin className="w-3 h-3 text-[#C24A18]" />
-                                {t.location_text || t.taluka}
-                                {t.due_date ? ` • Due ${t.due_date}` : ""}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => setMapTarget(t)}
-                                className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-[#F8FAFC] dark:hover:bg-slate-700 text-[#142B49] dark:text-slate-100 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <MapPin className="w-3 h-3 text-[#C24A18]" />
-                                View Location
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openTask(t)}
-                                className="h-8 px-3 rounded-lg bg-[#142B49] hover:bg-[#0F223B] text-white text-[11px] font-semibold cursor-pointer"
-                              >
-                                View Task
-                              </button>
-                            </div>
+                  </div>
+
+                  {/* 6 Interactive Summary Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    {[
+                      {
+                        label: "Total Tasks",
+                        value: kpi.total,
+                        filter: "ALL",
+                        icon: ClipboardList,
+                        iconBg: "bg-[#FCEEE5] text-[#C24A18] dark:bg-slate-800 dark:text-[#E59866]",
+                        valueColor: "text-[#15110E] dark:text-white",
+                        accent: "border-[#E9DDD0] hover:border-[#C24A18]/50",
+                      },
+                      {
+                        label: "Pending",
+                        value: kpi.pending,
+                        filter: "Assigned",
+                        icon: Clock,
+                        iconBg: "bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+                        valueColor: "text-sky-700 dark:text-sky-300",
+                        accent: "border-[#E9DDD0] hover:border-sky-400",
+                      },
+                      {
+                        label: "In Progress",
+                        value: kpi.inProgress,
+                        filter: "In Progress",
+                        icon: Play,
+                        iconBg: "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
+                        valueColor: "text-amber-700 dark:text-amber-300",
+                        accent: "border-[#E9DDD0] hover:border-amber-400",
+                      },
+                      {
+                        label: "Awaiting Review",
+                        value: kpi.awaitingVerification,
+                        filter: "AWAITING_VERIFICATION",
+                        icon: ShieldCheck,
+                        iconBg: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300",
+                        valueColor: "text-indigo-700 dark:text-indigo-300",
+                        accent: "border-[#E9DDD0] hover:border-indigo-400",
+                      },
+                      {
+                        label: "Completed",
+                        value: kpi.completed,
+                        filter: "Completed",
+                        icon: CheckCircle2,
+                        iconBg: "bg-[#E3EFE6] text-[#2F6B4F] dark:bg-emerald-950/60 dark:text-emerald-300",
+                        valueColor: "text-[#2F6B4F] dark:text-emerald-300",
+                        accent: "border-[#CBE0D1] hover:border-[#2F6B4F]",
+                      },
+                      {
+                        label: "Overdue",
+                        value: kpi.overdue,
+                        filter: "OVERDUE",
+                        icon: AlertTriangle,
+                        iconBg: "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+                        valueColor: "text-rose-700 dark:text-rose-300",
+                        accent: "border-[#E9DDD0] hover:border-rose-400",
+                      },
+                    ].map((card) => {
+                      const CardIcon = card.icon;
+                      return (
+                        <button
+                          key={card.label}
+                          type="button"
+                          onClick={() => {
+                            if (card.filter === "Completed") {
+                              setHistoryFilter("Completed");
+                              setTab("history");
+                            } else {
+                              setStatusFilter(card.filter);
+                              setTab("tasks");
+                            }
+                          }}
+                          className={`group h-full text-left bg-[#FFFDFB] dark:bg-slate-900 rounded-xl border ${card.accent} dark:border-slate-800 p-3.5 hover:-translate-y-0.5 hover:shadow-sm transition-all flex flex-col justify-between cursor-pointer`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] font-semibold text-[#6B615A] dark:text-slate-400">
+                              {card.label}
+                            </p>
+                            <span
+                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${card.iconBg}`}
+                            >
+                              <CardIcon className="w-3.5 h-3.5" />
+                            </span>
                           </div>
-                        ))}
+                          <p className={`text-2xl font-bold mt-2 tabular-nums ${card.valueColor}`}>
+                            {card.value}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Balanced 12-Col Operational Grid */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    {/* Left: Recent Assigned Tasks */}
+                    <div className="lg:col-span-7 h-full flex flex-col bg-[#FFFDFB] dark:bg-slate-900 rounded-2xl border border-[#E9DDD0] dark:border-slate-800 p-5 space-y-3.5 shadow-2xs">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#EFE5DA] dark:border-slate-800">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-[#15110E] dark:text-white">
+                            Recent Assigned Tasks
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-full bg-[#FBF4EC] dark:bg-slate-800 border border-[#E9DDD0] dark:border-slate-700 text-[10px] font-bold text-[#6B615A] dark:text-slate-300 tabular-nums">
+                            {Math.min(5, tasks.length)} of {tasks.length}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <InlineRefreshIndicator active={loadingTasks && tasks.length > 0} />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatusFilter("ALL");
+                              setTab("tasks");
+                            }}
+                            className="text-xs font-semibold text-[#C24A18] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>View All Tasks</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      {loadingTasks && tasks.length === 0 ? (
+                        <TableSkeleton rows={4} />
+                      ) : tasks.length === 0 ? (
+                        <div className="py-10 text-center text-xs text-[#6B615A] dark:text-slate-400 space-y-2">
+                          <ClipboardList className="w-7 h-7 text-[#C24A18]/60 mx-auto" />
+                          <p className="font-semibold text-[#15110E] dark:text-slate-200">
+                            No assigned tasks yet
+                          </p>
+                          <p>Tasks assigned by your Departmental Officer will appear here.</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {tasks.slice(0, 5).map((t) => (
+                            <div
+                              key={t.task_id}
+                              className="rounded-xl border border-[#E9DDD0] dark:border-slate-700 bg-[#FDF8F3]/70 dark:bg-slate-800/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FFFDFB] hover:border-[#C24A18]/45 dark:hover:border-slate-500 transition-all"
+                            >
+                              <div className="min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-xs font-mono font-bold text-[#15110E] dark:text-slate-100">
+                                    {t.task_id}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-[#FFFDFB] dark:bg-slate-900 border border-[#E9DDD0] dark:border-slate-700 text-[10px] font-mono font-semibold text-[#6B615A] dark:text-slate-400">
+                                    {t.grievance_id}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                      PRIORITY_STYLE[t.priority] ?? ""
+                                    }`}
+                                  >
+                                    {t.priority}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                      STATUS_STYLE[t.status] ?? ""
+                                    }`}
+                                  >
+                                    {t.status}
+                                  </span>
+                                </div>
+                                <p className="text-xs sm:text-[13px] font-semibold text-[#15110E] dark:text-slate-100 truncate">
+                                  {t.title}
+                                </p>
+                                <p className="text-[11px] text-[#6B615A] dark:text-slate-400 flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1">
+                                    <MapPin className="w-3 h-3 text-[#C24A18]" />
+                                    {t.location_text || t.taluka}
+                                  </span>
+                                  {t.due_date && (
+                                    <span className="inline-flex items-center gap-1 text-[#C24A18] font-medium">
+                                      <Clock className="w-3 h-3" />
+                                      Due {t.due_date}
+                                    </span>
+                                  )}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => openTask(t)}
+                                  className="h-8 px-3 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-2xs transition cursor-pointer"
+                                >
+                                  <span>View Task</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right: Work Distribution & Deadlines */}
+                    <div className="lg:col-span-5 flex flex-col gap-4 h-full">
+                      <div className="bg-[#FFFDFB] dark:bg-slate-900 rounded-2xl border border-[#E9DDD0] dark:border-slate-800 p-5 space-y-4 shadow-2xs">
+                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#EFE5DA] dark:border-slate-800">
+                          <div>
+                            <h3 className="text-sm font-bold text-[#15110E] dark:text-white">
+                              Work Distribution
+                            </h3>
+                            <p className="text-[11px] text-[#6B615A] dark:text-slate-400">
+                              Task status breakdown
+                            </p>
+                          </div>
+                          <div className="px-2.5 py-1 rounded-lg bg-[#E3EFE6] dark:bg-emerald-950/60 border border-[#CBE0D1] dark:border-emerald-800 text-xs font-bold text-[#2F6B4F] dark:text-emerald-300 tabular-nums">
+                            {completionRate}% Complete
+                          </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          {[
+                            { label: "Pending", count: kpi.pending, color: "bg-sky-600", dot: "bg-sky-600" },
+                            { label: "In Progress", count: kpi.inProgress, color: "bg-amber-500", dot: "bg-amber-500" },
+                            { label: "Awaiting Verification", count: kpi.awaitingVerification, color: "bg-indigo-600", dot: "bg-indigo-600" },
+                            { label: "Completed", count: kpi.completed, color: "bg-[#2F6B4F]", dot: "bg-[#2F6B4F]" },
+                          ].map((row) => {
+                            const pct = kpi.total > 0 ? Math.round((row.count / kpi.total) * 100) : 0;
+                            return (
+                              <div key={row.label} className="space-y-1.5 text-xs">
+                                <div className="flex items-center justify-between font-medium">
+                                  <span className="inline-flex items-center gap-2 text-[#2B2420] dark:text-slate-200">
+                                    <span className={`w-2 h-2 rounded-full ${row.dot}`} />
+                                    {row.label}
+                                  </span>
+                                  <span className="tabular-nums font-bold text-[#15110E] dark:text-white">
+                                    {row.count} <span className="text-[#6B615A] dark:text-slate-400 font-normal">({pct}%)</span>
+                                  </span>
+                                </div>
+                                <div className="h-2 rounded-full bg-[#F7ECDF] dark:bg-slate-800 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-500 ${row.color}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex-1 bg-[#FFFDFB] dark:bg-slate-900 rounded-2xl border border-[#E9DDD0] dark:border-slate-800 p-5 space-y-3 shadow-2xs flex flex-col">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#EFE5DA] dark:border-slate-800">
+                          <h3 className="text-sm font-bold text-[#15110E] dark:text-white">
+                            Upcoming Deadlines
+                          </h3>
+                          <Clock className="w-4 h-4 text-[#C24A18]" />
+                        </div>
+                        {upcomingDeadlines.length === 0 ? (
+                          <div className="flex-1 flex flex-col items-center justify-center text-center py-4 px-3 rounded-xl bg-[#FDF8F3] dark:bg-slate-800/50 border border-dashed border-[#E9DDD0] dark:border-slate-700 space-y-1.5">
+                            <CheckCircle2 className="w-6 h-6 text-[#2F6B4F]" />
+                            <p className="text-xs font-bold text-[#15110E] dark:text-white">
+                              All Caught Up!
+                            </p>
+                            <p className="text-[11px] text-[#6B615A] dark:text-slate-400 max-w-xs">
+                              No pending task deadlines scheduled. Completed records are saved in Task History.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => selectTab("history")}
+                              className="mt-1 text-[11px] font-semibold text-[#C24A18] hover:underline cursor-pointer"
+                            >
+                              Open Task History →
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {upcomingDeadlines.map((d) => (
+                              <button
+                                key={d.task_id}
+                                type="button"
+                                onClick={() => openTask(d)}
+                                className="w-full text-left rounded-xl border border-[#E9DDD0] dark:border-slate-700 bg-[#FDF8F3]/70 dark:bg-slate-800/60 p-3 text-xs flex items-center justify-between gap-2 hover:bg-[#FFFDFB] hover:border-[#C24A18]/50 dark:hover:bg-slate-800 transition cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-[#15110E] dark:text-slate-100 truncate">
+                                    {d.title}
+                                  </p>
+                                  <p className="text-[11px] text-[#6B615A] dark:text-slate-400">
+                                    {d.task_id} • {d.status}
+                                  </p>
+                                </div>
+                                <span className="px-2 py-0.5 rounded-md bg-[#FCEEE5] text-[11px] font-mono font-semibold text-[#C24A18] shrink-0">
+                                  {d.due_date}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Full-width Recent Activity */}
+                  <div className="bg-[#FFFDFB] dark:bg-slate-900 rounded-2xl border border-[#E9DDD0] dark:border-slate-800 p-5 space-y-3.5 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#EFE5DA] dark:border-slate-800">
+                      <div className="flex items-center gap-2">
+                        <Bell className="w-4 h-4 text-[#C24A18]" />
+                        <h3 className="text-sm font-bold text-[#15110E] dark:text-white">
+                          Recent Activity &amp; Review Updates
+                        </h3>
+                      </div>
+                      <span className="text-[11px] text-[#6B615A] dark:text-slate-400">
+                        Latest task assignments &amp; officer verification logs
+                      </span>
+                    </div>
+                    {notifications.length === 0 ? (
+                      <p className="text-xs text-[#6B615A] dark:text-slate-400 py-2">
+                        No recent task alerts recorded.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {notifications.slice(0, 6).map((n) => {
+                          const msgLower = n.message.toLowerCase();
+                          const isCompleted = msgLower.includes("completed") || msgLower.includes("approved");
+                          const isReturned = msgLower.includes("returned") || msgLower.includes("correction");
+                          const IconComp = isCompleted
+                            ? CheckCircle2
+                            : isReturned
+                              ? AlertTriangle
+                              : ClipboardList;
+                          const iconClass = isCompleted
+                            ? "bg-[#E3EFE6] text-[#2F6B4F]"
+                            : isReturned
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-[#FCEEE5] text-[#C24A18]";
+                          return (
+                            <div
+                              key={n.notification_id}
+                              className="rounded-xl bg-[#FDF8F3]/80 dark:bg-slate-800/60 border border-[#E9DDD0] dark:border-slate-700 px-3.5 py-3 text-xs flex items-start gap-3"
+                            >
+                              <span
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${iconClass}`}
+                              >
+                                <IconComp className="w-3.5 h-3.5" />
+                              </span>
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <p className="text-[#15110E] dark:text-slate-100 font-medium leading-snug">
+                                  {n.message}
+                                </p>
+                                <div className="flex items-center gap-2 text-[10px] text-[#6B615A] dark:text-slate-400">
+                                  <Clock className="w-3 h-3" />
+                                  <span>{n.created_at.slice(0, 16).replace("T", " ")}</span>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
-
-                  {/* Right: Work Overview & Deadlines */}
-                  <div className="lg:col-span-5 flex flex-col gap-4 h-full">
-                    <div className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-4 space-y-3">
-                      <h3 className="text-sm font-bold text-[#142B49] dark:text-white">
-                        Work Distribution
-                      </h3>
-                      {[
-                        { label: "Pending", count: kpi.pending, color: "bg-sky-600" },
-                        { label: "In Progress", count: kpi.inProgress, color: "bg-amber-500" },
-                        { label: "Awaiting Verification", count: kpi.awaitingVerification, color: "bg-indigo-600" },
-                        { label: "Completed", count: kpi.completed, color: "bg-emerald-600" },
-                      ].map((row) => {
-                        const pct = kpi.total > 0 ? Math.round((row.count / kpi.total) * 100) : 0;
-                        return (
-                          <div key={row.label} className="space-y-1 text-xs">
-                            <div className="flex justify-between font-medium">
-                              <span>{row.label}</span>
-                              <span className="tabular-nums font-bold">
-                                {row.count} ({pct}%)
-                              </span>
-                            </div>
-                            <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                              <div className={`h-full rounded-full ${row.color}`} style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex-1 bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-4 space-y-2.5">
-                      <h3 className="text-sm font-bold text-[#142B49] dark:text-white">
-                        Upcoming Deadlines
-                      </h3>
-                      {upcomingDeadlines.length === 0 ? (
-                        <p className="text-xs text-[#64748B] dark:text-slate-400 py-2">
-                          No upcoming task deadlines scheduled.
-                        </p>
-                      ) : (
-                        upcomingDeadlines.map((d) => (
-                          <button
-                            key={d.task_id}
-                            type="button"
-                            onClick={() => openTask(d)}
-                            className="w-full text-left rounded-lg border border-[#E2E8F0] dark:border-slate-700 p-2.5 text-xs flex items-center justify-between gap-2 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60"
-                          >
-                            <div className="min-w-0">
-                              <p className="font-semibold text-[#142B49] dark:text-slate-100 truncate">{d.title}</p>
-                              <p className="text-[11px] text-[#64748B] dark:text-slate-400">
-                                {d.task_id} • {d.status}
-                              </p>
-                            </div>
-                            <span className="text-[11px] font-mono font-semibold text-[#C24A18] shrink-0">
-                              {d.due_date}
-                            </span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
                 </div>
+              );
+            })()}
 
-                {/* Full-width Recent Activity */}
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#142B49] dark:text-white">
-                      Recent Activity
-                    </h3>
-                    <span className="text-[11px] text-[#64748B] dark:text-slate-400">
-                      Latest task assignments &amp; review updates
-                    </span>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <p className="text-xs text-[#64748B] dark:text-slate-400 py-2">No recent task alerts recorded.</p>
-                  ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                      {notifications.slice(0, 6).map((n) => (
-                        <div
-                          key={n.notification_id}
-                          className="rounded-lg bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2E8F0] dark:border-slate-700 px-3.5 py-2.5 text-xs flex flex-col justify-between gap-1"
-                        >
-                          <p className="text-[#0F172A] dark:text-slate-100 font-medium">{n.message}</p>
-                          <p className="text-[10px] text-[#64748B] dark:text-slate-400">
-                            {n.created_at.slice(0, 16).replace("T", " ")}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* MY ASSIGNED TASKS & TASK HISTORY */}
-            {(tab === "tasks" || tab === "history") && (
+            {/* MY ASSIGNED TASKS (Active Fieldwork Workspace) */}
+            {tab === "tasks" && (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-bold text-[#142B49] dark:text-white">
-                      {tab === "history" ? "Completed & Historical Tasks" : `My Assigned Tasks (${tasks.length})`}
+                      My Assigned Tasks ({tasks.length})
                     </h2>
                     <p className="text-xs text-[#64748B]">
-                      {tab === "history"
-                        ? "Reviewed fieldwork with preserved evidence and officer feedback."
-                        : "Select a task to view location, start fieldwork, or submit evidence."}
+                      Active fieldwork queue — start assigned work, log progress, and upload photo evidence.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -890,34 +1078,19 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                         className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-[#0F172A] dark:text-slate-100"
                       />
                     </div>
-                    {tab === "tasks" ? (
-                      <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-[#0F172A] dark:text-slate-100"
-                      >
-                        <option value="ALL">All Statuses</option>
-                        <option value="Assigned">Pending (Assigned)</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="AWAITING_VERIFICATION">Awaiting Verification</option>
-                        <option value="Returned for Correction">Returned for Correction</option>
-                        <option value="OVERDUE">Overdue</option>
-                      </select>
-                    ) : (
-                      <select
-                        value={historyFilter}
-                        onChange={(e) =>
-                          setHistoryFilter(
-                            e.target.value as "Completed" | "Returned for Correction" | "Cancelled"
-                          )
-                        }
-                        className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-[#0F172A] dark:text-slate-100"
-                      >
-                        <option value="Completed">Completed Tasks</option>
-                        <option value="Returned for Correction">Returned Tasks</option>
-                        <option value="Cancelled">Cancelled Tasks</option>
-                      </select>
-                    )}
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-[#0F172A] dark:text-slate-100"
+                    >
+                      <option value="ACTIVE">Active Tasks (Open)</option>
+                      <option value="Assigned">Pending (Assigned)</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="AWAITING_VERIFICATION">Awaiting Verification</option>
+                      <option value="Returned for Correction">Returned for Correction</option>
+                      <option value="OVERDUE">Overdue</option>
+                      <option value="ALL">All Tasks (incl. Completed)</option>
+                    </select>
                     <select
                       value={priorityFilter}
                       onChange={(e) => setPriorityFilter(e.target.value)}
@@ -940,28 +1113,35 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                         <TableSkeleton rows={5} />
                       </div>
                     ) : tasks.length === 0 ? (
-                      <div className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-8 text-center space-y-2">
-                        {tab === "history" ? (
-                          <History className="w-7 h-7 text-slate-400 mx-auto" />
-                        ) : (
-                          <ClipboardList className="w-7 h-7 text-slate-400 mx-auto" />
-                        )}
+                      <div className="bg-white dark:bg-slate-900 rounded-xl border border-[#E2E8F0] dark:border-slate-800 p-8 text-center space-y-2.5">
+                        <CheckCircle2 className="w-8 h-8 text-[#2F6B4F] mx-auto" />
                         <p className="text-sm font-bold text-[#142B49] dark:text-white">
-                          {tab === "history" ? "No completed tasks yet." : "No tasks match your filters."}
+                          {statusFilter === "ACTIVE"
+                            ? "No active fieldwork tasks pending!"
+                            : "No tasks match your filters."}
                         </p>
                         <p className="text-xs text-[#64748B] dark:text-slate-400">
-                          {tab === "history"
-                            ? "Completed and previously reviewed tasks will appear here."
+                          {statusFilter === "ACTIVE"
+                            ? "Completed work has been archived in Task History. New tasks assigned by your officer will appear here."
                             : "Try clearing search or changing the status filter."}
                         </p>
-                        {tab === "history" && (
-                          <button
-                            type="button"
-                            onClick={() => selectTab("tasks")}
-                            className="mt-2 h-8 px-3 rounded-lg bg-[#142B49] text-white text-xs font-semibold cursor-pointer"
-                          >
-                            Go to My Assigned Tasks
-                          </button>
+                        {statusFilter === "ACTIVE" && (
+                          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => selectTab("history")}
+                              className="h-8 px-3 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Open Task History →
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setStatusFilter("ALL")}
+                              className="h-8 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#142B49] text-xs font-semibold cursor-pointer"
+                            >
+                              Show All ({kpi.total})
+                            </button>
+                          </div>
                         )}
                       </div>
                     ) : (
@@ -1292,6 +1472,209 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
               </div>
             )}
 
+            {/* TASK HISTORY (Distinct Chronological Archive & Evidence Log) */}
+            {tab === "history" && (
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-[#E9DDD0] dark:border-slate-800 bg-[#FFFDFB] dark:bg-slate-900 p-5 shadow-2xs space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="w-10 h-10 rounded-xl bg-[#E3EFE6] dark:bg-emerald-950/60 text-[#2F6B4F] dark:text-emerald-300 flex items-center justify-center shrink-0">
+                        <History className="w-5 h-5" />
+                      </span>
+                      <div>
+                        <h2 className="text-base sm:text-lg font-bold text-[#15110E] dark:text-white">
+                          Verified Fieldwork Archive ({tasks.length})
+                        </h2>
+                        <p className="text-xs text-[#6B615A] dark:text-slate-400">
+                          Chronological log of completed, returned, and closed department fieldwork with officer sign-off &amp; evidence.
+                        </p>
+                      </div>
+                    </div>
+
+                    <a
+                      href={`/api/field-staff/export?status=${encodeURIComponent(historyFilter)}&priority=${encodeURIComponent(priorityFilter)}`}
+                      className="h-9 px-3.5 rounded-xl border border-[#E9DDD0] dark:border-slate-700 bg-[#FDF8F3] dark:bg-slate-800 hover:bg-[#F7ECDF] text-xs font-semibold text-[#15110E] dark:text-slate-100 inline-flex items-center gap-1.5 transition"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#C24A18]" />
+                      <span>Export Archive CSV</span>
+                    </a>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EFE5DA] dark:border-slate-800">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(["Completed", "Returned for Correction", "Cancelled"] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setHistoryFilter(st)}
+                          className={`h-8 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                            historyFilter === st
+                              ? "bg-[#2F6B4F] text-white"
+                              : "bg-[#FDF8F3] dark:bg-slate-800 border border-[#E9DDD0] dark:border-slate-700 text-[#4A423B] dark:text-slate-300 hover:bg-[#F7ECDF]"
+                          }`}
+                        >
+                          {st === "Completed"
+                            ? `Completed (${kpi.completed})`
+                            : st === "Returned for Correction"
+                              ? `Returned (${kpi.returned})`
+                              : "Cancelled"}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative w-52">
+                        <Search className="w-3.5 h-3.5 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Filter archive..."
+                          className="w-full h-8 pl-8 pr-3 rounded-lg border border-[#E9DDD0] dark:border-slate-700 bg-[#FDF8F3] dark:bg-slate-800 text-xs text-[#15110E] dark:text-slate-100"
+                        />
+                      </div>
+                      <select
+                        value={priorityFilter}
+                        onChange={(e) => setPriorityFilter(e.target.value)}
+                        className="h-8 px-2.5 rounded-lg border border-[#E9DDD0] dark:border-slate-700 bg-[#FDF8F3] dark:bg-slate-800 text-xs text-[#15110E] dark:text-slate-100"
+                      >
+                        <option value="ALL">All Priorities</option>
+                        <option value="CRITICAL">Critical</option>
+                        <option value="HIGH">High</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="LOW">Low</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {loadingTasks && tasks.length === 0 ? (
+                  <div className="bg-[#FFFDFB] dark:bg-slate-900 rounded-2xl border border-[#E9DDD0] dark:border-slate-800">
+                    <TableSkeleton rows={4} />
+                  </div>
+                ) : tasks.length === 0 ? (
+                  <div className="bg-[#FFFDFB] dark:bg-slate-900 rounded-2xl border border-[#E9DDD0] dark:border-slate-800 p-10 text-center space-y-2">
+                    <History className="w-8 h-8 text-[#6B615A] mx-auto" />
+                    <p className="text-sm font-bold text-[#15110E] dark:text-white">
+                      No {historyFilter.toLowerCase()} records found.
+                    </p>
+                    <p className="text-xs text-[#6B615A] dark:text-slate-400">
+                      Try switching archive tabs or clearing search filters.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {tasks.map((t) => {
+                      const isExpanded = selectedTaskId === t.task_id;
+                      const detailMatches = isExpanded && taskDetail?.task.task_id === t.task_id;
+                      return (
+                        <div
+                          key={t.task_id}
+                          className={`rounded-2xl border transition-all overflow-hidden ${
+                            isExpanded
+                              ? "border-[#2F6B4F] bg-[#FFFDFB] dark:bg-slate-900 shadow-sm"
+                              : "border-[#E9DDD0] dark:border-slate-800 bg-[#FFFDFB] dark:bg-slate-900 hover:border-[#C24A18]/45"
+                          }`}
+                        >
+                          <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-mono font-bold text-[#15110E] dark:text-slate-100">
+                                  {t.task_id}
+                                </span>
+                                <span className="px-2 py-0.5 rounded bg-[#FDF8F3] dark:bg-slate-800 border border-[#E9DDD0] dark:border-slate-700 text-[10px] font-mono font-semibold text-[#6B615A] dark:text-slate-400">
+                                  {t.grievance_id}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                    PRIORITY_STYLE[t.priority] ?? ""
+                                  }`}
+                                >
+                                  {t.priority}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                    STATUS_STYLE[t.status] ?? ""
+                                  }`}
+                                >
+                                  {t.status}
+                                </span>
+                              </div>
+                              <h3 className="text-sm font-bold text-[#15110E] dark:text-white">
+                                {t.title}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#6B615A] dark:text-slate-400">
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="w-3 h-3 text-[#C24A18]" />
+                                  {t.location_text || t.taluka}
+                                </span>
+                                <span>Assigned: {t.created_at.slice(0, 10)}</span>
+                                <span>
+                                  {t.reviewed_at
+                                    ? `Reviewed: ${t.reviewed_at.slice(0, 10)}`
+                                    : `Updated: ${t.updated_at.slice(0, 10)}`}
+                                </span>
+                                {t.assigned_by_name && <span>By: {t.assigned_by_name.split("—")[0]?.trim()}</span>}
+                              </div>
+                              {t.reviewer_comment && (
+                                <p className="text-xs text-[#2F6B4F] dark:text-emerald-300 bg-[#E3EFE6]/60 dark:bg-emerald-950/40 border border-[#CBE0D1] dark:border-emerald-800 rounded-lg px-2.5 py-1.5 mt-1">
+                                  <strong>Officer Note:</strong> {t.reviewer_comment}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTaskId(isExpanded ? null : t.task_id)}
+                                className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                                  isExpanded
+                                    ? "bg-[#2F6B4F] text-white"
+                                    : "border border-[#E9DDD0] dark:border-slate-700 bg-[#FDF8F3] dark:bg-slate-800 hover:bg-[#F7ECDF] text-[#15110E] dark:text-slate-100"
+                                }`}
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>{isExpanded ? "Hide Record" : "Inspect Evidence & Log"}</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="border-t border-[#EFE5DA] dark:border-slate-800 bg-[#FDF8F3]/60 dark:bg-slate-800/40 p-4 sm:p-5 space-y-4">
+                              {loadingDetail && !detailMatches ? (
+                                <DetailPanelSkeleton />
+                              ) : detailMatches && taskDetail ? (
+                                <>
+                                  {taskDetail.task.instructions && (
+                                    <div className="rounded-xl bg-[#FFFDFB] dark:bg-slate-900 border border-[#E9DDD0] dark:border-slate-700 p-3 text-xs">
+                                      <p className="font-bold text-[#6B615A] uppercase tracking-wider text-[10px]">
+                                        Task Instructions &amp; Scope
+                                      </p>
+                                      <p className="text-[#15110E] dark:text-slate-200 mt-1">
+                                        {taskDetail.task.instructions}
+                                      </p>
+                                    </div>
+                                  )}
+                                  <div className="space-y-2">
+                                    <p className="text-xs font-bold text-[#15110E] dark:text-white">
+                                      Preserved Completion Evidence ({taskDetail.evidence.length})
+                                    </p>
+                                    <TaskEvidenceGallery evidence={taskDetail.evidence} />
+                                  </div>
+                                </>
+                              ) : (
+                                <p className="text-xs text-[#6B615A]">Loading archived evidence...</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* LEAVE REQUESTS */}
             {tab === "leave" && <StaffLeavePanel session={initialSession} />}
 
@@ -1315,8 +1698,8 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                   <div className="flex flex-wrap items-center gap-2">
                     <select
                       aria-label="Filter report by status"
-                      value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
+                      value={reportStatusFilter}
+                      onChange={(e) => setReportStatusFilter(e.target.value)}
                       className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-[#0F172A] dark:text-slate-100"
                     >
                       <option value="ALL">All Statuses</option>
@@ -1340,7 +1723,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                       <option value="LOW">Low</option>
                     </select>
                     <a
-                      href={`/api/field-staff/export?status=${encodeURIComponent(statusFilter)}&priority=${encodeURIComponent(priorityFilter)}`}
+                      href={`/api/field-staff/export?status=${encodeURIComponent(reportStatusFilter)}&priority=${encodeURIComponent(priorityFilter)}`}
                       className="h-9 px-4 rounded-lg bg-[#142B49] hover:bg-[#0F223B] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -1435,9 +1818,6 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
             {tab === "profile" && (
               <UniversalProfilePage key={initialSession.userId ?? "dept-staff"} />
             )}
-
-            {/* ACTIVE SESSIONS (Reusing ActiveSessionsPageView) */}
-            {tab === "sessions" && <ActiveSessionsPageView />}
           </main>
         </div>
 

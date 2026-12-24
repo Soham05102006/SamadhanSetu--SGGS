@@ -355,7 +355,9 @@ export async function listStaffTasks(
     .get(todayIso, ...params)) as Record<string, number | null> | undefined;
 
   if (filters?.status && filters.status !== "ALL") {
-    if (filters.status === "OVERDUE") {
+    if (filters.status === "ACTIVE") {
+      conds.push("t.status NOT IN ('Completed', 'Cancelled')");
+    } else if (filters.status === "OVERDUE") {
       conds.push("t.status NOT IN ('Completed', 'Cancelled') AND t.due_date IS NOT NULL AND t.due_date < ?");
       params.push(todayIso);
     } else if (filters.status === "AWAITING_VERIFICATION") {

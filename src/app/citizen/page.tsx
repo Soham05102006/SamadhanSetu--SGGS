@@ -6,11 +6,22 @@ import { SAMPLE_TALUKAS } from "@/lib/triage";
 
 export const dynamic = "force-dynamic";
 
+const GUEST_FALLBACK_SESSION = {
+  userId: null,
+  isAuthenticated: false,
+  role: "CITIZEN" as const,
+  actorName: "Guest User",
+  departmentId: null,
+  categoryId: null,
+  departmentIds: [],
+  categoryIds: [],
+};
+
 export default async function CitizenPage() {
   const [departments, categories, session] = await Promise.all([
-    Promise.resolve(listDepartments()),
-    Promise.resolve(listCategories()),
-    getSessionContext(),
+    Promise.resolve(listDepartments()).catch(() => []),
+    Promise.resolve(listCategories()).catch(() => []),
+    getSessionContext().catch(() => GUEST_FALLBACK_SESSION),
   ]);
 
   return (
