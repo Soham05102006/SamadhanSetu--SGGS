@@ -104,7 +104,7 @@ export function invalidateCache(prefixes: string[] = ["meta:", "admin:", "dept:"
 }
 
 export function invalidateAllOperationalCaches() {
-  invalidateCache(["meta:public_stats", "meta:dept_summaries", "meta:cat_summaries", "admin:", "dept:", "queue:", "analytics:", "map:", "leave:"]);
+  invalidateCache(["meta:public_stats", "meta:dept_summaries", "meta:cat_summaries", "admin:", "dept:", "queue:", "analytics:", "map:", "leave:", "reports:"]);
 }
 
 export function invalidateReferenceCaches() {

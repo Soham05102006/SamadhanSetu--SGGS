@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, X } from "lucide-react";
 import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
+import { cachedFetchJson } from "@/lib/client-cache";
 import type { LangCode } from "@/lib/i18n";
 import type {
   CategoryRecord,
@@ -102,19 +103,23 @@ export function AdminProvider({
 
   const refreshMeta = useCallback(async () => {
     try {
-      const [metaRes, badgeRes] = await Promise.all([
-        fetch("/api/meta", { cache: "no-store" }),
-        fetch("/api/admin/badge", { cache: "no-store" }),
+      const [meta, b] = await Promise.all([
+        cachedFetchJson<{
+          departments?: DepartmentRecord[];
+          categories?: CategoryRecord[];
+          talukas?: string[];
+          accounts?: UserAccountRecord[];
+          session?: SessionContext;
+        }>("/api/meta", 60_000).catch(() => ({} as Record<string, undefined>)),
+        cachedFetchJson<Partial<BadgeCounts>>("/api/admin/badge", 15_000).catch(() => null),
       ]);
-      const meta = metaRes.ok ? await metaRes.json() : {};
       setDepartments(meta.departments ?? []);
       setCategories(meta.categories ?? []);
       setTalukas(meta.talukas ?? []);
       setAccounts(meta.accounts ?? []);
       const activeSess = (meta?.session as SessionContext | undefined) ?? null;
       setSession(activeSess);
-      if (badgeRes.ok && activeSess && activeSess.role !== "CITIZEN") {
-        const b = await badgeRes.json();
+      if (b && activeSess && activeSess.role !== "CITIZEN") {
         setBadgeCounts({
           totalComplaints: Number(b.totalComplaints ?? 0),
           openComplaints: Number(b.openComplaints ?? 0),

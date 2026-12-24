@@ -262,6 +262,71 @@ export function AiRecommendationPanel({
         </div>
       </div>
 
+      {/* 2b. Department Capacity & Resolution Advisor */}
+      {sa.capacity_analysis && (
+        <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-[#142B4A]">
+              Department Capacity &amp; Resolution Advisor ({sa.capacity_analysis.department_name})
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                sa.capacity_analysis.capacity_status === "OVERLOADED"
+                  ? "bg-rose-50 text-rose-800 border-rose-200"
+                  : sa.capacity_analysis.capacity_status === "NEAR_CAPACITY"
+                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                    : sa.capacity_analysis.capacity_status === "WITHIN_CAPACITY"
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                      : "bg-slate-100 text-slate-700 border-slate-200"
+              }`}
+            >
+              {sa.capacity_analysis.utilization_pct !== null
+                ? `${sa.capacity_analysis.utilization_pct}% Utilization • ${sa.capacity_analysis.capacity_status.replaceAll("_", " ")}`
+                : "INSUFFICIENT DATA"}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className="rounded-md bg-slate-50 border border-slate-200 p-2">
+              <div className="text-[#64748B]">Open Complaints</div>
+              <div className="font-bold text-[#142B4A] text-sm tabular-nums">
+                {sa.capacity_analysis.open_complaints}
+                <span className="text-[10px] font-normal text-[#64748B] ml-1">
+                  (+{sa.capacity_analysis.received_today} today)
+                </span>
+              </div>
+            </div>
+            <div className="rounded-md bg-slate-50 border border-slate-200 p-2">
+              <div className="text-[#64748B]">Available Staff</div>
+              <div className="font-bold text-[#142B4A] text-sm tabular-nums">
+                {sa.capacity_analysis.available_staff} / {sa.capacity_analysis.total_staff}
+              </div>
+            </div>
+            <div className="rounded-md bg-slate-50 border border-slate-200 p-2">
+              <div className="text-[#64748B]">Est. Resolution</div>
+              <div className="font-bold text-[#142B4A] text-sm tabular-nums">
+                {sa.capacity_analysis.estimated_resolution_min_days}–
+                {sa.capacity_analysis.estimated_resolution_max_days} days
+              </div>
+            </div>
+            <div className="rounded-md bg-slate-50 border border-slate-200 p-2">
+              <div className="text-[#64748B]">Staffing Advice</div>
+              <div
+                className={`font-bold text-sm tabular-nums ${
+                  sa.capacity_analysis.staff_shortfall > 0 ? "text-rose-700" : "text-emerald-700"
+                }`}
+              >
+                {sa.capacity_analysis.staff_shortfall > 0
+                  ? `+${sa.capacity_analysis.staff_shortfall} staff needed`
+                  : "Within capacity"}
+              </div>
+            </div>
+          </div>
+          <p className="text-[11px] text-[#334155] leading-relaxed">
+            {sa.capacity_analysis.recommendation_summary}
+          </p>
+        </div>
+      )}
+
       {/* 3. Recommended Action & Resolution */}
       <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2 text-xs">
         <div>
@@ -304,7 +369,7 @@ export function AiRecommendationPanel({
       <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2 text-xs">
         <div className="font-bold text-[#142B4A] flex items-center gap-1.5">
           <Database className="w-3.5 h-3.5 text-[#2563EB]" />
-          Similar Historical Complaints (SQLite)
+          Similar Historical Complaints (PostgreSQL)
         </div>
         {rec.similar_cases.length === 0 ? (
           <div className="text-[11px] text-[#64748B] bg-slate-50 border border-slate-200 rounded p-2.5">

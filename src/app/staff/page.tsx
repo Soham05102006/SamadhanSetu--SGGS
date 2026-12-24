@@ -157,8 +157,13 @@ export default function StaffPortalPage() {
       setNavView(viewParam as StaffNavSection);
     }
 
-    fetch("/api/meta")
-      .then((r) => r.json())
+    cachedFetchJson<{
+      departments?: DepartmentRecord[];
+      categories?: CategoryRecord[];
+      talukas?: string[];
+      accounts?: UserAccountRecord[];
+      session?: SessionContext;
+    }>("/api/meta", 60_000)
       .then(async (meta) => {
         setDepartments(meta.departments ?? []);
         setCategories(meta.categories ?? []);
@@ -365,8 +370,7 @@ export default function StaffPortalPage() {
       deptFilter !== "ALL"
         ? `/api/staff/team?departmentId=${encodeURIComponent(deptFilter)}`
         : "/api/staff/team";
-    fetch(teamUrl)
-      .then((r) => (r.ok ? r.json() : null))
+    cachedFetchJson<{ items?: DepartmentStaffMemberRecord[] }>(teamUrl, 60_000)
       .then((data) => {
         if (data?.items) setTeamStaff(data.items);
       })
@@ -417,8 +421,11 @@ export default function StaffPortalPage() {
     const controller = new AbortController();
     setLoadingDetail(true);
     setActionMsg(null);
-    fetch(`/api/grievances/${encodeURIComponent(selectedId)}`, { signal: controller.signal })
-      .then(async (r) => (r.ok ? r.json() : null))
+    cachedFetchJson<DetailResponse>(
+      `/api/grievances/${encodeURIComponent(selectedId)}`,
+      20_000,
+      controller.signal
+    )
       .then((data) => {
         if (!controller.signal.aborted) setDetail(data);
       })

@@ -3,6 +3,24 @@ import { computeCrossLanguageSimilarity } from "./concepts";
 import { getDb } from "./db";
 import type { PriorityLevel, SessionContext } from "./types";
 
+export interface DepartmentCapacityAnalysis {
+  department_id: string;
+  department_name: string;
+  open_complaints: number;
+  received_today: number;
+  overdue_complaints: number;
+  total_staff: number;
+  available_staff: number;
+  utilization_pct: number | null;
+  required_staff: number | null;
+  staff_shortfall: number;
+  estimated_resolution_min_days: number | null;
+  estimated_resolution_max_days: number | null;
+  sla_breach_risk: "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT_DATA";
+  capacity_status: "OVERLOADED" | "NEAR_CAPACITY" | "WITHIN_CAPACITY" | "INSUFFICIENT_DATA";
+  recommendation_summary: string;
+}
+
 export interface StructuredComplaintAnalysis {
   main_problem: string;
   location_context: string;
@@ -16,6 +34,7 @@ export interface StructuredComplaintAnalysis {
   model_identifier: string;
   data_sources_used: string[];
   confidence_basis: string;
+  capacity_analysis?: DepartmentCapacityAnalysis;
 }
 
 export interface AiRecommendationRecord {
@@ -130,6 +149,7 @@ function mapRecommendationRow(row: Record<string, unknown>): AiRecommendationRec
       : ["PostgreSQL Grievance Record", "Department & SLA Master"],
     confidence_basis:
       parsedStruct.confidence_basis || "Computed from historical case similarity and triage confidence.",
+    ...(parsedStruct.capacity_analysis ? { capacity_analysis: parsedStruct.capacity_analysis } : {}),
   };
 
   return {
@@ -432,6 +452,111 @@ export async function generateDecisionSupportRecommendation(
       : `No closely matching resolved historical records found in PostgreSQL for this query; synthesized from department SLA policy (${slaDays}d) and grievance text.`;
   let sourceEngine = "HISTORICAL_RAG";
 
+  // Deterministic Department Capacity & Resolution Advisor
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const [deptLoadRow, deptStaffRows, onLeaveRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) FILTER (WHERE status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0) AS open_count,
+           COUNT(*) FILTER (WHERE substr(submission_date, 1, 10) = ? AND is_quarantined = 0) AS received_today,
+           COUNT(*) FILTER (WHERE status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days) AS overdue_count
+         FROM grievances
+         WHERE department_id = ?`
+      )
+      .get<{ open_count: number; received_today: number; overdue_count: number }>(todayIso, deptId),
+    db
+      .prepare(
+        `SELECT DISTINCT u.user_id
+         FROM users u
+         JOIN staff_assignments sa ON sa.user_id = u.user_id
+         WHERE sa.department_id = ? AND u.role = 'DEPT_STAFF' AND u.is_active = 1`
+      )
+      .all<{ user_id: string }>(deptId),
+    db
+      .prepare(
+        `SELECT DISTINCT officer_user_id
+         FROM officer_leave_requests
+         WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?`
+      )
+      .all<{ officer_user_id: string }>(todayIso, todayIso),
+  ]);
+
+  const openCount = Number(deptLoadRow?.open_count ?? 0);
+  const receivedToday = Number(deptLoadRow?.received_today ?? 0);
+  const overdueCount = Number(deptLoadRow?.overdue_count ?? 0);
+  const onLeaveSet = new Set(onLeaveRows.map((r) => r.officer_user_id));
+  const totalStaff = deptStaffRows.length;
+  const availableStaff = deptStaffRows.filter((s) => !onLeaveSet.has(s.user_id)).length;
+
+  const avgHoursPerComplaint = currentPriority === "CRITICAL" || currentPriority === "HIGH" ? 3.5 : 2.5;
+  const windowDays = Math.max(1, Math.min(slaDays, 3));
+  const productiveHoursPerStaff = 6 * windowDays;
+  const estimatedWorkHoursDue = openCount * avgHoursPerComplaint;
+
+  let capacityAnalysis: DepartmentCapacityAnalysis;
+  if (availableStaff <= 0) {
+    capacityAnalysis = {
+      department_id: deptId,
+      department_name: deptName,
+      open_complaints: openCount,
+      received_today: receivedToday,
+      overdue_complaints: overdueCount,
+      total_staff: totalStaff,
+      available_staff: 0,
+      utilization_pct: null,
+      required_staff: totalStaff === 0 ? null : Math.ceil(estimatedWorkHoursDue / productiveHoursPerStaff),
+      staff_shortfall: totalStaff === 0 ? 0 : Math.ceil(estimatedWorkHoursDue / productiveHoursPerStaff),
+      estimated_resolution_min_days: estimatedDays ?? slaDays,
+      estimated_resolution_max_days: (estimatedDays ?? slaDays) + 2,
+      sla_breach_risk: openCount > 0 ? "HIGH" : "INSUFFICIENT_DATA",
+      capacity_status: "INSUFFICIENT_DATA",
+      recommendation_summary:
+        "Insufficient active staff capacity data for this department. Assign temporary officer coverage or escalate.",
+    };
+  } else {
+    const capacityHours = availableStaff * productiveHoursPerStaff;
+    const utilizationPct = Math.round((estimatedWorkHoursDue / capacityHours) * 100);
+    const requiredStaff = Math.ceil(estimatedWorkHoursDue / productiveHoursPerStaff);
+    const staffShortfall = Math.max(0, requiredStaff - availableStaff);
+    const baseDays = Math.max(1, estimatedDays ?? slaDays);
+    const estMinDays = utilizationPct > 100 ? Math.max(baseDays, Math.ceil(baseDays * (utilizationPct / 120))) : baseDays;
+    const estMaxDays = estMinDays + (utilizationPct > 120 ? 2 : 1);
+    const capacityStatus: DepartmentCapacityAnalysis["capacity_status"] =
+      utilizationPct > 100 ? "OVERLOADED" : utilizationPct >= 80 ? "NEAR_CAPACITY" : "WITHIN_CAPACITY";
+    const slaBreachRisk: DepartmentCapacityAnalysis["sla_breach_risk"] =
+      estMaxDays > slaDays || overdueCount > 0 ? "HIGH" : utilizationPct >= 80 ? "MEDIUM" : "LOW";
+
+    const recSummary =
+      capacityStatus === "OVERLOADED"
+        ? `${deptName} is at ${utilizationPct}% capacity (${openCount} open cases, ${availableStaff} staff available). Estimated resolution expands to ${estMinDays}–${estMaxDays} days (vs ${slaDays}d SLA). Recommend adding +${staffShortfall} staff or temporary reassignment.`
+        : capacityStatus === "NEAR_CAPACITY"
+          ? `${deptName} is near capacity (${utilizationPct}% utilization, ${availableStaff} staff available). Monitor SLA closely; estimated resolution ${estMinDays}–${estMaxDays} days.`
+          : `${deptName} has sufficient capacity (${utilizationPct}% utilization, ${availableStaff} staff available). Expected resolution within ${estMinDays}–${estMaxDays} days.`;
+
+    capacityAnalysis = {
+      department_id: deptId,
+      department_name: deptName,
+      open_complaints: openCount,
+      received_today: receivedToday,
+      overdue_complaints: overdueCount,
+      total_staff: totalStaff,
+      available_staff: availableStaff,
+      utilization_pct: utilizationPct,
+      required_staff: requiredStaff,
+      staff_shortfall: staffShortfall,
+      estimated_resolution_min_days: estMinDays,
+      estimated_resolution_max_days: estMaxDays,
+      sla_breach_risk: slaBreachRisk,
+      capacity_status: capacityStatus,
+      recommendation_summary: recSummary,
+    };
+
+    if (capacityStatus === "OVERLOADED" && staffShortfall > 0) {
+      suggestedAction = `${suggestedAction} Note: ${deptName} is at ${utilizationPct}% workload — recommend +${staffShortfall} temporary staff to avoid SLA breach.`;
+    }
+  }
+
   const structuredAnalysis: StructuredComplaintAnalysis = {
     main_problem: `${subcategory} (${category})`,
     location_context: `${locality ? `${locality}, ` : ""}${taluka || "Nanded District"}`,
@@ -446,23 +571,29 @@ export async function generateDecisionSupportRecommendation(
       `Category: ${category} / ${subcategory}`,
       `Jurisdiction: ${locality ? `${locality}, ` : ""}${taluka}`,
       `Configured SLA: ${slaDays} day(s)`,
+      `Dept Workload: ${openCount} open (${receivedToday} today), ${availableStaff} staff available`,
       ...(duplicateOrRelatedIds.length > 0
         ? [`${duplicateOrRelatedIds.length} related open complaint(s) in same taluka`]
         : []),
     ],
     suggested_sla_days: slaDays,
-    risk_and_escalation_assessment: escalationRecommended
-      ? "Escalation or priority officer review advised due to sensitivity, SLA risk, or priority level."
-      : "Standard departmental handling within configured SLA.",
-    provider_name: "SamadhanSetu Local RAG + Rule Engine",
+    risk_and_escalation_assessment:
+      capacityAnalysis.capacity_status === "OVERLOADED"
+        ? capacityAnalysis.recommendation_summary
+        : escalationRecommended
+          ? "Escalation or priority officer review advised due to sensitivity, SLA risk, or priority level."
+          : "Standard departmental handling within configured SLA.",
+    provider_name: "SamadhanSetu Capacity & Historical RAG Engine",
     model_identifier: activeModel.model_name,
     data_sources_used: [
       `PostgreSQL Grievance (${grievanceId})`,
+      `PostgreSQL Dept Workload (${openCount} open, ${availableStaff} staff)`,
       `PostgreSQL Historical Resolved Cases (${scoredHistory.length} matched)`,
       `Department & Category SLA Master (${deptId})`,
       ...(successfulFeedback.length > 0 ? [`Validated Officer Decisions (${successfulFeedback.length} patterns)`] : []),
     ],
-    confidence_basis: "Weighted combination of triage confidence and historical similarity.",
+    confidence_basis: "Weighted combination of triage confidence, department capacity, and historical similarity.",
+    capacity_analysis: capacityAnalysis,
   };
 
   const geminiOut = await tryGeminiSynthesis({

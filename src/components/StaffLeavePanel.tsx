@@ -12,6 +12,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { guardFormKeyDown } from "@/lib/keyboard";
 import type { SessionContext } from "@/lib/types";
 
 interface LeaveRecord {
@@ -251,6 +252,7 @@ export function StaffLeavePanel({ session }: { session: SessionContext }) {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
         <form
           onSubmit={handleSubmit}
+          onKeyDown={(e) => guardFormKeyDown(e, busy)}
           className="xl:col-span-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 flex flex-col justify-between"
         >
           <div className="space-y-3">

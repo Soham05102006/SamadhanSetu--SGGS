@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { UI_COPY } from "@/lib/i18n";
+import { guardFormKeyDown } from "@/lib/keyboard";
 import type { GrievanceRecord } from "@/lib/types";
 
 type CopyType = (typeof UI_COPY)["en"];
@@ -109,7 +110,12 @@ export function TrackSearchPanel({
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="relative" noValidate>
+      <form
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => guardFormKeyDown(e, tracking)}
+        className="relative"
+        noValidate
+      >
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search

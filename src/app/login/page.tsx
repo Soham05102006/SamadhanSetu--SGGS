@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
+import { guardFormKeyDown } from "@/lib/keyboard";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import type { UserRole } from "@/lib/types";
 
@@ -130,7 +131,11 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <form onSubmit={handlePasswordLogin} className="p-4 sm:p-5 space-y-4">
+            <form
+              onSubmit={handlePasswordLogin}
+              onKeyDown={(e) => guardFormKeyDown(e, submitting)}
+              className="p-4 sm:p-5 space-y-4"
+            >
               {error && (
                 <div
                   role="alert"

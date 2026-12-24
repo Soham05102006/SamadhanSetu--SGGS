@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
+import { cachedFetchJson, invalidateClientCache } from "@/lib/client-cache";
 import type { ReportType } from "@/lib/reports-service";
 import type { CategoryRecord, DepartmentRecord, SessionContext } from "@/lib/types";
 
@@ -56,17 +57,14 @@ export function StaffReportsPanel({
     [reportType, categoryId, status, priority, slaStatus, taluka, dateFrom, dateTo]
   );
 
-  const loadPreview = useCallback(async () => {
+  const loadPreview = useCallback(async (force = false) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/staff/reports?${buildParams("json")}`);
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error || "Unable to generate role-scoped report.");
-      } else {
-        setData(json as ReportPreviewPayload);
-      }
+      const url = `/api/staff/reports?${buildParams("json")}`;
+      if (force) invalidateClientCache("/api/staff/reports");
+      const json = await cachedFetchJson<ReportPreviewPayload>(url, 30_000);
+      setData(json);
     } catch {
       setError("Network error while loading report preview.");
     } finally {

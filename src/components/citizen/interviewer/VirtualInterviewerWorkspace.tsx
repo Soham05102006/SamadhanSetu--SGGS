@@ -24,6 +24,7 @@ import {
 import { Avatar2DCanvas } from "@/components/citizen/interviewer/Avatar2DCanvas";
 import { AvatarController } from "@/lib/interviewer/avatar-controller";
 import { ModularSpeechProvider } from "@/lib/interviewer/speech-provider";
+import { guardFormKeyDown } from "@/lib/keyboard";
 import type {
   AvatarState,
   InterviewLanguage,
@@ -229,7 +230,7 @@ export function VirtualInterviewerWorkspace({
   }
 
   async function submitTurn(text: string, skip = false) {
-    if (!sessionState) return;
+    if (!sessionState || busyTurn) return;
     const trimmed = text.trim();
     if (!skip && !trimmed) return;
 
@@ -909,9 +910,9 @@ export function VirtualInterviewerWorkspace({
         </div>
       ) : (
         /* ACTIVE 2D INTERVIEW STAGE */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-w-0 w-full">
           {/* CENTER 2D CHARACTER + CURRENT QUESTION */}
-          <div className="lg:col-span-7 bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-4 flex flex-col justify-between gap-3 shadow-sm">
+          <div className="lg:col-span-7 min-w-0 w-full bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm overflow-hidden">
             <div className="relative h-[320px] sm:h-[380px] rounded-xl bg-gradient-to-b from-[#FDF8F3] to-[#F7ECDF] border border-[#E9DDD0] overflow-hidden">
               <Avatar2DCanvas controller={controllerRef.current} />
               <div className="absolute top-3 left-3 flex items-center gap-2">
@@ -949,15 +950,15 @@ export function VirtualInterviewerWorkspace({
               )}
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#FBF4EC] border border-[#E9DDD0]">
+            <div className="p-3.5 rounded-xl bg-[#FBF4EC] border border-[#E9DDD0] text-center sm:text-left min-w-0">
               <div className="text-[11px] font-semibold uppercase text-[#C24A18] mb-1">
                 Interviewer Question
               </div>
-              <p className="text-sm font-medium text-[#15110E] leading-relaxed">
+              <p className="text-sm font-medium text-[#15110E] leading-relaxed break-words">
                 {sessionState.currentPrompt}
               </p>
               {interimTranscript && (
-                <div className="mt-2 text-xs text-[#2F6B4F] italic">
+                <div className="mt-2 text-xs text-[#2F6B4F] italic break-words">
                   Hearing: &ldquo;{interimTranscript}&rdquo;
                 </div>
               )}
@@ -965,7 +966,7 @@ export function VirtualInterviewerWorkspace({
           </div>
 
           {/* RIGHT: LIVE TRANSCRIPT & CONTROLS */}
-          <div className="lg:col-span-5 bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-4 flex flex-col justify-between gap-3 shadow-sm">
+          <div className="lg:col-span-5 min-w-0 w-full bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm overflow-hidden">
             <div className="space-y-2 flex-1 flex flex-col min-h-0">
               <div className="flex items-center justify-between border-b border-[#E9DDD0] pb-2">
                 <span className="text-xs font-bold text-[#15110E]">
@@ -1010,49 +1011,52 @@ export function VirtualInterviewerWorkspace({
             )}
 
             {/* BOTTOM CONTROLS */}
-            <div className="space-y-2 pt-2 border-t border-[#E9DDD0]">
+            <div className="space-y-2.5 pt-2 border-t border-[#E9DDD0] min-w-0 w-full">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   void submitTurn(textInput, false);
                 }}
-                className="flex gap-2"
+                onKeyDown={(e) => guardFormKeyDown(e, busyTurn)}
+                className="flex flex-col sm:flex-row gap-2 min-w-0 w-full"
               >
-                <button
-                  type="button"
-                  disabled={busyTurn}
-                  onClick={() => void handleToggleMic()}
-                  title="Speak using microphone (no camera)"
-                  className={`h-10 w-10 rounded-[10px] flex items-center justify-center shrink-0 border transition cursor-pointer ${
-                    micStatus === "LISTENING"
-                      ? "bg-[#2F6B4F] text-white border-[#2F6B4F] animate-pulse"
-                      : "bg-[#FCEEE5] text-[#D9561F] border-[#E8D7C3] hover:bg-[#F7E3D3]"
-                  }`}
-                >
-                  {micStatus === "LISTENING" ? (
-                    <MicOff className="w-4 h-4" />
-                  ) : (
-                    <Mic className="w-4 h-4" />
-                  )}
-                </button>
-                <input
-                  type="text"
-                  value={textInput}
-                  onChange={(e) => setTextInput(e.target.value)}
-                  placeholder="Type your answer or use the mic..."
-                  className="flex-1 h-10 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] px-3 text-xs text-[#15110E]"
-                />
+                <div className="flex items-center gap-2 flex-1 min-w-0 w-full">
+                  <button
+                    type="button"
+                    disabled={busyTurn}
+                    onClick={() => void handleToggleMic()}
+                    title="Speak using microphone (no camera)"
+                    className={`h-10 w-10 rounded-[10px] flex items-center justify-center shrink-0 border transition cursor-pointer ${
+                      micStatus === "LISTENING"
+                        ? "bg-[#2F6B4F] text-white border-[#2F6B4F] animate-pulse"
+                        : "bg-[#FCEEE5] text-[#D9561F] border-[#E8D7C3] hover:bg-[#F7E3D3]"
+                    }`}
+                  >
+                    {micStatus === "LISTENING" ? (
+                      <MicOff className="w-4 h-4" />
+                    ) : (
+                      <Mic className="w-4 h-4" />
+                    )}
+                  </button>
+                  <input
+                    type="text"
+                    value={textInput}
+                    onChange={(e) => setTextInput(e.target.value)}
+                    placeholder="Type your answer or use the mic..."
+                    className="flex-1 min-w-0 w-full h-10 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] px-3 text-xs text-[#15110E]"
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={busyTurn || !textInput.trim()}
-                  className="h-10 px-3.5 rounded-[10px] bg-[#D9561F] hover:bg-[#C24A18] text-white text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1"
+                  className="w-full sm:w-auto h-10 px-4 rounded-[10px] bg-[#D9561F] hover:bg-[#C24A18] text-white text-xs font-semibold disabled:opacity-40 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  Send
+                  <span>Submit Answer</span>
                 </button>
               </form>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] min-w-0 w-full">
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
