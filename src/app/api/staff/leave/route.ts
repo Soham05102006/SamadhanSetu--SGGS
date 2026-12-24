@@ -8,9 +8,13 @@ import {
 
 export async function GET(req: Request) {
   const session = await getSessionContext();
-  if (session.role !== "DEPT_OFFICER" && session.role !== "CATEGORY_OFFICER") {
+  if (
+    session.role !== "DEPT_OFFICER" &&
+    session.role !== "CATEGORY_OFFICER" &&
+    session.role !== "DEPT_STAFF"
+  ) {
     return NextResponse.json(
-      { error: "Forbidden: Departmental or Grievance Officer role required." },
+      { error: "Forbidden: Departmental, Grievance Officer, or Department Staff role required." },
       { status: 403 }
     );
   }
@@ -57,9 +61,13 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const session = await getSessionContext();
-  if (session.role !== "DEPT_OFFICER" && session.role !== "CATEGORY_OFFICER") {
+  if (
+    session.role !== "DEPT_OFFICER" &&
+    session.role !== "CATEGORY_OFFICER" &&
+    session.role !== "DEPT_STAFF"
+  ) {
     return NextResponse.json(
-      { error: "Forbidden: Departmental or Grievance Officer role required." },
+      { error: "Forbidden: Departmental, Grievance Officer, or Department Staff role required." },
       { status: 403 }
     );
   }
@@ -87,9 +95,13 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   const session = await getSessionContext();
-  if (session.role !== "DEPT_OFFICER" && session.role !== "CATEGORY_OFFICER") {
+  if (
+    session.role !== "DEPT_OFFICER" &&
+    session.role !== "CATEGORY_OFFICER" &&
+    session.role !== "DEPT_STAFF"
+  ) {
     return NextResponse.json(
-      { error: "Forbidden: Departmental or Grievance Officer role required." },
+      { error: "Forbidden: Departmental, Grievance Officer, or Department Staff role required." },
       { status: 403 }
     );
   }

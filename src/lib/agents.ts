@@ -50,6 +50,20 @@ async function executeIdempotent(
   return { deduplicated: false, result };
 }
 
+const inFlightPipelines = new Set<string>();
+
+async function withRetry<T>(fn: () => Promise<T>, maxRetries = 1): Promise<T> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
 export async function runSixAgentPipeline(input: {
   grievanceId: string;
   complaintText: string;
@@ -61,6 +75,7 @@ export async function runSixAgentPipeline(input: {
   existingIncidentId?: string | null;
   triageResult?: TriagePreviewResult;
   idempotencySuffix?: string;
+  forceRerun?: boolean;
   dbClient?: DbClient;
 }): Promise<{
   traceId: string;
@@ -71,18 +86,55 @@ export async function runSixAgentPipeline(input: {
   agentRuns: AgentRunRecord[];
 }> {
   const db = input.dbClient ?? (await getDb());
-  const traceId = generateTraceId();
-  const nowIso = new Date().toISOString();
-  const triage =
-    input.triageResult ??
-    (await previewTriage({
-      complaintText: input.complaintText,
-      language: input.language,
-      taluka: input.taluka,
-      locality: input.locality,
-      overrideCategoryId: input.overrideCategoryId,
-      dbClient: db,
-    }));
+  if (inFlightPipelines.has(input.grievanceId)) {
+    throw new Error(`Pipeline already running for ${input.grievanceId}`);
+  }
+  inFlightPipelines.add(input.grievanceId);
+  try {
+    if (!input.forceRerun && !input.idempotencySuffix) {
+      const existingRun = await db
+        .prepare("SELECT trace_id FROM agent_runs WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
+        .get<{ trace_id: string }>(input.grievanceId);
+      if (existingRun) {
+        const existingG = await db
+          .prepare("SELECT routing_mode, sla_risk_level, sla_risk_score, sla_risk_factors_json FROM grievances WHERE grievance_id = ?")
+          .get<{ routing_mode?: string; sla_risk_level?: string; sla_risk_score?: number; sla_risk_factors_json?: string }>(input.grievanceId);
+        return {
+          traceId: existingRun.trace_id,
+          routingMode: String(existingG?.routing_mode || "HUMAN_REVIEW"),
+          slaRiskLevel: (existingG?.sla_risk_level as "LOW" | "MEDIUM" | "HIGH") || "LOW",
+          slaRiskScore: Number(existingG?.sla_risk_score ?? 0),
+          slaRiskFactors: existingG?.sla_risk_factors_json ? JSON.parse(existingG.sla_risk_factors_json) : [],
+          agentRuns: [],
+        };
+      }
+    }
+
+    const traceId = generateTraceId();
+    const nowIso = new Date().toISOString();
+    const triage =
+      input.triageResult ??
+      (await withRetry(() =>
+        previewTriage({
+          complaintText: input.complaintText,
+          language: input.language,
+          taluka: input.taluka,
+          locality: input.locality,
+          overrideCategoryId: input.overrideCategoryId,
+          dbClient: db,
+        })
+      ));
+
+    // Validate recommended department & category against live PostgreSQL tables
+    const validDept = await db
+      .prepare("SELECT department_id FROM departments WHERE department_id = ?")
+      .get(triage.department.department_id);
+    const validCat = await db
+      .prepare("SELECT category_id FROM categories WHERE category_id = ?")
+      .get(triage.category.category_id);
+    if (!validDept || !validCat) {
+      triage.confidence = Math.min(triage.confidence, 0.45);
+    }
 
   const agentRuns: AgentRunRecord[] = [];
   const insertRun = db.prepare(`
@@ -500,5 +552,8 @@ export async function runSixAgentPipeline(input: {
     slaRiskFactors: riskFactors,
     agentRuns,
   };
+  } finally {
+    inFlightPipelines.delete(input.grievanceId);
+  }
 }
 

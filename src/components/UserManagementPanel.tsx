@@ -592,6 +592,13 @@ export function UserManagementPanel({
             )}
           </div>
 
+          <a
+            href="/admin/complaints"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#142B49] hover:bg-[#0F223B] text-white text-xs font-semibold transition-colors"
+          >
+            Citizen Complaints →
+          </a>
+
           <button
             type="button"
             onClick={() => void loadList()}

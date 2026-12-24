@@ -101,7 +101,7 @@ export async function getAdminAnalytics(
     };
   }
 
-  return getCachedAsync(`admin:analytics:${rangeMonths}`, 10_000, () =>
+  return getCachedAsync(`admin:analytics:${rangeMonths}`, 30_000, () =>
     computeAdminAnalytics(rangeMonths)
   );
 }
@@ -377,35 +377,35 @@ export async function getAdminOperationsData(
   const offset = (safePage - 1) * safeSize;
 
   if (kind === "work_orders") {
-    const total = Number(
-      (await db.prepare("SELECT COUNT(*) as cnt FROM mock_work_orders").get<{ cnt: number }>())?.cnt ?? 0
-    );
-    const items = await db
-      .prepare(
-        `SELECT w.work_order_id, w.grievance_id, w.department_id, d.department_name,
-                w.title, w.status, w.actor, w.created_at
-         FROM mock_work_orders w
-         LEFT JOIN departments d ON w.department_id = d.department_id
-         ORDER BY w.created_at DESC
-         LIMIT ? OFFSET ?`
-      )
-      .all<Record<string, unknown>>(safeSize, offset);
-    return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
+    const [cntRow, items] = await Promise.all([
+      db.prepare("SELECT COUNT(*) as cnt FROM mock_work_orders").get<{ cnt: number }>(),
+      db
+        .prepare(
+          `SELECT w.work_order_id, w.grievance_id, w.department_id, d.department_name,
+                  w.title, w.status, w.actor, w.created_at
+           FROM mock_work_orders w
+           LEFT JOIN departments d ON w.department_id = d.department_id
+           ORDER BY w.created_at DESC
+           LIMIT ? OFFSET ?`
+        )
+        .all<Record<string, unknown>>(safeSize, offset),
+    ]);
+    return { ok: true as const, kind, items, total: Number(cntRow?.cnt ?? 0), page: safePage, pageSize: safeSize };
   }
 
   if (kind === "notifications") {
-    const total = Number(
-      (await db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get<{ cnt: number }>())?.cnt ?? 0
-    );
-    const items = await db
-      .prepare(
-        `SELECT notification_id, grievance_id, channel, recipient_demo, message, created_at
-         FROM mock_notifications
-         ORDER BY created_at DESC
-         LIMIT ? OFFSET ?`
-      )
-      .all<Record<string, unknown>>(safeSize, offset);
-    return { ok: true as const, kind, items, total, page: safePage, pageSize: safeSize };
+    const [cntRow, items] = await Promise.all([
+      db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get<{ cnt: number }>(),
+      db
+        .prepare(
+          `SELECT notification_id, grievance_id, channel, recipient_demo, message, created_at
+           FROM mock_notifications
+           ORDER BY created_at DESC
+           LIMIT ? OFFSET ?`
+        )
+        .all<Record<string, unknown>>(safeSize, offset),
+    ]);
+    return { ok: true as const, kind, items, total: Number(cntRow?.cnt ?? 0), page: safePage, pageSize: safeSize };
   }
 
   if (kind === "audit") {

@@ -100,6 +100,8 @@ export function getAllowedNavForRole(role: UserRole): StaffNavItem[] {
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   CITIZEN: "Submit complaints in EN/HI/MR, track status, reply to information requests, and dispute or reopen resolved cases.",
+  DEPT_STAFF:
+    "View assigned department field tasks, inspect locations, update work progress, upload completion evidence, and submit leave requests.",
   DEPT_OFFICER:
     "Review incoming department complaints for completeness, request missing details, flag suspected spam, accept/assign work, create mock work orders, resolve eligible routine cases, or escalate policy-restricted cases.",
   CATEGORY_OFFICER:

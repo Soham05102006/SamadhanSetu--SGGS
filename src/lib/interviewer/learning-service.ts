@@ -4,6 +4,11 @@ import path from "node:path";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import type { SessionContext } from "@/lib/types";
+import {
+  computeLocalSemanticVector,
+  computeTextEmbedding,
+  cosineSimilarity,
+} from "./embeddings";
 import { getInterviewSession } from "./interview-engine";
 import {
   anonymizeConversation,
@@ -258,8 +263,51 @@ export async function withdrawLearningConsent(params: {
 }
 
 /**
+ * Computes and stores the 384-dim semantic embedding for an approved example.
+ * Populates embedding_json (always) and embedding_vector (when pgvector is enabled).
+ */
+export async function indexApprovedExampleEmbedding(exampleId: string): Promise<boolean> {
+  const db = await getDb();
+  const row = (await db
+    .prepare(
+      `SELECT example_id, conversation_json, expected_intent, expected_next_question, predicted_category
+       FROM interviewer_learning_examples
+       WHERE example_id = ? AND review_status = 'approved'`
+    )
+    .get(exampleId)) as
+    | {
+        example_id: string;
+        conversation_json: string;
+        expected_intent: string;
+        expected_next_question: string;
+        predicted_category: string | null;
+      }
+    | undefined;
+  if (!row) return false;
+
+  const combinedText = `${row.predicted_category ?? ""} ${row.expected_intent} ${row.conversation_json} ${row.expected_next_question}`;
+  const { vector } = await computeTextEmbedding(combinedText);
+  const vecJson = JSON.stringify(vector);
+
+  await db
+    .prepare("UPDATE interviewer_learning_examples SET embedding_json = ?, updated_at = ? WHERE example_id = ?")
+    .run(vecJson, new Date().toISOString(), exampleId);
+
+  try {
+    const vecLiteral = `[${vector.join(",")}]`;
+    await db
+      .prepare("UPDATE interviewer_learning_examples SET embedding_vector = ?::vector WHERE example_id = ?")
+      .run(vecLiteral, exampleId);
+  } catch {
+    // pgvector column unavailable; embedding_json fallback remains active
+  }
+  return true;
+}
+
+/**
  * Layer A — Immediate Retrieval-Based Learning (works locally without GPU).
- * Searches human-approved examples by token + bigram + category/language similarity,
+ * Searches human-approved examples using semantic vector similarity (pgvector or
+ * 384-dim local/Ollama cosine fallback) fused with category/language/quality signals,
  * applies a configurable threshold, deduplicates, and logs retrieval telemetry.
  */
 export async function findSimilarApprovedExamples(
@@ -278,16 +326,11 @@ export async function findSimilarApprovedExamples(
   const minScore = opts?.minScore ?? 0.22;
   const limit = opts?.limit ?? 3;
   const db = await getDb();
-  const rows = (await db
-    .prepare(
-      `SELECT example_id, language, conversation_json, expected_intent, expected_next_question,
-              predicted_category, quality_score
-       FROM interviewer_learning_examples
-       WHERE review_status = 'approved'
-       ORDER BY quality_score DESC, updated_at DESC
-       LIMIT 100`
-    )
-    .all()) as Array<{
+
+  const { vector: queryVec } = await computeTextEmbedding(text);
+
+  // Try pgvector native cosine search first when available
+  let rows: Array<{
     example_id: string;
     language: string;
     conversation_json: string;
@@ -295,7 +338,39 @@ export async function findSimilarApprovedExamples(
     expected_next_question: string;
     predicted_category: string | null;
     quality_score: number;
-  }>;
+    embedding_json: string | null;
+    vec_sim?: number;
+  }> = [];
+
+  try {
+    const vecLiteral = `[${queryVec.join(",")}]`;
+    rows = (await db
+      .prepare(
+        `SELECT example_id, language, conversation_json, expected_intent, expected_next_question,
+                predicted_category, quality_score, embedding_json,
+                (1 - (embedding_vector <=> ?::vector)) AS vec_sim
+         FROM interviewer_learning_examples
+         WHERE review_status = 'approved' AND embedding_vector IS NOT NULL
+         ORDER BY embedding_vector <=> ?::vector ASC
+         LIMIT 40`
+      )
+      .all(vecLiteral, vecLiteral)) as typeof rows;
+  } catch {
+    rows = [];
+  }
+
+  if (rows.length === 0) {
+    rows = (await db
+      .prepare(
+        `SELECT example_id, language, conversation_json, expected_intent, expected_next_question,
+                predicted_category, quality_score, embedding_json
+         FROM interviewer_learning_examples
+         WHERE review_status = 'approved'
+         ORDER BY quality_score DESC, updated_at DESC
+         LIMIT 100`
+      )
+      .all()) as typeof rows;
+  }
 
   const tokenize = (s: string) =>
     s
@@ -317,9 +392,29 @@ export async function findSimilarApprovedExamples(
         if (candTokens.has(t)) overlap += 1;
       }
       const union = queryTokens.size + candTokens.size - overlap;
-      let score = union > 0 ? overlap / union : 0;
-      if (r.language === language || r.language.startsWith(`${language}-`)) score += 0.12;
-      if (opts?.categoryId && r.predicted_category === opts.categoryId) score += 0.15;
+      const lexicalScore = union > 0 ? overlap / union : 0;
+
+      let semanticScore = typeof r.vec_sim === "number" ? Math.max(0, r.vec_sim) : 0;
+      if (semanticScore === 0) {
+        let candVec: number[] | null = null;
+        if (r.embedding_json) {
+          try {
+            candVec = JSON.parse(r.embedding_json) as number[];
+          } catch {
+            candVec = null;
+          }
+        }
+        if (!candVec) {
+          candVec = computeLocalSemanticVector(
+            `${r.predicted_category ?? ""} ${r.expected_intent} ${r.conversation_json} ${r.expected_next_question}`
+          );
+        }
+        semanticScore = Math.max(0, cosineSimilarity(queryVec, candVec));
+      }
+
+      let score = 0.65 * semanticScore + 0.35 * lexicalScore;
+      if (r.language === language || r.language.startsWith(`${language}-`)) score += 0.1;
+      if (opts?.categoryId && r.predicted_category === opts.categoryId) score += 0.14;
       score = Number(Math.min(1, score * (0.7 + 0.3 * Number(r.quality_score ?? 0.75))).toFixed(3));
       return { ...r, similarity: score };
     })
@@ -558,6 +653,7 @@ export async function reviewLearningExample(
   });
 
   if (input.reviewStatus === "approved") {
+    await indexApprovedExampleEmbedding(input.exampleId);
     await enqueueBackgroundJob(
       "INDEX_APPROVED_EXAMPLE",
       { exampleId: input.exampleId },
@@ -805,6 +901,55 @@ export async function triggerTrainingJob(
   const now = new Date().toISOString();
   const baseModel = input.baseModel?.trim() || "Qwen/Qwen3-8B-Instruct";
   const preflight = await runTrainingPreflight(input.datasetVersion, minReq);
+  const remoteUrl = process.env.TRAINING_SERVER_URL?.trim();
+
+  if (remoteUrl) {
+    let dispatchedOk = false;
+    let dispatchError = "";
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(`${remoteUrl.replace(/\/$/, "")}/train`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId,
+          datasetVersion: input.datasetVersion,
+          datasetPath: String(ds.file_path),
+          baseModel,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      dispatchedOk = res.ok;
+      if (!res.ok) dispatchError = `Remote worker returned HTTP ${res.status}`;
+    } catch (err) {
+      dispatchError = err instanceof Error ? err.message : String(err);
+    }
+
+    const jobStatus = dispatchedOk ? "QUEUED" : "FAILED";
+    const logs = [
+      `[${now}] Created training job ${jobId} on ${input.datasetVersion} (base: ${baseModel}).`,
+      dispatchedOk
+        ? `[${now}] Dispatched to GPU training worker at ${remoteUrl}. Status: QUEUED.`
+        : `[${now}] Dispatch to ${remoteUrl} failed: ${dispatchError}`,
+    ].join("\n");
+
+    await db.prepare(
+      `INSERT INTO interviewer_training_jobs (
+        job_id, dataset_version, base_model, fine_tune_method, status,
+        logs_text, triggered_by, created_at, updated_at
+      ) VALUES (?, ?, ?, 'QLoRA', ?, ?, ?, ?, ?)`
+    ).run(jobId, input.datasetVersion, baseModel, jobStatus, logs, session.userId ?? session.actorName, now, now);
+
+    return {
+      ok: true as const,
+      jobId,
+      status: jobStatus,
+      message: dispatchedOk ? "Training job dispatched to GPU worker." : dispatchError,
+      missingRequirements: dispatchedOk ? [] : [dispatchError],
+    };
+  }
 
   const logs = [
     `[${now}] Created training job ${jobId} on ${input.datasetVersion} (base: ${baseModel}).`,
@@ -818,7 +963,7 @@ export async function triggerTrainingJob(
     `INSERT INTO interviewer_training_jobs (
       job_id, dataset_version, base_model, fine_tune_method, status,
       logs_text, triggered_by, created_at, updated_at
-    ) VALUES (?, ?, ?, 'QLoRA', 'FAILED', ?, ?, ?, ?)`
+    ) VALUES (?, ?, ?, 'QLoRA', 'WAITING_FOR_GPU', ?, ?, ?, ?)`
   ).run(
     jobId,
     input.datasetVersion,
@@ -833,14 +978,14 @@ export async function triggerTrainingJob(
     module: "AI_CONTINUOUS_LEARNING",
     targetId: jobId,
     session,
-    action: "TRAINING_PREFLIGHT_FAILED",
+    action: "TRAINING_WAITING_FOR_GPU",
     reason: preflight.statusMessage,
   });
 
   return {
     ok: true as const,
     jobId,
-    status: "FAILED" as const,
+    status: "WAITING_FOR_GPU" as const,
     message: preflight.statusMessage,
     missingRequirements: preflight.missingRequirements,
   };
@@ -861,6 +1006,22 @@ export async function manageModelVersion(
     return { ok: false as const, error: "Model version not found.", httpStatus: 404 as const };
   }
 
+  if (input.action === "DEPLOY") {
+    let evalParsed: Record<string, unknown> = {};
+    try {
+      evalParsed = JSON.parse(String(target.eval_results_json || "{}"));
+    } catch {
+      evalParsed = {};
+    }
+    if (evalParsed.passed === false || String(target.status) === "FAILED") {
+      return {
+        ok: false as const,
+        error: `Cannot deploy ${input.versionId}: evaluation did not pass configured thresholds.`,
+        httpStatus: 400 as const,
+      };
+    }
+  }
+
   const now = new Date().toISOString();
   await db.prepare(
     "UPDATE ai_model_versions SET status = 'ARCHIVED' WHERE model_scope = 'INTERVIEWER_LLM' AND status = 'ACTIVE'"
@@ -878,4 +1039,53 @@ export async function manageModelVersion(
   });
 
   return { ok: true as const };
+}
+
+export async function getInterviewTelemetrySummary() {
+  const db = await getDb();
+  const sessStats = (await db
+    .prepare(
+      `SELECT
+         COUNT(*) AS total,
+         SUM(CASE WHEN status IN ('SUBMITTED', 'READY_FOR_REVIEW') THEN 1 ELSE 0 END) AS completed,
+         SUM(CASE WHEN status NOT IN ('SUBMITTED', 'READY_FOR_REVIEW') THEN 1 ELSE 0 END) AS incomplete,
+         COALESCE(SUM(questions_asked), 0) AS total_questions,
+         COALESCE(SUM(repeated_questions), 0) AS total_repeated,
+         SUM(CASE WHEN language = 'en' THEN 1 ELSE 0 END) AS lang_en,
+         SUM(CASE WHEN language = 'hi' THEN 1 ELSE 0 END) AS lang_hi,
+         SUM(CASE WHEN language = 'mr' THEN 1 ELSE 0 END) AS lang_mr
+       FROM interviewer_sessions`
+    )
+    .get()) as Record<string, number | null> | undefined;
+
+  const catRows = (await db
+    .prepare(
+      `SELECT COALESCE(predicted_category, 'UNCLASSIFIED') AS category, COUNT(*) AS cnt
+       FROM interviewer_learning_examples
+       GROUP BY COALESCE(predicted_category, 'UNCLASSIFIED')
+       ORDER BY cnt DESC
+       LIMIT 10`
+    )
+    .all()) as Array<{ category: string; cnt: number }>;
+
+  const total = Number(sessStats?.total ?? 0);
+  const totalQuestions = Number(sessStats?.total_questions ?? 0);
+
+  return {
+    totalInterviews: total,
+    completedInterviews: Number(sessStats?.completed ?? 0),
+    incompleteInterviews: Number(sessStats?.incomplete ?? 0),
+    questionsAsked: totalQuestions,
+    repeatedQuestions: Number(sessStats?.total_repeated ?? 0),
+    avgQuestionsPerInterview: total > 0 ? Number((totalQuestions / total).toFixed(2)) : 0,
+    languageDistribution: {
+      en: Number(sessStats?.lang_en ?? 0),
+      hi: Number(sessStats?.lang_hi ?? 0),
+      mr: Number(sessStats?.lang_mr ?? 0),
+    },
+    categoryDistribution: catRows.map((r) => ({
+      category: String(r.category),
+      count: Number(r.cnt ?? 0),
+    })),
+  };
 }

@@ -79,6 +79,7 @@ export default function CitizenSignupPage() {
   const [emailCooldown, setEmailCooldown] = useState(0);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [mobileError, setMobileError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/meta")
@@ -90,6 +91,43 @@ export default function CitizenSignupPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const trimmed = mobile.trim();
+    if (!trimmed) {
+      setMobileError(null);
+      return;
+    }
+    const digits = trimmed.replace(/\D/g, "");
+    if (digits.length < 10) {
+      setMobileError(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/auth/check-mobile?mobile=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { valid?: boolean; available?: boolean; message?: string };
+        if (data.valid && !data.available) {
+          setMobileError(data.message || "This mobile number is already registered.");
+        } else if (!data.valid) {
+          setMobileError(data.message || "Enter a valid 10-digit Indian mobile number.");
+        } else {
+          setMobileError(null);
+        }
+      } catch {
+        // Ignore aborted or transient checks
+      }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [mobile]);
 
   useEffect(() => {
     if (emailCooldown <= 0) return;
@@ -175,6 +213,10 @@ export default function CitizenSignupPage() {
     }
     if (!emailVerificationToken) {
       setError("Please verify your Email OTP before creating your account.");
+      return;
+    }
+    if (mobileError) {
+      setError(mobileError);
       return;
     }
     if (remainingIssues.length > 0) {
@@ -399,11 +441,23 @@ export default function CitizenSignupPage() {
                       id="signup-mobile"
                       type="tel"
                       value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
+                      onChange={(e) => {
+                        setMobile(e.target.value);
+                        setMobileError(null);
+                      }}
                       placeholder="10-digit number (optional)"
-                      className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
+                      className={`w-full h-11 pl-9 pr-3 rounded-[10px] border bg-white focus:ring-2 focus:outline-none text-xs sm:text-sm ${
+                        mobileError
+                          ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200"
+                          : "border-[#E5D6C6] focus:border-[#C24A18] focus:ring-[#C24A18]/15"
+                      }`}
                     />
                   </div>
+                  {mobileError && (
+                    <p role="alert" className="text-[11px] font-medium text-rose-700">
+                      {mobileError}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

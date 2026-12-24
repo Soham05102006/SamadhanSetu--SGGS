@@ -75,12 +75,17 @@ def main():
     ds = load_dataset("json", data_files=data_files)
 
     def format_example(ex):
-        turns = ex.get("conversation", [])
+        turns = ex.get("conversation")
+        if turns is None:
+            history = list(ex.get("history") or [])
+            citizen_text = ex.get("citizen_text") or ""
+            turns = history + ([{"role": "citizen", "text": citizen_text}] if citizen_text else [])
         target = json.dumps(
             {
                 "intent": ex.get("expected_intent"),
-                "field_updates": ex.get("expected_information", {}),
-                "next_question": ex.get("expected_next_question", ""),
+                "field_updates": ex.get("expected_information") or ex.get("expected_fields") or {},
+                "next_question": ex.get("expected_next_question") or ex.get("expected_next_key") or "",
+                "domain_allowed": ex.get("domain_allowed", True),
             },
             ensure_ascii=False,
         )

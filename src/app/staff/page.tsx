@@ -129,6 +129,7 @@ export default function StaffPortalPage() {
       body: JSON.stringify({ userId }),
     });
     if (res.ok) {
+      invalidateClientCache();
       const data = await res.json();
       setSession(data.session);
       if (data.session.role === "DEPT_OFFICER" && data.session.departmentIds?.[0]) {
@@ -206,8 +207,8 @@ export default function StaffPortalPage() {
 
   const loadAdminAnalytics = useCallback(async () => {
     if (session.role !== "ADMIN") return;
-    const res = await fetch("/api/admin/analytics");
-    if (res.ok) setAdminAnalytics(await res.json());
+    const data = await cachedFetchJson<AdminAnalyticsData>("/api/admin/analytics", 30_000).catch(() => null);
+    if (data) setAdminAnalytics(data);
   }, [session.role]);
 
   const loadAdminEval = useCallback(async () => {
@@ -215,6 +216,7 @@ export default function StaffPortalPage() {
     setEvalError(null);
     const res = await fetch("/api/admin/eval");
     if (res.ok) {
+      invalidateClientCache();
       const data = await res.json();
       setEvalMeta(data.meta);
       setEvalReport(data.report);

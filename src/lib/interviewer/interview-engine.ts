@@ -33,6 +33,10 @@ const PROMPTS: Record<InterviewLanguage, Record<string, string>> = {
       "Is only one streetlight near your house not working, or are multiple streetlights in your locality affected?",
     drainage_nature:
       "Is the drain blocked and overflowing onto the road, or is wastewater stagnating near houses?",
+    road_nature:
+      "Is it a pothole, broken road surface, or waterlogging causing traffic or pedestrian safety risk?",
+    garbage_nature:
+      "Has garbage collection completely stopped, or is waste overflowing outside the collection point?",
     affectedPeople_farm:
       "Are other farmers or households in your area also facing this same canal water shortage?",
     affectedPeople:
@@ -64,6 +68,10 @@ const PROMPTS: Record<InterviewLanguage, Record<string, string>> = {
       "क्या केवल एक स्ट्रीट लाइट बंद है, या आपके पूरे इलाके की लाइटें प्रभावित हैं?",
     drainage_nature:
       "क्या नाली जाम होकर सड़क पर बह रही है, या घरों के पास गंदा पानी जमा हो रहा है?",
+    road_nature:
+      "क्या सड़क पर गड्ढे हैं, सड़क टूट गई है, या पानी भरने से यातायात/पैदल चलने वालों को खतरा है?",
+    garbage_nature:
+      "क्या कचरा संग्रहण पूरी तरह बंद है, या कचरा संग्रहण बिंदु के बाहर फैल रहा है?",
     affectedPeople_farm:
       "क्या आपके क्षेत्र के अन्य किसानों को भी यही नहर के पानी की समस्या हो रही है?",
     affectedPeople:
@@ -95,6 +103,10 @@ const PROMPTS: Record<InterviewLanguage, Record<string, string>> = {
       "तुमच्या घरापाशी फक्त एकच स्ट्रीट लाईट बंद आहे का, की संपूर्ण परिसरातील दिवे बंद आहेत?",
     drainage_nature:
       "गटार तुंबून रस्त्यावर वाहत आहे का, की घरांजवळ सांडपाणी साचले आहे?",
+    road_nature:
+      "रस्त्यावर मोठे खड्डे पडले आहेत, रस्ता खचला आहे, की वाहतुकीला/पादचाऱ्यांना धोका निर्माण झाला आहे?",
+    garbage_nature:
+      "कचरा गाडी पूर्णपणे बंद आहे का, की कचराकुंडीबाहेर कचरा पसरत आहे?",
     affectedPeople_farm:
       "तुमच्या भागातील इतर शेतकऱ्यांनाही हीच समस्या येत आहे का?",
     affectedPeople:
@@ -384,8 +396,18 @@ function pickNextQuestion(
     const isDrainageTopic = /(drain|drainage|naali|nali|gatar|gutter|नाली|गटार|ड्रेनेज)/i.test(
       lowerDesc
     );
-    if (isDrainageTopic && !/(blocked|overflow|stagnat|जाम|तुंब|बह|साच|वाहत)/i.test(lowerDesc)) {
+    if (isDrainageTopic && !/(blocked|overflow|stagnat|जाम|तुंब|बह|साच|वाहत)/i.test(lowerDesc) && !done.has("drainage_nature")) {
       candidates.push({ key: "drainage_nature", prompt: p.drainage_nature });
+    }
+
+    const isRoadTopic = /(road|pothole|rasta|sadak|रस्ता|सड़क|खड्डे|गड्ढे)/i.test(lowerDesc);
+    if (isRoadTopic && !/(pothole|broken|traffic|accident|खड्डे|गड्ढे|टूट|खच|वाहतुक|यातायात)/i.test(lowerDesc) && !done.has("road_nature")) {
+      candidates.push({ key: "road_nature", prompt: p.road_nature });
+    }
+
+    const isGarbageTopic = /(garbage|waste|kachra|कचरा|साफ|सफाई)/i.test(lowerDesc);
+    if (isGarbageTopic && !/(stopped|irregular|overflow|spread|बंद|उचल|नहीं आई|पसर|फैल)/i.test(lowerDesc) && !done.has("garbage_nature")) {
+      candidates.push({ key: "garbage_nature", prompt: p.garbage_nature });
     }
 
     if (!slots.duration && !done.has("duration")) {
@@ -474,13 +496,24 @@ function syncCompatibilityMirrors(state: InterviewSessionState): InterviewSessio
 async function saveSessionToDb(state: InterviewSessionState, userId?: string | null): Promise<void> {
   const db = await getDb();
   const now = new Date().toISOString();
+  const assistantMsgs = state.messages.filter((m) => m.role === "assistant");
+  const seenKeys = new Set<string>();
+  let repeatedQuestions = 0;
+  for (const m of assistantMsgs) {
+    const k = m.questionKey;
+    if (!k || k === "greeting" || k === "clarify_problem" || k === "completed") continue;
+    if (seenKeys.has(k)) repeatedQuestions += 1;
+    seenKeys.add(k);
+  }
   await db.prepare(
-    `INSERT INTO interviewer_sessions (session_id, user_id, language, status, state_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO interviewer_sessions (session_id, user_id, language, status, state_json, questions_asked, repeated_questions, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(session_id) DO UPDATE SET
        language = excluded.language,
        status = excluded.status,
        state_json = excluded.state_json,
+       questions_asked = excluded.questions_asked,
+       repeated_questions = excluded.repeated_questions,
        updated_at = excluded.updated_at`
   ).run(
     state.sessionId,
@@ -488,6 +521,8 @@ async function saveSessionToDb(state: InterviewSessionState, userId?: string | n
     state.language,
     state.status,
     JSON.stringify(state),
+    assistantMsgs.length,
+    repeatedQuestions,
     now,
     now
   );
@@ -802,7 +837,11 @@ export async function processInterviewTurn(params: {
   const isCorrection = isCorrectionText(text);
   let multiGrievanceIntro = "";
 
-  if (params.skip || (text && isSkipOrNo(text) && qKey === "ask_evidence")) {
+  const isDontKnow =
+    Boolean(text) &&
+    /(don'?t know|do not know|not sure|no idea|पता नहीं|मालूम नहीं|माहित नाही|माहीत नाही)/i.test(text);
+
+  if (params.skip || isDontKnow || (text && isSkipOrNo(text) && qKey === "ask_evidence")) {
     if (!activeDraft.skippedKeys.includes(qKey)) activeDraft.skippedKeys.push(qKey);
   } else if (params.skip || (text && isSkipOrNo(text) && qKey !== "affectedPeople")) {
     if (!activeDraft.skippedKeys.includes(qKey)) activeDraft.skippedKeys.push(qKey);

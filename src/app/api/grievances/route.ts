@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
+import { validateComplaintServiceArea } from "@/lib/city-service";
 import { getDb } from "@/lib/db";
 import { createConfirmedGrievance, listGrievances } from "@/lib/grievance-service";
 
@@ -70,12 +71,19 @@ export async function POST(req: Request) {
   let confirmed = false;
   let files: File[] = [];
 
+  let lat: number | null = null;
+  let lng: number | null = null;
+
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData();
     complaintText = String(form.get("complaintText") ?? "");
     language = String(form.get("language") ?? "en");
     taluka = String(form.get("taluka") ?? "");
     locality = String(form.get("locality") ?? "");
+    const latRaw = form.get("lat");
+    const lngRaw = form.get("lng");
+    lat = latRaw !== null && latRaw !== "" ? Number(latRaw) : null;
+    lng = lngRaw !== null && lngRaw !== "" ? Number(lngRaw) : null;
     const cat = form.get("categoryId");
     categoryId = cat ? String(cat) : undefined;
     citizenName = form.get("citizenName") ? String(form.get("citizenName")) : undefined;
@@ -89,6 +97,8 @@ export async function POST(req: Request) {
     language = String(body.language ?? "en");
     taluka = String(body.taluka ?? "");
     locality = String(body.locality ?? "");
+    lat = typeof body.lat === "number" ? body.lat : null;
+    lng = typeof body.lng === "number" ? body.lng : null;
     categoryId = body.categoryId ? String(body.categoryId) : undefined;
     citizenName = body.citizenName ? String(body.citizenName) : undefined;
     citizenContact = body.citizenContact ? String(body.citizenContact) : undefined;
@@ -106,6 +116,17 @@ export async function POST(req: Request) {
   if (complaintText.trim().length < 5) {
     return NextResponse.json({ error: "Complaint text is required." }, { status: 400 });
   }
+
+  const areaCheck = await validateComplaintServiceArea({
+    cityOrTaluka: taluka,
+    locality,
+    lat,
+    lng,
+  });
+  if (!areaCheck.ok) {
+    return NextResponse.json({ error: areaCheck.error }, { status: 400 });
+  }
+  taluka = areaCheck.normalizedTaluka;
 
   const db = await getDb();
   const userStatus = (await db

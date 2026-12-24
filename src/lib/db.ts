@@ -133,8 +133,8 @@ function getPool(): Pool {
     const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
-      max: 10,
-      idleTimeoutMillis: 15000,
+      max: 20,
+      idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
       keepAlive: true,
       keepAliveInitialDelayMillis: 10000,
@@ -281,6 +281,8 @@ const ALL_TABLES = [
   "interviewer_training_jobs",
   "interviewer_retrieval_logs",
   "interviewer_background_jobs",
+  "staff_tasks",
+  "staff_task_evidence",
 ];
 
 async function createSchema(db: DbClient) {
@@ -1050,6 +1052,53 @@ async function createSchema(db: DbClient) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS staff_tasks (
+      task_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL,
+      department_id TEXT NOT NULL,
+      assigned_staff_id TEXT NOT NULL,
+      assigned_user_id TEXT,
+      assigned_by_user_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      instructions TEXT NOT NULL DEFAULT '',
+      priority TEXT NOT NULL DEFAULT 'MEDIUM',
+      location_text TEXT NOT NULL DEFAULT '',
+      taluka TEXT NOT NULL DEFAULT '',
+      locality TEXT NOT NULL DEFAULT '',
+      due_date TEXT,
+      status TEXT NOT NULL DEFAULT 'Assigned',
+      progress_note TEXT,
+      incomplete_reason TEXT,
+      is_incomplete_report INTEGER NOT NULL DEFAULT 0,
+      reviewer_user_id TEXT,
+      reviewer_comment TEXT,
+      reviewed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS staff_task_evidence (
+      evidence_id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL,
+      grievance_id TEXT NOT NULL,
+      submitted_by_user_id TEXT NOT NULL,
+      completion_status TEXT NOT NULL DEFAULT 'COMPLETED',
+      work_performed TEXT NOT NULL DEFAULT '',
+      completion_notes TEXT NOT NULL DEFAULT '',
+      incomplete_reason TEXT,
+      work_completed_date TEXT,
+      file_name TEXT,
+      mime_type TEXT,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      storage_path TEXT,
+      review_status TEXT NOT NULL DEFAULT 'PENDING',
+      reviewer_comment TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_staff_tasks_staff ON staff_tasks(assigned_user_id, assigned_staff_id, status);
+    CREATE INDEX IF NOT EXISTS idx_staff_tasks_dept ON staff_tasks(department_id, grievance_id, status);
+    CREATE INDEX IF NOT EXISTS idx_staff_evidence_task ON staff_task_evidence(task_id, created_at DESC);
+
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS base_model TEXT NOT NULL DEFAULT 'Qwen/Qwen3-8B-Instruct';
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS fine_tuning_method TEXT NOT NULL DEFAULT 'PRETRAINED';
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS dataset_version TEXT;
@@ -1059,7 +1108,14 @@ async function createSchema(db: DbClient) {
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS license TEXT NOT NULL DEFAULT 'Apache-2.0';
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS model_scope TEXT NOT NULL DEFAULT 'GRIEVANCE_DSS';
     ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS learning_consent INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS questions_asked INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS repeated_questions INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE interviewer_learning_examples ADD COLUMN IF NOT EXISTS quality_score DOUBLE PRECISION NOT NULL DEFAULT 0.75;
+    ALTER TABLE interviewer_learning_examples ADD COLUMN IF NOT EXISTS embedding_json TEXT;
+    ALTER TABLE interviewer_background_jobs ADD COLUMN IF NOT EXISTS next_run_at TEXT;
+    ALTER TABLE interviewer_background_jobs ADD COLUMN IF NOT EXISTS locked_by TEXT;
+    ALTER TABLE interviewer_background_jobs ADD COLUMN IF NOT EXISTS locked_at TEXT;
+    CREATE INDEX IF NOT EXISTS idx_bg_jobs_poll ON interviewer_background_jobs(status, next_run_at, created_at ASC);
 
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_audit_grv_created ON audit_events(grievance_id, created_at DESC);
@@ -1079,6 +1135,16 @@ async function createSchema(db: DbClient) {
     (tbl) => `ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY;`
   ).join("\n");
   await db.exec(rlsSql);
+
+  // Best-effort pgvector extension & vector(384) column for semantic example retrieval
+  try {
+    await db.exec(`
+      CREATE EXTENSION IF NOT EXISTS vector;
+      ALTER TABLE interviewer_learning_examples ADD COLUMN IF NOT EXISTS embedding_vector vector(384);
+    `);
+  } catch {
+    // Fallback to embedding_json cosine similarity in learning-service.ts if pgvector is restricted
+  }
 
   const modelCount = await db.get<{ c: number }>(
     "SELECT COUNT(*) as c FROM ai_model_versions"
@@ -1869,6 +1935,43 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     });
   }
 
+  // Ensure demo Department Staff (DEPT_STAFF) accounts exist for fieldwork workflow
+  const demoFieldStaff = [
+    {
+      user_id: "USR-STAFF-D001",
+      email_demo: "field.pwd@nanded.samadhansetu.in",
+      full_name: "Ramesh Kulkarni — PWD Field Staff (Demo)",
+      dept: "D001",
+      assign_id: "ASN-STF-0001",
+    },
+    {
+      user_id: "USR-STAFF-D002",
+      email_demo: "field.water@nanded.samadhansetu.in",
+      full_name: "Sunita Deshmukh — Water Supply Field Staff (Demo)",
+      dept: "D002",
+      assign_id: "ASN-STF-0002",
+    },
+  ];
+  const staffNow = new Date().toISOString();
+  for (const s of demoFieldStaff) {
+    const staffPw = getSeededDemoPassword(s.user_id) ?? "Staff@D001!";
+    const staffHash = hashPasswordScrypt(staffPw);
+    await db
+      .prepare(
+        `INSERT INTO users (user_id, email_demo, full_name, role, designation, assigned_region, password_hash, is_active, created_at)
+         VALUES (?, ?, ?, 'DEPT_STAFF', 'Field Technician', 'Nanded', ?, 1, ?)
+         ON CONFLICT (user_id) DO UPDATE SET password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash)`
+      )
+      .run(s.user_id, s.email_demo, s.full_name, staffHash, staffNow);
+    await db
+      .prepare(
+        `INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at)
+         VALUES (?, ?, ?, NULL, 1, ?)
+         ON CONFLICT (assignment_id) DO NOTHING`
+      )
+      .run(s.assign_id, s.user_id, s.dept, staffNow);
+  }
+
   const nowDemo = new Date().toISOString();
   await db.run(
     `UPDATE users SET verification_status = 'Verified', mobile_demo = COALESCE(mobile_demo, '9800000001')
@@ -1998,8 +2101,10 @@ async function ensureInitialized(db: DbClient): Promise<void> {
         const probe = await db.get<{
           has_otp: string | null;
           has_int: string | null;
+          has_staff_tasks: string | null;
           has_scope: boolean;
           has_int_model: boolean;
+          has_int_telemetry: boolean;
           dept_cnt: number;
           staff_cnt: number;
           cit_cnt: number;
@@ -2007,6 +2112,7 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           SELECT
             to_regclass('public.signup_otps')::text as has_otp,
             to_regclass('public.interviewer_background_jobs')::text as has_int,
+            to_regclass('public.staff_tasks')::text as has_staff_tasks,
             EXISTS (
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'ai_model_versions' AND column_name = 'model_scope'
@@ -2014,6 +2120,10 @@ async function ensureInitialized(db: DbClient): Promise<void> {
             EXISTS (
               SELECT 1 FROM ai_model_versions WHERE version_id = 'INT-V1.0'
             ) as has_int_model,
+            EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'questions_asked'
+            ) as has_int_telemetry,
             (SELECT COUNT(*) FROM departments) as dept_cnt,
             (SELECT COUNT(*) FROM department_staff_members) as staff_cnt,
             (SELECT COUNT(*) FROM users WHERE user_id = 'USR-CITIZEN-04') as cit_cnt
@@ -2021,8 +2131,10 @@ async function ensureInitialized(db: DbClient): Promise<void> {
         if (
           probe?.has_otp &&
           probe?.has_int &&
+          probe?.has_staff_tasks &&
           probe?.has_scope &&
           probe?.has_int_model &&
+          probe?.has_int_telemetry &&
           (probe.dept_cnt ?? 0) > 0 &&
           (probe.staff_cnt ?? 0) >= 80 &&
           (probe.cit_cnt ?? 0) > 0
