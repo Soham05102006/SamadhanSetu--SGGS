@@ -10,6 +10,10 @@
 }
 
 :root {
+  --font-inter: "Inter";
+  --font-jakarta: "Plus Jakarta Sans";
+  --font-playfair: "Playfair Display";
+  --font-devanagari: "Noto Sans Devanagari";
   /* Official SamadhanSetu GovTech Design System (Derived from Official Logo) */
   --ss-primary: #173b5e;
   --ss-primary-hover: #102d49;
