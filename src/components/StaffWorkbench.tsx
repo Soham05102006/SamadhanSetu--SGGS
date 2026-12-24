@@ -130,6 +130,8 @@ interface StaffWorkbenchProps {
   groupingFilter: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
   overdueOnly?: boolean;
   wrongRoutedOnly?: boolean;
+  dateFrom?: string;
+  dateTo?: string;
   sortBy?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
   onBulkAction?: (
     grievanceIds: string[],
@@ -160,6 +162,8 @@ interface StaffWorkbenchProps {
     groupingFilter?: "ALL" | "INDIVIDUAL" | "CONFIRMED_GROUPS" | "POSSIBLE_MATCHES";
     overdueOnly?: boolean;
     wrongRoutedOnly?: boolean;
+    dateFrom?: string;
+    dateTo?: string;
     sortBy?: "priority_desc" | "newest" | "oldest" | "longest_pending" | "overdue_first";
   }) => void;
   selectedId: string | null;
@@ -201,6 +205,8 @@ export function StaffWorkbench({
   groupingFilter,
   overdueOnly = false,
   wrongRoutedOnly = false,
+  dateFrom = "",
+  dateTo = "",
   sortBy = "priority_desc",
   onBulkAction,
   clusterData,
@@ -579,6 +585,48 @@ export function StaffWorkbench({
                 <option value={50}>50 / page</option>
               </select>
               <select
+                aria-label="Filter by date range preset"
+                value={
+                  !dateFrom && !dateTo
+                    ? "ALL"
+                    : dateFrom === new Date().toISOString().slice(0, 10)
+                      ? "TODAY"
+                      : dateFrom === new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)
+                        ? "7D"
+                        : dateFrom === new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)
+                          ? "30D"
+                          : "CUSTOM"
+                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  const today = new Date().toISOString().slice(0, 10);
+                  if (v === "ALL") {
+                    onChangeFilters({ dateFrom: "", dateTo: "", page: 1 });
+                  } else if (v === "TODAY") {
+                    onChangeFilters({ dateFrom: today, dateTo: today, page: 1 });
+                  } else if (v === "7D") {
+                    onChangeFilters({
+                      dateFrom: new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10),
+                      dateTo: today,
+                      page: 1,
+                    });
+                  } else if (v === "30D") {
+                    onChangeFilters({
+                      dateFrom: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10),
+                      dateTo: today,
+                      page: 1,
+                    });
+                  }
+                }}
+                className="h-9 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[13px] text-[#172B4D]"
+              >
+                <option value="ALL">All Dates</option>
+                <option value="TODAY">Today</option>
+                <option value="7D">Last 7 Days</option>
+                <option value="30D">Last 30 Days</option>
+                {dateFrom || dateTo ? <option value="CUSTOM">Custom Range</option> : null}
+              </select>
+              <select
                 aria-label="Sort complaints"
                 value={sortBy}
                 onChange={(e) =>
@@ -598,7 +646,7 @@ export function StaffWorkbench({
                 <option value="newest">Sort: Newest First</option>
                 <option value="oldest">Sort: Oldest First</option>
                 <option value="longest_pending">Sort: Longest Pending</option>
-                <option value="overdue_first">Sort: Overdue First</option>
+                <option value="overdue_first">Sort: Closest SLA / Overdue</option>
               </select>
               <button
                 type="button"
@@ -1059,10 +1107,28 @@ export function StaffWorkbench({
 
                   {mode === "queue" && (
                     <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChangeFilters({
+                            statusFilter: "ALL",
+                            sortBy: "newest",
+                            wrongRoutedOnly: false,
+                            page: 1,
+                          })
+                        }
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+                          !wrongRoutedOnly && statusFilter === "ALL" && sortBy === "newest"
+                            ? "bg-[#D9561F] text-white"
+                            : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
+                        }`}
+                      >
+                        Recent
+                      </button>
                       {(
                         [
                           { id: "ALL", label: "All" },
-                          { id: "Submitted", label: "New / Submitted" },
+                          { id: "Submitted", label: "New / Pending" },
                           { id: "In Progress", label: "In Progress" },
                           { id: "Resolved", label: "Resolved" },
                           { id: "Closed", label: "Closed" },
@@ -1071,9 +1137,18 @@ export function StaffWorkbench({
                         <button
                           key={tab.id}
                           type="button"
-                          onClick={() => onChangeFilters({ statusFilter: tab.id, wrongRoutedOnly: false, page: 1 })}
+                          onClick={() =>
+                            onChangeFilters({
+                              statusFilter: tab.id,
+                              sortBy: tab.id === "ALL" && sortBy === "newest" ? "priority_desc" : sortBy,
+                              wrongRoutedOnly: false,
+                              page: 1,
+                            })
+                          }
                           className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
-                            !wrongRoutedOnly && statusFilter === tab.id
+                            !wrongRoutedOnly &&
+                            statusFilter === tab.id &&
+                            !(tab.id === "ALL" && sortBy === "newest")
                               ? "bg-[#142B4A] text-white"
                               : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
                           }`}

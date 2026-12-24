@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { PriorityBadge } from "@/components/Badges";
 import type { LangCode, UI_COPY } from "@/lib/i18n";
+import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
 import type { CategoryRecord, TriagePreviewResult } from "@/lib/types";
 
 type CopyType = (typeof UI_COPY)["en"];
@@ -252,7 +253,12 @@ export function SubmitComplaintForm({
   ];
 
   return (
-    <form onSubmit={handleFormSubmit} className="space-y-5" noValidate>
+    <form
+      onSubmit={handleFormSubmit}
+      onKeyDown={(e) => guardFormKeyDown(e, analyzing)}
+      className="space-y-5"
+      noValidate
+    >
       {/* STEP 1 – Select Grievance Category (Optional / AI Auto-Detect) */}
       <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-3">
         <div className="flex items-start gap-3">
@@ -361,6 +367,12 @@ export function SubmitComplaintForm({
             maxLength={2000}
             value={complaintText}
             onChange={(e) => onChangeComplaintText(e.target.value)}
+            onKeyDown={(e) => {
+              if (shouldSubmitOnEnter(e, { multiline: true, busy: analyzing })) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder={t.complaintPlaceholder}
             className="w-full min-h-[132px] rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-4 py-3 text-sm text-[#15110E] placeholder:text-slate-400 transition-all focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:ring-4 focus:ring-[#C24A18]/10 focus:outline-none"
           />

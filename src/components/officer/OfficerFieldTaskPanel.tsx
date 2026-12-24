@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Loader2, UserPlus, XCircle } from "lucide-react";
 import { TaskEvidenceGallery } from "@/components/shared/TaskEvidenceGallery";
+import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
 import type { PriorityLevel, StaffTaskRecord } from "@/lib/types";
 
 interface AssignableStaffItem {
@@ -11,6 +12,7 @@ interface AssignableStaffItem {
   full_name: string;
   designation: string;
   assigned_taluka: string;
+  activeTasks?: number;
   onApprovedLeave: string | null;
 }
 
@@ -212,6 +214,12 @@ export function OfficerFieldTaskPanel({
                     type="text"
                     value={returnReason}
                     onChange={(e) => setReturnReason(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (returnReason.trim() && shouldSubmitOnEnter(e, { busy })) {
+                        e.preventDefault();
+                        void handleReview(t.task_id, "RETURN_FOR_CORRECTION");
+                      }
+                    }}
                     placeholder="Reason for returning evidence..."
                     className="flex-1 h-8 px-2.5 rounded border border-rose-300 text-xs"
                   />
@@ -231,7 +239,11 @@ export function OfficerFieldTaskPanel({
       )}
 
       {canAssign && complaintStatus !== "Closed" && (
-        <form onSubmit={handleAssign} className="space-y-2 pt-1 border-t border-[#E2E8F0]">
+        <form
+          onSubmit={handleAssign}
+          onKeyDown={(e) => guardFormKeyDown(e, busy)}
+          className="space-y-2 pt-1 border-t border-[#E2E8F0]"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select
               value={selectedStaff}
@@ -242,7 +254,8 @@ export function OfficerFieldTaskPanel({
               <option value="">Assign Field Staff ({departmentId})...</option>
               {staffList.map((s) => (
                 <option key={s.user_id} value={s.user_id}>
-                  {s.full_name} ({s.designation}){s.onApprovedLeave ? " [On Leave]" : ""}
+                  {s.full_name} ({s.designation}) • {s.activeTasks ?? 0} active
+                  {s.onApprovedLeave ? " [On Leave]" : " • Available"}
                 </option>
               ))}
             </select>

@@ -1,6 +1,7 @@
 import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
+import { getCachedAsync } from "./server-cache";
 import type { SessionContext } from "./types";
 
 export type ReportType = "complaints" | "officers" | "departments" | "regional" | "sla";
@@ -48,6 +49,8 @@ export async function generateReportData(session: SessionContext, opts: ReportFi
         ? ` [Departmental Scope: ${deptScope.join(", ") || "None"}]`
         : "";
 
+  const reportCacheKey = `reports:${session.role}:${session.userId ?? "anon"}:${JSON.stringify(opts)}`;
+  return getCachedAsync(reportCacheKey, 20_000, async () => {
   const db = await getDb();
   const safeLimit = Math.min(1000, Math.max(1, opts.limit ?? 500));
   const conds: string[] = [];
@@ -385,6 +388,7 @@ export async function generateReportData(session: SessionContext, opts: ReportFi
     rows: tableRows,
     totalRows: tableRows.length,
   };
+  });
 }
 
 export async function auditReportExport(

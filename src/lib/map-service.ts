@@ -243,7 +243,7 @@ export async function getDepartmentMapData(session: SessionContext, filters: Map
       : `dept:map:${session.role}:${getEffectiveDeptScope(session).join(",")}:${getEffectiveCatScope(session).join(",")}`;
   const cacheKey = `${scopeKey}:${JSON.stringify(filters)}`;
 
-  return getCachedAsync(cacheKey, 15_000, () => computeDepartmentMapData(session, filters));
+  return getCachedAsync(cacheKey, 30_000, () => computeDepartmentMapData(session, filters));
 }
 
 async function computeDepartmentMapData(session: SessionContext, filters: MapFilterInput) {
@@ -331,6 +331,7 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     LEFT JOIN users u ON u.user_id = g.assigned_to_user_id
     WHERE ${whereClauses.join(" AND ")}
     ORDER BY g.submission_date DESC, g.grievance_id DESC
+    LIMIT 2000
   `;
 
   const rows = await db.prepare(sql).all<{

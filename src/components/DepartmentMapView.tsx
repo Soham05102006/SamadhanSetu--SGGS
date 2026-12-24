@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { cachedFetchJson } from "@/lib/client-cache";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -127,14 +128,13 @@ export function DepartmentMapView({
     if (dateTo) params.set("dateTo", dateTo);
 
     try {
-      const res = await fetch(`/api/staff/map?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error || "Failed to load map data");
-        return;
-      }
+      const json = await cachedFetchJson<{
+        precisionNotice?: string;
+        summary?: typeof EMPTY_SUMMARY;
+        talukas?: TalukaMapSummary[];
+        mapMarkers?: typeof mapMarkers;
+        totalMappedCases?: number;
+      }>(`/api/staff/map?${params.toString()}`, 30_000);
       setPrecisionNotice(json.precisionNotice || "");
       setSummary(json.summary || EMPTY_SUMMARY);
       const nextTalukas: TalukaMapSummary[] = json.talukas || [];

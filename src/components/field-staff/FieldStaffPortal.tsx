@@ -46,6 +46,7 @@ import {
   TaskLocationModal,
 } from "@/components/shared/TaskLocationModal";
 import { cachedFetchJson, invalidateClientCache } from "@/lib/client-cache";
+import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
 import type {
   SessionContext,
   StaffTaskEvidenceRecord,
@@ -1151,8 +1152,21 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                                   type="text"
                                   value={progressNote}
                                   onChange={(e) => setProgressNote(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (
+                                      progressNote.trim() &&
+                                      shouldSubmitOnEnter(e, { busy: busyAction })
+                                    ) {
+                                      e.preventDefault();
+                                      void runTaskAction(
+                                        taskDetail.task.task_id,
+                                        "UPDATE_PROGRESS",
+                                        progressNote
+                                      );
+                                    }
+                                  }}
                                   placeholder="Quick progress update..."
-                                  className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs"
+                                  className="flex-1 min-w-[200px] h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-[#0F172A] dark:text-slate-100"
                                 />
                                 <button
                                   type="button"
@@ -1172,6 +1186,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
 
                               <form
                                 onSubmit={handleSubmitEvidence}
+                                onKeyDown={(e) => guardFormKeyDown(e, busyAction)}
                                 className="space-y-3 bg-[#F8FAFC] dark:bg-slate-800/70 rounded-xl border border-[#E2E8F0] dark:border-slate-700 p-3.5"
                               >
                                 <p className="text-xs font-bold text-[#142B49] dark:text-white">

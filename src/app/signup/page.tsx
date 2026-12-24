@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
+import { guardFormKeyDown } from "@/lib/keyboard";
 import { validatePasswordComplexity } from "@/lib/password-rules";
 import type { LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
@@ -314,7 +315,11 @@ export default function CitizenSignupPage() {
               </div>
             </div>
 
-            <form onSubmit={handleSignup} className="p-4 sm:p-5 space-y-4">
+            <form
+              onSubmit={handleSignup}
+              onKeyDown={(e) => guardFormKeyDown(e, submitting)}
+              className="p-4 sm:p-5 space-y-4"
+            >
               {error && (
                 <div
                   role="alert"

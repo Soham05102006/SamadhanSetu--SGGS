@@ -10,6 +10,7 @@ import {
   type DeviceE2eeIdentity,
   type RemotePublicKeyRecord,
 } from "@/lib/e2ee-crypto";
+import { guardFormKeyDown } from "@/lib/keyboard";
 import { REQUEST_CATEGORIES, REQUEST_STATUSES, type SessionContext, type UserAccountRecord } from "@/lib/types";
 
 export function CommsPortalPanel({
@@ -513,7 +514,11 @@ export function CommsPortalPanel({
       )}
 
       {tab === "requests" && showNewReq && (
-        <form onSubmit={handleCreateRequest} className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
+        <form
+          onSubmit={handleCreateRequest}
+          onKeyDown={(e) => guardFormKeyDown(e, busy)}
+          className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs"
+        >
           <div className="font-semibold text-sm text-[#172033]">Send Cross-Role Request</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <input
@@ -634,7 +639,11 @@ export function CommsPortalPanel({
       )}
 
       {tab === "communications" && showNewComm && (
-        <form onSubmit={handleSendComm} className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs">
+        <form
+          onSubmit={handleSendComm}
+          onKeyDown={(e) => guardFormKeyDown(e, busy)}
+          className="bg-white rounded-lg border border-[#E2E8F0] p-4 space-y-3 text-xs"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="font-semibold text-sm text-[#172033]">
               {newComm.commType === "DIRECT"

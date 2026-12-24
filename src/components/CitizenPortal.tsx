@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Building2, CheckCircle2, FileText, HelpCircle, Info, Lock, LogIn, Search, ShieldCheck, UserPlus, X } from "lucide-react";
+import { cachedFetchJson, invalidateClientCache } from "@/lib/client-cache";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { CitizenHero } from "@/components/citizen/CitizenHero";
@@ -201,17 +202,24 @@ export function CitizenPortal({
       .catch(() => {});
   }, [isCitizenAuthenticated]);
 
-  async function loadMyHistory(targetPage = 1) {
+  async function loadMyHistory(targetPage = 1, force = false) {
     if (!isAuthenticated) {
       setMyHistory({ items: [], total: 0, page: 1, totalPages: 1 });
       return;
     }
     setLoadingHistory(true);
     try {
-      const res = await fetch(`/api/grievances/my?page=${targetPage}&pageSize=50`);
-      if (res.ok) {
-        setMyHistory(await res.json());
-      }
+      const url = `/api/grievances/my?page=${targetPage}&pageSize=50`;
+      if (force) invalidateClientCache("/api/grievances/my");
+      const data = await cachedFetchJson<{
+        items: GrievanceRecord[];
+        total: number;
+        page: number;
+        totalPages: number;
+      }>(url, 15_000);
+      setMyHistory(data);
+    } catch {
+      // keep existing history on transient error
     } finally {
       setLoadingHistory(false);
     }
@@ -223,8 +231,11 @@ export function CitizenPortal({
       initialCategories.length === 0 ||
       initialDepartments.length === 0
     ) {
-      fetch("/api/meta")
-        .then((r) => (r.ok ? r.json() : null))
+      cachedFetchJson<{
+        talukas?: string[];
+        categories?: CategoryRecord[];
+        departments?: DepartmentRecord[];
+      }>("/api/meta", 60_000)
         .then((data) => {
           if (!data) return;
           setTalukas(data.talukas ?? []);

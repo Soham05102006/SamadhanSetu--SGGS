@@ -101,24 +101,38 @@ export async function listAssignableDepartmentStaff(
     .all(departmentId)) as Array<Record<string, unknown>>;
 
   const checkDate = dueDate?.trim() || new Date().toISOString().slice(0, 10);
-  const leaveRows = (await db
-    .prepare(
-      `SELECT officer_user_id, start_date, end_date
-       FROM officer_leave_requests
-       WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?`
-    )
-    .all(checkDate, checkDate)) as Array<{ officer_user_id: string; start_date: string; end_date: string }>;
+  const [leaveRows, taskLoadRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT officer_user_id, start_date, end_date
+         FROM officer_leave_requests
+         WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?`
+      )
+      .all(checkDate, checkDate) as Promise<Array<{ officer_user_id: string; start_date: string; end_date: string }>>,
+    db
+      .prepare(
+        `SELECT assigned_user_id, COUNT(*) AS active_tasks
+         FROM staff_tasks
+         WHERE department_id = ? AND status NOT IN ('Completed', 'Cancelled')
+         GROUP BY assigned_user_id`
+      )
+      .all(departmentId) as Promise<Array<{ assigned_user_id: string; active_tasks: number }>>,
+  ]);
   const leaveMap = new Map(leaveRows.map((l) => [l.officer_user_id, `${l.start_date} to ${l.end_date}`]));
+  const loadMap = new Map(taskLoadRows.map((r) => [r.assigned_user_id, Number(r.active_tasks ?? 0)]));
 
-  const staff = userStaff.map((s) => ({
-    staff_id: String(s.staff_id),
-    user_id: String(s.user_id),
-    full_name: String(s.full_name),
-    designation: String(s.designation),
-    department_id: String(s.department_id),
-    assigned_taluka: String(s.assigned_taluka),
-    onApprovedLeave: leaveMap.get(String(s.user_id)) ?? null,
-  }));
+  const staff = userStaff
+    .map((s) => ({
+      staff_id: String(s.staff_id),
+      user_id: String(s.user_id),
+      full_name: String(s.full_name),
+      designation: String(s.designation),
+      department_id: String(s.department_id),
+      assigned_taluka: String(s.assigned_taluka),
+      activeTasks: loadMap.get(String(s.user_id)) ?? 0,
+      onApprovedLeave: leaveMap.get(String(s.user_id)) ?? null,
+    }))
+    .sort((a, b) => (a.onApprovedLeave ? 1 : 0) - (b.onApprovedLeave ? 1 : 0) || a.activeTasks - b.activeTasks);
 
   return { ok: true as const, staff };
 }

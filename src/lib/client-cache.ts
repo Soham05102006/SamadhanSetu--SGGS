@@ -22,6 +22,13 @@ export function invalidateClientCache(urlPrefix?: string) {
   }
 }
 
+export function getCachedSnapshot<T>(url: string, maxStaleMs = 120_000): T | undefined {
+  const cached = responseCache.get(url);
+  if (!cached) return undefined;
+  if (Date.now() - cached.expiresAt > maxStaleMs) return undefined;
+  return cached.data as T;
+}
+
 export async function cachedFetchJson<T>(
   url: string,
   ttlMs = 15_000,
