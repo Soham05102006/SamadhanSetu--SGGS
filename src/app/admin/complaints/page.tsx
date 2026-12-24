@@ -211,8 +211,8 @@ function AllComplaintsContent() {
     return () => controller.abort();
   }, [selectedId, session, showToast]);
 
-  async function runAction(action: string, extra?: Record<string, unknown>) {
-    if (!detail || busyAction) return;
+  async function runAction(action: string, extra?: Record<string, unknown>): Promise<boolean> {
+    if (!detail || busyAction) return false;
     setBusyAction(true);
     setActionMsg(null);
     try {
@@ -229,18 +229,23 @@ function AllComplaintsContent() {
         const msg = data.error ?? "Action denied.";
         setActionMsg({ type: "err", text: msg });
         showToast("err", msg);
+        return false;
       } else {
-        const msg = `Action '${action}' recorded (${data.status}).`;
+        const nextStatus = data.grievance?.status ?? detail.grievance.status;
+        const msg = `Action '${action}' recorded (${nextStatus}).`;
         setActionMsg({ type: "ok", text: msg });
         showToast("ok", msg);
+        if (data.grievance) {
+          setDetail(data as DetailResponse);
+        }
         await Promise.all([loadQueue(), refreshBadgeCounts()]);
-        const refreshed = await fetch(`/api/grievances/${encodeURIComponent(detail.grievance.grievance_id)}`);
-        if (refreshed.ok) setDetail(await refreshed.json());
+        return true;
       }
     } catch {
       const msg = "Network error while saving complaint action.";
       setActionMsg({ type: "err", text: msg });
       showToast("err", msg);
+      return false;
     } finally {
       setBusyAction(false);
     }

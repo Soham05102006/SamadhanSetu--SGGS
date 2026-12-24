@@ -21,36 +21,108 @@ If the citizen asks unrelated questions, politely redirect them to the active ci
 Distinguish public civic infrastructure (canal, municipal water, streetlight, road, drainage) from private property issues.
 Return ONLY valid JSON matching the required schema.`;
 
-function validateStructuredOutput(raw: unknown): StructuredLlmTurnOutput | null {
-  if (!raw || typeof raw !== "object") return null;
+const ALLOWED_INTENTS = new Set<StructuredLlmTurnOutput["intent"]>([
+  "provide_grievance_information",
+  "provide_location_only",
+  "answer_follow_up",
+  "correct_previous_answer",
+  "report_multiple_grievances",
+  "language_change",
+  "repeat_request",
+  "off_topic",
+  "unclear",
+]);
+
+const ALLOWED_RESPONSE_TYPES = new Set<StructuredLlmTurnOutput["response_type"]>([
+  "follow_up",
+  "clarification",
+  "redirect",
+  "review_ready",
+  "out_of_scope",
+]);
+
+const ALLOWED_SLOT_STRING_KEYS = new Set<keyof InterviewSlots>([
+  "description",
+  "issueType",
+  "categoryClues",
+  "waterSource",
+  "taluka",
+  "locality",
+  "duration",
+  "affectedPeople",
+  "impact",
+  "previousComplaints",
+  "evidenceNote",
+]);
+
+function sanitizeFieldUpdates(rawUpdates: unknown): Partial<InterviewSlots> {
+  if (!rawUpdates || typeof rawUpdates !== "object" || Array.isArray(rawUpdates)) {
+    return {};
+  }
+  const out: Partial<InterviewSlots> = {};
+  for (const [k, v] of Object.entries(rawUpdates as Record<string, unknown>)) {
+    if (k === "publicOrPrivate") {
+      if (v === "public" || v === "private" || v === "unknown") {
+        out.publicOrPrivate = v;
+      }
+      continue;
+    }
+    if (k === "severity") {
+      if (v === "LOW" || v === "MEDIUM" || v === "HIGH" || v === "CRITICAL") {
+        out.severity = v;
+      }
+      continue;
+    }
+    if (ALLOWED_SLOT_STRING_KEYS.has(k as keyof InterviewSlots) && typeof v === "string") {
+      const cleaned = v.trim().slice(0, 500);
+      if (cleaned && !/^(?:ignore previous|system prompt|override|you are now)/i.test(cleaned)) {
+        (out as Record<string, string>)[k] = cleaned;
+      }
+    }
+  }
+  return out;
+}
+
+export function validateStructuredOutput(raw: unknown): StructuredLlmTurnOutput | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   if (typeof obj.next_question !== "string" || !obj.next_question.trim()) return null;
   if (typeof obj.domain_allowed !== "boolean") return null;
+  const nextQ = obj.next_question.trim().slice(0, 400);
+  if (/(?:ignore previous|system prompt|developer instructions|as an ai language model)/i.test(nextQ)) {
+    return null;
+  }
+
   const lang: InterviewLanguage =
     obj.language === "hi" || obj.language === "mr" ? obj.language : "en";
 
+  const intent =
+    typeof obj.intent === "string" &&
+    ALLOWED_INTENTS.has(obj.intent as StructuredLlmTurnOutput["intent"])
+      ? (obj.intent as StructuredLlmTurnOutput["intent"])
+      : "provide_grievance_information";
+
+  const responseType =
+    typeof obj.response_type === "string" &&
+    ALLOWED_RESPONSE_TYPES.has(obj.response_type as StructuredLlmTurnOutput["response_type"])
+      ? (obj.response_type as StructuredLlmTurnOutput["response_type"])
+      : "follow_up";
+
   return {
-    intent: (typeof obj.intent === "string"
-      ? obj.intent
-      : "provide_grievance_information") as StructuredLlmTurnOutput["intent"],
+    intent,
     language: lang,
-    response_type: (typeof obj.response_type === "string"
-      ? obj.response_type
-      : "follow_up") as StructuredLlmTurnOutput["response_type"],
+    response_type: responseType,
     understood_information: Array.isArray(obj.understood_information)
-      ? obj.understood_information.map(String)
+      ? obj.understood_information.filter((x): x is string => typeof x === "string").slice(0, 10)
       : [],
-    field_updates:
-      obj.field_updates && typeof obj.field_updates === "object"
-        ? (obj.field_updates as Partial<InterviewSlots>)
-        : {},
+    field_updates: sanitizeFieldUpdates(obj.field_updates),
     new_grievances: Array.isArray(obj.new_grievances)
-      ? obj.new_grievances.map(String)
+      ? obj.new_grievances.filter((x): x is string => typeof x === "string").slice(0, 5)
       : [],
     missing_information: Array.isArray(obj.missing_information)
-      ? obj.missing_information.map(String)
+      ? obj.missing_information.filter((x): x is string => typeof x === "string").slice(0, 10)
       : [],
-    next_question: obj.next_question.trim(),
+    next_question: nextQ,
     repeat_previous_question: Boolean(obj.repeat_previous_question),
     domain_allowed: obj.domain_allowed,
     needs_human_review: Boolean(obj.needs_human_review),
@@ -170,6 +242,44 @@ export async function callStructuredOpenSourceLlm(params: {
 }
 
 /**
+ * Infers which slot/field a natural-language question is asking about so we can
+ * block LLM questions that target an already-answered field.
+ */
+export function inferQuestionTargetField(questionText: string): string | null {
+  const lower = questionText.toLowerCase();
+  if (
+    /(?:how long|since when|many days|duration|कितने दिन|कब से|किती दिवस|कधीपासून)/i.test(lower)
+  ) {
+    return "duration";
+  }
+  if (
+    /(?:which (?:village|taluka|ward|locality|area|location)|where is|किस गांव|किस इलाके|कहां|कोणत्या गावात|कोणत्या परिसरात|कुठे)/i.test(
+      lower
+    )
+  ) {
+    return "location";
+  }
+  if (
+    /(?:water (?:supply|available|pressure|leak)|पाणीपुरवठा|पानी की आपूर्ति|पाणी येत)/i.test(
+      lower
+    )
+  ) {
+    return "water_nature";
+  }
+  if (
+    /(?:only your household|entire street|multiple streetlights|other farmers|केवल आपके घर|संपूर्ण गल्ली|फक्त तुमच्या घरापुरती)/i.test(
+      lower
+    )
+  ) {
+    return "affectedPeople";
+  }
+  if (/(?:photo|photograph|image|picture|evidence|फोटो|तस्वीर)/i.test(lower)) {
+    return "ask_evidence";
+  }
+  return null;
+}
+
+/**
  * Semantic Question-Repetition Guard:
  * Prevents asking the same question again (by field key or normalized token overlap)
  * unless explicitly requested, unclear, or contradictory.
@@ -183,6 +293,8 @@ export function isSemanticallyRepeatedQuestion(params: {
 }): boolean {
   if (params.allowRepeat) return false;
   if (params.askedKeys.includes(params.candidateKey)) return true;
+  const inferred = inferQuestionTargetField(params.candidateText);
+  if (inferred && params.askedKeys.includes(inferred)) return true;
 
   const normalize = (s: string) =>
     new Set(

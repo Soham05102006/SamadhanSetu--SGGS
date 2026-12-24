@@ -447,8 +447,8 @@ export default function StaffPortalPage() {
     await syncSessionToServer(userId);
   }
 
-  async function runAction(action: string, extra?: Record<string, unknown>) {
-    if (!detail) return;
+  async function runAction(action: string, extra?: Record<string, unknown>): Promise<boolean> {
+    if (!detail) return false;
     setBusyAction(true);
     setActionMsg(null);
     try {
@@ -460,18 +460,23 @@ export default function StaffPortalPage() {
           body: JSON.stringify({ action, ...extra }),
         }
       );
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setActionMsg({ type: "err", text: data.error ?? "Action denied." });
+        return false;
       } else {
         invalidateClientCache("/api/grievances");
-        setActionMsg({ type: "ok", text: `Action '${action}' recorded (${data.status}).` });
+        const nextStatus = data.grievance?.status ?? detail.grievance.status;
+        setActionMsg({ type: "ok", text: `Action '${action}' recorded (${nextStatus}).` });
+        if (data.grievance) {
+          setDetail(data as DetailResponse);
+        }
         await loadQueue();
-        const refreshed = await fetch(
-          `/api/grievances/${encodeURIComponent(detail.grievance.grievance_id)}`
-        );
-        if (refreshed.ok) setDetail(await refreshed.json());
+        return true;
       }
+    } catch {
+      setActionMsg({ type: "err", text: "Network error while saving complaint action." });
+      return false;
     } finally {
       setBusyAction(false);
     }

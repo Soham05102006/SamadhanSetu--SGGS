@@ -573,9 +573,10 @@ export async function changeStaffPassword(
 
   await db.prepare(
     `UPDATE users
-     SET password_hash = ?, password_updated_at = ?, must_change_password = 0
+     SET password_hash = ?, password_updated_at = ?, must_change_password = 0, temp_password_expires_at = NULL
      WHERE user_id = ?`
   ).run(nextHash, now, check.userId);
+  invalidateUserAuthCache(check.userId);
 
   // Invalidate all other active sessions for this user
   const revokeInfo = session.sessionId
@@ -716,6 +717,7 @@ export async function revokeStaffSessions(
         .run(now, check.userId);
 
   const revokedCount = Number(res.changes ?? 0);
+  invalidateUserAuthCache(check.userId, undefined, true);
   await recordSystemAuditEvent({
     module: "SECURITY_AUTH",
     targetId: check.userId,

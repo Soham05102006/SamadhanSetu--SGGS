@@ -22,6 +22,7 @@ import { SafetyPrivacyCard } from "@/components/citizen/SafetyPrivacyCard";
 import { SmartAiAssistanceCard } from "@/components/citizen/SmartAiAssistanceCard";
 import { SubmissionReceiptCard } from "@/components/citizen/SubmissionReceiptCard";
 import { SubmitComplaintForm } from "@/components/citizen/SubmitComplaintForm";
+import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 import { TrackSearchPanel } from "@/components/citizen/TrackSearchPanel";
 
 const VirtualInterviewerWorkspace = dynamic(
@@ -101,6 +102,7 @@ export function CitizenPortal({
   const [complaintText, setComplaintText] = useState("");
   const [taluka, setTaluka] = useState("");
   const [locality, setLocality] = useState("");
+  const [selectedGisLocation, setSelectedGisLocation] = useState<SelectedGisLocation | null>(null);
   const [citizenName, setCitizenName] = useState("");
   const [citizenContact, setCitizenContact] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -466,6 +468,14 @@ export function CitizenPortal({
       form.append("language", lang);
       form.append("taluka", taluka);
       form.append("locality", locality);
+      if (selectedGisLocation) {
+        form.append("lat", String(selectedGisLocation.lat));
+        form.append("lng", String(selectedGisLocation.lng));
+        form.append("resolvedAddress", selectedGisLocation.resolvedAddress);
+        if (selectedGisLocation.wardName) form.append("wardName", selectedGisLocation.wardName);
+        form.append("locationMethod", selectedGisLocation.locationMethod);
+        form.append("locationSelectedAt", selectedGisLocation.locationSelectedAt);
+      }
       if (overrideCategoryId || preview?.category.category_id) {
         form.append("categoryId", overrideCategoryId || preview!.category.category_id);
       }
@@ -986,6 +996,8 @@ export function CitizenPortal({
                     onChangeTaluka={setTaluka}
                     locality={locality}
                     onChangeLocality={setLocality}
+                    selectedGisLocation={selectedGisLocation}
+                    onSelectGisLocation={setSelectedGisLocation}
                     citizenName={citizenName}
                     onChangeCitizenName={setCitizenName}
                     citizenContact={citizenContact}

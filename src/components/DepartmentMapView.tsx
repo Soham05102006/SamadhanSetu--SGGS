@@ -522,14 +522,16 @@ export function DepartmentMapView({
               <div>
                 <h2 className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
                   {session.role === "CATEGORY_OFFICER"
-                    ? "Category Incident & SLA Risk Map"
+                    ? "Nanded City Category Incident & SLA Risk Map"
                     : session.role === "DEPT_OFFICER"
-                      ? "Department Incident & SLA Risk Map"
-                      : "Regional Incident & SLA Risk Map"}
+                      ? "Nanded City Department Incident & SLA Risk Map"
+                      : "Nanded-Waghala Municipal GIS & SLA Risk Map"}
                 </h2>
                 <p className="text-[11px] text-[#64748B] dark:text-slate-400">
-                  Displaying all {mapMarkers.length} unique mapped complaints across{" "}
-                  {talukas.filter((t) => t.approximateLat !== null).length} talukas. Hover clusters or pins for live SLA &amp; officer details.
+                  Displaying {mapMarkers.length} geolocated complaint(s) within Nanded-Waghala municipal boundaries.
+                  {summary.unmappedCount > 0
+                    ? ` ${summary.unmappedCount} complaint(s) without verified coordinates.`
+                    : ""}
                 </p>
               </div>
             </div>

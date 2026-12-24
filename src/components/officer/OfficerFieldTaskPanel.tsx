@@ -238,7 +238,7 @@ export function OfficerFieldTaskPanel({
         </div>
       )}
 
-      {canAssign && complaintStatus !== "Closed" && (
+      {canAssign && complaintStatus !== "Closed" && tasks.length === 0 && (
         <form
           onSubmit={handleAssign}
           onKeyDown={(e) => guardFormKeyDown(e, busy)}

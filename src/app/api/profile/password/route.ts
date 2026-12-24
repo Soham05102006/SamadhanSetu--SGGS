@@ -20,9 +20,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  return NextResponse.json({
+  const refreshedSession = { ...session, mustChangePassword: false };
+  const res = NextResponse.json({
     ok: true,
     password_updated_at: result.password_updated_at,
     revoked_other_sessions: result.revoked_other_sessions,
+    session: refreshedSession,
   });
+  res.cookies.set("samadhan_session", JSON.stringify(refreshedSession), {
+    path: "/",
+    httpOnly: false,
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+  return res;
 }

@@ -73,6 +73,10 @@ export async function POST(req: Request) {
 
   let lat: number | null = null;
   let lng: number | null = null;
+  let resolvedAddress: string | null = null;
+  let wardName: string | null = null;
+  let locationMethod: string | null = null;
+  let locationSelectedAt: string | null = null;
 
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData();
@@ -84,6 +88,10 @@ export async function POST(req: Request) {
     const lngRaw = form.get("lng");
     lat = latRaw !== null && latRaw !== "" ? Number(latRaw) : null;
     lng = lngRaw !== null && lngRaw !== "" ? Number(lngRaw) : null;
+    resolvedAddress = form.get("resolvedAddress") ? String(form.get("resolvedAddress")) : null;
+    wardName = form.get("wardName") ? String(form.get("wardName")) : null;
+    locationMethod = form.get("locationMethod") ? String(form.get("locationMethod")) : null;
+    locationSelectedAt = form.get("locationSelectedAt") ? String(form.get("locationSelectedAt")) : null;
     const cat = form.get("categoryId");
     categoryId = cat ? String(cat) : undefined;
     citizenName = form.get("citizenName") ? String(form.get("citizenName")) : undefined;
@@ -99,6 +107,10 @@ export async function POST(req: Request) {
     locality = String(body.locality ?? "");
     lat = typeof body.lat === "number" ? body.lat : null;
     lng = typeof body.lng === "number" ? body.lng : null;
+    resolvedAddress = typeof body.resolvedAddress === "string" ? body.resolvedAddress : null;
+    wardName = typeof body.wardName === "string" ? body.wardName : null;
+    locationMethod = typeof body.locationMethod === "string" ? body.locationMethod : null;
+    locationSelectedAt = typeof body.locationSelectedAt === "string" ? body.locationSelectedAt : null;
     categoryId = body.categoryId ? String(body.categoryId) : undefined;
     citizenName = body.citizenName ? String(body.citizenName) : undefined;
     citizenContact = body.citizenContact ? String(body.citizenContact) : undefined;
@@ -151,6 +163,12 @@ export async function POST(req: Request) {
     citizenUserId: session.userId,
     submissionDate,
     files,
+    latitude: lat,
+    longitude: lng,
+    resolvedAddress,
+    wardName,
+    locationMethod,
+    locationSelectedAt,
   });
 
   return NextResponse.json(created, { status: 201 });

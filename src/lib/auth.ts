@@ -120,7 +120,8 @@ export type WorkflowAction =
   | "CITIZEN_DISPUTE"
   | "CITIZEN_REOPEN"
   | "CITIZEN_FEEDBACK"
-  | "CITIZEN_REMINDER";
+  | "CITIZEN_REMINDER"
+  | "UPDATE_LOCATION";
 
 const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
   OPERATOR_REVIEW: ["DEPT_OFFICER", "ADMIN"],
@@ -144,14 +145,21 @@ const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
   CITIZEN_REOPEN: ["CITIZEN", "ADMIN"],
   CITIZEN_FEEDBACK: ["CITIZEN", "ADMIN"],
   CITIZEN_REMINDER: ["CITIZEN", "ADMIN"],
+  UPDATE_LOCATION: ["CITIZEN", "DEPT_OFFICER", "CATEGORY_OFFICER", "ADMIN"],
 };
 
-export function invalidateUserAuthCache(userId?: string, sessionId?: string) {
+export function invalidateUserAuthCache(
+  userId?: string,
+  sessionId?: string,
+  clearAllSessionStatuses = false
+) {
   const prefixes: string[] = [];
   if (userId) {
     prefixes.push(`auth:session:${userId}`, `auth:profile:${userId}`, `auth:sessions:${userId}`, "meta:demo_accounts");
   }
-  if (sessionId) {
+  if (clearAllSessionStatuses) {
+    prefixes.push("auth:ses_status:");
+  } else if (sessionId) {
     prefixes.push(`auth:ses_status:${sessionId}`);
   }
   if (prefixes.length > 0) {
@@ -206,8 +214,8 @@ export async function resolveAccountSession(userId: string): Promise<SessionCont
     const db = await getDb();
     const [row, assigns] = await Promise.all([
       db
-        .prepare("SELECT user_id, full_name, role, is_active FROM users WHERE user_id = ? LIMIT 1")
-        .get<{ user_id: string; full_name: string; role: string; is_active: number }>(userId),
+        .prepare("SELECT user_id, full_name, role, is_active, must_change_password FROM users WHERE user_id = ? LIMIT 1")
+        .get<{ user_id: string; full_name: string; role: string; is_active: number; must_change_password?: number }>(userId),
       db
         .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
         .all<{ department_id: string | null; category_id: string | null }>(userId),
@@ -233,6 +241,7 @@ export async function resolveAccountSession(userId: string): Promise<SessionCont
         categoryId: categoryIds[0] ?? null,
         departmentIds,
         categoryIds,
+        mustChangePassword: Boolean(row.must_change_password),
       };
     }
 

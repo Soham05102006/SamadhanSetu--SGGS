@@ -1,11 +1,69 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { listSupervisedOfficers } from "@/lib/admin-service";
-import { DEFAULT_OFFICER_PERMISSIONS, getSessionContext, listDemoAccounts, parseOfficerPermissions } from "@/lib/auth";
+import { DEFAULT_OFFICER_PERMISSIONS, getSessionContext, listDemoAccounts, parseOfficerPermissions, ROLE_LABELS } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
+import { deliverSingleEmail } from "@/lib/notification-service";
+import { hashPasswordScrypt } from "@/lib/password-utils";
 import { invalidateAllOperationalCaches } from "@/lib/server-cache";
-import type { OfficerPermissions } from "@/lib/types";
+import type { OfficerPermissions, UserRole } from "@/lib/types";
+
+function generateSecureTempPassword(): string {
+  const raw = crypto.randomBytes(9).toString("base64url");
+  return `Sm#${raw}9!`;
+}
+
+async function sendOfficerWelcomeEmail(params: {
+  email: string;
+  fullName: string;
+  tempPassword: string;
+  roleLabel: string;
+  departmentName?: string | null;
+}) {
+  const subject = "Welcome to Samadhan Setu – Your Account Credentials";
+  const text = [
+    `Dear ${params.fullName},`,
+    "",
+    "Welcome to Samadhan Setu – Digital Grievance Redressal System.",
+    "",
+    "Your account has been successfully created by the administrator.",
+    "",
+    "Your login details:",
+    `- Email: ${params.email}`,
+    `- Temporary Password: ${params.tempPassword}`,
+    `- Assigned Role: ${params.roleLabel}`,
+    ...(params.departmentName ? [`- Department: ${params.departmentName}`] : []),
+    "",
+    "IMPORTANT SECURITY INSTRUCTIONS:",
+    "This is a one-time temporary password.",
+    "You must log in and immediately create your new personal password before accessing your dashboard.",
+    "Your account will remain restricted until your password is successfully changed.",
+    "Please do not share your temporary password with anyone.",
+    "",
+    "Regards,",
+    "Samadhan Setu Administration Team",
+  ].join("\n");
+
+  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
+    <div style="background:#142B49;color:#fff;padding:16px 20px;font-weight:700;">Welcome to Samadhan Setu – Your Account Credentials</div>
+    <div style="padding:20px;font-size:14px;line-height:1.55;color:#1e293b;">
+      <p>Dear ${params.fullName},</p>
+      <p>Welcome to Samadhan Setu – Digital Grievance Redressal System. Your account has been successfully created by the administrator.</p>
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:14px 0;">
+        <div><strong>Email:</strong> ${params.email}</div>
+        <div><strong>Temporary Password:</strong> <code>${params.tempPassword}</code></div>
+        <div><strong>Assigned Role:</strong> ${params.roleLabel}</div>
+        ${params.departmentName ? `<div><strong>Department:</strong> ${params.departmentName}</div>` : ""}
+      </div>
+      <p style="color:#991b1b;font-weight:600;">IMPORTANT SECURITY INSTRUCTIONS:</p>
+      <p>This is a one-time temporary password. You must log in and immediately create your new personal password before accessing your dashboard. Your account will remain restricted until your password is successfully changed.</p>
+      <p style="color:#64748b;font-size:12px;">Regards,<br/>Samadhan Setu Administration Team</p>
+    </div>
+  </div>`;
+
+  return deliverSingleEmail({ to: params.email, subject, text, html });
+}
 
 export async function GET(req: Request) {
   const session = await getSessionContext();
@@ -35,7 +93,7 @@ export async function POST(req: Request) {
   const body = (await req.json()) as {
     fullName?: string;
     emailDemo?: string;
-    role?: "DEPT_OFFICER" | "CATEGORY_OFFICER";
+    role?: "DEPT_OFFICER" | "CATEGORY_OFFICER" | "DEPT_STAFF" | "ADMIN";
     departmentIds?: string[];
     categoryIds?: string[];
     assignedRegion?: string;
@@ -45,20 +103,35 @@ export async function POST(req: Request) {
 
   const fullName = String(body.fullName ?? "").trim();
   const emailDemo = String(body.emailDemo ?? "").trim().toLowerCase();
-  const role = body.role === "CATEGORY_OFFICER" ? "CATEGORY_OFFICER" : "DEPT_OFFICER";
+  const role: UserRole =
+    body.role === "CATEGORY_OFFICER" || body.role === "DEPT_STAFF" || body.role === "ADMIN"
+      ? body.role
+      : "DEPT_OFFICER";
 
-  if (!fullName || !emailDemo) {
-    return NextResponse.json({ error: "fullName and emailDemo are required." }, { status: 400 });
+  if (!fullName || !emailDemo || !emailDemo.includes("@")) {
+    return NextResponse.json({ error: "Valid fullName and email address are required." }, { status: 400 });
   }
 
   const db = await getDb();
-  const dup = await db.prepare("SELECT user_id FROM users WHERE email_demo = ?").get(emailDemo);
+  const dup = await db.prepare("SELECT user_id FROM users WHERE LOWER(email_demo) = LOWER(?)").get(emailDemo);
   if (dup) {
-    return NextResponse.json({ error: "An account with this demo email already exists." }, { status: 409 });
+    return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
   }
 
-  const userId = `USR-${role === "DEPT_OFFICER" ? "OFF" : "CAT"}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
-  const now = new Date().toISOString();
+  const prefix =
+    role === "DEPT_OFFICER"
+      ? "OFF"
+      : role === "CATEGORY_OFFICER"
+        ? "CAT"
+        : role === "DEPT_STAFF"
+          ? "STF"
+          : "ADM";
+  const userId = `USR-${prefix}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const tempExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  const tempPassword = generateSecureTempPassword();
+  const passwordHash = hashPasswordScrypt(tempPassword);
   const perms: OfficerPermissions = {
     ...DEFAULT_OFFICER_PERMISSIONS,
     ...(body.permissions ?? {}),
@@ -68,46 +141,75 @@ export async function POST(req: Request) {
     await tx.prepare(
       `INSERT INTO users (
          user_id, email_demo, full_name, role, preferred_language, must_change_password,
-         is_active, assigned_region, designation, permissions_json, created_at
-       ) VALUES (?, ?, ?, ?, 'en', 0, 1, ?, ?, ?, ?)`
+         password_hash, password_updated_at, temp_password_expires_at,
+         is_active, account_status, assigned_region, designation, permissions_json, created_at
+       ) VALUES (?, ?, ?, ?, 'en', 1, ?, ?, ?, 0, 'Pending Activation', ?, ?, ?, ?)`
     ).run(
       userId,
       emailDemo,
       fullName,
       role,
+      passwordHash,
+      nowIso,
+      tempExpiresAt,
       body.assignedRegion?.trim() || "All Talukas",
-      body.designation?.trim() || (role === "DEPT_OFFICER" ? "Department Officer" : "Category Grievance Officer"),
+      body.designation?.trim() || ROLE_LABELS[role] || "Department Officer",
       JSON.stringify(perms),
-      now
+      nowIso
     );
 
     const ins = tx.prepare(
       "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)"
     );
     for (const d of body.departmentIds ?? []) {
-      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, d, null, now);
+      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, d, null, nowIso);
     }
     for (const c of body.categoryIds ?? []) {
-      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, null, c, now);
+      await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, userId, null, c, nowIso);
     }
   });
+
+  const emailRes = await sendOfficerWelcomeEmail({
+    email: emailDemo,
+    fullName,
+    tempPassword,
+    roleLabel: ROLE_LABELS[role] ?? role,
+    departmentName: body.departmentIds?.[0] ?? null,
+  });
+
+  if (emailRes.ok) {
+    await db
+      .prepare("UPDATE users SET is_active = 1, account_status = 'Active' WHERE user_id = ?")
+      .run(userId);
+  }
 
   await recordSystemAuditEvent({
     module: "OFFICER_ACCOUNTS",
     targetId: userId,
     session,
     action: "CREATE_OFFICER_ACCOUNT",
-    reason: `Created ${role} account ${fullName}`,
+    reason: `Created ${role} account ${fullName} (Welcome email: ${emailRes.ok ? "SENT" : "FAILED"})`,
     details: {
       emailDemo,
       departmentIds: body.departmentIds ?? [],
       categoryIds: body.categoryIds ?? [],
-      assignedRegion: body.assignedRegion ?? "All Talukas",
+      mustChangePassword: true,
+      provisioningStatus: emailRes.ok ? "ACTIVE_PENDING_PASSWORD_CHANGE" : "EMAIL_FAILED",
     },
   });
 
   invalidateAllOperationalCaches();
-  return NextResponse.json({ ok: true, userId, accounts: await listDemoAccounts() }, { status: 201 });
+  return NextResponse.json(
+    {
+      ok: true,
+      userId,
+      mustChangePassword: true,
+      provisioningStatus: emailRes.ok ? "ACTIVE_PENDING_PASSWORD_CHANGE" : "EMAIL_FAILED",
+      emailError: emailRes.ok ? null : emailRes.error,
+      accounts: await listDemoAccounts(),
+    },
+    { status: 201 }
+  );
 }
 
 export async function PATCH(req: Request) {

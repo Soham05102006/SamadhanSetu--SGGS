@@ -1,6 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
+
+const NandedLocationPicker = dynamic(
+  () => import("@/components/citizen/NandedLocationPicker").then((m) => m.NandedLocationPicker),
+  { ssr: false, loading: () => <div className="h-[220px] rounded-lg bg-slate-100 animate-pulse" /> }
+);
 import {
   Activity,
   AlertTriangle,
@@ -497,6 +504,12 @@ export function ComplaintDetailModal({
                       ["SLA Risk Level", g.sla_risk_level],
                       ["Assigned Officer", g.assigned_officer_name || g.assigned_team || "Unassigned"],
                       ["Incident ID", g.incident_id || "Not Available"],
+                      [
+                        "GIS Coordinates",
+                        typeof g.latitude === "number" && typeof g.longitude === "number"
+                          ? `${g.latitude.toFixed(5)}, ${g.longitude.toFixed(5)}${g.ward_name ? ` (${g.ward_name})` : ""}`
+                          : "Not pinned yet",
+                      ],
                     ].map(([label, val]) => (
                       <div
                         key={label}
@@ -511,6 +524,37 @@ export function ComplaintDetailModal({
                       </div>
                     ))}
                   </div>
+                  {(g.latitude == null || g.longitude == null) && (
+                    <div className="mt-3 pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
+                      <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                        This complaint has no verified Nanded map coordinates. Pin its location below to make it visible on GIS maps:
+                      </div>
+                      <NandedLocationPicker
+                        onConfirm={async (loc: SelectedGisLocation) => {
+                          const r = await fetch(`/api/grievances/${encodeURIComponent(g.grievance_id)}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "UPDATE_LOCATION",
+                              lat: loc.lat,
+                              lng: loc.lng,
+                              resolvedAddress: loc.resolvedAddress,
+                              wardName: loc.wardName,
+                              locationMethod: loc.locationMethod,
+                            }),
+                          });
+                          if (r.ok) {
+                            showToast("ok", `Pinned ${g.grievance_id} on Nanded GIS map.`);
+                            await fetchDetail(g.grievance_id);
+                            onActionSuccess?.();
+                          } else {
+                            const err = await r.json().catch(() => ({}));
+                            showToast("err", err.error ?? "Failed to update complaint coordinates.");
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
                 </section>
 
                 {/* 2. Original Citizen Complaint (Verbatim Language Preserved) */}

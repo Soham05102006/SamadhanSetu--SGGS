@@ -11,6 +11,11 @@ import {
 } from "./auth";
 import type { DbClient } from "./db";
 import { getDb } from "./db";
+import { detectNandedWard, isWithinNandedMunicipalBoundary } from "./nanded-gis";
+import {
+  enqueueCitizenStatusNotification,
+  type NotificationEventType,
+} from "./notification-service";
 import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
@@ -64,6 +69,12 @@ function mapGrievance(row: Record<string, unknown>, _maskIdentity = false): Grie
     department_name: row.department_name ? String(row.department_name) : undefined,
     broad_location_taluka: String(row.broad_location_taluka),
     broad_location_locality: String(row.broad_location_locality),
+    latitude: typeof row.latitude === "number" ? row.latitude : row.latitude != null ? Number(row.latitude) : null,
+    longitude: typeof row.longitude === "number" ? row.longitude : row.longitude != null ? Number(row.longitude) : null,
+    resolved_address: row.resolved_address ? String(row.resolved_address) : null,
+    ward_name: row.ward_name ? String(row.ward_name) : null,
+    location_method: row.location_method ? String(row.location_method) : null,
+    location_selected_at: row.location_selected_at ? String(row.location_selected_at) : null,
     submission_date: String(row.submission_date),
     resolution_date: row.resolution_date ? String(row.resolution_date) : null,
     status: String(row.status),
@@ -856,10 +867,27 @@ export async function createConfirmedGrievance(input: {
   citizenUserId?: string | null;
   submissionDate?: string;
   files?: File[];
+  latitude?: number | null;
+  longitude?: number | null;
+  resolvedAddress?: string | null;
+  wardName?: string | null;
+  locationMethod?: string | null;
+  locationSelectedAt?: string | null;
 }) {
   const db = await getDb();
   const nowIso = new Date().toISOString();
   const today = input.submissionDate?.trim() || nowIso.slice(0, 10);
+
+  const hasCoords =
+    typeof input.latitude === "number" &&
+    typeof input.longitude === "number" &&
+    Number.isFinite(input.latitude) &&
+    Number.isFinite(input.longitude);
+  if (hasCoords && !isWithinNandedMunicipalBoundary(input.latitude!, input.longitude!)) {
+    throw new Error("Selected coordinates are outside Nanded-Waghala municipal jurisdiction.");
+  }
+  const detectedWard = hasCoords ? detectNandedWard(input.latitude!, input.longitude!) : null;
+  const resolvedWardName = input.wardName?.trim() || detectedWard?.wardName || null;
 
   const triage = await previewTriage({
     complaintText: input.complaintText,
@@ -920,7 +948,7 @@ export async function createConfirmedGrievance(input: {
     }
   }
 
-  return db.transaction(async (tx) => {
+  const createdResult = await db.transaction(async (tx) => {
     if (
       !isQuarantined &&
       triage.incidentMatchStatus === "CONFIRMED_GROUP" &&
@@ -982,8 +1010,9 @@ export async function createConfirmedGrievance(input: {
           data_origin, incident_id, incident_match_status, incident_match_evidence_json, possible_incident_id,
           ai_summary, ai_confidence, policy_flags_json,
           completeness_status, missing_fields_json, citizen_name, citizen_contact, citizen_user_id,
+          latitude, longitude, resolved_address, ward_name, location_method, location_selected_at,
           is_quarantined, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         grievanceId,
@@ -1013,6 +1042,12 @@ export async function createConfirmedGrievance(input: {
         triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
         triage.category.identity_hiding ? null : input.citizenContact?.trim() || null,
         input.citizenUserId ?? null,
+        hasCoords ? input.latitude! : null,
+        hasCoords ? input.longitude! : null,
+        input.resolvedAddress?.trim() || null,
+        resolvedWardName,
+        input.locationMethod?.trim() || (hasCoords ? "MAP_PIN" : null),
+        input.locationSelectedAt?.trim() || (hasCoords ? nowIso : null),
         isQuarantined,
         nowIso,
         nowIso
@@ -1129,6 +1164,24 @@ export async function createConfirmedGrievance(input: {
       attachments: savedAttachments,
     };
   });
+
+  // Trigger non-blocking citizen registration confirmation email
+  void enqueueCitizenStatusNotification({
+    grievanceId: createdResult.grievanceId,
+    eventType: "REGISTERED",
+    currentStatus: createdResult.status,
+    category: `${triage.category.category} — ${triage.category.subcategory}`,
+    departmentName: triage.department.department_name,
+    summaryMessage: `Your grievance ${createdResult.grievanceId} has been successfully registered and routed to ${triage.department.department_name}.`,
+    nextExpectedStep: "Department intake & verification.",
+    language: input.language,
+    citizenName: input.citizenName,
+    citizenEmail: input.citizenContact,
+    citizenUserId: input.citizenUserId,
+    idempotencyBucket: `registered:${createdResult.grievanceId}`,
+  });
+
+  return createdResult;
 }
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
@@ -1240,6 +1293,11 @@ export async function performWorkflowAction(
     assignedUserId?: string;
     assignedTeam?: string;
     rating?: number;
+    lat?: number;
+    lng?: number;
+    resolvedAddress?: string;
+    wardName?: string;
+    locationMethod?: string;
   }
 ) {
   const db = await getDb();
@@ -1313,8 +1371,15 @@ export async function performWorkflowAction(
       explanation = explanation || "Department Officer marked case ready and forwarded to Department Officer.";
       break;
     case "RETURN_FOR_CORRECTION":
+      if (!payload.note?.trim()) {
+        return {
+          ok: false as const,
+          error: "Officer note is required when returning a complaint for correction.",
+          httpStatus: 400 as const,
+        };
+      }
       nextStatus = "Returned for Correction";
-      explanation = explanation || "Returned for routing/detail correction.";
+      explanation = payload.note.trim();
       break;
     case "ACCEPT_CASE":
       nextStatus = "In Progress";
@@ -1322,6 +1387,13 @@ export async function performWorkflowAction(
       explanation = explanation || `Department Officer (${session.actorName}) accepted case for department action.`;
       break;
     case "ASSIGN_OPERATOR_TEAM":
+      if (!payload.note?.trim()) {
+        return {
+          ok: false as const,
+          error: "Forwarding or assignment note is required.",
+          httpStatus: 400 as const,
+        };
+      }
       if (payload.targetDepartmentId && payload.targetDepartmentId !== grievance.department_id) {
         const dRow = await db
           .prepare("SELECT department_id FROM departments WHERE department_id = ?")
@@ -1393,11 +1465,18 @@ export async function performWorkflowAction(
       break;
     }
     case "FORWARD_TO_CATEGORY_OFFICER":
+      if (!payload.note?.trim()) {
+        return {
+          ok: false as const,
+          error: "Forwarding note is required when forwarding to a Grievance Officer.",
+          httpStatus: 400 as const,
+        };
+      }
       if (payload.targetDepartmentId && payload.targetDepartmentId !== grievance.department_id) {
         nextDept = payload.targetDepartmentId;
       }
       nextStatus = "Grievance Officer Review";
-      explanation = explanation || "Escalated to Category Grievance Officer for review.";
+      explanation = payload.note.trim();
       break;
     case "APPROVE_ROUTING":
     case "DIRECT_DEPT_OFFICER":
@@ -1446,6 +1525,13 @@ export async function performWorkflowAction(
       if (!payload.newStatus) {
         return { ok: false as const, error: "newStatus is required.", httpStatus: 400 as const };
       }
+      if (!payload.note?.trim()) {
+        return {
+          ok: false as const,
+          error: "Officer note is required when updating complaint status.",
+          httpStatus: 400 as const,
+        };
+      }
       nextStatus = payload.newStatus;
       if (payload.assignedTeam?.trim()) {
         nextAssignedTeam = payload.assignedTeam.trim();
@@ -1453,12 +1539,18 @@ export async function performWorkflowAction(
       if (payload.assignedUserId) {
         nextAssignedUser = payload.assignedUserId;
       }
-      explanation =
-        explanation ||
-        `Status updated to ${nextStatus}${payload.assignedTeam?.trim() ? ` (Assigned: ${payload.assignedTeam.trim()})` : ""}.`;
+      explanation = `${payload.note.trim()} (Status: ${nextStatus}${payload.assignedTeam?.trim() ? ` • Assigned: ${payload.assignedTeam.trim()}` : ""})`;
       break;
     case "RESOLVE":
     case "CLOSE": {
+      const resolvedSummary = payload.resolutionText?.trim() || payload.note?.trim() || "";
+      if (!resolvedSummary) {
+        return {
+          ok: false as const,
+          error: "Resolution summary note is required to resolve or close a complaint.",
+          httpStatus: 400 as const,
+        };
+      }
       const catPolicy = await db
         .prepare("SELECT sensitive, identity_hiding, auto_resolution_allowed FROM categories WHERE category_id = ?")
         .get<{ sensitive: number; identity_hiding: number; auto_resolution_allowed: number }>(grievance.category_id);
@@ -1625,6 +1717,51 @@ export async function performWorkflowAction(
         );
       break;
     }
+    case "UPDATE_LOCATION": {
+      if (session.role === "CITIZEN" && grievance.citizen_user_id !== session.userId) {
+        const msg = "Forbidden: only the citizen who owns this complaint can update its location.";
+        await logDeniedAudit(grievanceId, session, payload.action, msg);
+        return { ok: false as const, error: msg, httpStatus: 403 as const };
+      }
+      if (
+        typeof payload.lat !== "number" ||
+        typeof payload.lng !== "number" ||
+        !Number.isFinite(payload.lat) ||
+        !Number.isFinite(payload.lng)
+      ) {
+        return { ok: false as const, error: "Valid latitude and longitude are required.", httpStatus: 400 as const };
+      }
+      if (!isWithinNandedMunicipalBoundary(payload.lat, payload.lng)) {
+        return {
+          ok: false as const,
+          error: "Selected location is outside Nanded-Waghala municipal jurisdiction.",
+          httpStatus: 400 as const,
+        };
+      }
+      const detectedWard = detectNandedWard(payload.lat, payload.lng);
+      const wardName = payload.wardName?.trim() || detectedWard?.wardName || null;
+      const addr = payload.resolvedAddress?.trim() || wardName || grievance.broad_location_locality;
+      await db
+        .prepare(
+          `UPDATE grievances
+           SET latitude = ?, longitude = ?, resolved_address = ?, ward_name = ?,
+               location_method = ?, location_selected_at = ?, updated_at = ?
+           WHERE grievance_id = ?`
+        )
+        .run(
+          payload.lat,
+          payload.lng,
+          addr,
+          wardName,
+          payload.locationMethod?.trim() || "MAP_PIN",
+          nowIso,
+          nowIso,
+          grievanceId
+        );
+      explanation = `Complaint GIS coordinates updated (${payload.lat.toFixed(5)}, ${payload.lng.toFixed(5)}${wardName ? ` • ${wardName}` : ""}).`;
+      policyRationale = "Verified Nanded-Waghala municipal coordinates attached for operational map visibility.";
+      break;
+    }
   }
 
   // Enforce server-side state machine transition validation (skip if status unchanged for priority review)
@@ -1718,6 +1855,58 @@ export async function performWorkflowAction(
   });
 
   invalidateAllOperationalCaches();
+
+  const statusChanged = nextStatus !== grievance.status;
+  const meaningfulNonStatusEvents = new Set<WorkflowAction>([
+    "ASSIGN_OPERATOR_TEAM",
+    "FORWARD_TO_CATEGORY_OFFICER",
+    "REQUEST_INFO",
+    "RETURN_FOR_CORRECTION",
+  ]);
+  if (statusChanged || meaningfulNonStatusEvents.has(payload.action)) {
+    let eventType: NotificationEventType = "STATUS_UPDATED";
+    let nextStep = "Monitor live progress on your Samadhan Setu Track Complaint page.";
+    if (payload.action === "FORWARD_TO_CATEGORY_OFFICER") {
+      eventType = "ESCALATED";
+      nextStep = "Category Grievance Officer review.";
+    } else if (payload.action === "ASSIGN_OPERATOR_TEAM") {
+      eventType = "DEPT_OFFICER_ASSIGNED";
+      nextStep = "Assigned officer will inspect and update your case.";
+    } else if (payload.action === "REQUEST_INFO") {
+      eventType = "INFO_REQUESTED";
+      nextStep = "Please submit the requested details in Track Complaint.";
+    } else if (payload.action === "RETURN_FOR_CORRECTION") {
+      eventType = "REJECTED";
+      nextStep = "Review the officer remarks and update your complaint details.";
+    } else if (payload.action === "RESOLVE" || payload.action === "CLOSE") {
+      eventType = "RESOLVED";
+      nextStep = "You may rate the resolution or reopen/dispute within the feedback window.";
+    } else if (payload.action === "CITIZEN_REOPEN" || payload.action === "CITIZEN_DISPUTE") {
+      eventType = "REOPENED";
+      nextStep = "Category Grievance Officer will re-examine the case.";
+    } else if (nextStatus === "In Progress") {
+      eventType = "IN_PROGRESS";
+    } else if (nextStatus === "Forwarded to Officer") {
+      eventType = "FORWARDED_DEPT";
+    }
+
+    void enqueueCitizenStatusNotification({
+      grievanceId,
+      eventType,
+      previousStatus: grievance.status,
+      currentStatus: nextStatus,
+      category: `${nextCat} — ${nextSubcat}`,
+      departmentName: nextDept,
+      summaryMessage: explanation,
+      nextExpectedStep: nextStep,
+      language: grievance.language,
+      citizenName: grievance.citizen_name,
+      citizenEmail: grievance.citizen_contact,
+      citizenUserId: grievance.citizen_user_id,
+      idempotencyBucket: `${payload.action}:${nextStatus}:${nowIso.slice(0, 16)}`,
+    });
+  }
+
   return { ok: true as const, status: nextStatus };
 }
 

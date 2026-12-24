@@ -43,6 +43,7 @@ export interface SessionContext {
   supervisoryAdminId?: string | null;
   supervisoryAdminName?: string | null;
   readOnly?: boolean;
+  mustChangePassword?: boolean;
 }
 
 export interface UserAccountRecord {
@@ -123,6 +124,12 @@ export interface GrievanceRecord {
   department_name?: string;
   broad_location_taluka: string;
   broad_location_locality: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  resolved_address?: string | null;
+  ward_name?: string | null;
+  location_method?: string | null;
+  location_selected_at?: string | null;
   submission_date: string;
   resolution_date: string | null;
   status: string;
@@ -244,6 +251,12 @@ export interface SimilarCaseMatch {
   status: string;
   broad_location_taluka: string;
   broad_location_locality: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  resolved_address?: string | null;
+  ward_name?: string | null;
+  location_method?: string | null;
+  location_selected_at?: string | null;
   submission_date: string;
   similarityScore: number;
   similarityReason: string;
@@ -374,6 +387,12 @@ export interface StaffAssignedComplaintSummary {
   priority: PriorityLevel;
   broad_location_taluka: string;
   broad_location_locality: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  resolved_address?: string | null;
+  ward_name?: string | null;
+  location_method?: string | null;
+  location_selected_at?: string | null;
   submission_date: string;
   resolution_date: string | null;
   sla_days: number;
