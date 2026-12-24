@@ -1217,6 +1217,7 @@ export async function performWorkflowAction(
     targetCategoryId?: string;
     assignedUserId?: string;
     assignedTeam?: string;
+    rating?: number;
   }
 ) {
   const db = await getDb();
@@ -1273,6 +1274,7 @@ export async function performWorkflowAction(
   let nextPriority = grievance.priority;
   let nextDisputeReason = grievance.dispute_reason;
   let nextReopenCount = grievance.reopen_count;
+  let nextCitizenFeedback = grievance.citizen_feedback;
   let explanation = payload.note?.trim() || "";
   let policyRationale = "Human workflow transition.";
 
@@ -1529,6 +1531,78 @@ export async function performWorkflowAction(
       policyRationale = "Disputed/reopened cases require Category Grievance Officer review.";
       break;
     }
+    case "CITIZEN_FEEDBACK": {
+      if (session.role === "CITIZEN" && grievance.citizen_user_id !== session.userId) {
+        const msg = "Forbidden: only the citizen who owns this complaint can submit feedback.";
+        await logDeniedAudit(grievanceId, session, payload.action, msg);
+        return { ok: false as const, error: msg, httpStatus: 403 as const };
+      }
+      if (!["Resolved", "Closed"].includes(grievance.status)) {
+        return {
+          ok: false as const,
+          error: "Feedback rating can only be submitted after the complaint is Resolved or Closed.",
+          httpStatus: 400 as const,
+        };
+      }
+      const rawRating = Number(payload.rating);
+      const rating = Number.isFinite(rawRating) ? Math.round(rawRating) : 0;
+      if (rating < 1 || rating > 5) {
+        return { ok: false as const, error: "Please select a rating between 1 and 5 stars.", httpStatus: 400 as const };
+      }
+      const comment = payload.note?.trim();
+      nextCitizenFeedback = comment ? `${rating}/5 ★ — ${comment}` : `${rating}/5 ★`;
+      explanation = `Citizen rated resolution ${nextCitizenFeedback}.`;
+      policyRationale = "Citizen satisfaction feedback recorded on resolved grievance.";
+      break;
+    }
+    case "CITIZEN_REMINDER": {
+      if (session.role === "CITIZEN" && grievance.citizen_user_id !== session.userId) {
+        const msg = "Forbidden: only the citizen who owns this complaint can send a status reminder.";
+        await logDeniedAudit(grievanceId, session, payload.action, msg);
+        return { ok: false as const, error: msg, httpStatus: 403 as const };
+      }
+      if (["Resolved", "Closed", "Quarantined for Review"].includes(grievance.status)) {
+        return {
+          ok: false as const,
+          error: `Cannot send status reminder when status is "${grievance.status}".`,
+          httpStatus: 400 as const,
+        };
+      }
+      const lastRem = await db
+        .prepare(
+          `SELECT created_at FROM audit_events
+           WHERE grievance_id = ? AND action = 'CITIZEN_REMINDER'
+           ORDER BY created_at DESC LIMIT 1`
+        )
+        .get<{ created_at: string }>(grievanceId);
+      if (lastRem && Date.now() - Date.parse(lastRem.created_at) < 10 * 60 * 1000) {
+        return {
+          ok: false as const,
+          error: "A status reminder was sent within the last 10 minutes. Please check back shortly.",
+          httpStatus: 429 as const,
+        };
+      }
+      const note = payload.note?.trim();
+      explanation = note
+        ? `Citizen sent status reminder: "${note}"`
+        : "Citizen requested a live status update from the assigned department.";
+      policyRationale = "Citizen status nudge logged for assigned department desk.";
+      await db
+        .prepare(
+          `INSERT INTO mock_notifications (
+            notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
+          ) VALUES (?, ?, 'DEPT_REMINDER', ?, ?, ?, ?)`
+        )
+        .run(
+          `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+          grievanceId,
+          grievance.department_name ?? grievance.department_id,
+          explanation,
+          `citizen-rem:${grievanceId}:${nowIso}`,
+          nowIso
+        );
+      break;
+    }
   }
 
   // Enforce server-side state machine transition validation (skip if status unchanged for priority review)
@@ -1547,7 +1621,7 @@ export async function performWorkflowAction(
        SET status = ?, priority = ?, department_id = ?, category_id = ?, category = ?, subcategory = ?,
            sla_days = ?, sensitive = ?, identity_hiding = ?, resolution_text = ?, resolution_date = ?,
            resolution_actor = ?, is_quarantined = ?, assigned_to_user_id = ?, assigned_team = ?,
-           dispute_reason = ?, reopen_count = ?, updated_at = ?
+           dispute_reason = ?, reopen_count = ?, citizen_feedback = ?, updated_at = ?
        WHERE grievance_id = ?`
     )
     .run(
@@ -1568,6 +1642,7 @@ export async function performWorkflowAction(
       nextAssignedTeam,
       nextDisputeReason,
       nextReopenCount,
+      nextCitizenFeedback,
       nowIso,
       grievanceId
     );

@@ -136,6 +136,8 @@ export function CitizenPortal({
   const [trackError, setTrackError] = useState<string | null>(null);
   const [trackedCase, setTrackedCase] = useState<TrackedCaseData | null>(null);
   const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [autoSync, setAutoSync] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [infoResponseText, setInfoResponseText] = useState<Record<string, string>>({});
   const [disputeReason, setDisputeReason] = useState("");
   const [disputeMsg, setDisputeMsg] = useState<string | null>(null);
@@ -497,7 +499,8 @@ export function CitizenPortal({
     }
   }
 
-  async function lookupCase(idToLookup: string) {
+  async function lookupCase(idToLookup: string, options?: { silent?: boolean }) {
+    const silent = Boolean(options?.silent);
     let cleanId = idToLookup.trim().toUpperCase().replace(/\s+/g, "-");
     if (/^\d+$/.test(cleanId)) {
       cleanId = `GRV-${cleanId.padStart(5, "0")}`;
@@ -505,39 +508,64 @@ export function CitizenPortal({
       cleanId = `GRV-${cleanId.slice(3).padStart(5, "0")}`;
     }
     if (!cleanId) return;
-    setTrackId(cleanId);
-    setTrackError(null);
-    setDisputeMsg(null);
-    setTracking(true);
+    if (!silent) {
+      setTrackId(cleanId);
+      setTrackError(null);
+      setDisputeMsg(null);
+      setTracking(true);
+    }
     try {
       const qs = isAuthenticated ? "" : "?publicTrack=1";
-      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}${qs}`);
+      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}${qs}`, {
+        cache: "no-store",
+      });
       const data = await res.json();
       if (!res.ok) {
-        setTrackedCase(null);
-        const errMsg = data.error ?? "Grievance not found.";
-        setTrackError(errMsg);
-        notify("error", `${cleanId}: ${errMsg}`);
+        if (!silent) {
+          setTrackedCase(null);
+          const errMsg = data.error ?? "Grievance not found.";
+          setTrackError(errMsg);
+          notify("error", `${cleanId}: ${errMsg}`);
+        }
       } else {
         setTrackedCase(data);
-        saveRecentSearch(cleanId);
-        notify(
-          data.grievance.status === "Resolved" || data.grievance.status === "Closed"
-            ? "success"
-            : "info",
-          `${data.grievance.grievance_id} loaded — Status: ${data.grievance.status}`
-        );
-        setTimeout(() => {
-          trackedResultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }, 80);
+        setLastSyncedAt(new Date().toISOString());
+        if (!silent) {
+          saveRecentSearch(cleanId);
+          if (typeof window !== "undefined") {
+            const url = `/citizen?tab=track&id=${encodeURIComponent(data.grievance.grievance_id)}`;
+            window.history.replaceState(null, "", url);
+          }
+          notify(
+            data.grievance.status === "Resolved" || data.grievance.status === "Closed"
+              ? "success"
+              : "info",
+            `${data.grievance.grievance_id} loaded — Status: ${data.grievance.status}`
+          );
+          setTimeout(() => {
+            trackedResultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }, 80);
+        }
       }
     } catch {
-      setTrackError("Network error while fetching case.");
-      notify("error", "Network error while fetching case details.");
+      if (!silent) {
+        setTrackError("Network error while fetching case.");
+        notify("error", "Network error while fetching case details.");
+      }
     } finally {
-      setTracking(false);
+      if (!silent) setTracking(false);
     }
   }
+
+  useEffect(() => {
+    if (!autoSync || activeTab !== "track" || !trackedCase?.grievance.grievance_id) return;
+    const id = trackedCase.grievance.grievance_id;
+    const timer = setInterval(() => {
+      lookupCase(id, { silent: true });
+    }, 30_000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSync, activeTab, trackedCase?.grievance.grievance_id, isAuthenticated]);
 
   async function handleRespondInfo(requestId: string) {
     if (!trackedCase) return;
@@ -559,6 +587,55 @@ export function CitizenPortal({
     } else {
       notify("error", "Unable to send your response. Please try again.");
     }
+  }
+
+  async function handleCitizenFeedback(rating: number, comment: string) {
+    if (!trackedCase) return { ok: false, error: "No complaint selected." };
+    const res = await fetch(
+      `/api/grievances/${encodeURIComponent(trackedCase.grievance.grievance_id)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CITIZEN_FEEDBACK",
+          rating,
+          note: comment.trim() || undefined,
+        }),
+      }
+    );
+    const data = await res.json();
+    if (res.ok) {
+      notify("success", `Thank you! Rated ${rating}/5 stars.`);
+      await lookupCase(trackedCase.grievance.grievance_id, { silent: true });
+      return { ok: true };
+    }
+    const errMsg = data.error ?? "Unable to save feedback.";
+    notify("error", errMsg);
+    return { ok: false, error: errMsg };
+  }
+
+  async function handleCitizenReminder(note: string) {
+    if (!trackedCase) return { ok: false, error: "No complaint selected." };
+    const res = await fetch(
+      `/api/grievances/${encodeURIComponent(trackedCase.grievance.grievance_id)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CITIZEN_REMINDER",
+          note: note.trim() || undefined,
+        }),
+      }
+    );
+    const data = await res.json();
+    if (res.ok) {
+      notify("success", "Status reminder logged for the assigned department.");
+      await lookupCase(trackedCase.grievance.grievance_id, { silent: true });
+      return { ok: true };
+    }
+    const errMsg = data.error ?? "Unable to send reminder.";
+    notify("error", errMsg);
+    return { ok: false, error: errMsg };
   }
 
   async function handleCitizenDisputeOrReopen(action: "CITIZEN_DISPUTE" | "CITIZEN_REOPEN") {
@@ -669,18 +746,18 @@ export function CitizenPortal({
           <div
             className={`rounded-lg border px-4 py-3 shadow-lg flex items-center gap-3 text-xs sm:text-sm font-semibold ${
               toast.type === "success"
-                ? "bg-[#142B49] text-white border-slate-700"
+                ? "bg-[#2F6B4F] text-white border-[#24533D]"
                 : toast.type === "error"
                   ? "bg-rose-700 text-white border-rose-600"
-                  : "bg-white text-[#172B4D] border-[#E2E8F0]"
+                  : "bg-[#FFFDFB] text-[#15110E] border-[#E9DDD0]"
             }`}
           >
             {toast.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-[#0D9488] shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 text-[#E3EFE6] shrink-0" aria-hidden="true" />
             ) : toast.type === "error" ? (
               <AlertCircle className="w-4 h-4 text-rose-100 shrink-0" aria-hidden="true" />
             ) : (
-              <Info className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
+              <Info className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
             )}
             <span className="flex-1">{toast.message}</span>
             <button
@@ -854,9 +931,9 @@ export function CitizenPortal({
               ) : !preview ? (
                 <div className="space-y-4">
                   {(preselectedDept || overrideCategoryId) && (
-                    <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#142B4A]">
+                    <div className="rounded-xl bg-[#FCEEE5] border border-[#E8D7C3] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#15110E]">
                       <div className="flex items-center gap-2">
-                        <Building2 className="w-4 h-4 shrink-0 text-[#2563EB]" />
+                        <Building2 className="w-4 h-4 shrink-0 text-[#C24A18]" />
                         <span>
                           Pre-selected context:{" "}
                           {preselectedDept && <strong className="font-mono">{preselectedDept}</strong>}
@@ -877,7 +954,7 @@ export function CitizenPortal({
                           setPreselectedDept("");
                           setOverrideCategoryId("");
                         }}
-                        className="font-semibold underline hover:text-[#2563EB]"
+                        className="font-semibold underline text-[#C24A18] hover:text-[#A63D12] cursor-pointer"
                       >
                         Clear
                       </button>
@@ -977,6 +1054,14 @@ export function CitizenPortal({
                     disputeMsg={disputeMsg}
                     onDisputeOrReopen={handleCitizenDisputeOrReopen}
                     onSelectRelatedCase={lookupCase}
+                    onRefresh={() => lookupCase(trackedCase.grievance.grievance_id)}
+                    refreshing={tracking}
+                    lang={lang}
+                    autoSync={autoSync}
+                    onToggleAutoSync={() => setAutoSync((v) => !v)}
+                    lastSyncedAt={lastSyncedAt}
+                    onSendReminder={handleCitizenReminder}
+                    onSubmitFeedback={handleCitizenFeedback}
                     onNotify={notify}
                     isAuthenticated={isAuthenticated}
                   />

@@ -95,7 +95,7 @@ export function LandingNavbar({
     <>
       {/* Sticky Top Navbar (~62px) */}
       <header className="bg-[#FFFCF8]/95 backdrop-blur-md border-b border-[#EFE5DA] sticky top-0 z-40">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 xl:px-12 h-[62px] flex items-center justify-between gap-2 sm:gap-4">
+        <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 2xl:px-16 h-[62px] flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Hamburger (mobile/tablet) + Brand */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
             <button

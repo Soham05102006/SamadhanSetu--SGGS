@@ -85,7 +85,7 @@ export function PublicNavbar({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md text-[#17212B] border-b border-[#E1E6EB] no-print">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-[64px] flex items-center justify-between gap-3">
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 2xl:px-16 h-[64px] flex items-center justify-between gap-3">
         {/* Left: Official SamadhanSetu Brand Logo */}
         <Link
           href="/"

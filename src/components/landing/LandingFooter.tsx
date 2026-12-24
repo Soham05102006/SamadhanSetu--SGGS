@@ -29,7 +29,7 @@ export function LandingFooter({ lang: propLang }: { lang?: LangCode }) {
 
   return (
     <footer className="bg-[#1B1612] text-[#FDF8F3] border-t border-[#2E2620]">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-12 xl:px-24 py-7 sm:py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 sm:gap-6 text-xs">
+      <div className="w-full px-4 sm:px-6 md:px-12 xl:px-16 2xl:px-20 py-7 sm:py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 sm:gap-6 text-xs">
         <div className="flex items-center gap-3 min-w-0">
           <Image
             src="/images/landing/samadhansetu-round-logo.png"

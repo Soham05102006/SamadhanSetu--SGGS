@@ -116,7 +116,9 @@ export type WorkflowAction =
   | "DEMO_DISPATCH"
   | "REVIEW_PRIORITY"
   | "CITIZEN_DISPUTE"
-  | "CITIZEN_REOPEN";
+  | "CITIZEN_REOPEN"
+  | "CITIZEN_FEEDBACK"
+  | "CITIZEN_REMINDER";
 
 const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
   OPERATOR_REVIEW: ["DEPT_OFFICER", "ADMIN"],
@@ -138,6 +140,8 @@ const ACTION_PERMISSIONS: Record<WorkflowAction, UserRole[]> = {
   REVIEW_PRIORITY: ["CATEGORY_OFFICER", "ADMIN"],
   CITIZEN_DISPUTE: ["CITIZEN", "ADMIN"],
   CITIZEN_REOPEN: ["CITIZEN", "ADMIN"],
+  CITIZEN_FEEDBACK: ["CITIZEN", "ADMIN"],
+  CITIZEN_REMINDER: ["CITIZEN", "ADMIN"],
 };
 
 export async function listDemoAccounts(): Promise<UserAccountRecord[]> {

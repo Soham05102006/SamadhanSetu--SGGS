@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, CheckCircle2, Copy, FilePlus2, Search } from "lucide-react";
+import { Check, CheckCircle2, Copy, FilePlus2, Search, Share2 } from "lucide-react";
 import { StatusBadge } from "@/components/Badges";
+import { TrackQrCode, buildTrackUrl } from "@/components/citizen/TrackQrCode";
 import type { UI_COPY } from "@/lib/i18n";
 
 type CopyType = (typeof UI_COPY)["en"];
@@ -26,6 +27,7 @@ export function SubmissionReceiptCard({
   onSubmitAnother,
 }: SubmissionReceiptCardProps) {
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   async function handleCopyId() {
     try {
@@ -37,15 +39,25 @@ export function SubmissionReceiptCard({
     }
   }
 
+  async function handleCopyLink() {
+    try {
+      await navigator.clipboard.writeText(buildTrackUrl(receipt.grievanceId));
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  }
+
   return (
     <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] shadow-sm overflow-hidden animate-fade-slide-up">
       <div className="bg-[#C24A18] px-6 py-5 text-white flex items-start gap-3.5">
-        <div className="w-11 h-11 rounded-md bg-[#2F6B4F]/20 border border-[#2F6B4F]/40 flex items-center justify-center shrink-0">
-          <CheckCircle2 className="w-6 h-6 text-[#2F6B4F]" aria-hidden="true" />
+        <div className="w-11 h-11 rounded-md bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+          <CheckCircle2 className="w-6 h-6 text-white" aria-hidden="true" />
         </div>
         <div>
           <h2 className="font-serif text-lg sm:text-xl font-bold leading-snug">{t.receiptTitle}</h2>
-          <p className="text-xs sm:text-sm text-slate-300 mt-0.5">{t.receiptSubtitle}</p>
+          <p className="text-xs sm:text-sm text-white/90 mt-0.5">{t.receiptSubtitle}</p>
         </div>
       </div>
 
@@ -96,6 +108,35 @@ export function SubmissionReceiptCard({
               </div>
             )}
           </div>
+        </div>
+
+        <div className="bg-[#FFFDFB] rounded-lg p-4 border border-[#E9DDD0] flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#C24A18]">
+              Scan to Track Live Progress
+            </div>
+            <p className="text-xs text-[#6B615A]">
+              Save or scan this QR code to open live status tracking for {receipt.grievanceId} anytime.
+            </p>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#FBF4EC] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors cursor-pointer"
+            >
+              {linkCopied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#2F6B4F]" aria-hidden="true" />
+                  <span>Track Link Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Copy Direct Track Link</span>
+                </>
+              )}
+            </button>
+          </div>
+          <TrackQrCode grievanceId={receipt.grievanceId} size={88} className="shrink-0" />
         </div>
 
         <div className="flex flex-wrap gap-3 pt-1">

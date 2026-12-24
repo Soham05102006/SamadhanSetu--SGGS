@@ -59,7 +59,7 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
         {/* SECTION 2: HERO SECTION */}
         <section
           id="about-us"
-          className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 md:px-12 xl:px-24 pt-8 sm:pt-12 lg:pt-[70px] pb-10 sm:pb-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center"
+          className="relative z-10 w-full max-w-[1760px] mx-auto px-4 sm:px-6 md:px-12 xl:px-16 2xl:px-20 pt-8 sm:pt-12 lg:pt-[70px] pb-10 sm:pb-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center"
         >
           {/* Left Column (~55%) */}
           <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6 min-w-0">

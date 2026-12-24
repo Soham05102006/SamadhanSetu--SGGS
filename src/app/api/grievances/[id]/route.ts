@@ -66,6 +66,7 @@ export async function PATCH(
     targetCategoryId?: string;
     assignedUserId?: string;
     assignedTeam?: string;
+    rating?: number;
   };
 
   if (!body.action) {

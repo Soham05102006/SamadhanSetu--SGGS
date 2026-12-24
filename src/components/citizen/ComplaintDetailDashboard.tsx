@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
+  BellRing,
   Building2,
   Calendar,
   Check,
@@ -26,12 +27,16 @@ import {
   MessageSquare,
   Paperclip,
   Printer,
+  QrCode,
+  Share2,
   ShieldCheck,
   Sparkles,
+  Star,
 } from "lucide-react";
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { InteractiveComplaintTimeline } from "@/components/citizen/InteractiveComplaintTimeline";
-import { LANGUAGE_LABELS, type UI_COPY } from "@/lib/i18n";
+import { TrackQrCode, buildTrackUrl } from "@/components/citizen/TrackQrCode";
+import { LANGUAGE_LABELS, type LangCode, type UI_COPY } from "@/lib/i18n";
 import type {
   AgentRunRecord,
   AttachmentRecord,
@@ -77,6 +82,14 @@ interface ComplaintDetailDashboardProps {
   disputeMsg: string | null;
   onDisputeOrReopen: (action: "CITIZEN_DISPUTE" | "CITIZEN_REOPEN") => Promise<void>;
   onSelectRelatedCase: (grievanceId: string) => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  lang?: LangCode;
+  autoSync?: boolean;
+  onToggleAutoSync?: () => void;
+  lastSyncedAt?: string | null;
+  onSendReminder?: (note: string) => Promise<{ ok: boolean; error?: string }>;
+  onSubmitFeedback?: (rating: number, comment: string) => Promise<{ ok: boolean; error?: string }>;
   onNotify: (type: "success" | "info" | "error", msg: string) => void;
   isAuthenticated?: boolean;
 }
@@ -119,6 +132,14 @@ export function ComplaintDetailDashboard({
   disputeMsg,
   onDisputeOrReopen,
   onSelectRelatedCase,
+  onRefresh,
+  refreshing = false,
+  lang = "en",
+  autoSync = false,
+  onToggleAutoSync,
+  lastSyncedAt = null,
+  onSendReminder,
+  onSubmitFeedback,
   onNotify,
   isAuthenticated = true,
 }: ComplaintDetailDashboardProps) {
@@ -137,10 +158,19 @@ export function ComplaintDetailDashboard({
   } = trackedCase;
 
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [showFullComplaint, setShowFullComplaint] = useState(false);
   const [showAuditLog, setShowAuditLog] = useState(false);
   const [replyingId, setReplyingId] = useState<string | null>(null);
   const [submittingDispute, setSubmittingDispute] = useState(false);
+  const [reminderNote, setReminderNote] = useState("");
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const [reminderMsg, setReminderMsg] = useState<string | null>(null);
+  const [feedbackRating, setFeedbackRating] = useState(5);
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
   const deptMeta = useMemo(
     () => departments.find((d) => d.department_id === grievance.department_id),
@@ -210,6 +240,18 @@ export function ComplaintDetailDashboard({
     }
   }
 
+  async function handleCopyTrackLink() {
+    try {
+      const url = buildTrackUrl(grievance.grievance_id);
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      onNotify("success", `Tracking link copied for ${grievance.grievance_id}.`);
+      setTimeout(() => setLinkCopied(false), 2200);
+    } catch {
+      onNotify("error", "Clipboard access unavailable in this browser.");
+    }
+  }
+
   function handlePrintReceipt() {
     window.print();
   }
@@ -222,19 +264,20 @@ export function ComplaintDetailDashboard({
   return (
     <div className="space-y-6 animate-fade-slide-up">
       <div className="print-only border-b-2 border-[#C24A18] pb-4 mb-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-[#15110E]">
               SamadhanSetu — Citizen Grievance Tracking Receipt
             </h1>
             <p className="text-xs text-[#6B615A]">
-              Nanded District Civic Grievance Redressal Portal (Hackathon Demo)
+              Nanded District Civic Grievance Redressal Portal
             </p>
+            <div className="mt-1 text-xs">
+              <span className="font-mono font-bold text-base">{grievance.grievance_id}</span>
+              <span className="ml-3 text-[#6B615A]">Printed: {new Date().toLocaleString()}</span>
+            </div>
           </div>
-          <div className="text-right text-xs">
-            <div className="font-mono font-bold text-base">{grievance.grievance_id}</div>
-            <div>Printed: {new Date().toLocaleString()}</div>
-          </div>
+          <TrackQrCode grievanceId={grievance.grievance_id} size={72} />
         </div>
       </div>
 
@@ -245,8 +288,8 @@ export function ComplaintDetailDashboard({
         <div className="bg-[#C24A18] px-5 sm:px-6 py-5 text-white">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                <span className="font-mono font-bold bg-[#FFFDFB]/10 px-2.5 py-0.5 rounded border border-white/15 text-white">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-white/90">
+                <span className="font-mono font-bold bg-[#FFFDFB]/15 px-2.5 py-0.5 rounded border border-white/20 text-white">
                   {grievance.grievance_id}
                 </span>
                 <span>•</span>
@@ -255,7 +298,7 @@ export function ComplaintDetailDashboard({
                   Submitted {grievance.submission_date}
                 </span>
                 {grievance.identity_hiding && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#E3EFE6]0/20 border border-teal-400/30 text-teal-200 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/15 border border-white/30 text-white text-[11px] font-semibold">
                     <EyeOff className="w-3 h-3" aria-hidden="true" />
                     Identity Protected
                   </span>
@@ -264,7 +307,7 @@ export function ComplaintDetailDashboard({
               <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                 {grievance.subcategory}
               </h3>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-white/85">
                 {grievance.category_id} • {grievance.category}
               </p>
             </div>
@@ -310,6 +353,38 @@ export function ComplaintDetailDashboard({
 
               <button
                 type="button"
+                onClick={handleCopyTrackLink}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#FDF8F3] hover:bg-[#F7ECDF] border border-[#E9DDD0] text-xs font-semibold text-[#C24A18] transition-colors cursor-pointer"
+              >
+                {linkCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#2F6B4F]" aria-hidden="true" />
+                    <span>Link Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copy Track Link</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowQr((v) => !v)}
+                aria-expanded={showQr}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                  showQr
+                    ? "bg-[#FCEEE5] border-[#C24A18] text-[#C24A18]"
+                    : "bg-[#FDF8F3] hover:bg-[#F7ECDF] border-[#E9DDD0] text-[#C24A18]"
+                }`}
+              >
+                <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{showQr ? "Hide QR" : "QR Track"}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handlePrintReceipt}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
@@ -323,6 +398,24 @@ export function ComplaintDetailDashboard({
               Last updated: <span className="font-semibold text-[#15110E]">{lastUpdatedFormatted}</span>
             </div>
           </div>
+
+          {showQr && (
+            <div className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] p-4 flex flex-col sm:flex-row items-center gap-4 no-print animate-fade-slide-up">
+              <TrackQrCode grievanceId={grievance.grievance_id} size={112} />
+              <div className="space-y-1.5 text-center sm:text-left">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#C24A18]">
+                  Instant Mobile Tracking QR Code
+                </div>
+                <p className="text-xs text-[#2B2420]">
+                  Scan this QR code from any phone camera to directly open tracking for{" "}
+                  <strong className="font-mono">{grievance.grievance_id}</strong>.
+                </p>
+                <div className="text-[11px] font-mono text-[#6B615A] break-all">
+                  {buildTrackUrl(grievance.grievance_id)}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B615A]">
@@ -443,23 +536,36 @@ export function ComplaintDetailDashboard({
                     Submitted Attachments ({attachments.length})
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {attachments.map((att) => (
-                      <a
-                        key={att.attachment_id}
-                        href={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between gap-2 bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] px-3 py-2.5 text-xs hover:border-[#C24A18] transition-colors"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <FileText className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
-                          <span className="font-semibold text-[#15110E] truncate">
-                            {att.original_name}
-                          </span>
-                        </div>
-                        <ExternalLink className="w-3.5 h-3.5 text-[#6B615A] shrink-0" aria-hidden="true" />
-                      </a>
-                    ))}
+                    {attachments.map((att) => {
+                      const isImage = att.mime_type.startsWith("image/");
+                      return (
+                        <a
+                          key={att.attachment_id}
+                          href={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex flex-col gap-2 bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-2.5 text-xs hover:border-[#C24A18] transition-colors"
+                        >
+                          {isImage && isAuthenticated && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={`/api/attachments/${encodeURIComponent(att.attachment_id)}`}
+                              alt={att.original_name}
+                              className="w-full h-32 object-cover rounded-md border border-[#EFE5DA] bg-[#FDF8F3]"
+                            />
+                          )}
+                          <div className="flex items-center justify-between gap-2 px-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <FileText className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
+                              <span className="font-semibold text-[#15110E] truncate">
+                                {att.original_name}
+                              </span>
+                            </div>
+                            <ExternalLink className="w-3.5 h-3.5 text-[#6B615A] shrink-0" aria-hidden="true" />
+                          </div>
+                        </a>
+                      );
+                    })}
                   </div>
                 </div>
               ) : (
@@ -478,6 +584,12 @@ export function ComplaintDetailDashboard({
             agentRuns={agentRuns}
             workOrders={workOrders}
             heading={t.timelineHeading}
+            lang={lang}
+            onRefresh={onRefresh}
+            refreshing={refreshing}
+            autoSync={autoSync}
+            onToggleAutoSync={onToggleAutoSync}
+            lastSyncedAt={lastSyncedAt}
           />
 
           {citizenInboxMessages.length > 0 && (
@@ -551,6 +663,135 @@ export function ComplaintDetailDashboard({
                   )}
                 </div>
               ))}
+            </section>
+          )}
+
+          {!["Resolved", "Closed", "Quarantined for Review"].includes(grievance.status) &&
+            isAuthenticated &&
+            onSendReminder && (
+              <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3 no-print">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[#C24A18] inline-flex items-center gap-1.5">
+                    <BellRing className="w-4 h-4" aria-hidden="true" />
+                    <span>Follow Up / Status Reminder</span>
+                  </div>
+                  <span className="text-[11px] text-[#6B615A]">Logged directly in department desk</span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={reminderNote}
+                    onChange={(e) => setReminderNote(e.target.value)}
+                    placeholder="Optional note for department officer (e.g., Issue still pending inspection)..."
+                    className="flex-1 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-3.5 py-2 text-xs focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={sendingReminder}
+                    onClick={async () => {
+                      setSendingReminder(true);
+                      setReminderMsg(null);
+                      try {
+                        const res = await onSendReminder(reminderNote);
+                        if (res.ok) {
+                          setReminderNote("");
+                          setReminderMsg("Status reminder sent and logged for the assigned department.");
+                        } else if (res.error) {
+                          setReminderMsg(res.error);
+                        }
+                      } finally {
+                        setSendingReminder(false);
+                      }
+                    }}
+                    className="px-4 py-2 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    {sendingReminder ? "Sending..." : "Send Status Reminder"}
+                  </button>
+                </div>
+                {reminderMsg && (
+                  <div className="text-xs text-[#2B2420] font-medium bg-[#FDF8F3] border border-[#E9DDD0] rounded-lg px-3 py-2">
+                    {reminderMsg}
+                  </div>
+                )}
+              </section>
+            )}
+
+          {["Resolved", "Closed"].includes(grievance.status) && (
+            <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3 no-print">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-[#2F6B4F] inline-flex items-center gap-1.5">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" aria-hidden="true" />
+                  <span>Citizen Satisfaction Rating &amp; Feedback</span>
+                </div>
+                {grievance.citizen_feedback && grievance.citizen_feedback !== "Not yet provided" && (
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F]">
+                    Recorded: {grievance.citizen_feedback}
+                  </span>
+                )}
+              </div>
+
+              {isAuthenticated && onSubmitFeedback && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setFeedbackRating(star)}
+                        aria-label={`Rate ${star} out of 5 stars`}
+                        className="p-1 rounded hover:bg-[#F7ECDF] transition-colors cursor-pointer"
+                      >
+                        <Star
+                          className={`w-5 h-5 ${
+                            star <= feedbackRating
+                              ? "fill-amber-400 text-amber-500"
+                              : "text-[#D5C3B0]"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                    <span className="ml-2 text-xs font-semibold text-[#15110E]">
+                      {feedbackRating}/5 Stars
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={feedbackComment}
+                      onChange={(e) => setFeedbackComment(e.target.value)}
+                      placeholder="Share your feedback on resolution quality (optional)..."
+                      className="flex-1 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] px-3.5 py-2 text-xs focus:bg-[#FFFDFB] focus:border-[#2F6B4F] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={submittingFeedback}
+                      onClick={async () => {
+                        setSubmittingFeedback(true);
+                        setFeedbackMsg(null);
+                        try {
+                          const res = await onSubmitFeedback(feedbackRating, feedbackComment);
+                          if (res.ok) {
+                            setFeedbackComment("");
+                            setFeedbackMsg("Thank you! Your satisfaction rating has been saved.");
+                          } else if (res.error) {
+                            setFeedbackMsg(res.error);
+                          }
+                        } finally {
+                          setSubmittingFeedback(false);
+                        }
+                      }}
+                      className="px-4 py-2 rounded-lg bg-[#2F6B4F] hover:bg-[#24533D] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {submittingFeedback ? "Saving..." : "Submit Rating"}
+                    </button>
+                  </div>
+                  {feedbackMsg && (
+                    <div className="text-xs text-[#2F6B4F] font-semibold bg-[#E3EFE6] border border-[#CBE0D1] rounded-lg px-3 py-2">
+                      {feedbackMsg}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
           )}
 
