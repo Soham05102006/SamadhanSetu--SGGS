@@ -1,10 +1,10 @@
 import crypto from "node:crypto";
 import tls from "node:tls";
 import { simpleParser, type AddressObject } from "mailparser";
-import nodemailer from "nodemailer";
 import sanitizeHtml from "sanitize-html";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
+import { createBoundedSmtpTransporter } from "./mail-transport";
 import { EMAIL_ATTACHMENTS_BUCKET, uploadStorageObject } from "./supabase";
 import type { SessionContext } from "./types";
 
@@ -948,13 +948,7 @@ export async function sendOrReplyEmail(
     .prepare("SELECT message_id_header, references_header FROM email_messages WHERE thread_id = ? ORDER BY received_at DESC LIMIT 1")
     .get<{ message_id_header: string | null; references_header: string | null }>(threadId);
 
-  const port = Number(process.env.SMTP_PORT || 587);
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
+  const transporter = createBoundedSmtpTransporter();
 
   const msgId = `<samadhansetu-${crypto.randomUUID().slice(0, 10)}@samadhansetu.local>`;
   let finalSubject = input.subject.trim();

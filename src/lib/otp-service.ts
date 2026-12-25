@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import nodemailer from "nodemailer";
+import { sendEmailSmart } from "./mail-transport";
 import { getDb } from "@/lib/db";
 
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -37,20 +37,9 @@ async function sendRealEmailOtp(
   toEmail: string,
   code: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.trim();
-  if (!host || !user || !pass) {
-    return { ok: false, error: "SMTP email credentials are not configured on the server." };
-  }
-
-  const port = Number(process.env.SMTP_PORT || 587);
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
+  const from =
+    process.env.SMTP_FROM?.trim() ||
+    (process.env.SMTP_USER?.trim() ? `"Samadhan Setu" <${process.env.SMTP_USER.trim()}>` : undefined);
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#FDF8F3;border:1px solid #E9DDD0;border-radius:14px;color:#15110E;">
@@ -69,13 +58,16 @@ async function sendRealEmailOtp(
   `;
 
   try {
-    await transporter.sendMail({
-      from: `"SamadhanSetu Verification" <${user}>`,
+    const res = await sendEmailSmart({
+      from: from || `"SamadhanSetu Verification" <noreply@samadhansetu.local>`,
       to: toEmail,
       subject: `${code} is your SamadhanSetu email verification OTP`,
       text: `Your SamadhanSetu Citizen signup verification OTP is ${code}. It is valid for 10 minutes. Do not share it with anyone.`,
       html,
     });
+    if (!res.ok) {
+      return { ok: false, error: `Email delivery failed: ${res.error}` };
+    }
     return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to send verification email.";

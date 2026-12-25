@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import nodemailer from "nodemailer";
+import { sendEmailSmart } from "./mail-transport";
 import { getDb } from "./db";
 import type { SessionContext } from "./types";
 
@@ -311,35 +311,16 @@ export async function deliverSingleEmail(params: {
   text: string;
   html: string;
 }): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
-  const host = process.env.SMTP_HOST?.trim();
-  const user = process.env.SMTP_USER?.trim();
-  const pass = process.env.SMTP_PASS?.trim();
-  if (!host || !user || !pass) {
-    return {
-      ok: false,
-      error: "SMTP provider not configured (SMTP_HOST/SMTP_USER/SMTP_PASS required).",
-    };
+  const res = await sendEmailSmart({
+    to: params.to,
+    subject: params.subject,
+    text: params.text,
+    html: params.html,
+  });
+  if (!res.ok) {
+    return { ok: false, error: res.error || "Email delivery failed." };
   }
-  const port = Number(process.env.SMTP_PORT || "587");
-  try {
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: { user, pass },
-    });
-    const info = await transporter.sendMail({
-      from: process.env.SMTP_FROM?.trim() || `"Samadhan Setu" <${user}>`,
-      to: params.to,
-      subject: params.subject,
-      text: params.text,
-      html: params.html,
-    });
-    return { ok: true, messageId: info.messageId || `smtp-${Date.now()}` };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "SMTP delivery failed.";
-    return { ok: false, error: msg.slice(0, 240) };
-  }
+  return { ok: true, messageId: res.messageId || `mail-${Date.now()}` };
 }
 
 export async function processEmailNotificationQueue(batchSize = 10): Promise<{

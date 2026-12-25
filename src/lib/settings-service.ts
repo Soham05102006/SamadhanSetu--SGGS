@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import nodemailer from "nodemailer";
+import { createBoundedSmtpTransporter } from "./mail-transport";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
 import { invalidateAllOperationalCaches } from "./server-cache";
@@ -307,16 +307,7 @@ export async function dispatchCommunication(
         detail = `Skipped external SMTP for synthetic/invalid address (${t.email_demo || "none"}).`;
       } else {
         try {
-          const port = Number(process.env.SMTP_PORT || 587);
-          const transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST,
-            port,
-            secure: port === 465,
-            auth: {
-              user: process.env.SMTP_USER,
-              pass: process.env.SMTP_PASS,
-            },
-          });
+          const transporter = createBoundedSmtpTransporter();
           const msgId = `<samadhansetu-${dispatchId}@samadhansetu.local>`;
           const info = await transporter.sendMail({
             from: `"Samadhan Setu" <${process.env.SMTP_USER}>`,
