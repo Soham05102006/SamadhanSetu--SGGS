@@ -542,6 +542,11 @@ export function AppShell({
                 href: "/profile",
                 icon: "settings" as const,
               },
+              {
+                label: "Active Sessions",
+                onClick: () => onSelectNav("sessions"),
+                icon: "external" as const,
+              },
               ...(session.role === "ADMIN"
                 ? [
                     {

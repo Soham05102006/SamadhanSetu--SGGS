@@ -115,6 +115,7 @@ export default function StaffPortalPage() {
   const [selectedClusterKey, setSelectedClusterKey] = useState<string | null>(null);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [autoOpenWorkspace, setAutoOpenWorkspace] = useState(false);
   const [detail, setDetail] = useState<DetailResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -477,6 +478,18 @@ export default function StaffPortalPage() {
     }
   }
 
+  async function refreshCurrentCase() {
+    invalidateClientCache("/api/grievances");
+    await loadQueue();
+    if (selectedId) {
+      const refreshed = await fetch(
+        `/api/grievances/${encodeURIComponent(selectedId)}`,
+        { cache: "no-store" }
+      );
+      if (refreshed.ok) setDetail(await refreshed.json());
+    }
+  }
+
   async function runBulkAction(
     grievanceIds: string[],
     action: "ASSIGN_DEPARTMENT" | "SET_PRIORITY" | "SET_STATUS" | "ACCEPT_CASE" | "QUARANTINE_SPAM",
@@ -725,6 +738,7 @@ export default function StaffPortalPage() {
         },
       ]}
       onSelectNav={(nav) => {
+        setAutoOpenWorkspace(false);
         setNavView(nav);
         if (nav === "queue" || nav === "quarantine") setPage(1);
       }}
@@ -789,7 +803,14 @@ export default function StaffPortalPage() {
               setPriorityFilter(filter?.priorityFilter ?? "ALL");
               setSlaRiskFilter(filter?.slaRiskFilter ?? "ALL");
               setGroupingFilter(filter?.groupingFilter ?? "ALL");
-              if (filter?.selectedId) setSelectedId(filter.selectedId);
+              if (filter?.selectedId) {
+                setSelectedId(filter.selectedId);
+                setAutoOpenWorkspace(true);
+              } else {
+                setAutoOpenWorkspace(false);
+              }
+            } else {
+              setAutoOpenWorkspace(false);
             }
             setPage(1);
             setNavView(nav);
@@ -840,6 +861,8 @@ export default function StaffPortalPage() {
           }}
           selectedId={selectedId}
           onSelectId={setSelectedId}
+          initialWorkspaceOpen={autoOpenWorkspace}
+          onRefreshCase={refreshCurrentCase}
           detail={detail}
           loadingDetail={loadingDetail}
           busyAction={busyAction}
@@ -857,6 +880,7 @@ export default function StaffPortalPage() {
           categories={scopedCategories}
           onOpenCase={(gid) => {
             setSelectedId(gid);
+            setAutoOpenWorkspace(true);
             setNavView("queue");
           }}
         />
@@ -888,6 +912,7 @@ export default function StaffPortalPage() {
           initialDepartmentId={deptFilter !== "ALL" ? deptFilter : undefined}
           onOpenCase={(gid) => {
             setSelectedId(gid);
+            setAutoOpenWorkspace(true);
             setNavView("queue");
           }}
         />

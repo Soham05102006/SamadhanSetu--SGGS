@@ -168,6 +168,8 @@ interface StaffWorkbenchProps {
   }) => void;
   selectedId: string | null;
   onSelectId: (id: string) => void;
+  initialWorkspaceOpen?: boolean;
+  onRefreshCase?: () => Promise<void>;
   detail: DetailResponse | null;
   loadingDetail: boolean;
   busyAction: boolean;
@@ -189,7 +191,6 @@ export function StaffWorkbench({
   categories,
   talukas,
   officers = [],
-  teamStaff = [],
   queueData,
   loadingQueue,
   page,
@@ -216,6 +217,8 @@ export function StaffWorkbench({
   onChangeFilters,
   selectedId,
   onSelectId,
+  initialWorkspaceOpen = false,
+  onRefreshCase,
   detail,
   loadingDetail,
   busyAction,
@@ -226,7 +229,7 @@ export function StaffWorkbench({
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [criticalExpanded, setCriticalExpanded] = useState(false);
   const [criticalCollapsed, setCriticalCollapsed] = useState(false);
-  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(initialWorkspaceOpen);
   const [detailTab, setDetailTab] = useState<"overview" | "ai" | "audit">("overview");
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [showAiTechDetails, setShowAiTechDetails] = useState(false);
@@ -238,7 +241,6 @@ export function StaffWorkbench({
     session.departmentIds?.[0] ?? departments[0]?.department_id ?? "D001"
   );
   const [assignOfficerId, setAssignOfficerId] = useState("");
-  const [assignedFieldStaffId, setAssignedFieldStaffId] = useState("");
   const [nextStatusVal, setNextStatusVal] = useState("In Progress");
   const [showAdvancedActions, setShowAdvancedActions] = useState(false);
   const [viewMode, setViewMode] = useState<"card" | "list">("card");
@@ -256,6 +258,12 @@ export function StaffWorkbench({
   const isIncidentView =
     mode === "queue" &&
     (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES");
+
+  useEffect(() => {
+    if (initialWorkspaceOpen && selectedId) {
+      setWorkspaceOpen(true);
+    }
+  }, [initialWorkspaceOpen, selectedId]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -1425,8 +1433,14 @@ export function StaffWorkbench({
                               {!workspaceOpen && (
                                 <>
                                   <td className="py-2.5 px-2 text-[#334155] hidden 2xl:table-cell truncate">
-                                    {item.assigned_officer_name || (
-                                      <span className="text-[#94A3B8]">Unassigned</span>
+                                    {item.assigned_team ? (
+                                      <span className="text-[#0D9488] font-medium">
+                                        {item.assigned_team}
+                                      </span>
+                                    ) : (
+                                      item.assigned_officer_name || (
+                                        <span className="text-[#94A3B8]">Unassigned</span>
+                                      )
                                     )}
                                   </td>
                                   <td className="py-2.5 px-2 tabular-nums hidden md:table-cell">
@@ -1496,9 +1510,11 @@ export function StaffWorkbench({
                                         setWorkspaceOpen(true);
                                         setOpenRowMenuId(null);
                                       }}
-                                      className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
+                                      className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#C24A18] font-semibold"
                                     >
-                                      Assign Officer / Priority
+                                      {session.role === "DEPT_OFFICER"
+                                        ? "Assign to Field Staff"
+                                        : "Assign Officer / Priority"}
                                     </button>
                                     <button
                                       type="button"
@@ -1775,29 +1791,48 @@ export function StaffWorkbench({
                   </div>
                 )}
 
-                {/* Clean 1-Step Quick Update + Collapsible Advanced Actions */}
-                <div className="px-5 py-4 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-3">
+                {/* Guided Officer Workflow: Step 1 Assign Field Staff -> Step 2 Update/Resolve */}
+                <div className="px-5 py-4 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-bold text-[#142B49] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#2563EB]" />
-                      Update Case: {detail.grievance.grievance_id} ({detail.grievance.subcategory})
+                      <CheckCircle2 className="w-4 h-4 text-[#C24A18]" />
+                      Officer Action Center: {detail.grievance.grievance_id} ({detail.grievance.subcategory})
                     </span>
-                    <span className="text-[11px] text-[#64748B]">All changes saved at once</span>
+                    <span className="text-[11px] text-[#64748B]">
+                      {session.role === "DEPT_OFFICER"
+                        ? "Assign field work first, then update or resolve"
+                        : "Review, direct department, or resolve"}
+                    </span>
                   </div>
 
                   {(session.role === "DEPT_OFFICER" ||
                     session.role === "CATEGORY_OFFICER" ||
-                    session.role === "ADMIN") && (() => {
-                    const deptFieldStaff = teamStaff.filter(
-                      (st) => st.department_id === detail.grievance.department_id && st.status !== "Inactive"
-                    );
-                    const pickedStaff = deptFieldStaff.find((s) => s.staff_id === assignedFieldStaffId);
-                    return (
+                    session.role === "ADMIN") && (
+                    <div className="space-y-3.5">
+                      <OfficerFieldTaskPanel
+                        grievanceId={detail.grievance.grievance_id}
+                        departmentId={detail.grievance.department_id}
+                        defaultTitle={`${detail.grievance.subcategory} — ${detail.grievance.broad_location_locality || detail.grievance.broad_location_taluka}`}
+                        defaultLocation={[detail.grievance.broad_location_locality, detail.grievance.broad_location_taluka].filter(Boolean).join(", ")}
+                        defaultPriority={detail.grievance.priority}
+                        complaintStatus={detail.grievance.status}
+                        canAssign={session.role === "DEPT_OFFICER" || session.role === "ADMIN"}
+                        onTaskChanged={onRefreshCase}
+                      />
+
                       <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#142B49]">
+                            {session.role === "DEPT_OFFICER" || session.role === "ADMIN"
+                              ? "Step 2: Update Case Status / Mark Resolved"
+                              : "Update Case Status & Grievance Officer Decision"}
+                          </span>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                           <div>
                             <label className="block font-semibold text-[#475569] mb-1">
-                              1. Change Status
+                              Change Status
                             </label>
                             <select
                               aria-label="Update complaint status"
@@ -1815,40 +1850,17 @@ export function StaffWorkbench({
 
                           <div>
                             <label className="block font-semibold text-[#475569] mb-1">
-                              2. Assign Field Staff ({deptFieldStaff.length} available)
+                              Officer Note / Resolution Summary
                             </label>
-                            <select
-                              aria-label="Assign department field staff"
-                              value={assignedFieldStaffId}
-                              onChange={(e) => setAssignedFieldStaffId(e.target.value)}
-                              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#172B4D]"
-                            >
-                              <option value="">
-                                {detail.grievance.assigned_team
-                                  ? `Keep current (${detail.grievance.assigned_team})`
-                                  : "Optional: Select field staff..."}
-                              </option>
-                              {deptFieldStaff.map((st) => (
-                                <option key={st.staff_id} value={st.staff_id}>
-                                  {st.full_name} — {st.unit_name} ({st.assigned_taluka})
-                                </option>
-                              ))}
-                            </select>
+                            <input
+                              type="text"
+                              aria-label="Officer note or resolution summary"
+                              value={actionNote}
+                              onChange={(e) => setActionNote(e.target.value)}
+                              placeholder="Write action taken or note (optional)..."
+                              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172B4D] placeholder:text-[#64748B]"
+                            />
                           </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-[#475569] mb-1">
-                            3. Officer Note / Resolution Summary
-                          </label>
-                          <input
-                            type="text"
-                            aria-label="Officer note or resolution summary"
-                            value={actionNote}
-                            onChange={(e) => setActionNote(e.target.value)}
-                            placeholder="Write action taken or summary note (optional)..."
-                            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-xs text-[#172B4D] placeholder:text-[#64748B]"
-                          />
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1858,27 +1870,12 @@ export function StaffWorkbench({
                             onClick={async () => {
                               await onRunAction("UPDATE_STATUS", {
                                 newStatus: nextStatusVal,
-                                assignedTeam: pickedStaff
-                                  ? `${pickedStaff.full_name} (${pickedStaff.unit_name})`
-                                  : undefined,
                                 note: actionNote.trim() || undefined,
                               });
-                              if (pickedStaff) {
-                                await fetch("/api/staff/team", {
-                                  method: "PATCH",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({
-                                    staffId: pickedStaff.staff_id,
-                                    status: "On Field",
-                                    incrementActiveCases: 1,
-                                  }),
-                                }).catch(() => {});
-                                setAssignedFieldStaffId("");
-                              }
                             }}
                             className="h-9 px-4 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white text-xs font-semibold disabled:opacity-40 transition"
                           >
-                            Save &amp; Update Case
+                            Save Status Update
                           </button>
 
                           {(session.role === "DEPT_OFFICER" || session.role === "ADMIN") &&
@@ -1960,19 +1957,9 @@ export function StaffWorkbench({
                             </>
                           )}
                         </div>
-
-                        <OfficerFieldTaskPanel
-                          grievanceId={detail.grievance.grievance_id}
-                          departmentId={detail.grievance.department_id}
-                          defaultTitle={`${detail.grievance.subcategory} — ${detail.grievance.broad_location_locality || detail.grievance.broad_location_taluka}`}
-                          defaultLocation={[detail.grievance.broad_location_locality, detail.grievance.broad_location_taluka].filter(Boolean).join(", ")}
-                          defaultPriority={detail.grievance.priority}
-                          complaintStatus={detail.grievance.status}
-                          canAssign={session.role === "DEPT_OFFICER" || session.role === "ADMIN"}
-                        />
                       </div>
-                    );
-                  })()}
+                    </div>
+                  )}
 
                   <button
                     type="button"

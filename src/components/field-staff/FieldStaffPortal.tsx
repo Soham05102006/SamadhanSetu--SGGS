@@ -21,6 +21,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Monitor,
   Navigation,
   Play,
   RefreshCw,
@@ -33,6 +34,7 @@ import {
 } from "lucide-react";
 import { OfficerNavbar } from "@/components/officer/OfficerNavbar";
 import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
+import { ActiveSessionsPageView } from "@/components/profile/ActiveSessionsPageView";
 import { UniversalProfilePage } from "@/components/profile/UniversalProfilePage";
 import { StaffLeavePanel } from "@/components/StaffLeavePanel";
 import {
@@ -60,7 +62,8 @@ type StaffNavTab =
   | "history"
   | "leave"
   | "reports"
-  | "profile";
+  | "profile"
+  | "sessions";
 
 interface TaskKpi {
   total: number;
@@ -120,6 +123,10 @@ const SECTION_META: Record<StaffNavTab, { title: string; subtitle: string }> = {
   profile: {
     title: "My Profile",
     subtitle: "View department assignment and manage permitted contact details.",
+  },
+  sessions: {
+    title: "Active Session",
+    subtitle: "Monitor signed-in devices and revoke unfamiliar sessions.",
   },
 };
 
@@ -362,6 +369,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
       group: "ACCOUNT",
       items: [
         { id: "profile", label: "My Profile", icon: UserCircle },
+        { id: "sessions", label: "Active Session", icon: Monitor },
       ],
     },
   ];
@@ -611,6 +619,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                 ]}
                 profileLinks={[
                   { label: "My Profile", onClick: () => selectTab("profile"), icon: "settings" },
+                  { label: "Active Session", onClick: () => selectTab("sessions"), icon: "external" },
                   { label: "Sign Out", onClick: logout, icon: "logout" },
                 ]}
               />
@@ -1833,6 +1842,9 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
             {tab === "profile" && (
               <UniversalProfilePage key={initialSession.userId ?? "dept-staff"} />
             )}
+
+            {/* ACTIVE SESSIONS (Reusing ActiveSessionsPageView) */}
+            {tab === "sessions" && <ActiveSessionsPageView />}
           </main>
         </div>
 
