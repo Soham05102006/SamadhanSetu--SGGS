@@ -89,6 +89,7 @@ export function PublicNavbar({
         {/* Left: Official SamadhanSetu Brand Logo */}
         <Link
           href="/"
+          prefetch={false}
           className="group flex items-center gap-2.5 shrink-0 py-1 pr-2 transition-opacity hover:opacity-95"
         >
           <div className="h-10 w-12 rounded-lg bg-white border border-[#E1E6EB] p-1 flex items-center justify-center shrink-0 shadow-2xs">
@@ -125,6 +126,7 @@ export function PublicNavbar({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 aria-current={isActive ? "page" : undefined}
                 className={`px-2.5 py-1.5 rounded-[8px] text-[13px] font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
                   isActive
@@ -192,6 +194,7 @@ export function PublicNavbar({
           {isCitizen && (
             <Link
               href="/citizen?tab=submit"
+              prefetch={false}
               className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors whitespace-nowrap border ${
                 activePath === "submit"
                   ? "bg-[#EAF0F6] text-[#173B5E] border-[#173B5E]/30"
@@ -207,6 +210,7 @@ export function PublicNavbar({
             <>
               <Link
                 href="/citizen/profile"
+                prefetch={false}
                 className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-semibold transition-colors whitespace-nowrap ${
                   activePath === "profile"
                     ? "bg-[#142B40] text-white"
@@ -231,6 +235,7 @@ export function PublicNavbar({
             <>
               <Link
                 href={session.role === "ADMIN" ? "/admin" : "/staff"}
+                prefetch={false}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-semibold bg-[#142B40] hover:bg-[#173B5E] text-white transition-colors whitespace-nowrap"
               >
                 <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
@@ -249,6 +254,7 @@ export function PublicNavbar({
             <>
               <Link
                 href="/signup"
+                prefetch={false}
                 className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] text-[13px] font-medium transition-colors whitespace-nowrap border ${
                   activePath === "signup"
                     ? "bg-[#EAF0F6] text-[#173B5E] border-[#173B5E]/30 font-semibold"
@@ -300,6 +306,7 @@ export function PublicNavbar({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => setMenuOpen(false)}
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-[8px] text-sm font-medium transition-colors ${

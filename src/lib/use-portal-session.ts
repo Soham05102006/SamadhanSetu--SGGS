@@ -47,8 +47,10 @@ export function usePortalSession(initialSession?: SessionContext | null) {
   }, []);
 
   useEffect(() => {
-    refreshSession();
-  }, [refreshSession]);
+    if (!initialSession) {
+      refreshSession();
+    }
+  }, [initialSession, refreshSession]);
 
   const logout = useCallback(
     async (redirectTo = "/") => {

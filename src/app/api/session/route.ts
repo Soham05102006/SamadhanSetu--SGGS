@@ -1,14 +1,17 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import {
   createUserSessionRecord,
   getSessionContext,
   invalidateUserAuthCache,
+  parseUserAgentMeta,
   resolveAccountSession,
   ROLE_LABELS,
 } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import { verifyPasswordScrypt } from "@/lib/password-utils";
+import { setCached } from "@/lib/server-cache";
 import type { SessionContext, UserRole } from "@/lib/types";
 
 const loginFailures = new Map<string, { count: number; resetAt: number }>();
@@ -307,10 +310,41 @@ export async function POST(req: Request) {
     }
     loginFailures.delete(rateKey);
 
-    nextSession = await resolveAccountSession(userRow.user_id);
-    if (!nextSession) {
-      return NextResponse.json({ error: "Account could not be loaded." }, { status: 404 });
+    const normalizedRole = (
+      String(userRow.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : userRow.role
+    ) as UserRole;
+    if (normalizedRole === "CITIZEN") {
+      nextSession = {
+        userId: userRow.user_id,
+        role: "CITIZEN",
+        actorName: userRow.full_name,
+        departmentId: null,
+        categoryId: null,
+        departmentIds: [],
+        categoryIds: [],
+      };
+    } else {
+      const assigns = await db
+        .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
+        .all<{ department_id: string | null; category_id: string | null }>(userRow.user_id);
+      const departmentIds = assigns
+        .map((a) => (a.department_id ? String(a.department_id) : null))
+        .filter((v): v is string => Boolean(v));
+      const categoryIds = assigns
+        .map((a) => (a.category_id ? String(a.category_id) : null))
+        .filter((v): v is string => Boolean(v));
+      nextSession = {
+        userId: userRow.user_id,
+        role: normalizedRole,
+        actorName: userRow.full_name,
+        departmentId: departmentIds[0] ?? null,
+        categoryId: categoryIds[0] ?? null,
+        departmentIds,
+        categoryIds,
+        mustChangePassword: Boolean(userRow.must_change_password),
+      };
     }
+    setCached(`auth:session:${userRow.user_id}`, 300_000, nextSession);
   } else if (body.userId) {
     nextSession = await resolveAccountSession(body.userId);
     if (!nextSession) {
@@ -345,24 +379,66 @@ export async function POST(req: Request) {
   if (nextSession.userId) {
     try {
       const db = await getDb();
-      await db
-        .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
-        .run(new Date().toISOString(), nextSession.userId);
-
+      const nowIso = new Date().toISOString();
       const ua = req.headers.get("user-agent") ?? "";
       const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Local Session";
-      nextSession.sessionId = await createUserSessionRecord(nextSession.userId, ua, forwardedFor);
+
+      if (body.email !== undefined || body.password !== undefined) {
+        const sessionId = `SES-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+        const { browserLabel, deviceLabel } = parseUserAgentMeta(ua);
+        nextSession.sessionId = sessionId;
+        setCached(`auth:ses_status:${sessionId}`, 180_000, {
+          session_id: sessionId,
+          status: "ACTIVE",
+          last_active_at: nowIso,
+        });
+        await Promise.all([
+          db
+            .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
+            .run(nowIso, nextSession.userId),
+          db
+            .prepare(
+              `INSERT INTO user_sessions (
+                session_id, user_id, user_agent, browser_label, device_label, ip_hint,
+                status, created_at, last_active_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`
+            )
+            .run(
+              sessionId,
+              nextSession.userId,
+              ua.slice(0, 300),
+              browserLabel,
+              deviceLabel,
+              forwardedFor.slice(0, 64),
+              nowIso,
+              nowIso
+            ),
+        ]);
+      } else {
+        const [, sid] = await Promise.all([
+          db
+            .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
+            .run(nowIso, nextSession.userId),
+          createUserSessionRecord(nextSession.userId, ua, forwardedFor),
+        ]);
+        nextSession.sessionId = sid;
+        setCached(`auth:ses_status:${sid}`, 180_000, {
+          session_id: sid,
+          status: "ACTIVE",
+          last_active_at: nowIso,
+        });
+      }
     } catch {
       // ignore non-critical login timestamp error
     }
-    await recordSystemAuditEvent({
+    void recordSystemAuditEvent({
       module: "SECURITY_AUTH",
       targetId: nextSession.userId,
       session: nextSession,
       action: "SESSION_LOGIN_SWITCH",
       reason: `Authenticated demo session switched to ${nextSession.actorName} (${nextSession.role})`,
       details: { role: nextSession.role, sessionId: nextSession.sessionId ?? null },
-    });
+    }).catch(() => {});
   }
 
   const res = NextResponse.json({ session: nextSession });

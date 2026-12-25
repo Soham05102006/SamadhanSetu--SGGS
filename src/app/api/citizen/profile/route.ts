@@ -19,40 +19,53 @@ export async function GET() {
   }
 
   const db = await getDb();
-  const userRow = (await db
-    .prepare(
-      `SELECT user_id, email_demo, full_name, first_name, last_name, mobile_demo,
-              assigned_region, preferred_language, verification_status, account_status,
-              last_login_at, created_at
-       FROM users
-       WHERE user_id = ? AND role = 'CITIZEN'
-       LIMIT 1`
-    )
-    .get(session.userId)) as Record<string, unknown> | undefined;
+  const [userRow, complaintRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT user_id, email_demo, full_name, first_name, last_name, mobile_demo,
+                assigned_region, preferred_language, verification_status, account_status,
+                last_login_at, created_at
+         FROM users
+         WHERE user_id = ? AND role = 'CITIZEN'
+         LIMIT 1`
+      )
+      .get(session.userId) as Promise<Record<string, unknown> | undefined>,
+    db
+      .prepare(
+        `SELECT g.grievance_id, g.category_id, g.category, g.subcategory,
+                g.department_id, d.department_name, g.broad_location_taluka,
+                g.broad_location_locality, g.submission_date, g.resolution_date,
+                g.status, g.priority, g.sla_days, g.complaint_text, g.resolution_text,
+                g.updated_at,
+                la.action as latest_action,
+                la.actor_name as latest_actor_name,
+                la.actor_role as latest_actor_role,
+                la.explanation as latest_explanation,
+                la.created_at as latest_update_at,
+                COALESCE(ir_cnt.cnt, 0) as open_info_requests
+         FROM grievances g
+         LEFT JOIN departments d ON d.department_id = g.department_id
+         LEFT JOIN LATERAL (
+           SELECT ae.action, ae.actor_name, ae.actor_role, ae.explanation, ae.created_at
+           FROM audit_events ae
+           WHERE ae.grievance_id = g.grievance_id
+           ORDER BY ae.created_at DESC
+           LIMIT 1
+         ) la ON true
+         LEFT JOIN LATERAL (
+           SELECT COUNT(*) as cnt
+           FROM info_requests ir
+           WHERE ir.grievance_id = g.grievance_id AND ir.status = 'OPEN'
+         ) ir_cnt ON true
+         WHERE g.citizen_user_id = ?
+         ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC`
+      )
+      .all(session.userId) as Promise<Array<Record<string, unknown>>>,
+  ]);
 
   if (!userRow) {
     return NextResponse.json({ error: "Citizen account not found." }, { status: 404 });
   }
-
-  const complaintRows = (await db
-    .prepare(
-      `SELECT g.grievance_id, g.category_id, g.category, g.subcategory,
-              g.department_id, d.department_name, g.broad_location_taluka,
-              g.broad_location_locality, g.submission_date, g.resolution_date,
-              g.status, g.priority, g.sla_days, g.complaint_text, g.resolution_text,
-              g.updated_at,
-              (SELECT ae.action FROM audit_events ae WHERE ae.grievance_id = g.grievance_id ORDER BY ae.created_at DESC LIMIT 1) as latest_action,
-              (SELECT ae.actor_name FROM audit_events ae WHERE ae.grievance_id = g.grievance_id ORDER BY ae.created_at DESC LIMIT 1) as latest_actor_name,
-              (SELECT ae.actor_role FROM audit_events ae WHERE ae.grievance_id = g.grievance_id ORDER BY ae.created_at DESC LIMIT 1) as latest_actor_role,
-              (SELECT ae.explanation FROM audit_events ae WHERE ae.grievance_id = g.grievance_id ORDER BY ae.created_at DESC LIMIT 1) as latest_explanation,
-              (SELECT ae.created_at FROM audit_events ae WHERE ae.grievance_id = g.grievance_id ORDER BY ae.created_at DESC LIMIT 1) as latest_update_at,
-              (SELECT COUNT(*) FROM info_requests ir WHERE ir.grievance_id = g.grievance_id AND ir.status = 'OPEN') as open_info_requests
-       FROM grievances g
-       LEFT JOIN departments d ON d.department_id = g.department_id
-       WHERE g.citizen_user_id = ?
-       ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC`
-    )
-    .all(session.userId)) as Array<Record<string, unknown>>;
 
   const complaints = complaintRows.map((r) => ({
     grievance_id: String(r.grievance_id),

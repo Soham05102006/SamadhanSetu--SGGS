@@ -171,7 +171,7 @@ export async function getPublicPortalStats(): Promise<{
   resolvedComplaints: number;
   processingComplaints: number;
 }> {
-  return getCachedAsync("meta:public_stats", 15_000, async () => {
+  return getCachedAsync("meta:public_stats", 120_000, async () => {
     const db = await getDb();
     const deptRow = await db.prepare("SELECT COUNT(*) as cnt FROM departments").get<{ cnt: number }>();
     const catRow = await db.prepare("SELECT COUNT(*) as cnt FROM categories").get<{ cnt: number }>();
@@ -213,7 +213,7 @@ export interface PublicLatestUpdateItem {
  * Excludes quarantined items and omits citizen PII and sensitive localities.
  */
 export async function getPublicLatestUpdates(limit = 5): Promise<PublicLatestUpdateItem[]> {
-  return getCachedAsync(`meta:public_latest:${limit}`, 15_000, async () => {
+  return getCachedAsync(`meta:public_latest:${limit}`, 120_000, async () => {
     const db = await getDb();
     const rows = await db
       .prepare(
@@ -273,7 +273,7 @@ export async function listGrievances(
   const deptScope = getEffectiveDeptScope(session);
   const listCacheKey = `queue:list:${session.role}:${session.userId ?? "anon"}:${catScope.join(",")}:${deptScope.join(",")}:${JSON.stringify(filters)}`;
 
-  return getCachedAsync(listCacheKey, 15_000, async () => {
+  return getCachedAsync(listCacheKey, 45_000, async () => {
   const db = await getDb();
   const conditions: string[] = [];
   const params: (string | number)[] = [];
@@ -426,7 +426,7 @@ export async function listGrievances(
          LIMIT ? OFFSET ?`
       )
       .all<Record<string, unknown>>(...params, pageSize, offset),
-    getCachedAsync(`queue:kpi:${scopeKey}:${maskIdentity ? "m" : "u"}`, 15_000, async () => {
+    getCachedAsync(`queue:kpi:${scopeKey}:${maskIdentity ? "m" : "u"}`, 45_000, async () => {
       const [kpiRow, critRows] = await Promise.all([
         db
           .prepare(
@@ -498,10 +498,10 @@ export async function getQueueBadgeCounts(session: SessionContext): Promise<{
   pendingRequests: number;
   unreadMessages: number;
 }> {
+  const catScope = getEffectiveCatScope(session);
+  const deptScope = getEffectiveDeptScope(session);
   const loader = async () => {
     const db = await getDb();
-    const catScope = getEffectiveCatScope(session);
-    const deptScope = getEffectiveDeptScope(session);
     const scopeConds: string[] = [];
     const scopeParams: string[] = [];
     if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
@@ -512,65 +512,55 @@ export async function getQueueBadgeCounts(session: SessionContext): Promise<{
       scopeParams.push(...deptScope);
     }
     const scopeWhere = scopeConds.length > 0 ? `WHERE ${scopeConds.join(" AND ")}` : "";
-    const row = await db
-      .prepare(
-        `SELECT
-           COUNT(*) as total,
-           SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-           SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as overdue_count,
-           SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count
-         FROM grievances ${scopeWhere}`
-      )
-      .get<Record<string, number | null>>(...scopeParams);
-
-    let pendingRequests = 0;
-    let unreadMessages = 0;
-    try {
-      const reqRow =
-        session.role === "ADMIN"
-          ? ((await db
-              .prepare(
-                "SELECT COUNT(*) as c FROM internal_requests WHERE status IN ('Pending', 'In Progress', 'Responded')"
-              )
-              .get()) as { c: number } | undefined)
-          : ((await db
-              .prepare(
-                "SELECT COUNT(*) as c FROM internal_requests WHERE status IN ('Pending', 'In Progress', 'Responded') AND (to_user_id = ? OR from_user_id = ?)"
-              )
-              .get(session.userId ?? "", session.userId ?? "")) as { c: number } | undefined);
-      pendingRequests = Number(reqRow?.c ?? 0);
-    } catch {
-      pendingRequests = 0;
-    }
-
-    try {
-      const msgRow = (await db
+    const [row, reqRow, msgRow] = await Promise.all([
+      db
+        .prepare(
+          `SELECT
+             COUNT(*) as total,
+             SUM(CASE WHEN status IN ('Submitted', 'Under Operator Review', 'Forwarded to Officer', 'In Progress', 'Needs Info', 'Grievance Officer Review', 'Returned for Correction', 'Disputed', 'Reopened') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+             SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as overdue_count,
+             SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count
+           FROM grievances ${scopeWhere}`
+        )
+        .get<Record<string, number | null>>(...scopeParams),
+      (session.role === "ADMIN"
+        ? db
+            .prepare(
+              "SELECT COUNT(*) as c FROM internal_requests WHERE status IN ('Pending', 'In Progress', 'Responded')"
+            )
+            .get()
+        : db
+            .prepare(
+              "SELECT COUNT(*) as c FROM internal_requests WHERE status IN ('Pending', 'In Progress', 'Responded') AND (recipient_user_id = ? OR sender_user_id = ?)"
+            )
+            .get(session.userId ?? "", session.userId ?? "")
+      ).catch(() => ({ c: 0 })) as Promise<{ c: number } | undefined>,
+      db
         .prepare(
           `SELECT COUNT(*) as c FROM official_communications
            WHERE is_read = 0 AND is_archived = 0
              AND comm_type = 'DIRECT'
              AND (recipient_user_id = ? OR (? = 'ADMIN' AND recipient_user_id IS NULL))`
         )
-        .get(session.userId ?? "", session.role)) as { c: number } | undefined;
-      unreadMessages = Number(msgRow?.c ?? 0);
-    } catch {
-      unreadMessages = 0;
-    }
+        .get(session.userId ?? "", session.role)
+        .catch(() => ({ c: 0 })) as Promise<{ c: number } | undefined>,
+    ]);
 
     return {
       totalComplaints: Number(row?.total ?? 0),
       openComplaints: Number(row?.open_count ?? 0),
       overdueComplaints: Number(row?.overdue_count ?? 0),
       quarantinedComplaints: Number(row?.quarantined_count ?? 0),
-      pendingRequests,
-      unreadMessages,
+      pendingRequests: Number(reqRow?.c ?? 0),
+      unreadMessages: Number(msgRow?.c ?? 0),
     };
   };
 
   if (session.role === "ADMIN") {
-    return getCachedAsync("admin:badge_counts", 15_000, loader);
+    return getCachedAsync("admin:badge_counts", 30_000, loader);
   }
-  return loader();
+  const badgeCacheKey = `queue:badges:${session.role}:${session.userId ?? "anon"}:${deptScope.join(",")}:${catScope.join(",")}`;
+  return getCachedAsync(badgeCacheKey, 30_000, loader);
 }
 
 export async function listCitizenGrievances(
@@ -610,29 +600,36 @@ export async function listCitizenGrievances(
   const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? 10));
   const offset = (page - 1) * pageSize;
 
-  const totalRow = (await db
-    .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
-    .get<{ total: number }>(...params)) ?? { total: 0 };
-
-  const rows = await db
-    .prepare(
-      `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
-       FROM grievances g
-       LEFT JOIN departments d ON g.department_id = d.department_id
-       LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
-       ${whereClause}
-       ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC
-       LIMIT ? OFFSET ?`
-    )
-    .all<Record<string, unknown>>(...params, pageSize, offset);
-
-  return {
-    items: rows.map((r) => mapGrievance(r, true)),
-    total: totalRow.total,
-    page,
-    pageSize,
-    totalPages: Math.max(1, Math.ceil(totalRow.total / pageSize)),
-  };
+  return getCachedAsync(
+    `citizen:list:${ownerId}:${filters.status ?? "ALL"}:${page}:${pageSize}`,
+    25_000,
+    async () => {
+      const [totalRowRes, rows] = await Promise.all([
+        db
+          .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
+          .get<{ total: number }>(...params),
+        db
+          .prepare(
+            `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
+             FROM grievances g
+             LEFT JOIN departments d ON g.department_id = d.department_id
+             LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
+             ${whereClause}
+             ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC
+             LIMIT ? OFFSET ?`
+          )
+          .all<Record<string, unknown>>(...params, pageSize, offset),
+      ]);
+      const totalRow = totalRowRes ?? { total: 0 };
+      return {
+        items: rows.map((r) => mapGrievance(r, true)),
+        total: totalRow.total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(totalRow.total / pageSize)),
+      };
+    }
+  );
 }
 
 export async function getGrievanceDetail(
@@ -662,198 +659,215 @@ export async function getGrievanceDetail(
     return { forbidden: true as const };
   }
 
-  const [attachmentRows, auditRows, infoRows, incRow] = await Promise.all([
-    db
-      .prepare("SELECT * FROM attachments WHERE grievance_id = ? ORDER BY uploaded_at DESC")
-      .all<Record<string, unknown>>(grievanceId),
-    db
-      .prepare("SELECT * FROM audit_events WHERE grievance_id = ? ORDER BY created_at ASC")
-      .all<Record<string, unknown>>(grievanceId),
-    db
-      .prepare("SELECT * FROM info_requests WHERE grievance_id = ? ORDER BY created_at DESC")
-      .all<Record<string, unknown>>(grievanceId),
-    grievance.incident_id
-      ? db
-          .prepare("SELECT * FROM incidents WHERE incident_id = ?")
-          .get<Record<string, unknown>>(grievance.incident_id)
-      : Promise.resolve(undefined),
-  ]);
+  const maskDetail = isPublicLookup || session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78);
+  return getCachedAsync(
+    `detail:${grievanceId}:${maskDetail ? "m" : "u"}`,
+    25_000,
+    async () => {
+      const [
+        attachmentRows,
+        auditRows,
+        infoRows,
+        incRow,
+        memRows,
+        similarRows,
+        agentRunRows,
+        workOrderRows,
+        notifRows,
+      ] = await Promise.all([
+        db
+          .prepare("SELECT * FROM attachments WHERE grievance_id = ? ORDER BY uploaded_at DESC")
+          .all<Record<string, unknown>>(grievanceId),
+        db
+          .prepare("SELECT * FROM audit_events WHERE grievance_id = ? ORDER BY created_at ASC")
+          .all<Record<string, unknown>>(grievanceId),
+        db
+          .prepare("SELECT * FROM info_requests WHERE grievance_id = ? ORDER BY created_at DESC")
+          .all<Record<string, unknown>>(grievanceId),
+        grievance.incident_id
+          ? db
+              .prepare("SELECT * FROM incidents WHERE incident_id = ?")
+              .get<Record<string, unknown>>(grievance.incident_id)
+          : Promise.resolve(undefined),
+        grievance.incident_id
+          ? db
+              .prepare(
+                `SELECT * FROM grievances WHERE incident_id = ? AND grievance_id != ? ORDER BY submission_date DESC LIMIT 10`
+              )
+              .all<Record<string, unknown>>(grievance.incident_id, grievanceId)
+          : Promise.resolve([] as Record<string, unknown>[]),
+        db
+          .prepare(
+            `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
+             FROM grievances
+             WHERE category_id = ? AND grievance_id != ? AND is_quarantined = 0
+             ORDER BY CASE WHEN broad_location_taluka = ? THEN 0 ELSE 1 END, submission_date DESC
+             LIMIT 5`
+          )
+          .all<Record<string, unknown>>(
+            grievance.category_id,
+            grievanceId,
+            grievance.broad_location_taluka
+          ),
+        db
+          .prepare("SELECT * FROM agent_runs WHERE grievance_id = ? ORDER BY created_at DESC, step_order ASC")
+          .all<Record<string, unknown>>(grievanceId),
+        db
+          .prepare("SELECT * FROM mock_work_orders WHERE grievance_id = ? ORDER BY created_at DESC")
+          .all<Record<string, unknown>>(grievanceId),
+        db
+          .prepare("SELECT * FROM mock_notifications WHERE grievance_id = ? ORDER BY created_at DESC")
+          .all<Record<string, unknown>>(grievanceId),
+      ]);
 
-  const attachments = attachmentRows.map(
-    (a): AttachmentRecord => ({
-      attachment_id: String(a.attachment_id),
-      grievance_id: String(a.grievance_id),
-      original_name: String(a.original_name),
-      stored_name: String(a.stored_name),
-      mime_type: String(a.mime_type),
-      size_bytes: Number(a.size_bytes),
-      storage_path: String(a.storage_path),
-      uploaded_at: String(a.uploaded_at),
-    })
-  );
+      const attachments = attachmentRows.map(
+        (a): AttachmentRecord => ({
+          attachment_id: String(a.attachment_id),
+          grievance_id: String(a.grievance_id),
+          original_name: String(a.original_name),
+          stored_name: String(a.stored_name),
+          mime_type: String(a.mime_type),
+          size_bytes: Number(a.size_bytes),
+          storage_path: String(a.storage_path),
+          uploaded_at: String(a.uploaded_at),
+        })
+      );
 
-  const auditEvents = auditRows.map(
-    (e): AuditEventRecord => ({
-      event_id: String(e.event_id),
-      grievance_id: String(e.grievance_id),
-      actor_type: String(e.actor_type) as AuditEventRecord["actor_type"],
-      actor_role: String(e.actor_role),
-      actor_name: String(e.actor_name),
-      model_name: e.model_name ? String(e.model_name) : null,
-      confidence: e.confidence !== null && e.confidence !== undefined ? Number(e.confidence) : null,
-      action: String(e.action),
-      explanation: String(e.explanation),
-      evidence: parseJsonArray(e.evidence_json),
-      policy_rationale: String(e.policy_rationale ?? ""),
-      created_at: String(e.created_at),
-    })
-  );
+      const auditEvents = auditRows.map(
+        (e): AuditEventRecord => ({
+          event_id: String(e.event_id),
+          grievance_id: String(e.grievance_id),
+          actor_type: String(e.actor_type) as AuditEventRecord["actor_type"],
+          actor_role: String(e.actor_role),
+          actor_name: String(e.actor_name),
+          model_name: e.model_name ? String(e.model_name) : null,
+          confidence: e.confidence !== null && e.confidence !== undefined ? Number(e.confidence) : null,
+          action: String(e.action),
+          explanation: String(e.explanation),
+          evidence: parseJsonArray(e.evidence_json),
+          policy_rationale: String(e.policy_rationale ?? ""),
+          created_at: String(e.created_at),
+        })
+      );
 
-  const infoRequests = infoRows.map(
-    (ir): InfoRequestRecord => ({
-      request_id: String(ir.request_id),
-      grievance_id: String(ir.grievance_id),
-      requested_by_role: String(ir.requested_by_role),
-      requested_by_name: String(ir.requested_by_name),
-      question: String(ir.question),
-      citizen_response: ir.citizen_response ? String(ir.citizen_response) : null,
-      status: ir.status === "ANSWERED" ? "ANSWERED" : "OPEN",
-      created_at: String(ir.created_at),
-      responded_at: ir.responded_at ? String(ir.responded_at) : null,
-    })
-  );
+      const infoRequests = infoRows.map(
+        (ir): InfoRequestRecord => ({
+          request_id: String(ir.request_id),
+          grievance_id: String(ir.grievance_id),
+          requested_by_role: String(ir.requested_by_role),
+          requested_by_name: String(ir.requested_by_name),
+          question: String(ir.question),
+          citizen_response: ir.citizen_response ? String(ir.citizen_response) : null,
+          status: ir.status === "ANSWERED" ? "ANSWERED" : "OPEN",
+          created_at: String(ir.created_at),
+          responded_at: ir.responded_at ? String(ir.responded_at) : null,
+        })
+      );
 
-  let incident: IncidentRecord | null = null;
-  let incidentMembers: GrievanceRecord[] = [];
-  if (grievance.incident_id) {
-    if (incRow) {
-      incident = {
-        incident_id: String(incRow.incident_id),
-        title: String(incRow.title),
-        category_id: String(incRow.category_id),
-        department_id: String(incRow.department_id),
-        taluka: String(incRow.taluka),
-        locality: String(incRow.locality),
-        status: String(incRow.status),
-        priority: String(incRow.priority) as PriorityLevel,
-        complaint_count: Number(incRow.complaint_count),
-        created_at: String(incRow.created_at),
-        updated_at: String(incRow.updated_at),
+      let incident: IncidentRecord | null = null;
+      let incidentMembers: GrievanceRecord[] = [];
+      if (grievance.incident_id && incRow) {
+        incident = {
+          incident_id: String(incRow.incident_id),
+          title: String(incRow.title),
+          category_id: String(incRow.category_id),
+          department_id: String(incRow.department_id),
+          taluka: String(incRow.taluka),
+          locality: String(incRow.locality),
+          status: String(incRow.status),
+          priority: String(incRow.priority) as PriorityLevel,
+          complaint_count: Number(incRow.complaint_count),
+          created_at: String(incRow.created_at),
+          updated_at: String(incRow.updated_at),
+        };
+        incidentMembers = memRows.map((m) => mapGrievance(m, true));
+      }
+
+      const similarCases = similarRows.map((r) => {
+        const sameLoc =
+          String(r.broad_location_locality).toLowerCase() ===
+          grievance.broad_location_locality.toLowerCase();
+        const sameTal = String(r.broad_location_taluka) === grievance.broad_location_taluka;
+        return {
+          grievance_id: String(r.grievance_id),
+          complaint_text: String(r.complaint_text),
+          status: String(r.status),
+          broad_location_taluka: String(r.broad_location_taluka),
+          broad_location_locality: String(r.broad_location_locality),
+          submission_date: String(r.submission_date),
+          similarityScore: sameLoc ? 0.91 : sameTal ? 0.78 : 0.64,
+          similarityReason: sameLoc
+            ? `Same category (${grievance.category_id}) & locality (${grievance.broad_location_locality})`
+            : sameTal
+              ? `Same category (${grievance.category_id}) & taluka (${grievance.broad_location_taluka})`
+              : `Same category (${grievance.category_id}) across district history`,
+        };
+      });
+
+      const agentRuns = agentRunRows.map(
+        (ar): AgentRunRecord => ({
+          run_id: String(ar.run_id),
+          grievance_id: String(ar.grievance_id),
+          trace_id: String(ar.trace_id),
+          agent_name: String(ar.agent_name),
+          step_order: Number(ar.step_order),
+          confidence: ar.confidence !== null && ar.confidence !== undefined ? Number(ar.confidence) : null,
+          outcome: String(ar.outcome),
+          routing_decision: String(ar.routing_decision),
+          evidence: parseJsonArray(ar.evidence_json),
+          policy_rule: String(ar.policy_rule ?? ""),
+          action_taken: ar.action_taken ? String(ar.action_taken) : null,
+          duration_ms: Number(ar.duration_ms ?? 0),
+          created_at: String(ar.created_at),
+        })
+      );
+
+      const workOrders = workOrderRows.map(
+        (wo): MockWorkOrderRecord => ({
+          work_order_id: String(wo.work_order_id),
+          grievance_id: String(wo.grievance_id),
+          department_id: String(wo.department_id),
+          title: String(wo.title),
+          status: String(wo.status),
+          actor: String(wo.actor),
+          idempotency_key: String(wo.idempotency_key),
+          created_at: String(wo.created_at),
+        })
+      );
+
+      const notifications = notifRows.map(
+        (n): MockNotificationRecord => ({
+          notification_id: String(n.notification_id),
+          grievance_id: String(n.grievance_id),
+          channel: String(n.channel),
+          recipient_demo: String(n.recipient_demo),
+          message: String(n.message),
+          idempotency_key: String(n.idempotency_key),
+          created_at: String(n.created_at),
+        })
+      );
+
+      return {
+        forbidden: false as const,
+        grievance,
+        departmentDemo: {
+          contact_email_demo: String(row.contact_email_demo ?? ""),
+          mock_webhook_id: String(row.mock_webhook_id ?? ""),
+          contact_channel: String(row.contact_channel ?? "Mock email + mock webhook"),
+        },
+        attachments,
+        auditEvents,
+        infoRequests,
+        incident,
+        incidentMembers,
+        similarCases,
+        agentRuns,
+        workOrders,
+        notifications,
+        traceInfo: buildTraceLinks(grievance.trace_id),
       };
-      const memRows = await db
-        .prepare(
-          `SELECT * FROM grievances WHERE incident_id = ? AND grievance_id != ? ORDER BY submission_date DESC LIMIT 10`
-        )
-        .all<Record<string, unknown>>(grievance.incident_id, grievanceId);
-      incidentMembers = memRows.map((m) => mapGrievance(m, true));
     }
-  }
-
-  const similarCases = (
-    await db
-      .prepare(
-        `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
-         FROM grievances
-         WHERE category_id = ? AND grievance_id != ? AND is_quarantined = 0
-         ORDER BY CASE WHEN broad_location_taluka = ? THEN 0 ELSE 1 END, submission_date DESC
-         LIMIT 5`
-      )
-      .all<Record<string, unknown>>(grievance.category_id, grievanceId, grievance.broad_location_taluka)
-  ).map((r) => {
-    const sameLoc =
-      String(r.broad_location_locality).toLowerCase() ===
-      grievance.broad_location_locality.toLowerCase();
-    const sameTal = String(r.broad_location_taluka) === grievance.broad_location_taluka;
-    return {
-      grievance_id: String(r.grievance_id),
-      complaint_text: String(r.complaint_text),
-      status: String(r.status),
-      broad_location_taluka: String(r.broad_location_taluka),
-      broad_location_locality: String(r.broad_location_locality),
-      submission_date: String(r.submission_date),
-      similarityScore: sameLoc ? 0.91 : sameTal ? 0.78 : 0.64,
-      similarityReason: sameLoc
-        ? `Same category (${grievance.category_id}) & locality (${grievance.broad_location_locality})`
-        : sameTal
-          ? `Same category (${grievance.category_id}) & taluka (${grievance.broad_location_taluka})`
-          : `Same category (${grievance.category_id}) across district history`,
-    };
-  });
-
-  const agentRuns = (
-    await db
-      .prepare("SELECT * FROM agent_runs WHERE grievance_id = ? ORDER BY created_at DESC, step_order ASC")
-      .all<Record<string, unknown>>(grievanceId)
-  ).map(
-    (ar): AgentRunRecord => ({
-      run_id: String(ar.run_id),
-      grievance_id: String(ar.grievance_id),
-      trace_id: String(ar.trace_id),
-      agent_name: String(ar.agent_name),
-      step_order: Number(ar.step_order),
-      confidence: ar.confidence !== null && ar.confidence !== undefined ? Number(ar.confidence) : null,
-      outcome: String(ar.outcome),
-      routing_decision: String(ar.routing_decision),
-      evidence: parseJsonArray(ar.evidence_json),
-      policy_rule: String(ar.policy_rule ?? ""),
-      action_taken: ar.action_taken ? String(ar.action_taken) : null,
-      duration_ms: Number(ar.duration_ms ?? 0),
-      created_at: String(ar.created_at),
-    })
   );
-
-  const workOrders = (
-    await db
-      .prepare("SELECT * FROM mock_work_orders WHERE grievance_id = ? ORDER BY created_at DESC")
-      .all<Record<string, unknown>>(grievanceId)
-  ).map(
-    (wo): MockWorkOrderRecord => ({
-      work_order_id: String(wo.work_order_id),
-      grievance_id: String(wo.grievance_id),
-      department_id: String(wo.department_id),
-      title: String(wo.title),
-      status: String(wo.status),
-      actor: String(wo.actor),
-      idempotency_key: String(wo.idempotency_key),
-      created_at: String(wo.created_at),
-    })
-  );
-
-  const notifications = (
-    await db
-      .prepare("SELECT * FROM mock_notifications WHERE grievance_id = ? ORDER BY created_at DESC")
-      .all<Record<string, unknown>>(grievanceId)
-  ).map(
-    (n): MockNotificationRecord => ({
-      notification_id: String(n.notification_id),
-      grievance_id: String(n.grievance_id),
-      channel: String(n.channel),
-      recipient_demo: String(n.recipient_demo),
-      message: String(n.message),
-      idempotency_key: String(n.idempotency_key),
-      created_at: String(n.created_at),
-    })
-  );
-
-  return {
-    forbidden: false as const,
-    grievance,
-    departmentDemo: {
-      contact_email_demo: String(row.contact_email_demo ?? ""),
-      mock_webhook_id: String(row.mock_webhook_id ?? ""),
-      contact_channel: String(row.contact_channel ?? "Mock email + mock webhook"),
-    },
-    attachments,
-    auditEvents,
-    infoRequests,
-    incident,
-    incidentMembers,
-    similarCases,
-    agentRuns,
-    workOrders,
-    notifications,
-    traceInfo: buildTraceLinks(grievance.trace_id),
-  };
 }
 
 export async function createConfirmedGrievance(input: {

@@ -4,7 +4,7 @@ import path from "node:path";
 import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb, UPLOADS_DIR } from "./db";
 import { enqueueCitizenStatusNotification } from "./notification-service";
-import { invalidateAllOperationalCaches } from "./server-cache";
+import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import type {
   PriorityLevel,
@@ -87,55 +87,56 @@ export async function listAssignableDepartmentStaff(
     return { ok: false as const, error: "Forbidden: outside your authorized department.", httpStatus: 403 as const };
   }
 
-  const db = await getDb();
-  const userStaff = (await db
-    .prepare(
-      `SELECT u.user_id AS staff_id, u.user_id AS user_id, u.full_name,
-              COALESCE(u.designation, 'Field Staff') AS designation,
-              sa.department_id, COALESCE(u.assigned_region, 'All Talukas') AS assigned_taluka,
-              'Active' AS status
-       FROM users u
-       JOIN staff_assignments sa ON sa.user_id = u.user_id
-       WHERE sa.department_id = ? AND u.role = 'DEPT_STAFF' AND u.is_active = 1
-       ORDER BY u.full_name ASC`
-    )
-    .all(departmentId)) as Array<Record<string, unknown>>;
-
   const checkDate = dueDate?.trim() || new Date().toISOString().slice(0, 10);
-  const [leaveRows, taskLoadRows] = await Promise.all([
-    db
-      .prepare(
-        `SELECT officer_user_id, start_date, end_date
-         FROM officer_leave_requests
-         WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?`
-      )
-      .all(checkDate, checkDate) as Promise<Array<{ officer_user_id: string; start_date: string; end_date: string }>>,
-    db
-      .prepare(
-        `SELECT assigned_user_id, COUNT(*) AS active_tasks
-         FROM staff_tasks
-         WHERE department_id = ? AND status NOT IN ('Completed', 'Cancelled')
-         GROUP BY assigned_user_id`
-      )
-      .all(departmentId) as Promise<Array<{ assigned_user_id: string; active_tasks: number }>>,
-  ]);
-  const leaveMap = new Map(leaveRows.map((l) => [l.officer_user_id, `${l.start_date} to ${l.end_date}`]));
-  const loadMap = new Map(taskLoadRows.map((r) => [r.assigned_user_id, Number(r.active_tasks ?? 0)]));
+  return getCachedAsync(`dept:assignable:${departmentId}:${checkDate}`, 30_000, async () => {
+    const db = await getDb();
+    const [userStaff, leaveRows, taskLoadRows] = await Promise.all([
+      db
+        .prepare(
+          `SELECT u.user_id AS staff_id, u.user_id AS user_id, u.full_name,
+                  COALESCE(u.designation, 'Field Staff') AS designation,
+                  sa.department_id, COALESCE(u.assigned_region, 'All Talukas') AS assigned_taluka,
+                  'Active' AS status
+           FROM users u
+           JOIN staff_assignments sa ON sa.user_id = u.user_id
+           WHERE sa.department_id = ? AND u.role = 'DEPT_STAFF' AND u.is_active = 1
+           ORDER BY u.full_name ASC`
+        )
+        .all(departmentId) as Promise<Array<Record<string, unknown>>>,
+      db
+        .prepare(
+          `SELECT officer_user_id, start_date, end_date
+           FROM officer_leave_requests
+           WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?`
+        )
+        .all(checkDate, checkDate) as Promise<Array<{ officer_user_id: string; start_date: string; end_date: string }>>,
+      db
+        .prepare(
+          `SELECT assigned_user_id, COUNT(*) AS active_tasks
+           FROM staff_tasks
+           WHERE department_id = ? AND status NOT IN ('Completed', 'Cancelled')
+           GROUP BY assigned_user_id`
+        )
+        .all(departmentId) as Promise<Array<{ assigned_user_id: string; active_tasks: number }>>,
+    ]);
+    const leaveMap = new Map(leaveRows.map((l) => [l.officer_user_id, `${l.start_date} to ${l.end_date}`]));
+    const loadMap = new Map(taskLoadRows.map((r) => [r.assigned_user_id, Number(r.active_tasks ?? 0)]));
 
-  const staff = userStaff
-    .map((s) => ({
-      staff_id: String(s.staff_id),
-      user_id: String(s.user_id),
-      full_name: String(s.full_name),
-      designation: String(s.designation),
-      department_id: String(s.department_id),
-      assigned_taluka: String(s.assigned_taluka),
-      activeTasks: loadMap.get(String(s.user_id)) ?? 0,
-      onApprovedLeave: leaveMap.get(String(s.user_id)) ?? null,
-    }))
-    .sort((a, b) => (a.onApprovedLeave ? 1 : 0) - (b.onApprovedLeave ? 1 : 0) || a.activeTasks - b.activeTasks);
+    const staff = userStaff
+      .map((s) => ({
+        staff_id: String(s.staff_id),
+        user_id: String(s.user_id),
+        full_name: String(s.full_name),
+        designation: String(s.designation),
+        department_id: String(s.department_id),
+        assigned_taluka: String(s.assigned_taluka),
+        activeTasks: loadMap.get(String(s.user_id)) ?? 0,
+        onApprovedLeave: leaveMap.get(String(s.user_id)) ?? null,
+      }))
+      .sort((a, b) => (a.onApprovedLeave ? 1 : 0) - (b.onApprovedLeave ? 1 : 0) || a.activeTasks - b.activeTasks);
 
-  return { ok: true as const, staff };
+    return { ok: true as const, staff };
+  });
 }
 
 export async function assignTaskToDepartmentStaff(
@@ -341,148 +342,150 @@ export async function listStaffTasks(
   if (session.role === "CITIZEN" || !session.userId) {
     return { ok: false as const, error: "Forbidden.", httpStatus: 403 as const };
   }
-  const db = await getDb();
-  const conds: string[] = [];
-  const params: (string | number)[] = [];
+  const deptScopeList = session.role === "DEPT_OFFICER" ? getEffectiveDeptScope(session) : [];
+  const catScopeList = session.role === "CATEGORY_OFFICER" ? getEffectiveCatScope(session) : [];
+  const cacheKey = `staff_tasks:${session.role}:${session.userId}:${deptScopeList.join(",")}:${catScopeList.join(",")}:${JSON.stringify(filters ?? {})}`;
 
-  if (session.role === "DEPT_STAFF") {
-    conds.push("t.assigned_user_id = ?");
-    params.push(session.userId);
-  } else if (session.role === "DEPT_OFFICER") {
-    const depts = getEffectiveDeptScope(session);
-    if (depts.length > 0) {
-      conds.push(`t.department_id IN (${depts.map(() => "?").join(",")})`);
-      params.push(...depts);
+  return getCachedAsync(cacheKey, 25_000, async () => {
+    const db = await getDb();
+    const conds: string[] = [];
+    const params: (string | number)[] = [];
+
+    if (session.role === "DEPT_STAFF") {
+      conds.push("t.assigned_user_id = ?");
+      params.push(session.userId!);
+    } else if (session.role === "DEPT_OFFICER" && deptScopeList.length > 0) {
+      conds.push(`t.department_id IN (${deptScopeList.map(() => "?").join(",")})`);
+      params.push(...deptScopeList);
+    } else if (session.role === "CATEGORY_OFFICER" && catScopeList.length > 0) {
+      conds.push(`g.category_id IN (${catScopeList.map(() => "?").join(",")})`);
+      params.push(...catScopeList);
     }
-  } else if (session.role === "CATEGORY_OFFICER") {
-    const cats = getEffectiveCatScope(session);
-    if (cats.length > 0) {
-      conds.push(`g.category_id IN (${cats.map(() => "?").join(",")})`);
-      params.push(...cats);
+
+    const scopeWhere = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+    const scopeParams = [...params];
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    if (filters?.status && filters.status !== "ALL") {
+      if (filters.status === "ACTIVE") {
+        conds.push("t.status NOT IN ('Completed', 'Cancelled')");
+      } else if (filters.status === "OVERDUE") {
+        conds.push("t.status NOT IN ('Completed', 'Cancelled') AND t.due_date IS NOT NULL AND t.due_date < ?");
+        params.push(todayIso);
+      } else if (filters.status === "AWAITING_VERIFICATION") {
+        conds.push("t.status IN ('Evidence Submitted', 'Under Review')");
+      } else {
+        conds.push("t.status = ?");
+        params.push(filters.status);
+      }
     }
-  }
-
-  const scopeWhere = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const kpiRow = (await db
-    .prepare(
-      `SELECT
-         COUNT(*) AS total,
-         SUM(CASE WHEN t.status = 'Assigned' THEN 1 ELSE 0 END) AS pending,
-         SUM(CASE WHEN t.status = 'In Progress' THEN 1 ELSE 0 END) AS in_progress,
-         SUM(CASE WHEN t.status IN ('Evidence Submitted', 'Under Review') THEN 1 ELSE 0 END) AS awaiting_verification,
-         SUM(CASE WHEN t.status = 'Completed' THEN 1 ELSE 0 END) AS completed,
-         SUM(CASE WHEN t.status = 'Returned for Correction' THEN 1 ELSE 0 END) AS returned,
-         SUM(CASE WHEN t.status NOT IN ('Completed', 'Cancelled') AND t.due_date IS NOT NULL AND t.due_date < ? THEN 1 ELSE 0 END) AS overdue
-       FROM staff_tasks t
-       LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
-       ${scopeWhere}`
-    )
-    .get(todayIso, ...params)) as Record<string, number | null> | undefined;
-
-  if (filters?.status && filters.status !== "ALL") {
-    if (filters.status === "ACTIVE") {
-      conds.push("t.status NOT IN ('Completed', 'Cancelled')");
-    } else if (filters.status === "OVERDUE") {
-      conds.push("t.status NOT IN ('Completed', 'Cancelled') AND t.due_date IS NOT NULL AND t.due_date < ?");
-      params.push(todayIso);
-    } else if (filters.status === "AWAITING_VERIFICATION") {
-      conds.push("t.status IN ('Evidence Submitted', 'Under Review')");
-    } else {
-      conds.push("t.status = ?");
-      params.push(filters.status);
+    if (filters?.priority && filters.priority !== "ALL") {
+      conds.push("t.priority = ?");
+      params.push(filters.priority);
     }
-  }
-  if (filters?.priority && filters.priority !== "ALL") {
-    conds.push("t.priority = ?");
-    params.push(filters.priority);
-  }
-  if (filters?.grievanceId) {
-    conds.push("t.grievance_id = ?");
-    params.push(filters.grievanceId);
-  }
-  if (filters?.dateFrom) {
-    conds.push("t.created_at >= ?");
-    params.push(filters.dateFrom);
-  }
-  if (filters?.dateTo) {
-    conds.push("t.created_at <= ?");
-    params.push(`${filters.dateTo}T23:59:59Z`);
-  }
-  if (filters?.search?.trim()) {
-    const term = `%${filters.search.trim()}%`;
-    conds.push("(t.task_id LIKE ? OR t.grievance_id LIKE ? OR t.title LIKE ? OR t.location_text LIKE ?)");
-    params.push(term, term, term, term);
-  }
-
-  const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
-  const page = Math.max(1, filters?.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, filters?.pageSize ?? 25));
-  const offset = (page - 1) * pageSize;
-
-  const countRow = (await db
-    .prepare(
-      `SELECT COUNT(*) AS total
-       FROM staff_tasks t
-       LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
-       ${where}`
-    )
-    .get(...params)) as { total: number } | undefined;
-
-  const rows = (await db
-    .prepare(
-      `SELECT t.*, d.department_name, u_stf.full_name AS assigned_staff_name, u_by.full_name AS assigned_by_name
-       FROM staff_tasks t
-       LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
-       LEFT JOIN departments d ON d.department_id = t.department_id
-       LEFT JOIN users u_stf ON u_stf.user_id = t.assigned_user_id
-       LEFT JOIN users u_by ON u_by.user_id = t.assigned_by_user_id
-       ${where}
-       ORDER BY CASE t.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, t.created_at DESC
-       LIMIT ? OFFSET ?`
-    )
-    .all(...params, pageSize, offset)) as Record<string, unknown>[];
-
-  const taskIds = rows.map((r) => String(r.task_id));
-  const evidenceByTask = new Map<string, StaffTaskEvidenceRecord[]>();
-  if (taskIds.length > 0 && (filters?.grievanceId || filters?.includeEvidence)) {
-    const evRows = (await db
-      .prepare(
-        `SELECT * FROM staff_task_evidence
-         WHERE task_id IN (${taskIds.map(() => "?").join(",")})
-         ORDER BY created_at DESC`
-      )
-      .all(...taskIds)) as Record<string, unknown>[];
-    for (const ev of evRows) {
-      const mapped = mapEvidenceRow(ev);
-      const list = evidenceByTask.get(mapped.task_id) ?? [];
-      list.push(mapped);
-      evidenceByTask.set(mapped.task_id, list);
+    if (filters?.grievanceId) {
+      conds.push("t.grievance_id = ?");
+      params.push(filters.grievanceId);
     }
-  }
+    if (filters?.dateFrom) {
+      conds.push("t.created_at >= ?");
+      params.push(filters.dateFrom);
+    }
+    if (filters?.dateTo) {
+      conds.push("t.created_at <= ?");
+      params.push(`${filters.dateTo}T23:59:59Z`);
+    }
+    if (filters?.search?.trim()) {
+      const term = `%${filters.search.trim()}%`;
+      conds.push("(t.task_id LIKE ? OR t.grievance_id LIKE ? OR t.title LIKE ? OR t.location_text LIKE ?)");
+      params.push(term, term, term, term);
+    }
 
-  return {
-    ok: true as const,
-    tasks: rows.map((r) => {
-      const mapped = mapTaskRow(r);
-      return {
-        ...mapped,
-        evidence: evidenceByTask.get(mapped.task_id) ?? [],
-      };
-    }),
-    total: Number(countRow?.total ?? 0),
-    page,
-    pageSize,
-    kpi: {
-      total: Number(kpiRow?.total ?? 0),
-      pending: Number(kpiRow?.pending ?? 0),
-      inProgress: Number(kpiRow?.in_progress ?? 0),
-      awaitingVerification: Number(kpiRow?.awaiting_verification ?? 0),
-      completed: Number(kpiRow?.completed ?? 0),
-      returned: Number(kpiRow?.returned ?? 0),
-      overdue: Number(kpiRow?.overdue ?? 0),
-    },
-  };
+    const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+    const page = Math.max(1, filters?.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters?.pageSize ?? 25));
+    const offset = (page - 1) * pageSize;
+
+    const [kpiRow, countRow, rows] = await Promise.all([
+      db
+        .prepare(
+          `SELECT
+             COUNT(*) AS total,
+             SUM(CASE WHEN t.status = 'Assigned' THEN 1 ELSE 0 END) AS pending,
+             SUM(CASE WHEN t.status = 'In Progress' THEN 1 ELSE 0 END) AS in_progress,
+             SUM(CASE WHEN t.status IN ('Evidence Submitted', 'Under Review') THEN 1 ELSE 0 END) AS awaiting_verification,
+             SUM(CASE WHEN t.status = 'Completed' THEN 1 ELSE 0 END) AS completed,
+             SUM(CASE WHEN t.status = 'Returned for Correction' THEN 1 ELSE 0 END) AS returned,
+             SUM(CASE WHEN t.status NOT IN ('Completed', 'Cancelled') AND t.due_date IS NOT NULL AND t.due_date < ? THEN 1 ELSE 0 END) AS overdue
+           FROM staff_tasks t
+           LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
+           ${scopeWhere}`
+        )
+        .get(todayIso, ...scopeParams) as Promise<Record<string, number | null> | undefined>,
+      db
+        .prepare(
+          `SELECT COUNT(*) AS total
+           FROM staff_tasks t
+           LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
+           ${where}`
+        )
+        .get(...params) as Promise<{ total: number } | undefined>,
+      db
+        .prepare(
+          `SELECT t.*, d.department_name, u_stf.full_name AS assigned_staff_name, u_by.full_name AS assigned_by_name
+           FROM staff_tasks t
+           LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
+           LEFT JOIN departments d ON d.department_id = t.department_id
+           LEFT JOIN users u_stf ON u_stf.user_id = t.assigned_user_id
+           LEFT JOIN users u_by ON u_by.user_id = t.assigned_by_user_id
+           ${where}
+           ORDER BY CASE t.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END, t.created_at DESC
+           LIMIT ? OFFSET ?`
+        )
+        .all(...params, pageSize, offset) as Promise<Record<string, unknown>[]>,
+    ]);
+
+    const taskIds = rows.map((r) => String(r.task_id));
+    const evidenceByTask = new Map<string, StaffTaskEvidenceRecord[]>();
+    if (taskIds.length > 0 && (filters?.grievanceId || filters?.includeEvidence)) {
+      const evRows = (await db
+        .prepare(
+          `SELECT * FROM staff_task_evidence
+           WHERE task_id IN (${taskIds.map(() => "?").join(",")})
+           ORDER BY created_at DESC`
+        )
+        .all(...taskIds)) as Record<string, unknown>[];
+      for (const ev of evRows) {
+        const mapped = mapEvidenceRow(ev);
+        const list = evidenceByTask.get(mapped.task_id) ?? [];
+        list.push(mapped);
+        evidenceByTask.set(mapped.task_id, list);
+      }
+    }
+
+    return {
+      ok: true as const,
+      tasks: rows.map((r) => {
+        const mapped = mapTaskRow(r);
+        return {
+          ...mapped,
+          evidence: evidenceByTask.get(mapped.task_id) ?? [],
+        };
+      }),
+      total: Number(countRow?.total ?? 0),
+      page,
+      pageSize,
+      kpi: {
+        total: Number(kpiRow?.total ?? 0),
+        pending: Number(kpiRow?.pending ?? 0),
+        inProgress: Number(kpiRow?.in_progress ?? 0),
+        awaitingVerification: Number(kpiRow?.awaiting_verification ?? 0),
+        completed: Number(kpiRow?.completed ?? 0),
+        returned: Number(kpiRow?.returned ?? 0),
+        overdue: Number(kpiRow?.overdue ?? 0),
+      },
+    };
+  });
 }
 
 export async function getStaffTaskDetail(session: SessionContext, taskId: string) {

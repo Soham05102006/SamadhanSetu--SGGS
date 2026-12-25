@@ -91,7 +91,7 @@ export async function getStaffProfile(session: SessionContext): Promise<StaffPro
   const check = assertInternalStaffSession(session);
   if (!check.ok) return null;
 
-  return getCachedAsync(`auth:profile:${check.userId}`, 30_000, async () => {
+  return getCachedAsync(`auth:profile:${check.userId}`, 120_000, async () => {
     const db = await getDb();
     const [row, assigns] = await Promise.all([
       db
@@ -619,7 +619,7 @@ export async function listStaffSessions(
   const check = assertInternalStaffSession(session);
   if (!check.ok) return null;
 
-  return getCachedAsync(`auth:sessions:${check.userId}`, 20_000, async () => {
+  return getCachedAsync(`auth:sessions:${check.userId}`, 120_000, async () => {
     const db = await getDb();
     const rows = await db
       .prepare(

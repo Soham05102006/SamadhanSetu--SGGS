@@ -287,7 +287,6 @@ export async function generateDecisionSupportRecommendation(
 
   if (!grv) return null;
 
-  const activeModel = await getActiveModelVersion();
   const complaintText = String(grv.complaint_text ?? "");
   // Strip any phone/email patterns before sending to external LLM
   const anonymizedText = complaintText
@@ -305,24 +304,100 @@ export async function generateDecisionSupportRecommendation(
   const sensitive = Boolean(grv.sensitive || grv.cat_sensitive);
   const currentPriority = (String(grv.priority || "MEDIUM") as PriorityLevel);
   const queryTokens = tokenize(complaintText);
+  const todayIso = new Date().toISOString().slice(0, 10);
 
-  // 1. Historical resolved/closed cases in same category or department
-  const histRows = await db
-    .prepare(
-      `SELECT g.grievance_id, g.complaint_text, g.subcategory, g.department_id, d.department_name,
-              g.broad_location_taluka, g.status, g.resolution_text, g.submission_date, g.resolution_date,
-              g.reopen_count,
-              CASE WHEN g.resolution_date IS NOT NULL AND g.resolution_date != '' THEN ROUND((NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::numeric, 1) ELSE NULL END as res_days
-       FROM grievances g
-       LEFT JOIN departments d ON g.department_id = d.department_id
-       WHERE g.grievance_id != ?
-         AND g.is_quarantined = 0
-         AND g.status IN ('Resolved', 'Closed')
-         AND (g.category_id = ? OR g.department_id = ?)
-       ORDER BY g.submission_date DESC
-       LIMIT 60`
-    )
-    .all<Record<string, unknown>>(grievanceId, categoryId, deptId);
+  // Run all historical RAG, feedback, officer load, related reports, and capacity queries concurrently
+  const [
+    activeModel,
+    histRows,
+    successfulFeedback,
+    officerRow,
+    relatedRows,
+    deptLoadRow,
+    deptStaffRows,
+    onLeaveRows,
+  ] = await Promise.all([
+    getActiveModelVersion(),
+    db
+      .prepare(
+        `SELECT g.grievance_id, g.complaint_text, g.subcategory, g.department_id, d.department_name,
+                g.broad_location_taluka, g.status, g.resolution_text, g.submission_date, g.resolution_date,
+                g.reopen_count,
+                CASE WHEN g.resolution_date IS NOT NULL AND g.resolution_date != '' THEN ROUND((NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::numeric, 1) ELSE NULL END as res_days
+         FROM grievances g
+         LEFT JOIN departments d ON g.department_id = d.department_id
+         WHERE g.grievance_id != ?
+           AND g.is_quarantined = 0
+           AND g.status IN ('Resolved', 'Closed')
+           AND (g.category_id = ? OR g.department_id = ?)
+         ORDER BY g.submission_date DESC
+         LIMIT 60`
+      )
+      .all<Record<string, unknown>>(grievanceId, categoryId, deptId),
+    db
+      .prepare(
+        `SELECT workflow_action, reason, COUNT(*) as cnt
+         FROM ai_decision_feedback
+         WHERE validated_for_training = 1
+           AND (citizen_reopened = 0 OR citizen_reopened IS NULL)
+           AND outcome_status IN ('Resolved', 'Closed', 'In Progress', 'Forwarded to Officer')
+         GROUP BY workflow_action, reason
+         ORDER BY cnt DESC
+         LIMIT 5`
+      )
+      .all<{ workflow_action: string | null; reason: string | null; cnt: number }>(),
+    db
+      .prepare(
+        `SELECT u.user_id, u.full_name, u.assigned_region,
+                (SELECT COUNT(*) FROM grievances g2 WHERE g2.assigned_to_user_id = u.user_id AND g2.status NOT IN ('Resolved', 'Closed')) as active_load
+         FROM users u
+         JOIN staff_assignments sa ON sa.user_id = u.user_id
+         WHERE u.is_active = 1
+           AND u.role = 'DEPT_OFFICER'
+           AND sa.department_id = ?
+         ORDER BY CASE WHEN u.assigned_region = ? THEN 0 ELSE 1 END, active_load ASC
+         LIMIT 1`
+      )
+      .get<{ user_id: string; full_name: string; active_load: number }>(deptId, taluka),
+    db
+      .prepare(
+        `SELECT grievance_id, complaint_text
+         FROM grievances
+         WHERE grievance_id != ?
+           AND is_quarantined = 0
+           AND status NOT IN ('Resolved', 'Closed')
+           AND category_id = ?
+           AND broad_location_taluka = ?
+         ORDER BY submission_date DESC
+         LIMIT 15`
+      )
+      .all<{ grievance_id: string; complaint_text: string }>(grievanceId, categoryId, taluka),
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) FILTER (WHERE status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0) AS open_count,
+           COUNT(*) FILTER (WHERE substr(submission_date, 1, 10) = ? AND is_quarantined = 0) AS received_today,
+           COUNT(*) FILTER (WHERE status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days) AS overdue_count
+         FROM grievances
+         WHERE department_id = ?`
+      )
+      .get<{ open_count: number; received_today: number; overdue_count: number }>(todayIso, deptId),
+    db
+      .prepare(
+        `SELECT DISTINCT u.user_id
+         FROM users u
+         JOIN staff_assignments sa ON sa.user_id = u.user_id
+         WHERE sa.department_id = ? AND u.role = 'DEPT_STAFF' AND u.is_active = 1`
+      )
+      .all<{ user_id: string }>(deptId),
+    db
+      .prepare(
+        `SELECT DISTINCT officer_user_id
+         FROM officer_leave_requests
+         WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?`
+      )
+      .all<{ officer_user_id: string }>(todayIso, todayIso),
+  ]);
 
   const scoredHistory = histRows
     .map((h) => {
@@ -356,50 +431,6 @@ export async function generateDecisionSupportRecommendation(
     validDays.length > 0
       ? Math.max(1, Math.round(validDays.reduce((sum, d) => sum + d, 0) / validDays.length))
       : null;
-
-  // 2. Learn from validated historical officer feedback
-  const successfulFeedback = await db
-    .prepare(
-      `SELECT workflow_action, reason, COUNT(*) as cnt
-       FROM ai_decision_feedback
-       WHERE validated_for_training = 1
-         AND (citizen_reopened = 0 OR citizen_reopened IS NULL)
-         AND outcome_status IN ('Resolved', 'Closed', 'In Progress', 'Forwarded to Officer')
-       GROUP BY workflow_action, reason
-       ORDER BY cnt DESC
-       LIMIT 5`
-    )
-    .all<{ workflow_action: string | null; reason: string | null; cnt: number }>();
-
-  // 3. Find eligible department officer with lowest active load
-  const officerRow = await db
-    .prepare(
-      `SELECT u.user_id, u.full_name, u.assigned_region,
-              (SELECT COUNT(*) FROM grievances g2 WHERE g2.assigned_to_user_id = u.user_id AND g2.status NOT IN ('Resolved', 'Closed')) as active_load
-       FROM users u
-       JOIN staff_assignments sa ON sa.user_id = u.user_id
-       WHERE u.is_active = 1
-         AND u.role = 'DEPT_OFFICER'
-         AND sa.department_id = ?
-       ORDER BY CASE WHEN u.assigned_region = ? THEN 0 ELSE 1 END, active_load ASC
-       LIMIT 1`
-    )
-    .get<{ user_id: string; full_name: string; active_load: number }>(deptId, taluka);
-
-  // 4. Duplicate or related open grievances in same taluka/category
-  const relatedRows = await db
-    .prepare(
-      `SELECT grievance_id, complaint_text
-       FROM grievances
-       WHERE grievance_id != ?
-         AND is_quarantined = 0
-         AND status NOT IN ('Resolved', 'Closed')
-         AND category_id = ?
-         AND broad_location_taluka = ?
-       ORDER BY submission_date DESC
-       LIMIT 15`
-    )
-    .all<{ grievance_id: string; complaint_text: string }>(grievanceId, categoryId, taluka);
 
   const duplicateOrRelatedIds = relatedRows
     .filter((r) => {
@@ -453,35 +484,6 @@ export async function generateDecisionSupportRecommendation(
   let sourceEngine = "HISTORICAL_RAG";
 
   // Deterministic Department Capacity & Resolution Advisor
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const [deptLoadRow, deptStaffRows, onLeaveRows] = await Promise.all([
-    db
-      .prepare(
-        `SELECT
-           COUNT(*) FILTER (WHERE status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0) AS open_count,
-           COUNT(*) FILTER (WHERE substr(submission_date, 1, 10) = ? AND is_quarantined = 0) AS received_today,
-           COUNT(*) FILTER (WHERE status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days) AS overdue_count
-         FROM grievances
-         WHERE department_id = ?`
-      )
-      .get<{ open_count: number; received_today: number; overdue_count: number }>(todayIso, deptId),
-    db
-      .prepare(
-        `SELECT DISTINCT u.user_id
-         FROM users u
-         JOIN staff_assignments sa ON sa.user_id = u.user_id
-         WHERE sa.department_id = ? AND u.role = 'DEPT_STAFF' AND u.is_active = 1`
-      )
-      .all<{ user_id: string }>(deptId),
-    db
-      .prepare(
-        `SELECT DISTINCT officer_user_id
-         FROM officer_leave_requests
-         WHERE status = 'Approved' AND start_date <= ? AND end_date >= ?`
-      )
-      .all<{ officer_user_id: string }>(todayIso, todayIso),
-  ]);
-
   const openCount = Number(deptLoadRow?.open_count ?? 0);
   const receivedToday = Number(deptLoadRow?.received_today ?? 0);
   const overdueCount = Number(deptLoadRow?.overdue_count ?? 0);

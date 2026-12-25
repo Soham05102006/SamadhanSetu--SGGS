@@ -19,6 +19,12 @@ function getStore(): Map<string, CacheEntry> {
   return g.__samadhanCache;
 }
 
+export function setCached<T>(key: string, ttlMs: number, value: T): T {
+  const store = getStore();
+  store.set(key, { value, expiresAt: Date.now() + ttlMs });
+  return value;
+}
+
 export function getCached<T>(key: string, ttlMs: number, loader: () => T): T {
   const store = getStore();
   const now = Date.now();
@@ -104,7 +110,22 @@ export function invalidateCache(prefixes: string[] = ["meta:", "admin:", "dept:"
 }
 
 export function invalidateAllOperationalCaches() {
-  invalidateCache(["meta:public_stats", "meta:dept_summaries", "meta:cat_summaries", "admin:", "dept:", "queue:", "analytics:", "map:", "leave:", "reports:"]);
+  invalidateCache([
+    "meta:public_stats",
+    "meta:public_latest",
+    "meta:dept_summaries",
+    "meta:cat_summaries",
+    "admin:",
+    "dept:",
+    "queue:",
+    "detail:",
+    "citizen:",
+    "staff_tasks:",
+    "analytics:",
+    "map:",
+    "leave:",
+    "reports:",
+  ]);
 }
 
 export function invalidateReferenceCaches() {

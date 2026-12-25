@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink, Sparkles } from "lucide-react";
@@ -52,7 +52,6 @@ import type { StaffNavSection } from "@/lib/navigation";
 import type {
   CategoryRecord,
   DepartmentRecord,
-  DepartmentStaffMemberRecord,
   SessionContext,
   UserAccountRecord,
 } from "@/lib/types";
@@ -73,7 +72,6 @@ export default function StaffPortalPage() {
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [talukas, setTalukas] = useState<string[]>([]);
-  const [teamStaff, setTeamStaff] = useState<DepartmentStaffMemberRecord[]>([]);
 
   // Admin state
   const [adminAnalytics, setAdminAnalytics] = useState<AdminAnalyticsData | null>(null);
@@ -122,6 +120,8 @@ export default function StaffPortalPage() {
   const [actionMsg, setActionMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [showDemoTools, setShowDemoTools] = useState(false);
   const [booting, setBooting] = useState(true);
+  const lastQueueUrlRef = useRef<string | null>(null);
+  const lastClusterUrlRef = useRef<string | null>(null);
 
   const syncSessionToServer = useCallback(async (userId: string) => {
     const res = await fetch("/api/session", {
@@ -261,26 +261,31 @@ export default function StaffPortalPage() {
     }
   }, [navView, session.role, loadAdminAnalytics, loadAdminEval]);
 
+  const isQuarantineView = navView === "quarantine";
   const loadQueue = useCallback(async () => {
     if (session.role === "CITIZEN") return;
-    setLoadingQueue(true);
-    try {
-      const params = new URLSearchParams();
-      params.set("page", String(page));
-      params.set("pageSize", String(pageSize));
-      params.set("quarantined", navView === "quarantine" ? "true" : "false");
-      if (statusFilter !== "ALL") params.set("status", statusFilter);
-      if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
-      if (catFilter !== "ALL") params.set("categoryId", catFilter);
-      if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
-      if (slaRiskFilter !== "ALL") params.set("slaRisk", slaRiskFilter);
-      if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
-      if (languageFilter !== "ALL") params.set("language", languageFilter);
-      if (groupingFilter !== "ALL") params.set("groupingFilter", groupingFilter);
-      if (wrongRoutedOnly) params.set("wrongRoutedOnly", "true");
-      if (debouncedSearchQuery.trim()) params.set("search", debouncedSearchQuery.trim());
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    params.set("pageSize", String(pageSize));
+    params.set("quarantined", isQuarantineView ? "true" : "false");
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
+    if (catFilter !== "ALL") params.set("categoryId", catFilter);
+    if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+    if (slaRiskFilter !== "ALL") params.set("slaRisk", slaRiskFilter);
+    if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
+    if (languageFilter !== "ALL") params.set("language", languageFilter);
+    if (groupingFilter !== "ALL") params.set("groupingFilter", groupingFilter);
+    if (wrongRoutedOnly) params.set("wrongRoutedOnly", "true");
+    if (debouncedSearchQuery.trim()) params.set("search", debouncedSearchQuery.trim());
+    const url = `/api/grievances?${params.toString()}`;
+    lastQueueUrlRef.current = url;
 
-      const data = await cachedFetchJson<QueueResponse>(`/api/grievances?${params.toString()}`, 12_000);
+    if (!queueData || isQuarantineView !== (queueData.items[0]?.is_quarantined ?? false)) {
+      setLoadingQueue(true);
+    }
+    try {
+      const data = await cachedFetchJson<QueueResponse>(url, 30_000);
       setQueueData(data);
       setSelectedId((prev) =>
         data.items.some((i) => i.grievance_id === prev)
@@ -294,7 +299,7 @@ export default function StaffPortalPage() {
     }
   }, [
     session.role,
-    navView,
+    isQuarantineView,
     page,
     pageSize,
     statusFilter,
@@ -324,6 +329,8 @@ export default function StaffPortalPage() {
     if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
     if (languageFilter !== "ALL") params.set("language", languageFilter);
     if (debouncedSearchQuery.trim()) params.set("search", debouncedSearchQuery.trim());
+    const url = `/api/incidents?${params.toString()}`;
+    lastClusterUrlRef.current = url;
 
     try {
       const data = await cachedFetchJson<{
@@ -331,7 +338,7 @@ export default function StaffPortalPage() {
         total: number;
         page: number;
         pageSize: number;
-      }>(`/api/incidents?${params.toString()}`, 12_000);
+      }>(url, 30_000);
       setClusterData(data);
       setSelectedClusterKey((prev) =>
         data.clusters?.some((c: IncidentClusterSummary) => c.clusterKey === prev)
@@ -363,29 +370,70 @@ export default function StaffPortalPage() {
   }, [session.role, navView]);
 
   useEffect(() => {
-    if (session.role === "CITIZEN" || session.role === "CATEGORY_OFFICER") {
-      setTeamStaff([]);
-      return;
-    }
-    const teamUrl =
-      deptFilter !== "ALL"
-        ? `/api/staff/team?departmentId=${encodeURIComponent(deptFilter)}`
-        : "/api/staff/team";
-    cachedFetchJson<{ items?: DepartmentStaffMemberRecord[] }>(teamUrl, 60_000)
-      .then((data) => {
-        if (data?.items) setTeamStaff(data.items);
-      })
-      .catch(() => {});
-  }, [session.role, session.userId, deptFilter]);
-
-  useEffect(() => {
+    if (booting) return;
     if (navView === "dashboard" || navView === "queue" || navView === "quarantine") {
-      loadQueue();
+      const params = new URLSearchParams();
+      params.set("page", String(page));
+      params.set("pageSize", String(pageSize));
+      params.set("quarantined", isQuarantineView ? "true" : "false");
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
+      if (catFilter !== "ALL") params.set("categoryId", catFilter);
+      if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+      if (slaRiskFilter !== "ALL") params.set("slaRisk", slaRiskFilter);
+      if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
+      if (languageFilter !== "ALL") params.set("language", languageFilter);
+      if (groupingFilter !== "ALL") params.set("groupingFilter", groupingFilter);
+      if (wrongRoutedOnly) params.set("wrongRoutedOnly", "true");
+      if (debouncedSearchQuery.trim()) params.set("search", debouncedSearchQuery.trim());
+      const nextUrl = `/api/grievances?${params.toString()}`;
+      if (lastQueueUrlRef.current !== nextUrl) {
+        void loadQueue();
+      }
     }
-    if (navView === "dashboard" || (navView === "queue" && (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES"))) {
-      loadClusters();
+    if (
+      navView === "dashboard" ||
+      (navView === "queue" &&
+        (groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES"))
+    ) {
+      const cParams = new URLSearchParams();
+      cParams.set("page", String(page));
+      cParams.set("pageSize", String(Math.min(pageSize, 25)));
+      cParams.set(
+        "groupingFilter",
+        groupingFilter === "CONFIRMED_GROUPS" || groupingFilter === "POSSIBLE_MATCHES"
+          ? groupingFilter
+          : "ALL"
+      );
+      if (statusFilter !== "ALL") cParams.set("status", statusFilter);
+      if (priorityFilter !== "ALL") cParams.set("priority", priorityFilter);
+      if (talukaFilter !== "ALL") cParams.set("taluka", talukaFilter);
+      if (languageFilter !== "ALL") cParams.set("language", languageFilter);
+      if (debouncedSearchQuery.trim()) cParams.set("search", debouncedSearchQuery.trim());
+      const nextClusterUrl = `/api/incidents?${cParams.toString()}`;
+      if (lastClusterUrlRef.current !== nextClusterUrl) {
+        void loadClusters();
+      }
     }
-  }, [navView, groupingFilter, loadQueue, loadClusters]);
+  }, [
+    booting,
+    navView,
+    isQuarantineView,
+    page,
+    pageSize,
+    statusFilter,
+    deptFilter,
+    catFilter,
+    priorityFilter,
+    slaRiskFilter,
+    talukaFilter,
+    languageFilter,
+    groupingFilter,
+    wrongRoutedOnly,
+    debouncedSearchQuery,
+    loadQueue,
+    loadClusters,
+  ]);
 
   async function reviewPossibleMatch(candidateId: string, decision: "CONFIRM" | "SEPARATE") {
     setBusyAction(true);
@@ -415,8 +463,10 @@ export default function StaffPortalPage() {
   }
 
   useEffect(() => {
-    if (!selectedId || session.role === "CITIZEN") {
-      setDetail(null);
+    if (!selectedId || session.role === "CITIZEN" || (navView !== "queue" && navView !== "quarantine")) {
+      if (!selectedId || session.role === "CITIZEN") {
+        setDetail(null);
+      }
       return;
     }
     const controller = new AbortController();
@@ -439,7 +489,7 @@ export default function StaffPortalPage() {
         if (!controller.signal.aborted) setLoadingDetail(false);
       });
     return () => controller.abort();
-  }, [selectedId, session.role]);
+  }, [selectedId, session.role, navView]);
 
   async function switchAccount(userId: string) {
     setPage(1);
@@ -831,7 +881,6 @@ export default function StaffPortalPage() {
           categories={scopedCategories}
           talukas={talukas}
           officers={scopedAccounts}
-          teamStaff={teamStaff}
           queueData={queueData}
           loadingQueue={loadingQueue}
           page={page}

@@ -112,6 +112,7 @@ export function LandingNavbar({
 
             <Link
               href="/"
+              prefetch={false}
               className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C24A18] rounded-lg"
             >
               <Image
@@ -145,6 +146,7 @@ export function LandingNavbar({
           >
             <Link
               href="/"
+              prefetch={false}
               aria-current={activePath === "home" ? "page" : undefined}
               className={`inline-flex items-center gap-1.5 transition-colors ${
                 activePath === "home"
@@ -157,6 +159,7 @@ export function LandingNavbar({
             </Link>
             <Link
               href="/citizen?tab=help"
+              prefetch={false}
               aria-current={activePath === "help" ? "page" : undefined}
               className={`inline-flex items-center gap-1.5 transition-colors ${
                 activePath === "help"
@@ -170,6 +173,7 @@ export function LandingNavbar({
             {isCitizen && (
               <Link
                 href="/citizen?tab=track"
+                prefetch={false}
                 aria-current={activePath === "track" ? "page" : undefined}
                 className={`inline-flex items-center gap-1.5 transition-colors ${
                   activePath === "track"
@@ -183,6 +187,7 @@ export function LandingNavbar({
             )}
             <Link
               href="/about"
+              prefetch={false}
               aria-current={activePath === "about" ? "page" : undefined}
               className={`inline-flex items-center gap-1.5 transition-colors ${
                 activePath === "about"
@@ -266,6 +271,7 @@ export function LandingNavbar({
             {isCitizen && (
               <Link
                 href="/citizen?tab=submit"
+                prefetch={false}
                 className={`hidden md:inline-flex h-9 px-3 rounded-[10px] border text-[13px] font-medium items-center gap-1.5 transition-colors whitespace-nowrap ${
                   activePath === "submit"
                     ? "border-[#C24A18] bg-[#FCEEE5] text-[#C24A18] font-semibold"
@@ -281,6 +287,7 @@ export function LandingNavbar({
               <>
                 <Link
                   href="/citizen/profile"
+                  prefetch={false}
                   className={`hidden sm:inline-flex h-9 px-3.5 rounded-[10px] text-[13px] font-semibold items-center gap-1.5 transition-colors whitespace-nowrap ${
                     activePath === "profile"
                       ? "bg-[#15110E] text-white"
@@ -303,6 +310,7 @@ export function LandingNavbar({
               <>
                 <Link
                   href={session.role === "ADMIN" ? "/admin" : "/staff"}
+                  prefetch={false}
                   className="hidden sm:inline-flex h-9 px-3.5 rounded-[10px] bg-[#173B5E] hover:bg-[#142B40] text-white text-[13px] font-semibold items-center gap-1.5 transition-colors whitespace-nowrap"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />

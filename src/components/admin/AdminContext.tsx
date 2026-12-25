@@ -153,7 +153,7 @@ export function AdminProvider({
     const onBadgeEvent = () => {
       void refreshBadgeCounts();
     };
-    const timer = window.setInterval(onFocusOrVisible, 10_000);
+    const timer = window.setInterval(onFocusOrVisible, 45_000);
     window.addEventListener("focus", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);
     window.addEventListener("samadhan:badge-refresh", onBadgeEvent);

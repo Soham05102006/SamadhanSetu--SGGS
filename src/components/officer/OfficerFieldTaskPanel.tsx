@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { TaskEvidenceGallery } from "@/components/shared/TaskEvidenceGallery";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
+import { cachedFetchJson, invalidateClientCache } from "@/lib/client-cache";
 import type { PriorityLevel, StaffTaskRecord } from "@/lib/types";
 
 interface AssignableStaffItem {
@@ -70,27 +71,25 @@ export function OfficerFieldTaskPanel({
     setReturnTaskId(null);
   }, [grievanceId, defaultTitle]);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (force = false) => {
     if (canAssign) setLoadingStaff(true);
     try {
-      const [tasksRes, staffRes] = await Promise.all([
-        fetch(`/api/field-staff/tasks?grievanceId=${encodeURIComponent(grievanceId)}`, {
-          cache: "no-store",
-        }),
+      const tasksUrl = `/api/field-staff/tasks?grievanceId=${encodeURIComponent(grievanceId)}`;
+      const staffUrl = `/api/field-staff/tasks?action=assignable-staff&departmentId=${encodeURIComponent(departmentId)}&dueDate=${encodeURIComponent(dueDate)}`;
+      if (force) {
+        invalidateClientCache("/api/field-staff/tasks");
+      }
+      const [td, sd] = await Promise.all([
+        cachedFetchJson<{ tasks?: StaffTaskRecord[] }>(tasksUrl, 20_000).catch(() => null),
         canAssign
-          ? fetch(
-              `/api/field-staff/tasks?action=assignable-staff&departmentId=${encodeURIComponent(departmentId)}&dueDate=${encodeURIComponent(dueDate)}`,
-              { cache: "no-store" }
-            )
+          ? cachedFetchJson<{ staff?: AssignableStaffItem[] }>(staffUrl, 30_000).catch(() => null)
           : Promise.resolve(null),
       ]);
-      if (tasksRes.ok) {
-        const td = await tasksRes.json();
-        setTasks(td.tasks ?? []);
+      if (td?.tasks) {
+        setTasks(td.tasks);
       }
-      if (staffRes && staffRes.ok) {
-        const sd = await staffRes.json();
-        const nextStaff: AssignableStaffItem[] = sd.staff ?? [];
+      if (sd?.staff) {
+        const nextStaff: AssignableStaffItem[] = sd.staff;
         setStaffList(nextStaff);
         if (nextStaff.length === 1 && !nextStaff[0].onApprovedLeave) {
           setSelectedStaff((cur) => cur || nextStaff[0].user_id);
@@ -133,7 +132,7 @@ export function OfficerFieldTaskPanel({
           text: `Task ${data.taskId} sent to ${assignedObj?.full_name ?? "Department Staff"}! They can now see it in their Field Staff Portal.`,
         });
         setInstructions("");
-        await loadData();
+        await loadData(true);
         await onTaskChanged?.();
       }
     } finally {
@@ -166,7 +165,8 @@ export function OfficerFieldTaskPanel({
         });
         setReturnTaskId(null);
         setReturnReason("");
-        await loadData();
+        await loadData(true);
+        await onTaskChanged?.();
         await onTaskChanged?.();
       }
     } finally {

@@ -133,11 +133,12 @@ function getPool(): Pool {
     const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
+      min: 2,
       max: 20,
-      idleTimeoutMillis: 20000,
-      connectionTimeoutMillis: 25000,
+      idleTimeoutMillis: 120_000,
+      connectionTimeoutMillis: 25_000,
       keepAlive: true,
-      keepAliveInitialDelayMillis: 5000,
+      keepAliveInitialDelayMillis: 10_000,
     });
     pool.on("error", (err) => {
       console.warn("[pg pool] idle client error:", err.message);
@@ -2182,9 +2183,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           has_email_queue: string | null;
           has_int_model: boolean;
           has_int_telemetry: boolean;
-          dept_cnt: number;
-          staff_cnt: number;
-          cit_cnt: number;
+          has_dept: boolean;
+          has_staff_80: boolean;
+          has_cit: boolean;
         }>(`
           SELECT
             to_regclass('public.signup_otps')::text as has_otp,
@@ -2206,9 +2207,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
             ) as has_int_telemetry,
-            (SELECT COUNT(*) FROM departments) as dept_cnt,
-            (SELECT COUNT(*) FROM department_staff_members) as staff_cnt,
-            (SELECT COUNT(*) FROM users WHERE user_id = 'USR-CITIZEN-04') as cit_cnt
+            EXISTS (SELECT 1 FROM departments LIMIT 1) as has_dept,
+            EXISTS (SELECT 1 FROM department_staff_members LIMIT 1 OFFSET 79) as has_staff_80,
+            EXISTS (SELECT 1 FROM users WHERE user_id = 'USR-CITIZEN-04' LIMIT 1) as has_cit
         `);
         if (
           probe?.has_otp &&
@@ -2219,9 +2220,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_email_queue &&
           probe?.has_int_model &&
           probe?.has_int_telemetry &&
-          (probe.dept_cnt ?? 0) > 0 &&
-          (probe.staff_cnt ?? 0) >= 80 &&
-          (probe.cit_cnt ?? 0) > 0
+          probe?.has_dept &&
+          probe?.has_staff_80 &&
+          probe?.has_cit
         ) {
           globalForDb.__samadhanDbReady = true;
           return;
@@ -2248,4 +2249,8 @@ export async function getDb(): Promise<DbClient> {
   const db = createClientWrapper(pool, pool);
   await ensureInitialized(db);
   return db;
+}
+
+export async function warmDb(): Promise<void> {
+  await getDb();
 }

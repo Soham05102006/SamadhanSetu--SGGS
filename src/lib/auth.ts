@@ -155,7 +155,13 @@ export function invalidateUserAuthCache(
 ) {
   const prefixes: string[] = [];
   if (userId) {
-    prefixes.push(`auth:session:${userId}`, `auth:profile:${userId}`, `auth:sessions:${userId}`, "meta:demo_accounts");
+    prefixes.push(
+      `auth:session:${userId}`,
+      `auth:profile:${userId}`,
+      `auth:sessions:${userId}`,
+      `auth:perms:${userId}:`,
+      "meta:demo_accounts"
+    );
   }
   if (clearAllSessionStatuses) {
     prefixes.push("auth:ses_status:");
@@ -210,7 +216,7 @@ export async function listDemoAccounts(): Promise<UserAccountRecord[]> {
 }
 
 export async function resolveAccountSession(userId: string): Promise<SessionContext | null> {
-  return getCachedAsync(`auth:session:${userId}`, 60_000, async () => {
+  return getCachedAsync(`auth:session:${userId}`, 300_000, async () => {
     const db = await getDb();
     const [row, assigns] = await Promise.all([
       db
@@ -267,7 +273,7 @@ async function normalizeParsedSession(
     if (!fromDb) return null;
 
     if (parsed.sessionId) {
-      const sRow = await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, 30_000, async () => {
+      const sRow = await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, 180_000, async () => {
         const db = await getDb();
         return db
           .prepare(
@@ -383,30 +389,34 @@ export async function getEffectiveOfficerPermissions(
       can_reassign_team: false,
     };
   }
-  const db = await getDb();
-  const row = await db
-    .prepare("SELECT permissions_json FROM users WHERE user_id = ?")
-    .get<{ permissions_json?: string }>(userId);
-  const userPerms = parseOfficerPermissions(row?.permissions_json);
-  const roleRows = await db
-    .prepare("SELECT permission_key, allowed FROM role_permissions WHERE role = ?")
-    .all<{ permission_key: string; allowed: number }>(role);
-  const roleMap = new Map(roleRows.map((r) => [r.permission_key, Boolean(r.allowed)]));
+  return getCachedAsync(`auth:perms:${userId}:${role}`, 180_000, async () => {
+    const db = await getDb();
+    const [row, roleRows] = await Promise.all([
+      db
+        .prepare("SELECT permissions_json FROM users WHERE user_id = ?")
+        .get<{ permissions_json?: string }>(userId),
+      db
+        .prepare("SELECT permission_key, allowed FROM role_permissions WHERE role = ?")
+        .all<{ permission_key: string; allowed: number }>(role),
+    ]);
+    const userPerms = parseOfficerPermissions(row?.permissions_json);
+    const roleMap = new Map(roleRows.map((r) => [r.permission_key, Boolean(r.allowed)]));
 
-  return {
-    can_resolve_routine:
-      userPerms.can_resolve_routine &&
-      (role === "CATEGORY_OFFICER" ? true : (roleMap.get("resolve_routine_cases") ?? true)),
-    can_create_work_order:
-      userPerms.can_create_work_order && (roleMap.get("create_work_order") ?? true),
-    can_quarantine_spam:
-      userPerms.can_quarantine_spam &&
-      (role === "CATEGORY_OFFICER" ? true : (roleMap.get("quarantine_spam") ?? true)),
-    can_request_info:
-      userPerms.can_request_info && (roleMap.get("request_citizen_info") ?? true),
-    can_escalate: userPerms.can_escalate,
-    can_reassign_team: userPerms.can_reassign_team,
-  };
+    return {
+      can_resolve_routine:
+        userPerms.can_resolve_routine &&
+        (role === "CATEGORY_OFFICER" ? true : (roleMap.get("resolve_routine_cases") ?? true)),
+      can_create_work_order:
+        userPerms.can_create_work_order && (roleMap.get("create_work_order") ?? true),
+      can_quarantine_spam:
+        userPerms.can_quarantine_spam &&
+        (role === "CATEGORY_OFFICER" ? true : (roleMap.get("quarantine_spam") ?? true)),
+      can_request_info:
+        userPerms.can_request_info && (roleMap.get("request_citizen_info") ?? true),
+      can_escalate: userPerms.can_escalate,
+      can_reassign_team: userPerms.can_reassign_team,
+    };
+  });
 }
 
 export function getEffectiveDeptScope(session: SessionContext): string[] {

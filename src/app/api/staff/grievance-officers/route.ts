@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getEffectiveDeptScope, getSessionContext } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
-import { invalidateAllOperationalCaches } from "@/lib/server-cache";
+import { getCachedAsync, invalidateAllOperationalCaches } from "@/lib/server-cache";
 
 function getAuthorizedDeptIds(session: Awaited<ReturnType<typeof getSessionContext>>): string[] {
   if (session.role === "ADMIN") return [];
@@ -27,137 +27,162 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, officers: [], categories: [], history: [] });
   }
 
-  const db = await getDb();
-  const catRows = (
-    deptScope.length > 0
-      ? await db
-          .prepare(
-            `SELECT category_id, category, subcategory, responsible_department_id, responsible_department
-             FROM categories
-             WHERE responsible_department_id IN (${deptScope.map(() => "?").join(",")})
-             ORDER BY category_id`
-          )
-          .all(...deptScope)
-      : await db
-          .prepare(
-            `SELECT category_id, category, subcategory, responsible_department_id, responsible_department
-             FROM categories
-             ORDER BY category_id`
-          )
-          .all()
-  ) as Array<{
-    category_id: string;
-    category: string;
-    subcategory: string;
-    responsible_department_id: string;
-    responsible_department: string;
-  }>;
+  const cacheKey = `dept:grievance_officers:${session.role}:${deptScope.join(",")}:${statusFilter}:${q}`;
+  const payload = await getCachedAsync(cacheKey, 30_000, async () => {
+    const db = await getDb();
+    const [catRows, officerRows, assignRows, catStatsRows] = await Promise.all([
+      (deptScope.length > 0
+        ? db
+            .prepare(
+              `SELECT category_id, category, subcategory, responsible_department_id, responsible_department
+               FROM categories
+               WHERE responsible_department_id IN (${deptScope.map(() => "?").join(",")})
+               ORDER BY category_id`
+            )
+            .all(...deptScope)
+        : db
+            .prepare(
+              `SELECT category_id, category, subcategory, responsible_department_id, responsible_department
+               FROM categories
+               ORDER BY category_id`
+            )
+            .all()) as Promise<
+        Array<{
+          category_id: string;
+          category: string;
+          subcategory: string;
+          responsible_department_id: string;
+          responsible_department: string;
+        }>
+      >,
+      db
+        .prepare(
+          `SELECT user_id, email_demo, full_name, role, is_active, COALESCE(account_status, 'Active') as account_status,
+                  assigned_region, designation, created_at
+           FROM users
+           WHERE role = 'CATEGORY_OFFICER'
+           ORDER BY full_name ASC`
+        )
+        .all() as Promise<Array<Record<string, unknown>>>,
+      db
+        .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
+        .all() as Promise<
+        Array<{ user_id: string; department_id: string | null; category_id: string | null }>
+      >,
+      db
+        .prepare(
+          `SELECT category_id,
+                  COUNT(*) as total,
+                  SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+                  SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count,
+                  SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as overdue_count
+           FROM grievances
+           ${deptScope.length > 0 ? `WHERE department_id IN (${deptScope.map(() => "?").join(",")})` : ""}
+           GROUP BY category_id`
+        )
+        .all(...deptScope) as Promise<
+        Array<{
+          category_id: string;
+          total: number;
+          open_count: number;
+          resolved_count: number;
+          overdue_count: number;
+        }>
+      >,
+    ]);
 
-  const allowedCatIds = new Set(catRows.map((c) => c.category_id));
+    const allowedCatIds = new Set(catRows.map((c) => c.category_id));
+    const statsByCat = new Map(catStatsRows.map((s) => [s.category_id, s]));
 
-  const officerRows = (await db
-    .prepare(
-      `SELECT user_id, email_demo, full_name, role, is_active, COALESCE(account_status, 'Active') as account_status,
-              assigned_region, designation, created_at
-       FROM users
-       WHERE role = 'CATEGORY_OFFICER'
-       ORDER BY full_name ASC`
-    )
-    .all()) as Array<Record<string, unknown>>;
+    const assignByUser = new Map<string, { deptIds: string[]; catIds: string[] }>();
+    for (const a of assignRows) {
+      const entry = assignByUser.get(a.user_id) ?? { deptIds: [], catIds: [] };
+      if (a.department_id) entry.deptIds.push(a.department_id);
+      if (a.category_id) entry.catIds.push(a.category_id);
+      assignByUser.set(a.user_id, entry);
+    }
 
-  const assignRows = (await db
-    .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
-    .all()) as Array<{ user_id: string; department_id: string | null; category_id: string | null }>;
-
-  const assignByUser = new Map<string, { deptIds: string[]; catIds: string[] }>();
-  for (const a of assignRows) {
-    const entry = assignByUser.get(a.user_id) ?? { deptIds: [], catIds: [] };
-    if (a.department_id) entry.deptIds.push(a.department_id);
-    if (a.category_id) entry.catIds.push(a.category_id);
-    assignByUser.set(a.user_id, entry);
-  }
-
-  const scopedOfficers = officerRows
-    .map((u) => {
-      const uid = String(u.user_id);
-      const assigns = assignByUser.get(uid) ?? { deptIds: [], catIds: [] };
-      const matchingCats = assigns.catIds.filter((cid) => allowedCatIds.has(cid));
-      const matchingDepts = assigns.deptIds.filter((did) => deptScope.length === 0 || deptScope.includes(did));
-      return {
-        user_id: uid,
-        email_demo: String(u.email_demo),
-        full_name: String(u.full_name),
-        role: String(u.role),
-        is_active: Boolean(u.is_active),
-        account_status: String(u.account_status || (u.is_active ? "Active" : "Inactive")),
-        assigned_region: u.assigned_region ? String(u.assigned_region) : "All Talukas",
-        designation: u.designation ? String(u.designation) : "Category Grievance Officer",
-        categoryIds: assigns.catIds,
-        scopedCategoryIds: matchingCats,
-        departmentIds: matchingDepts,
-        created_at: String(u.created_at),
-      };
-    })
-    .filter((o) => {
-      if (session.role === "DEPT_OFFICER" && o.scopedCategoryIds.length === 0 && o.departmentIds.length === 0) {
-        return false;
-      }
-      if (statusFilter === "Active" && !o.is_active) return false;
-      if (statusFilter === "Inactive" && o.is_active) return false;
-      if (
-        q &&
-        !`${o.full_name} ${o.email_demo} ${o.assigned_region} ${o.scopedCategoryIds.join(" ")}`
-          .toLowerCase()
-          .includes(q)
-      ) {
-        return false;
-      }
-      return true;
-    });
-
-  // Workload & performance stats per officer
-  const catMap = new Map(catRows.map((c) => [c.category_id, c]));
-  const enriched = await Promise.all(
-    scopedOfficers.map(async (o) => {
-      const cats = o.scopedCategoryIds.length > 0 ? o.scopedCategoryIds : o.categoryIds;
-      let workload = { total: 0, open: 0, resolved: 0, overdue: 0 };
-      if (cats.length > 0) {
-        const stats = (await db
-          .prepare(
-            `SELECT
-               COUNT(*) as total,
-               SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-               SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count,
-               SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as overdue_count
-             FROM grievances
-             WHERE category_id IN (${cats.map(() => "?").join(",")})
-               ${deptScope.length > 0 ? `AND department_id IN (${deptScope.map(() => "?").join(",")})` : ""}`
-          )
-          .get(...cats, ...deptScope)) as Record<string, number | null>;
-        workload = {
-          total: Number(stats?.total ?? 0),
-          open: Number(stats?.open_count ?? 0),
-          resolved: Number(stats?.resolved_count ?? 0),
-          overdue: Number(stats?.overdue_count ?? 0),
+    const scopedOfficers = officerRows
+      .map((u) => {
+        const uid = String(u.user_id);
+        const assigns = assignByUser.get(uid) ?? { deptIds: [], catIds: [] };
+        const matchingCats = assigns.catIds.filter((cid) => allowedCatIds.has(cid));
+        const matchingDepts = assigns.deptIds.filter(
+          (did) => deptScope.length === 0 || deptScope.includes(did)
+        );
+        return {
+          user_id: uid,
+          email_demo: String(u.email_demo),
+          full_name: String(u.full_name),
+          role: String(u.role),
+          is_active: Boolean(u.is_active),
+          account_status: String(u.account_status || (u.is_active ? "Active" : "Inactive")),
+          assigned_region: u.assigned_region ? String(u.assigned_region) : "All Talukas",
+          designation: u.designation ? String(u.designation) : "Category Grievance Officer",
+          categoryIds: assigns.catIds,
+          scopedCategoryIds: matchingCats,
+          departmentIds: matchingDepts,
+          created_at: String(u.created_at),
         };
+      })
+      .filter((o) => {
+        if (
+          session.role === "DEPT_OFFICER" &&
+          o.scopedCategoryIds.length === 0 &&
+          o.departmentIds.length === 0
+        ) {
+          return false;
+        }
+        if (statusFilter === "Active" && !o.is_active) return false;
+        if (statusFilter === "Inactive" && o.is_active) return false;
+        if (
+          q &&
+          !`${o.full_name} ${o.email_demo} ${o.assigned_region} ${o.scopedCategoryIds.join(" ")}`
+            .toLowerCase()
+            .includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      });
+
+    const catMap = new Map(catRows.map((c) => [c.category_id, c]));
+    const enriched = scopedOfficers.map((o) => {
+      const cats = o.scopedCategoryIds.length > 0 ? o.scopedCategoryIds : o.categoryIds;
+      let total = 0;
+      let open = 0;
+      let resolved = 0;
+      let overdue = 0;
+      for (const cid of new Set(cats)) {
+        const st = statsByCat.get(cid);
+        if (!st) continue;
+        total += Number(st.total ?? 0);
+        open += Number(st.open_count ?? 0);
+        resolved += Number(st.resolved_count ?? 0);
+        overdue += Number(st.overdue_count ?? 0);
       }
 
       return {
         ...o,
         categories: cats.map((cid) => catMap.get(cid)).filter(Boolean),
         workload: {
-          ...workload,
-          resolutionRate: workload.total > 0 ? Math.round((workload.resolved / workload.total) * 100) : 0,
+          total,
+          open,
+          resolved,
+          overdue,
+          resolutionRate: total > 0 ? Math.round((resolved / total) * 100) : 0,
         },
       };
-    })
-  );
+    });
 
-  return NextResponse.json({
-    ok: true,
-    officers: enriched,
-    categories: catRows,
+    return {
+      ok: true as const,
+      officers: enriched,
+      categories: catRows,
+    };
   });
+
+  return NextResponse.json(payload);
 }
 
 export async function PATCH(req: Request) {

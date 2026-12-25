@@ -34,8 +34,7 @@ export default function LoginPage() {
 
   function redirectAfterLogin(role: UserRole, mustChangePassword?: boolean) {
     if (mustChangePassword) {
-      router.push("/change-password");
-      router.refresh();
+      router.replace("/change-password");
       return;
     }
     const rawNext =
@@ -46,15 +45,14 @@ export default function LoginPage() {
       rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
 
     if (role === "CITIZEN") {
-      router.push(safeNext && safeNext.startsWith("/citizen") ? safeNext : "/citizen/profile");
+      router.replace(safeNext && safeNext.startsWith("/citizen") ? safeNext : "/citizen/profile");
     } else if (role === "ADMIN") {
-      router.push("/admin");
+      router.replace("/admin");
     } else if (role === "DEPT_STAFF") {
-      router.push("/field-staff");
+      router.replace("/field-staff");
     } else {
-      router.push("/staff");
+      router.replace("/staff");
     }
-    router.refresh();
   }
 
   async function handlePasswordLogin(e: React.FormEvent) {

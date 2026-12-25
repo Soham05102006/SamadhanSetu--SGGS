@@ -50,7 +50,7 @@ export async function generateReportData(session: SessionContext, opts: ReportFi
         : "";
 
   const reportCacheKey = `reports:${session.role}:${session.userId ?? "anon"}:${JSON.stringify(opts)}`;
-  return getCachedAsync(reportCacheKey, 20_000, async () => {
+  return getCachedAsync(reportCacheKey, 45_000, async () => {
   const db = await getDb();
   const safeLimit = Math.min(1000, Math.max(1, opts.limit ?? 500));
   const conds: string[] = [];
