@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { getDb } from "@/lib/db";
+import { createConfirmedGrievance } from "@/lib/grievance-service";
 import { previewTriage, SAMPLE_TALUKAS } from "@/lib/triage";
 import {
   callStructuredOpenSourceLlm,
+  inferQuestionTargetField,
   isSemanticallyRepeatedQuestion,
 } from "./conversation-planner";
 import { evaluateDomainGuard } from "./domain-guard";
@@ -233,12 +235,30 @@ function extractTalukaAndLocality(text: string): { taluka?: string; locality?: s
     else if (/भोकर/.test(text)) foundTaluka = "Bhokar";
   }
 
-  // Extract village ("माझं गाव नांदगाव आहे"), ward, or locality
+  // Extract village ("माझं गाव नांदगाव आहे")
   const villageMatch = text.match(
     /(?:माझं\s+गाव|माझे\s+गाव|मेरा\s+गांव|village\s+(?:is\s+)?)\s*([^\s,.!?।]+)/i
   );
   if (villageMatch?.[1]) {
     return { taluka: foundTaluka, locality: villageMatch[1].trim() };
+  }
+
+  // Extract "<Locality>, <Taluka>" or "in/at <Locality>, <Taluka>"
+  if (foundTaluka) {
+    const beforeTaluka = text.match(
+      new RegExp(
+        `(?:\\bin\\b|\\bat\\b|\\bnear\\b|मध्ये|में)?\\s*([a-zA-Z0-9\\u0900-\\u097F][a-zA-Z0-9\\u0900-\\u097F\\s-]{2,28}),\\s*(?:${foundTaluka}|नांदेड|नांदेड़)`,
+        "i"
+      )
+    );
+    if (beforeTaluka?.[1]) {
+      const rawCandidate = beforeTaluka[1].trim();
+      const afterPrep = rawCandidate.split(/\b(?:in|at|near|from|the)\b/i).pop()?.trim() ?? rawCandidate;
+      const candidate = afterPrep.trim();
+      if (candidate.length >= 3 && candidate.toLowerCase() !== foundTaluka.toLowerCase()) {
+        return { taluka: foundTaluka, locality: candidate };
+      }
+    }
   }
 
   const locMatch = text.match(
@@ -317,16 +337,101 @@ function extractWaterSource(text: string): {
   return {};
 }
 
+type CategoryFamily = "water" | "road" | "drainage" | "streetlight" | "garbage" | "general";
+
+function detectCategoryFamily(slots: InterviewSlots): CategoryFamily {
+  const combined = `${slots.description} ${slots.categoryClues} ${slots.waterSource}`.toLowerCase();
+  if (/(water|paani|pani|pipeline|tap|पाणी|पाण्या|पानी|पाईप|पाइप|नल|कालवा|canal)/i.test(combined)) {
+    return "water";
+  }
+  if (/(streetlight|street light|lamp|पथदिवे|स्ट्रीट लाइट|लाइट|diva)/i.test(combined)) {
+    return "streetlight";
+  }
+  if (/(drain|drainage|naali|nali|gatar|gutter|नाली|गटार|ड्रेनेज)/i.test(combined)) {
+    return "drainage";
+  }
+  if (/(road|pothole|rasta|sadak|रस्ता|सड़क|खड्डे|गड्ढे)/i.test(combined)) {
+    return "road";
+  }
+  if (/(garbage|waste|kachra|कचरा|साफ|सफाई)/i.test(combined)) {
+    return "garbage";
+  }
+  return "general";
+}
+
+function isFieldAnswered(key: string, slots: InterviewSlots): boolean {
+  const lowerDesc = `${slots.description} ${slots.categoryClues}`.toLowerCase();
+  switch (key) {
+    case "clarify_problem":
+    case "description":
+      return slots.description.trim().length >= 8;
+    case "location":
+      return (
+        Boolean(slots.taluka || slots.locality) &&
+        !(
+          slots.locality &&
+          /^(?:माझ्या\s+शेतामध्ये|in\s+my\s+farm|my\s+farm)[.!?।]*$/i.test(slots.locality.trim())
+        )
+      );
+    case "duration":
+      return Boolean(slots.duration.trim());
+    case "water_nature":
+      return Boolean(
+        slots.categoryClues.trim() ||
+          /(unavailable|no water|low pressure|leak|burst|dirty|smell|बंद|कमी|गळती|रिसाव|गंदा|नहीं आ रहा|येत नाही)/i.test(
+            lowerDesc
+          )
+      );
+    case "farm_water_source":
+      return Boolean(slots.waterSource.trim());
+    case "streetlight_scope":
+    case "affectedPeople":
+      return Boolean(slots.affectedPeople.trim());
+    case "drainage_nature":
+      return Boolean(
+        slots.categoryClues.trim() ||
+          /(blocked|overflow|stagnat|जाम|तुंब|बह|साच|वाहत)/i.test(lowerDesc)
+      );
+    case "road_nature":
+      return Boolean(
+        slots.categoryClues.trim() ||
+          /(pothole|broken|traffic|accident|खड्डे|गड्ढे|टूट|खच|वाहतुक|यातायात)/i.test(lowerDesc)
+      );
+    case "garbage_nature":
+      return Boolean(
+        slots.categoryClues.trim() ||
+          /(stopped|irregular|overflow|spread|बंद|उचल|नहीं आई|पसर|फैल)/i.test(lowerDesc)
+      );
+    default:
+      return false;
+  }
+}
+
 function computeProgress(slots: InterviewSlots): {
   completionPct: number;
   missingFields: string[];
 } {
+  const family = detectCategoryFamily(slots);
+  const farm = isFarmContext(slots);
   const checks: Array<[string, boolean]> = [
-    ["Problem description", slots.description.trim().length >= 8],
-    ["Taluka / Locality", Boolean(slots.taluka || slots.locality)],
-    ["Duration", Boolean(slots.duration)],
-    ["Affected scope", Boolean(slots.affectedPeople)],
+    ["Problem description", isFieldAnswered("description", slots)],
+    ["Taluka / Locality", isFieldAnswered("location", slots)],
   ];
+  if (family === "water") {
+    checks.push(["Water issue details", isFieldAnswered("water_nature", slots)]);
+    checks.push(["Duration", isFieldAnswered("duration", slots)]);
+    if (farm) {
+      checks.push(["Water source", isFieldAnswered("farm_water_source", slots)]);
+    }
+  } else if (family === "road") {
+    checks.push(["Road issue details", isFieldAnswered("road_nature", slots)]);
+  } else if (family === "drainage") {
+    checks.push(["Drainage issue details", isFieldAnswered("drainage_nature", slots)]);
+  } else if (family === "streetlight") {
+    checks.push(["Affected scope", isFieldAnswered("streetlight_scope", slots)]);
+  } else {
+    checks.push(["Duration", isFieldAnswered("duration", slots)]);
+  }
   const filled = checks.filter(([, ok]) => ok).length;
   const missingFields = checks.filter(([, ok]) => !ok).map(([name]) => name);
   return {
@@ -363,79 +468,58 @@ function pickNextQuestion(
 ): { key: string; prompt: string } | null {
   const p = PROMPTS[language];
   const done = new Set([...askedKeys, ...skippedKeys]);
+  const family = detectCategoryFamily(slots);
+  const farm = isFarmContext(slots);
 
   const candidates: Array<{ key: string; prompt: string }> = [];
 
-  if (!slots.description || slots.description.trim().length < 8) {
+  if (!isFieldAnswered("description", slots)) {
     candidates.push({ key: "clarify_problem", prompt: p.clarify_problem });
   } else {
-    const lowerDesc = `${slots.description} ${slots.categoryClues}`.toLowerCase();
-    const farm = isFarmContext(slots);
-    const isWaterTopic = /(water|paani|pani|pipeline|tap|पाणी|पाण्या|पानी|पाईप|पाइप|नल|कालवा|canal)/i.test(
-      lowerDesc
-    );
-
-    if (farm && isWaterTopic && !slots.waterSource && !done.has("farm_water_source")) {
-      candidates.push({ key: "farm_water_source", prompt: p.farm_water_source });
-    } else if (isWaterTopic && !farm) {
-      const hasWaterDetail =
-        /(unavailable|no water|low pressure|leak|burst|dirty|smell|बंद|कमी|गळती|रिसाव|गंदा|नहीं आ रहा|येत नाही)/i.test(
-          lowerDesc
-        );
-      if (!hasWaterDetail && !done.has("water_nature")) {
+    if (family === "water") {
+      if (farm && !isFieldAnswered("farm_water_source", slots) && !done.has("farm_water_source")) {
+        candidates.push({ key: "farm_water_source", prompt: p.farm_water_source });
+      } else if (!farm && !isFieldAnswered("water_nature", slots) && !done.has("water_nature")) {
         candidates.push({ key: "water_nature", prompt: p.water_nature });
+      }
+      if (!isFieldAnswered("duration", slots) && !done.has("duration")) {
+        candidates.push({ key: "duration", prompt: p.duration });
+      }
+      if (farm && !isFieldAnswered("affectedPeople", slots) && !done.has("affectedPeople")) {
+        candidates.push({ key: "affectedPeople", prompt: p.affectedPeople_farm });
+      }
+    } else if (family === "streetlight") {
+      if (!isFieldAnswered("streetlight_scope", slots) && !done.has("streetlight_scope")) {
+        candidates.push({ key: "streetlight_scope", prompt: p.streetlight_scope });
+      }
+    } else if (family === "drainage") {
+      if (!isFieldAnswered("drainage_nature", slots) && !done.has("drainage_nature")) {
+        candidates.push({ key: "drainage_nature", prompt: p.drainage_nature });
+      }
+    } else if (family === "road") {
+      if (!isFieldAnswered("road_nature", slots) && !done.has("road_nature")) {
+        candidates.push({ key: "road_nature", prompt: p.road_nature });
+      }
+    } else if (family === "garbage") {
+      if (!isFieldAnswered("garbage_nature", slots) && !done.has("garbage_nature")) {
+        candidates.push({ key: "garbage_nature", prompt: p.garbage_nature });
+      }
+      if (!isFieldAnswered("duration", slots) && !done.has("duration")) {
+        candidates.push({ key: "duration", prompt: p.duration });
+      }
+    } else {
+      if (!isFieldAnswered("duration", slots) && !done.has("duration")) {
+        candidates.push({ key: "duration", prompt: p.duration });
       }
     }
 
-    const isStreetlightTopic =
-      /(streetlight|street light|lamp|पथदिवे|स्ट्रीट लाइट|लाइट|diva)/i.test(lowerDesc);
-    if (isStreetlightTopic && !slots.affectedPeople && !done.has("streetlight_scope")) {
-      candidates.push({ key: "streetlight_scope", prompt: p.streetlight_scope });
-    }
-
-    const isDrainageTopic = /(drain|drainage|naali|nali|gatar|gutter|नाली|गटार|ड्रेनेज)/i.test(
-      lowerDesc
-    );
-    if (isDrainageTopic && !/(blocked|overflow|stagnat|जाम|तुंब|बह|साच|वाहत)/i.test(lowerDesc) && !done.has("drainage_nature")) {
-      candidates.push({ key: "drainage_nature", prompt: p.drainage_nature });
-    }
-
-    const isRoadTopic = /(road|pothole|rasta|sadak|रस्ता|सड़क|खड्डे|गड्ढे)/i.test(lowerDesc);
-    if (isRoadTopic && !/(pothole|broken|traffic|accident|खड्डे|गड्ढे|टूट|खच|वाहतुक|यातायात)/i.test(lowerDesc) && !done.has("road_nature")) {
-      candidates.push({ key: "road_nature", prompt: p.road_nature });
-    }
-
-    const isGarbageTopic = /(garbage|waste|kachra|कचरा|साफ|सफाई)/i.test(lowerDesc);
-    if (isGarbageTopic && !/(stopped|irregular|overflow|spread|बंद|उचल|नहीं आई|पसर|फैल)/i.test(lowerDesc) && !done.has("garbage_nature")) {
-      candidates.push({ key: "garbage_nature", prompt: p.garbage_nature });
-    }
-
-    if (!slots.duration && !done.has("duration")) {
-      candidates.push({ key: "duration", prompt: p.duration });
-    }
-
-    if (!slots.affectedPeople && !done.has("affectedPeople")) {
-      candidates.push({
-        key: "affectedPeople",
-        prompt: farm ? p.affectedPeople_farm : p.affectedPeople,
-      });
-    }
-
-    if (
-      (!slots.taluka && !slots.locality && !done.has("location")) ||
-      (slots.locality &&
-        /^(?:माझ्या\s+शेतामध्ये|in\s+my\s+farm|my\s+farm)[.!?।]*$/i.test(slots.locality.trim()) &&
-        !done.has("location"))
-    ) {
+    if (!isFieldAnswered("location", slots) && !done.has("location")) {
       candidates.push({ key: "location", prompt: p.location });
-    }
-
-    if (!done.has("ask_evidence")) {
-      candidates.push({ key: "ask_evidence", prompt: p.ask_evidence });
     }
   }
 
   for (const cand of candidates) {
+    if (isFieldAnswered(cand.key, slots)) continue;
     if (
       !isSemanticallyRepeatedQuestion({
         candidateKey: cand.key,
@@ -493,7 +577,40 @@ function syncCompatibilityMirrors(state: InterviewSessionState): InterviewSessio
   };
 }
 
-async function saveSessionToDb(state: InterviewSessionState, userId?: string | null): Promise<void> {
+export function getInactivityTimeoutMs(): number {
+  const mins = Number(process.env.INTERVIEW_INACTIVITY_MINUTES || "30");
+  if (!Number.isFinite(mins) || mins <= 0) return 30 * 60_000;
+  return Math.round(mins * 60_000);
+}
+
+function isTerminalStatus(status: InterviewSessionState["status"]): boolean {
+  return status === "SUBMITTED" || status === "CANCELLED" || status === "EXPIRED";
+}
+
+function normalizeLifecycleStatus(status: string | undefined): InterviewSessionState["status"] {
+  if (status === "READY_FOR_REVIEW") return "AWAITING_CONFIRMATION";
+  if (status === "IN_PROGRESS") return "ACTIVE";
+  if (
+    status === "ACTIVE" ||
+    status === "AWAITING_CLARIFICATION" ||
+    status === "AWAITING_CONFIRMATION" ||
+    status === "SUBMITTED" ||
+    status === "CANCELLED" ||
+    status === "EXPIRED"
+  ) {
+    return status;
+  }
+  return "ACTIVE";
+}
+
+async function saveSessionToDb(
+  state: InterviewSessionState,
+  options?: {
+    userId?: string | null;
+    ownerToken?: string | null;
+    expectedVersion?: number;
+  }
+): Promise<{ ok: true } | { ok: false; conflict: true }> {
   const db = await getDb();
   const now = new Date().toISOString();
   const assistantMsgs = state.messages.filter((m) => m.role === "assistant");
@@ -505,54 +622,184 @@ async function saveSessionToDb(state: InterviewSessionState, userId?: string | n
     if (seenKeys.has(k)) repeatedQuestions += 1;
     seenKeys.add(k);
   }
-  await db.prepare(
-    `INSERT INTO interviewer_sessions (session_id, user_id, language, status, state_json, questions_asked, repeated_questions, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(session_id) DO UPDATE SET
-       language = excluded.language,
-       status = excluded.status,
-       state_json = excluded.state_json,
-       questions_asked = excluded.questions_asked,
-       repeated_questions = excluded.repeated_questions,
-       updated_at = excluded.updated_at`
-  ).run(
-    state.sessionId,
-    userId ?? null,
-    state.language,
-    state.status,
-    JSON.stringify(state),
-    assistantMsgs.length,
-    repeatedQuestions,
-    now,
-    now
-  );
+
+  if (typeof options?.expectedVersion === "number") {
+    const res = await db
+      .prepare(
+        `UPDATE interviewer_sessions
+         SET language = ?, status = ?, version = ?, state_json = ?,
+             questions_asked = ?, repeated_questions = ?, last_latency_ms = ?,
+             llm_failures = ?, field_corrections = ?, expires_at = ?, updated_at = ?
+         WHERE session_id = ? AND version = ?`
+      )
+      .run(
+        state.language,
+        state.status,
+        state.version,
+        JSON.stringify(state),
+        assistantMsgs.length,
+        repeatedQuestions,
+        state.lastLatencyMs ?? null,
+        state.llmFailures ?? 0,
+        state.fieldCorrections ?? 0,
+        state.expiresAt,
+        now,
+        state.sessionId,
+        options.expectedVersion
+      );
+    if (Number(res.changes ?? 0) === 0) {
+      return { ok: false, conflict: true };
+    }
+    return { ok: true };
+  }
+
+  await db
+    .prepare(
+      `INSERT INTO interviewer_sessions (
+        session_id, user_id, owner_token, language, status, version, state_json,
+        questions_asked, repeated_questions, last_latency_ms, llm_failures,
+        field_corrections, expires_at, created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(session_id) DO UPDATE SET
+        language = excluded.language,
+        status = excluded.status,
+        version = excluded.version,
+        state_json = excluded.state_json,
+        questions_asked = excluded.questions_asked,
+        repeated_questions = excluded.repeated_questions,
+        last_latency_ms = excluded.last_latency_ms,
+        llm_failures = excluded.llm_failures,
+        field_corrections = excluded.field_corrections,
+        expires_at = excluded.expires_at,
+        updated_at = excluded.updated_at`
+    )
+    .run(
+      state.sessionId,
+      options?.userId ?? null,
+      options?.ownerToken ?? null,
+      state.language,
+      state.status,
+      state.version,
+      JSON.stringify(state),
+      assistantMsgs.length,
+      repeatedQuestions,
+      state.lastLatencyMs ?? null,
+      state.llmFailures ?? 0,
+      state.fieldCorrections ?? 0,
+      state.expiresAt,
+      now,
+      now
+    );
+  return { ok: true };
+}
+
+function hydrateState(parsed: InterviewSessionState, rowVersion?: number, rowExpiresAt?: string | null): InterviewSessionState {
+  if (!Array.isArray(parsed.grievances) || parsed.grievances.length === 0) {
+    const migratedDraft = createDraft(0, parsed.slots?.description ?? "");
+    migratedDraft.slots = { ...createEmptySlots(), ...(parsed.slots ?? {}) };
+    migratedDraft.askedKeys = Array.isArray(parsed.askedKeys) ? parsed.askedKeys : ["greeting"];
+    migratedDraft.skippedKeys = Array.isArray(parsed.skippedKeys) ? parsed.skippedKeys : [];
+    migratedDraft.triage = parsed.triage ?? null;
+    migratedDraft.completionPct = parsed.completionPct ?? 10;
+    migratedDraft.missingFields = Array.isArray(parsed.missingFields)
+      ? parsed.missingFields
+      : migratedDraft.missingFields;
+    parsed.grievances = [migratedDraft];
+    parsed.activeDraftIndex = 0;
+  }
+  if (!Array.isArray(parsed.processedMessageIds)) parsed.processedMessageIds = [];
+  if (!Array.isArray(parsed.evidence)) parsed.evidence = [];
+  if (!parsed.llmProviderUsed) parsed.llmProviderUsed = "DETERMINISTIC_NLU";
+  parsed.status = normalizeLifecycleStatus(parsed.status);
+  parsed.version = typeof rowVersion === "number" ? rowVersion : parsed.version ?? 1;
+  parsed.expiresAt =
+    rowExpiresAt || parsed.expiresAt || new Date(Date.now() + getInactivityTimeoutMs()).toISOString();
+  parsed.lastAskedField = parsed.lastAskedField || parsed.currentQuestionKey || "greeting";
+  parsed.lastProcessedMessageId =
+    parsed.lastProcessedMessageId ??
+    parsed.processedMessageIds[parsed.processedMessageIds.length - 1] ??
+    null;
+  return syncCompatibilityMirrors(parsed);
+}
+
+export async function getAuthorizedInterviewSession(
+  sessionId: string,
+  ownerToken?: string | null
+): Promise<
+  | { ok: true; state: InterviewSessionState; ownerToken: string | null }
+  | { ok: false; status: 403 | 404; error: string }
+> {
+  const db = await getDb();
+  const row = (await db
+    .prepare(
+      "SELECT state_json, owner_token, user_id, version, expires_at FROM interviewer_sessions WHERE session_id = ?"
+    )
+    .get(sessionId)) as
+    | {
+        state_json: string;
+        owner_token: string | null;
+        user_id: string | null;
+        version: number | null;
+        expires_at: string | null;
+      }
+    | undefined;
+  if (!row) {
+    return { ok: false, status: 404, error: "Interview session not found." };
+  }
+
+  const effectiveOwner = row.owner_token ?? (row.user_id ? `user:${row.user_id}` : null);
+  if (effectiveOwner && ownerToken !== effectiveOwner) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Forbidden: you do not have access to this interview session.",
+    };
+  }
+  if (!effectiveOwner && ownerToken) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Forbidden: session ownership could not be verified.",
+    };
+  }
+
+  try {
+    const parsed = JSON.parse(row.state_json) as InterviewSessionState;
+    const hydrated = hydrateState(parsed, row.version ?? undefined, row.expires_at);
+    if (
+      !isTerminalStatus(hydrated.status) &&
+      hydrated.expiresAt &&
+      Date.parse(hydrated.expiresAt) <= Date.now()
+    ) {
+      const expiredState: InterviewSessionState = {
+        ...hydrated,
+        status: "EXPIRED",
+        version: hydrated.version + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveSessionToDb(expiredState, {
+        userId: row.user_id,
+        ownerToken: effectiveOwner,
+        expectedVersion: hydrated.version,
+      });
+      return { ok: true, state: expiredState, ownerToken: effectiveOwner };
+    }
+    return { ok: true, state: hydrated, ownerToken: effectiveOwner };
+  } catch {
+    return { ok: false, status: 404, error: "Interview session state is corrupted." };
+  }
 }
 
 export async function getInterviewSession(sessionId: string): Promise<InterviewSessionState | null> {
   const db = await getDb();
   const row = (await db
-    .prepare("SELECT state_json FROM interviewer_sessions WHERE session_id = ?")
-    .get(sessionId)) as { state_json: string } | undefined;
+    .prepare("SELECT state_json, version, expires_at FROM interviewer_sessions WHERE session_id = ?")
+    .get(sessionId)) as { state_json: string; version: number | null; expires_at: string | null } | undefined;
   if (!row) return null;
   try {
     const parsed = JSON.parse(row.state_json) as InterviewSessionState;
-    if (!Array.isArray(parsed.grievances) || parsed.grievances.length === 0) {
-      const migratedDraft = createDraft(0, parsed.slots?.description ?? "");
-      migratedDraft.slots = { ...createEmptySlots(), ...(parsed.slots ?? {}) };
-      migratedDraft.askedKeys = Array.isArray(parsed.askedKeys) ? parsed.askedKeys : ["greeting"];
-      migratedDraft.skippedKeys = Array.isArray(parsed.skippedKeys) ? parsed.skippedKeys : [];
-      migratedDraft.triage = parsed.triage ?? null;
-      migratedDraft.completionPct = parsed.completionPct ?? 10;
-      migratedDraft.missingFields = Array.isArray(parsed.missingFields)
-        ? parsed.missingFields
-        : migratedDraft.missingFields;
-      parsed.grievances = [migratedDraft];
-      parsed.activeDraftIndex = 0;
-    }
-    if (!Array.isArray(parsed.processedMessageIds)) parsed.processedMessageIds = [];
-    if (!Array.isArray(parsed.evidence)) parsed.evidence = [];
-    if (!parsed.llmProviderUsed) parsed.llmProviderUsed = "DETERMINISTIC_NLU";
-    return syncCompatibilityMirrors(parsed);
+    return hydrateState(parsed, row.version ?? undefined, row.expires_at);
   } catch {
     return null;
   }
@@ -561,27 +808,35 @@ export async function getInterviewSession(sessionId: string): Promise<InterviewS
 export async function startInterviewSession(params: {
   language: InterviewLanguage;
   userId?: string | null;
+  ownerToken?: string | null;
 }): Promise<InterviewSessionState> {
-  const sessionId = `INT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const sessionId = `INT-${crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`;
   const lang = params.language;
   const greeting = PROMPTS[lang].greeting;
   const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + getInactivityTimeoutMs()).toISOString();
   const initialDraft = createDraft(0);
   initialDraft.askedKeys = ["greeting"];
 
   const state = syncCompatibilityMirrors({
     sessionId,
     language: lang,
-    status: "IN_PROGRESS",
+    status: "ACTIVE",
+    version: 1,
+    expiresAt,
     grievances: [initialDraft],
     activeDraftIndex: 0,
     slots: initialDraft.slots,
+    fieldSources: {},
+    unresolvedConflicts: [],
     askedKeys: initialDraft.askedKeys,
     skippedKeys: [],
     triage: null,
     completionPct: 10,
     missingFields: initialDraft.missingFields,
     currentQuestionKey: "greeting",
+    lastAskedField: "greeting",
+    lastProcessedMessageId: null,
     currentPrompt: greeting,
     messages: [
       {
@@ -596,11 +851,14 @@ export async function startInterviewSession(params: {
     processedMessageIds: [],
     evidence: [],
     lastLatencyMs: 0,
+    llmFailures: 0,
+    fieldCorrections: 0,
     llmProviderUsed: process.env.LLM_BASE_URL ? `OPEN_SOURCE_LLM:${process.env.LLM_MODEL || "qwen3:8b"}` : "CONTEXT_AWARE_NLU",
     updatedAt: now,
   });
 
-  await saveSessionToDb(state, params.userId);
+  const ownerToken = params.ownerToken ?? (params.userId ? `user:${params.userId}` : null);
+  await saveSessionToDb(state, { userId: params.userId, ownerToken });
   return state;
 }
 
@@ -611,22 +869,42 @@ export async function processInterviewTurn(params: {
   skip?: boolean;
   language?: InterviewLanguage;
   userId?: string | null;
+  ownerToken?: string | null;
 }): Promise<InterviewSessionState | null> {
   const t0 = performance.now();
-  const existing = await getInterviewSession(params.sessionId);
+  const authCheck =
+    params.ownerToken !== undefined
+      ? await getAuthorizedInterviewSession(params.sessionId, params.ownerToken)
+      : null;
+  if (authCheck && !authCheck.ok) {
+    if (authCheck.status === 403) {
+      throw new Error("FORBIDDEN_SESSION");
+    }
+    return null;
+  }
+  const existing = authCheck ? authCheck.state : await getInterviewSession(params.sessionId);
   if (!existing) return null;
 
   if (params.messageId && existing.processedMessageIds?.includes(params.messageId)) {
     return existing;
   }
 
+  if (isTerminalStatus(existing.status)) {
+    throw new Error(`SESSION_${existing.status}`);
+  }
+
   let lang: InterviewLanguage = params.language ?? existing.language;
   const text = params.citizenText.trim();
   const now = new Date().toISOString();
+  const nextExpiry = new Date(Date.now() + getInactivityTimeoutMs()).toISOString();
+  const expectedVersion = existing.version;
+  const nextVersion = expectedVersion + 1;
 
-  const grievances = existing.grievances.map((g) => ({
+  const grievances: GrievanceDraft[] = existing.grievances.map((g) => ({
     ...g,
     slots: { ...g.slots },
+    fieldSources: { ...(g.fieldSources ?? {}) },
+    unresolvedConflicts: [...(g.unresolvedConflicts ?? [])],
     askedKeys: [...g.askedKeys],
     skippedKeys: [...g.skippedKeys],
   }));
@@ -635,6 +913,9 @@ export async function processInterviewTurn(params: {
   const messages = [...existing.messages];
   const processedMessageIds = [...(existing.processedMessageIds ?? [])];
   if (params.messageId) processedMessageIds.push(params.messageId);
+  const lastProcessedMessageId = params.messageId ?? existing.lastProcessedMessageId ?? null;
+  let llmFailures = existing.llmFailures ?? 0;
+  let fieldCorrections = existing.fieldCorrections ?? 0;
 
   if (text) {
     messages.push({
@@ -672,7 +953,12 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      await saveSessionToDb(updated, params.userId);
+      const savedEarly = await saveSessionToDb(updated, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
       return updated;
     }
 
@@ -707,7 +993,12 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      await saveSessionToDb(updated, params.userId);
+      const savedEarly = await saveSessionToDb(updated, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
       return updated;
     }
 
@@ -737,7 +1028,12 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      await saveSessionToDb(updated, params.userId);
+      const savedEarly = await saveSessionToDb(updated, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
       return updated;
     }
 
@@ -761,7 +1057,12 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      await saveSessionToDb(updated, params.userId);
+      const savedEarly = await saveSessionToDb(updated, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
       return updated;
     }
 
@@ -783,7 +1084,12 @@ export async function processInterviewTurn(params: {
         lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
         updatedAt: now,
       });
-      await saveSessionToDb(updated, params.userId);
+      const savedEarly = await saveSessionToDb(updated, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
       return updated;
     }
   }
@@ -808,6 +1114,10 @@ export async function processInterviewTurn(params: {
       })
     : null;
 
+  if (!params.skip && process.env.LLM_BASE_URL?.trim() && !llmStructured) {
+    llmFailures += 1;
+  }
+
   if (llmStructured && !llmStructured.output.domain_allowed) {
     const activeQ = PROMPTS[lang][existing.currentQuestionKey] ?? existing.currentPrompt;
     const reply = `${llmStructured.output.next_question} ${activeQ}`;
@@ -828,7 +1138,12 @@ export async function processInterviewTurn(params: {
       lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
       updatedAt: now,
     });
-    await saveSessionToDb(updated, params.userId);
+    const savedEarly = await saveSessionToDb(updated, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
     return updated;
   }
 
@@ -849,22 +1164,73 @@ export async function processInterviewTurn(params: {
     // Merge structured LLM field_updates if present
     if (llmStructured?.output.field_updates) {
       const fu = llmStructured.output.field_updates;
+      const srcMap = (activeDraft.fieldSources ??= {});
       if (fu.description && (!activeDraft.slots.description || isCorrection)) {
         activeDraft.slots.description = fu.description;
+        srcMap.description = "llm_inferred";
       }
-      if (fu.waterSource) activeDraft.slots.waterSource = fu.waterSource;
-      if (fu.publicOrPrivate) activeDraft.slots.publicOrPrivate = fu.publicOrPrivate;
-      if (fu.taluka) activeDraft.slots.taluka = fu.taluka;
-      if (fu.locality) activeDraft.slots.locality = fu.locality;
-      if (fu.duration) activeDraft.slots.duration = fu.duration;
-      if (fu.affectedPeople) activeDraft.slots.affectedPeople = fu.affectedPeople;
-      if (fu.severity) activeDraft.slots.severity = fu.severity;
+      if (fu.waterSource && (!activeDraft.slots.waterSource || isCorrection)) {
+        activeDraft.slots.waterSource = fu.waterSource;
+        srcMap.waterSource = "llm_inferred";
+      }
+      if (fu.publicOrPrivate && activeDraft.slots.publicOrPrivate === "unknown") {
+        activeDraft.slots.publicOrPrivate = fu.publicOrPrivate;
+        srcMap.publicOrPrivate = "llm_inferred";
+      }
+      if (fu.taluka && (!activeDraft.slots.taluka || isCorrection)) {
+        activeDraft.slots.taluka = fu.taluka;
+        srcMap.taluka = "llm_inferred";
+      }
+      if (fu.locality && (!activeDraft.slots.locality || isCorrection)) {
+        activeDraft.slots.locality = fu.locality;
+        srcMap.locality = "llm_inferred";
+      }
+      if (fu.duration && (!activeDraft.slots.duration || isCorrection)) {
+        activeDraft.slots.duration = fu.duration;
+        srcMap.duration = "llm_inferred";
+      }
+      if (fu.affectedPeople && (!activeDraft.slots.affectedPeople || isCorrection)) {
+        activeDraft.slots.affectedPeople = fu.affectedPeople;
+        srcMap.affectedPeople = "llm_inferred";
+      }
+      if (fu.severity && (!activeDraft.slots.severity || isCorrection)) {
+        activeDraft.slots.severity = fu.severity;
+        srcMap.severity = "llm_inferred";
+      }
+    }
+
+    const srcMap = (activeDraft.fieldSources ??= {});
+    const conflicts = (activeDraft.unresolvedConflicts ??= []);
+
+    // If resolving a pending clarification conflict
+    if (existing.status === "AWAITING_CLARIFICATION" && conflicts.length > 0) {
+      const activeConflict = conflicts[0];
+      const dur = extractDuration(text);
+      const loc = extractTalukaAndLocality(text);
+      if (activeConflict.field === "duration") {
+        activeDraft.slots.duration = dur ?? text;
+        srcMap.duration = "citizen";
+      } else if (activeConflict.field === "taluka") {
+        activeDraft.slots.taluka = loc.taluka ?? text;
+        srcMap.taluka = "citizen";
+      } else if (activeConflict.field === "locality") {
+        activeDraft.slots.locality = loc.locality ?? text;
+        srcMap.locality = "citizen";
+      } else if (activeConflict.field === "waterSource") {
+        const ws = extractWaterSource(text);
+        activeDraft.slots.waterSource = ws.waterSource ?? text;
+        srcMap.waterSource = "citizen";
+      }
+      conflicts.shift();
+      fieldCorrections += 1;
+      extractedNow.push(String(activeDraft.slots[activeConflict.field] ?? text));
     }
 
     if ((qKey === "greeting" || qKey === "clarify_problem") && !activeDraft.slots.description) {
       const clauses = splitMultipleGrievances(text);
       if (clauses.length >= 2) {
         activeDraft.slots.description = clauses[0];
+        srcMap.description = "citizen";
         activeDraft.title = clauses[0].slice(0, 60);
         for (let i = 1; i < clauses.length; i += 1) {
           const extra = createDraft(grievances.length, clauses[i]);
@@ -881,39 +1247,82 @@ export async function processInterviewTurn(params: {
     }
 
     const loc = extractTalukaAndLocality(text);
-    if (loc.taluka && (!activeDraft.slots.taluka || isCorrection)) {
-      activeDraft.slots.taluka = loc.taluka;
-      extractedNow.push(loc.taluka);
+    if (loc.taluka) {
+      if (!activeDraft.slots.taluka || isCorrection || srcMap.taluka === "llm_inferred") {
+        if (isCorrection && activeDraft.slots.taluka && activeDraft.slots.taluka !== loc.taluka) {
+          fieldCorrections += 1;
+        }
+        activeDraft.slots.taluka = loc.taluka;
+        srcMap.taluka = "citizen";
+        extractedNow.push(loc.taluka);
+      } else if (activeDraft.slots.taluka.toLowerCase() !== loc.taluka.toLowerCase()) {
+        conflicts.push({
+          field: "taluka",
+          previousValue: activeDraft.slots.taluka,
+          newValue: loc.taluka,
+          promptedAt: now,
+        });
+      }
     }
-    if (loc.locality && (!activeDraft.slots.locality || isCorrection)) {
-      activeDraft.slots.locality = loc.locality;
-      extractedNow.push(loc.locality);
+    if (loc.locality) {
+      if (!activeDraft.slots.locality || isCorrection || srcMap.locality === "llm_inferred") {
+        if (isCorrection && activeDraft.slots.locality && activeDraft.slots.locality !== loc.locality) {
+          fieldCorrections += 1;
+        }
+        activeDraft.slots.locality = loc.locality;
+        srcMap.locality = "citizen";
+        extractedNow.push(loc.locality);
+      } else if (activeDraft.slots.locality.toLowerCase() !== loc.locality.toLowerCase()) {
+        conflicts.push({
+          field: "locality",
+          previousValue: activeDraft.slots.locality,
+          newValue: loc.locality,
+          promptedAt: now,
+        });
+      }
     }
 
     const dur = extractDuration(text);
-    if (dur && (!activeDraft.slots.duration || isCorrection)) {
-      activeDraft.slots.duration = dur;
-      extractedNow.push(dur);
+    if (dur) {
+      if (!activeDraft.slots.duration || isCorrection || srcMap.duration === "llm_inferred") {
+        if (isCorrection && activeDraft.slots.duration && activeDraft.slots.duration !== dur) {
+          fieldCorrections += 1;
+        }
+        activeDraft.slots.duration = dur;
+        srcMap.duration = "citizen";
+        extractedNow.push(dur);
+      } else if (activeDraft.slots.duration.toLowerCase() !== dur.toLowerCase()) {
+        conflicts.push({
+          field: "duration",
+          previousValue: activeDraft.slots.duration,
+          newValue: dur,
+          promptedAt: now,
+        });
+      }
     }
 
     const sev = extractSeverity(text);
     if (sev && (!activeDraft.slots.severity || isCorrection)) {
       activeDraft.slots.severity = sev;
+      srcMap.severity = "citizen";
     }
 
     const scope = extractAffectedScope(text);
     if (scope && (!activeDraft.slots.affectedPeople || isCorrection)) {
       activeDraft.slots.affectedPeople = scope;
+      srcMap.affectedPeople = "citizen";
       extractedNow.push(scope);
     }
 
     const ws = extractWaterSource(text);
     if (ws.waterSource) {
       activeDraft.slots.waterSource = ws.waterSource;
+      srcMap.waterSource = "citizen";
       extractedNow.push(ws.waterSource);
     }
     if (ws.publicOrPrivate) {
       activeDraft.slots.publicOrPrivate = ws.publicOrPrivate;
+      srcMap.publicOrPrivate = "citizen";
     }
 
     if (qKey === "greeting" || qKey === "clarify_problem" || qKey === "farm_problem_probe") {
@@ -922,28 +1331,37 @@ export async function processInterviewTurn(params: {
           activeDraft.slots.description && !isCorrection
             ? `${activeDraft.slots.description}. ${text}`
             : text;
+        srcMap.description = "citizen";
         activeDraft.title = activeDraft.slots.description.slice(0, 60);
       }
       if (extractedNow.length === 0) extractedNow.push(activeDraft.slots.description.slice(0, 48));
     } else if (qKey === "farm_water_source") {
-      if (!activeDraft.slots.waterSource) activeDraft.slots.waterSource = text;
-    } else if (qKey === "water_nature" || qKey === "drainage_nature") {
+      if (!activeDraft.slots.waterSource) {
+        activeDraft.slots.waterSource = text;
+        srcMap.waterSource = "citizen";
+      }
+    } else if (qKey === "water_nature" || qKey === "drainage_nature" || qKey === "road_nature" || qKey === "garbage_nature") {
       activeDraft.slots.categoryClues = text;
+      srcMap.categoryClues = "citizen";
     } else if (qKey === "streetlight_scope") {
       activeDraft.slots.affectedPeople = scope ?? text;
+      srcMap.affectedPeople = "citizen";
     } else if (qKey === "location") {
       if (!activeDraft.slots.locality || isCorrection || /^(?:माझ्या\s+शेतामध्ये|my\s+farm)[.!?।]*$/i.test(activeDraft.slots.locality.trim())) {
         activeDraft.slots.locality = loc.locality ?? text;
+        srcMap.locality = "citizen";
         extractedNow.push(activeDraft.slots.locality);
       }
     } else if (qKey === "duration") {
       if (!activeDraft.slots.duration || isCorrection) {
         activeDraft.slots.duration = dur ?? text;
+        srcMap.duration = "citizen";
         extractedNow.push(activeDraft.slots.duration);
       }
     } else if (qKey === "affectedPeople") {
       if (!activeDraft.slots.affectedPeople || isCorrection) {
         activeDraft.slots.affectedPeople = scope ?? text;
+        srcMap.affectedPeople = "citizen";
         extractedNow.push(activeDraft.slots.affectedPeople);
       }
     } else if (qKey === "ask_evidence") {
@@ -978,11 +1396,17 @@ export async function processInterviewTurn(params: {
       lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
       updatedAt: now,
     });
-    await saveSessionToDb(updated, params.userId);
+    const savedEarly = await saveSessionToDb(updated, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
     return updated;
   }
 
   // Update triage via SamadhanSetu category & department master
+  // Note: do NOT overwrite citizen-provided taluka with triage's default guess.
   const combinedDesc = buildCombinedDescription(activeDraft.slots);
   if (combinedDesc.trim().length >= 5) {
     activeDraft.triage = await previewTriage({
@@ -991,9 +1415,51 @@ export async function processInterviewTurn(params: {
       taluka: activeDraft.slots.taluka || undefined,
       locality: activeDraft.slots.locality || undefined,
     });
-    if (!activeDraft.slots.taluka && activeDraft.triage?.taluka) {
-      activeDraft.slots.taluka = activeDraft.triage.taluka;
-    }
+  }
+
+  // If there is an unresolved conflict, ask for clarification before moving on
+  const pendingConflict = activeDraft.unresolvedConflicts?.[0];
+  if (pendingConflict) {
+    const clarifyPrompt =
+      lang === "hi"
+        ? `पहले आपने "${pendingConflict.previousValue}" बताया था, और अभी "${pendingConflict.newValue}" कहा है। कृपया स्पष्ट करें कि इनमें से कौन-सी जानकारी सही है?`
+        : lang === "mr"
+          ? `आधी तुम्ही "${pendingConflict.previousValue}" सांगितले होते, आणि आता "${pendingConflict.newValue}" सांगितले आहे. कृपया यापैकी कोणती माहिती बरोबर आहे ते स्पष्ट करा.`
+          : `Earlier you mentioned "${pendingConflict.previousValue}", and now "${pendingConflict.newValue}". Could you clarify which one is accurate?`;
+    messages.push({
+      id: `MSG-${crypto.randomUUID().slice(0, 8)}`,
+      role: "assistant",
+      text: clarifyPrompt,
+      language: lang,
+      timestamp: now,
+      questionKey: `clarify_${pendingConflict.field}`,
+    });
+    const clarifyState = syncCompatibilityMirrors({
+      ...existing,
+      language: lang,
+      status: "AWAITING_CLARIFICATION",
+      version: nextVersion,
+      expiresAt: nextExpiry,
+      grievances,
+      activeDraftIndex: activeIdx,
+      currentQuestionKey: `clarify_${pendingConflict.field}`,
+      lastAskedField: pendingConflict.field,
+      lastProcessedMessageId,
+      currentPrompt: clarifyPrompt,
+      messages,
+      processedMessageIds,
+      lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
+      llmFailures,
+      fieldCorrections,
+      updatedAt: now,
+    });
+    const saved = await saveSessionToDb(clarifyState, {
+      userId: params.userId,
+      ownerToken: authCheck?.ownerToken,
+      expectedVersion,
+    });
+    if (!saved.ok) throw new Error("CONCURRENT_UPDATE");
+    return clarifyState;
   }
 
   let next = pickNextQuestion(
@@ -1040,12 +1506,12 @@ export async function processInterviewTurn(params: {
     activeDraft.askedKeys.push(next.key);
   }
 
-  let status: InterviewSessionState["status"] = "IN_PROGRESS";
+  let status: InterviewSessionState["status"] = "ACTIVE";
   let currentQuestionKey = next?.key ?? "completed";
   const basePrompt = next?.prompt ?? PROMPTS[lang].completed;
 
   if (!next) {
-    status = "READY_FOR_REVIEW";
+    status = "AWAITING_CONFIRMATION";
     currentQuestionKey = "completed";
   }
 
@@ -1062,18 +1528,26 @@ export async function processInterviewTurn(params: {
           ? `${ackPrefix} ${basePrompt}`
           : basePrompt;
 
-  // Prefer structured LLM next_question ONLY if it passes semantic repetition protection
+  // Prefer structured LLM next_question ONLY if it targets an unanswered field and passes repetition protection
   let currentPrompt = deterministicReply;
   let llmProviderUsed =
     retrievedGuidance.length > 0
       ? `CONTEXT_AWARE_NLU+RETRIEVAL(${retrievedGuidance.length})`
       : "CONTEXT_AWARE_NLU";
+  const llmTargetField = llmStructured?.output.next_question
+    ? inferQuestionTargetField(llmStructured.output.next_question)
+    : null;
+  const llmTargetsAnsweredField = Boolean(
+    llmTargetField && isFieldAnswered(llmTargetField, activeDraft.slots)
+  );
   if (
     llmStructured?.output.next_question &&
+    next !== null &&
+    !llmTargetsAnsweredField &&
     !isSemanticallyRepeatedQuestion({
       candidateKey: currentQuestionKey,
       candidateText: llmStructured.output.next_question,
-      askedKeys: [],
+      askedKeys: activeDraft.askedKeys,
       previousMessages: messages,
       allowRepeat: llmStructured.output.repeat_previous_question,
     })
@@ -1097,18 +1571,29 @@ export async function processInterviewTurn(params: {
     ...existing,
     language: lang,
     status,
+    version: nextVersion,
+    expiresAt: nextExpiry,
     grievances,
     activeDraftIndex: activeIdx,
     currentQuestionKey,
+    lastAskedField: currentQuestionKey,
+    lastProcessedMessageId,
     currentPrompt,
     messages,
     processedMessageIds,
     lastLatencyMs: latencyMs,
+    llmFailures,
+    fieldCorrections,
     llmProviderUsed,
     updatedAt: now,
   });
 
-  await saveSessionToDb(updated, params.userId);
+  const saved = await saveSessionToDb(updated, {
+    userId: params.userId,
+    ownerToken: authCheck?.ownerToken,
+    expectedVersion,
+  });
+  if (!saved.ok) throw new Error("CONCURRENT_UPDATE");
   return updated;
 }
 
@@ -1116,9 +1601,21 @@ export async function switchInterviewLanguage(params: {
   sessionId: string;
   language: InterviewLanguage;
   userId?: string | null;
+  ownerToken?: string | null;
 }): Promise<InterviewSessionState | null> {
-  const existing = await getInterviewSession(params.sessionId);
+  const authCheck =
+    params.ownerToken !== undefined
+      ? await getAuthorizedInterviewSession(params.sessionId, params.ownerToken)
+      : null;
+  if (authCheck && !authCheck.ok) {
+    if (authCheck.status === 403) throw new Error("FORBIDDEN_SESSION");
+    return null;
+  }
+  const existing = authCheck ? authCheck.state : await getInterviewSession(params.sessionId);
   if (!existing) return null;
+  if (isTerminalStatus(existing.status)) {
+    throw new Error(`SESSION_${existing.status}`);
+  }
 
   const lang = params.language;
   const translatedPrompt =
@@ -1128,6 +1625,8 @@ export async function switchInterviewLanguage(params: {
   const updated = syncCompatibilityMirrors({
     ...existing,
     language: lang,
+    version: existing.version + 1,
+    expiresAt: new Date(Date.now() + getInactivityTimeoutMs()).toISOString(),
     currentPrompt: translatedPrompt,
     messages: [
       ...existing.messages,
@@ -1143,7 +1642,46 @@ export async function switchInterviewLanguage(params: {
     updatedAt: now,
   });
 
-  await saveSessionToDb(updated, params.userId);
+  const saved = await saveSessionToDb(updated, {
+    userId: params.userId,
+    ownerToken: authCheck?.ownerToken,
+    expectedVersion: existing.version,
+  });
+  if (!saved.ok) throw new Error("CONCURRENT_UPDATE");
+  return updated;
+}
+
+export async function cancelInterviewSession(params: {
+  sessionId: string;
+  userId?: string | null;
+  ownerToken?: string | null;
+}): Promise<InterviewSessionState | null> {
+  const authCheck =
+    params.ownerToken !== undefined
+      ? await getAuthorizedInterviewSession(params.sessionId, params.ownerToken)
+      : null;
+  if (authCheck && !authCheck.ok) {
+    if (authCheck.status === 403) throw new Error("FORBIDDEN_SESSION");
+    return null;
+  }
+  const existing = authCheck ? authCheck.state : await getInterviewSession(params.sessionId);
+  if (!existing) return null;
+  if (existing.status === "SUBMITTED") {
+    throw new Error("SESSION_SUBMITTED");
+  }
+  if (existing.status === "CANCELLED") return existing;
+
+  const updated = syncCompatibilityMirrors({
+    ...existing,
+    status: "CANCELLED",
+    version: existing.version + 1,
+    updatedAt: new Date().toISOString(),
+  });
+  await saveSessionToDb(updated, {
+    userId: params.userId,
+    ownerToken: authCheck?.ownerToken,
+    expectedVersion: existing.version,
+  });
   return updated;
 }
 
@@ -1151,17 +1689,29 @@ export async function markInterviewSubmitted(
   sessionId: string,
   userId?: string | null,
   draftId?: string,
-  submittedGrievanceId?: string
+  submittedGrievanceId?: string,
+  ownerToken?: string | null
 ): Promise<InterviewSessionState | null> {
-  const existing = await getInterviewSession(sessionId);
+  const authCheck =
+    ownerToken !== undefined
+      ? await getAuthorizedInterviewSession(sessionId, ownerToken)
+      : null;
+  if (authCheck && !authCheck.ok) {
+    if (authCheck.status === 403) throw new Error("FORBIDDEN_SESSION");
+    return null;
+  }
+  const existing = authCheck ? authCheck.state : await getInterviewSession(sessionId);
   if (!existing) return null;
+  if (existing.status === "CANCELLED" || existing.status === "EXPIRED") {
+    throw new Error(`SESSION_${existing.status}`);
+  }
 
   const grievances = existing.grievances.map((g) => {
     if (!draftId || g.draftId === draftId) {
       return {
         ...g,
         status: "SUBMITTED" as const,
-        submittedGrievanceId: submittedGrievanceId ?? g.submittedGrievanceId,
+        submittedGrievanceId: g.submittedGrievanceId ?? submittedGrievanceId,
       };
     }
     return g;
@@ -1173,8 +1723,112 @@ export async function markInterviewSubmitted(
     ...existing,
     grievances,
     status: allSubmitted ? "SUBMITTED" : existing.status,
+    version: existing.version + 1,
     updatedAt: new Date().toISOString(),
   });
-  await saveSessionToDb(updated, userId);
+  await saveSessionToDb(updated, {
+    userId,
+    ownerToken: authCheck?.ownerToken,
+    expectedVersion: existing.version,
+  });
   return updated;
+}
+
+export async function submitInterviewComplaint(params: {
+  sessionId: string;
+  userId: string;
+  ownerToken?: string | null;
+  draftId?: string;
+  complaintText?: string;
+  taluka?: string;
+  locality?: string;
+  categoryId?: string;
+  citizenName?: string;
+  citizenContact?: string;
+  files?: File[];
+}): Promise<
+  | {
+      ok: true;
+      state: InterviewSessionState;
+      grievanceId: string;
+      status: string;
+      incidentId: string | null;
+      traceId: string | null;
+      duplicatePrevented: boolean;
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const authCheck = await getAuthorizedInterviewSession(
+    params.sessionId,
+    params.ownerToken ?? `user:${params.userId}`
+  );
+  if (!authCheck.ok) {
+    return { ok: false, status: authCheck.status, error: authCheck.error };
+  }
+  const existing = authCheck.state;
+  if (existing.status === "EXPIRED" || existing.status === "CANCELLED") {
+    return {
+      ok: false,
+      status: 409,
+      error: `Interview session is ${existing.status.toLowerCase()} and cannot be submitted.`,
+    };
+  }
+
+  const targetDraft =
+    existing.grievances.find((g) => g.draftId === params.draftId) ??
+    existing.grievances[existing.activeDraftIndex ?? 0];
+  if (!targetDraft) {
+    return { ok: false, status: 404, error: "Complaint draft not found." };
+  }
+
+  if (targetDraft.status === "SUBMITTED" && targetDraft.submittedGrievanceId) {
+    return {
+      ok: true,
+      state: existing,
+      grievanceId: targetDraft.submittedGrievanceId,
+      status: "Submitted",
+      incidentId: null,
+      traceId: null,
+      duplicatePrevented: true,
+    };
+  }
+
+  const complaintText = (params.complaintText ?? targetDraft.slots.description ?? "").trim();
+  if (complaintText.length < 8) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Complaint description is too short to submit.",
+    };
+  }
+
+  const created = await createConfirmedGrievance({
+    complaintText,
+    language: existing.language,
+    taluka: params.taluka || targetDraft.slots.taluka || "Nanded",
+    locality: params.locality || targetDraft.slots.locality || "Reported via Virtual Interviewer",
+    categoryId: params.categoryId || targetDraft.triage?.category?.category_id,
+    citizenName: params.citizenName,
+    citizenContact: params.citizenContact,
+    citizenUserId: params.userId,
+    files: params.files,
+  });
+
+  const updated = await markInterviewSubmitted(
+    params.sessionId,
+    params.userId,
+    targetDraft.draftId,
+    created.grievanceId,
+    authCheck.ownerToken
+  );
+
+  return {
+    ok: true,
+    state: updated ?? existing,
+    grievanceId: created.grievanceId,
+    status: created.status,
+    incidentId: created.incidentId ?? null,
+    traceId: created.traceId ?? null,
+    duplicatePrevented: false,
+  };
 }

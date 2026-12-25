@@ -77,7 +77,10 @@ export interface TalukaMapCase {
   locality: string;
   approximate_lat: number | null;
   approximate_lng: number | null;
-  location_precision: "TALUKA_CENTROID" | "UNAVAILABLE";
+  location_precision: "VERIFIED_GPS" | "TALUKA_CENTROID" | "UNAVAILABLE";
+  ward_name?: string | null;
+  resolved_address?: string | null;
+  first_attachment_id?: string | null;
 }
 
 export interface TalukaMapSummary {
@@ -127,6 +130,8 @@ export interface MapFilterInput {
   confirmedIncidentsOnly?: boolean;
   dateFrom?: string;
   dateTo?: string;
+  bbox?: { minLng: number; minLat: number; maxLng: number; maxLat: number };
+  limit?: number;
 }
 
 function computeSlaMetrics(row: {
@@ -302,6 +307,14 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     whereClauses.push("g.submission_date <= ?");
     params.push(filters.dateTo);
   }
+  if (filters.bbox) {
+    whereClauses.push("g.latitude IS NOT NULL AND g.longitude IS NOT NULL");
+    whereClauses.push("g.latitude BETWEEN ? AND ?");
+    whereClauses.push("g.longitude BETWEEN ? AND ?");
+    params.push(filters.bbox.minLat, filters.bbox.maxLat, filters.bbox.minLng, filters.bbox.maxLng);
+  }
+
+  const maxRows = Math.min(2000, Math.max(50, filters.limit ?? 1000));
 
   const sql = `
     SELECT
@@ -313,6 +326,10 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
       COALESCE(d.department_name, g.department_id) AS department_name,
       g.broad_location_taluka,
       g.broad_location_locality,
+      g.latitude,
+      g.longitude,
+      g.resolved_address,
+      g.ward_name,
       g.submission_date,
       g.resolution_date,
       g.resolution_actor,
@@ -325,13 +342,14 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
       g.identity_hiding,
       g.incident_id,
       g.ai_summary,
-      COALESCE(u.full_name, g.assigned_team, 'Unassigned') AS assigned_officer_name
+      COALESCE(u.full_name, g.assigned_team, 'Unassigned') AS assigned_officer_name,
+      (SELECT a.attachment_id FROM attachments a WHERE a.grievance_id = g.grievance_id LIMIT 1) AS first_attachment_id
     FROM grievances g
     LEFT JOIN departments d ON d.department_id = g.department_id
     LEFT JOIN users u ON u.user_id = g.assigned_to_user_id
     WHERE ${whereClauses.join(" AND ")}
     ORDER BY g.submission_date DESC, g.grievance_id DESC
-    LIMIT 2000
+    LIMIT ${maxRows}
   `;
 
   const rows = await db.prepare(sql).all<{
@@ -343,6 +361,10 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     department_name: string;
     broad_location_taluka: string;
     broad_location_locality: string;
+    latitude: number | null;
+    longitude: number | null;
+    resolved_address: string | null;
+    ward_name: string | null;
     submission_date: string;
     resolution_date: string | null;
     resolution_actor: string | null;
@@ -356,6 +378,7 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     incident_id: string | null;
     ai_summary: string | null;
     assigned_officer_name: string;
+    first_attachment_id: string | null;
   }>(...params);
 
   const summary: MapSummaryTotals = {
@@ -432,8 +455,14 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     else if (sla.sla_state === "MODERATE") summary.moderate += 1;
     else if (sla.sla_state === "ON_TRACK") summary.onTrack += 1;
 
+    const hasVerifiedCoords =
+      typeof row.latitude === "number" &&
+      typeof row.longitude === "number" &&
+      Number.isFinite(row.latitude) &&
+      Number.isFinite(row.longitude);
+
     if (row.priority === "CRITICAL") summary.critical += 1;
-    if (!centroid) summary.unmappedCount += 1;
+    if (!hasVerifiedCoords) summary.unmappedCount += 1;
 
     const resolvedBy = isResolved
       ? row.resolution_actor === "HUMAN_OFFICER"
@@ -477,13 +506,16 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
       incident_id: row.incident_id,
       submission_date: row.submission_date,
       taluka,
-      locality: isSensitive ? "Protected Locality (Taluka-level only)" : row.broad_location_locality,
-      approximate_lat: centroid ? centroid.lat : null,
-      approximate_lng: centroid ? centroid.lng : null,
-      location_precision: centroid ? "TALUKA_CENTROID" : "UNAVAILABLE",
+      locality: isSensitive ? "Protected Locality (Ward-level only)" : row.broad_location_locality,
+      approximate_lat: hasVerifiedCoords ? Number(row.latitude) : null,
+      approximate_lng: hasVerifiedCoords ? Number(row.longitude) : null,
+      location_precision: hasVerifiedCoords ? "VERIFIED_GPS" : "UNAVAILABLE",
+      ward_name: row.ward_name ? String(row.ward_name) : null,
+      resolved_address: isSensitive ? null : (row.resolved_address ? String(row.resolved_address) : null),
+      first_attachment_id: !isSensitive && row.first_attachment_id ? String(row.first_attachment_id) : null,
     };
 
-    if (centroid) {
+    if (hasVerifiedCoords) {
       allMappedCases.push(mappedCase);
     }
 
@@ -619,7 +651,7 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
   return {
     ok: true,
     precisionNotice:
-      "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in PostgreSQL; markers and area zones are anchored to verified Nanded district taluka centroids and sensitive cases mask exact locality.",
+      "Nanded-Waghala Municipal GIS View — displays verified complaint coordinates inside Nanded city municipal boundaries; legacy complaints without coordinates are counted separately without generating fake pins.",
     riskThresholds: AREA_RISK_THRESHOLDS,
     scopeRole: session.role,
     summary,

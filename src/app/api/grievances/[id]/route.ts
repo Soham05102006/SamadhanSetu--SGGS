@@ -67,6 +67,11 @@ export async function PATCH(
     assignedUserId?: string;
     assignedTeam?: string;
     rating?: number;
+    lat?: number;
+    lng?: number;
+    resolvedAddress?: string;
+    wardName?: string;
+    locationMethod?: string;
   };
 
   if (!body.action) {

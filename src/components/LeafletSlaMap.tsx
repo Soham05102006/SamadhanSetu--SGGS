@@ -5,7 +5,17 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { MarkerClusterGroup } from "leaflet.markercluster";
+import { useState } from "react";
 import type { SlaState, TalukaMapCase, TalukaMapSummary } from "@/lib/map-service";
+import {
+  NANDED_CITY_CENTER,
+  NANDED_CITY_DEFAULT_ZOOM,
+  NANDED_CITY_MAX_ZOOM,
+  NANDED_CITY_MIN_ZOOM,
+  NANDED_MUNICIPAL_BOUNDARY_GEOJSON,
+  NANDED_PAN_BOUNDS,
+  NANDED_WARDS_GEOJSON,
+} from "@/lib/nanded-gis";
 
 export const SLA_COLORS: Record<SlaState, { fill: string; border: string; label: string }> = {
   BREACHED: { fill: "#DC2626", border: "#991B1B", label: "SLA Breached" },
@@ -15,8 +25,12 @@ export const SLA_COLORS: Record<SlaState, { fill: string; border: string; label:
   RESOLVED: { fill: "#16A34A", border: "#166534", label: "Resolved" },
 };
 
-const NANDED_CENTER: [number, number] = [19.1538, 77.52];
-const NANDED_DEFAULT_ZOOM = 9;
+const PRIORITY_COLORS: Record<string, string> = {
+  CRITICAL: "#DC2626",
+  HIGH: "#EA580C",
+  MEDIUM: "#CA8A04",
+  LOW: "#2563EB",
+};
 
 interface LeafletSlaMapProps {
   markers: TalukaMapCase[];
@@ -65,8 +79,14 @@ function buildMarkerHoverHtml(item: TalukaMapCase): string {
         <div><strong>Action Status:</strong> ${escapeHtml(item.escalation_status)}</div>
       </div>`;
 
+  const thumbnailSection = item.first_attachment_id
+    ? `<div style="margin-top:6px;">
+        <img src="/api/attachments/${escapeHtml(item.first_attachment_id)}" alt="Evidence thumbnail" style="width:100%;max-height:90px;object-fit:cover;border-radius:6px;border:1px solid rgba(148,163,184,0.35);" loading="lazy" />
+      </div>`
+    : "";
+
   return `
-    <div style="min-width:230px;max-width:270px;font-size:11px;line-height:1.35;">
+    <div style="min-width:235px;max-width:280px;font-size:11px;line-height:1.35;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;">
         <strong style="font-family:monospace;font-size:11.5px;">${escapeHtml(item.grievance_id)}</strong>
         <span style="padding:1px 6px;border-radius:9999px;background:${color.fill};color:#fff;font-weight:600;font-size:9.5px;">
@@ -76,14 +96,16 @@ function buildMarkerHoverHtml(item: TalukaMapCase): string {
       <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(item.title.slice(0, 80))}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-size:10.5px;">
         <div><strong>Category:</strong> ${escapeHtml(item.subcategory || item.category)}</div>
-        <div><strong>Priority:</strong> ${escapeHtml(item.priority)}</div>
+        <div><strong>Priority:</strong> <span style="color:${PRIORITY_COLORS[item.priority] || "#1E293B"};font-weight:700;">${escapeHtml(item.priority)}</span></div>
         <div><strong>Status:</strong> ${escapeHtml(item.status)}</div>
         <div><strong>Dept:</strong> ${escapeHtml(item.department_name)}</div>
+        <div style="grid-column:span 2;"><strong>Location:</strong> ${escapeHtml(item.resolved_address || item.locality)}${item.ward_name ? ` (${escapeHtml(item.ward_name)})` : ""}</div>
         <div><strong>Submitted:</strong> ${escapeHtml(item.submission_date)}</div>
         <div><strong>SLA Due:</strong> ${escapeHtml(item.sla_deadline || "N/A")}</div>
         <div style="grid-column:span 2;"><strong>SLA Timing:</strong> ${escapeHtml(timingText)}</div>
       </div>
       ${resolvedSection}
+      ${thumbnailSection}
     </div>
   `;
 }
@@ -99,9 +121,11 @@ export default function LeafletSlaMap({
 }: LeafletSlaMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const boundaryLayerRef = useRef<L.LayerGroup | null>(null);
   const zoneLayerRef = useRef<L.LayerGroup | null>(null);
   const clusterGroupRef = useRef<MarkerClusterGroup | null>(null);
   const clusterTooltipRef = useRef<L.Tooltip | null>(null);
+  const [tileError, setTileError] = useState(false);
   const onOpenCaseRef = useRef(onOpenCase);
   const onSelectTalukaRef = useRef(onSelectTaluka);
   const onSelectCaseRef = useRef(onSelectCase);
@@ -110,15 +134,17 @@ export default function LeafletSlaMap({
   onSelectTalukaRef.current = onSelectTaluka;
   onSelectCaseRef.current = onSelectCase;
 
-  // Initialize Leaflet map once with clean attribution & zoom controls
+  // Initialize Leaflet map restricted exclusively to Nanded-Waghala municipal jurisdiction
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
-      center: NANDED_CENTER,
-      zoom: NANDED_DEFAULT_ZOOM,
-      minZoom: 7,
-      maxZoom: 16,
+      center: NANDED_CITY_CENTER,
+      zoom: NANDED_CITY_DEFAULT_ZOOM,
+      minZoom: NANDED_CITY_MIN_ZOOM,
+      maxZoom: NANDED_CITY_MAX_ZOOM,
+      maxBounds: NANDED_PAN_BOUNDS,
+      maxBoundsViscosity: 1.0,
       zoomControl: false,
       attributionControl: false,
       scrollWheelZoom: true,
@@ -127,12 +153,49 @@ export default function LeafletSlaMap({
     L.control.zoom({ position: "topleft" }).addTo(map);
     L.control
       .attribution({ position: "bottomright", prefix: false })
-      .addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>')
+      .addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> • NWMC GIS')
       .addTo(map);
 
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-    }).addTo(map);
+    const tileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: NANDED_CITY_MAX_ZOOM,
+    });
+    tileLayer.on("tileerror", () => setTileError(true));
+    tileLayer.on("tileload", () => setTileError(false));
+    tileLayer.addTo(map);
+
+    // Render authoritative Nanded-Waghala Municipal Boundary & Ward outlines
+    const boundaryGroup = L.layerGroup();
+    L.geoJSON(NANDED_MUNICIPAL_BOUNDARY_GEOJSON as unknown as GeoJSON.GeoJsonObject, {
+      style: {
+        color: "#C24A18",
+        weight: 3,
+        dashArray: "6 4",
+        fillColor: "#E06D2B",
+        fillOpacity: 0.04,
+      },
+    }).addTo(boundaryGroup);
+
+    L.geoJSON(NANDED_WARDS_GEOJSON as unknown as GeoJSON.GeoJsonObject, {
+      style: {
+        color: "#1E40AF",
+        weight: 1.2,
+        dashArray: "3 3",
+        fillColor: "#3B82F6",
+        fillOpacity: 0.03,
+      },
+      onEachFeature: (feature, layer) => {
+        const props = feature.properties as { wardCode?: string; wardName?: string; zone?: string } | undefined;
+        if (props?.wardName) {
+          layer.bindTooltip(
+            `<div style="font-size:11px;"><strong>${escapeHtml(props.wardName)}</strong><br/>${escapeHtml(props.wardCode || "")} • ${escapeHtml(props.zone || "")} Zone</div>`,
+            { sticky: true, direction: "top", opacity: 0.92 }
+          );
+        }
+      },
+    }).addTo(boundaryGroup);
+
+    boundaryGroup.addTo(map);
+    boundaryLayerRef.current = boundaryGroup;
 
     mapRef.current = map;
 
@@ -380,7 +443,8 @@ export default function LeafletSlaMap({
               </div>`
         }
         <div style="font-size:10px;opacity:0.78;">
-          <strong>Location:</strong> ${escapeHtml(item.taluka)} · ${escapeHtml(item.locality)} (Approx. Taluka Centroid)
+          <strong>Location:</strong> ${escapeHtml(item.resolved_address || item.locality)}${item.ward_name ? ` (${escapeHtml(item.ward_name)})` : ""}
+          ${item.location_precision === "VERIFIED_GPS" && item.approximate_lat !== null && item.approximate_lng !== null ? ` • ${item.approximate_lat.toFixed(5)}, ${item.approximate_lng.toFixed(5)}` : ""}
         </div>
       `;
 
@@ -407,19 +471,19 @@ export default function LeafletSlaMap({
     clusterGroupRef.current = clusterGroup;
   }, [markers]);
 
-  // Smooth drill-down when selectedTaluka changes
+  // Smooth drill-down when selectedTaluka changes (staying within Nanded-Waghala municipal bounds)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     if (!selectedTaluka) {
-      map.flyTo(NANDED_CENTER, NANDED_DEFAULT_ZOOM, { duration: 0.5 });
+      map.flyTo(NANDED_CITY_CENTER, NANDED_CITY_DEFAULT_ZOOM, { duration: 0.5 });
       return;
     }
 
     const match = talukas.find((t) => t.taluka === selectedTaluka);
     if (match && match.approximateLat !== null && match.approximateLng !== null) {
-      map.flyTo([match.approximateLat, match.approximateLng], 12, { duration: 0.5 });
+      map.flyTo([match.approximateLat, match.approximateLng], 13, { duration: 0.5 });
     }
   }, [selectedTaluka, talukas]);
 
@@ -432,18 +496,23 @@ export default function LeafletSlaMap({
       <div
         ref={containerRef}
         className="w-full h-full z-0"
-        aria-label="Interactive SLA Risk and Incident Geographical Map"
+        aria-label="Nanded-Waghala Municipal GIS Grievance Map"
       />
+      {tileError && (
+        <div className="absolute bottom-10 left-3 z-[400] px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] font-medium text-amber-900 shadow-sm">
+          OpenStreetMap tiles temporarily unavailable — markers and municipal boundaries remain active.
+        </div>
+      )}
       <button
         type="button"
         onClick={() => {
           onSelectTaluka(null);
           onSelectCase?.(null);
-          mapRef.current?.flyTo(NANDED_CENTER, NANDED_DEFAULT_ZOOM, { duration: 0.5 });
+          mapRef.current?.flyTo(NANDED_CITY_CENTER, NANDED_CITY_DEFAULT_ZOOM, { duration: 0.5 });
         }}
         className="absolute top-3 right-3 z-[400] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white/95 text-[#0F172A] border border-[#CBD5E1] shadow-sm hover:bg-[#F8FAFC] dark:bg-slate-900/95 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
       >
-        Reset District View
+        Reset City View
       </button>
     </div>
   );

@@ -395,6 +395,12 @@ async function createSchema(db: DbClient) {
       assigned_to_user_id TEXT,
       assigned_team TEXT,
       dispute_reason TEXT,
+      latitude DOUBLE PRECISION,
+      longitude DOUBLE PRECISION,
+      resolved_address TEXT,
+      ward_name TEXT,
+      location_method TEXT,
+      location_selected_at TEXT,
       reopen_count INTEGER NOT NULL DEFAULT 0,
       citizen_user_id TEXT,
       incident_match_status TEXT NOT NULL DEFAULT 'NONE',
@@ -968,10 +974,18 @@ async function createSchema(db: DbClient) {
     CREATE TABLE IF NOT EXISTS interviewer_sessions (
       session_id TEXT PRIMARY KEY,
       user_id TEXT,
+      owner_token TEXT,
       language TEXT NOT NULL DEFAULT 'en',
-      status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      version INTEGER NOT NULL DEFAULT 1,
       state_json TEXT NOT NULL,
       learning_consent INTEGER NOT NULL DEFAULT 0,
+      questions_asked INTEGER NOT NULL DEFAULT 0,
+      repeated_questions INTEGER NOT NULL DEFAULT 0,
+      last_latency_ms INTEGER,
+      llm_failures INTEGER NOT NULL DEFAULT 0,
+      field_corrections INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -1133,6 +1147,44 @@ async function createSchema(db: DbClient) {
     ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS learning_consent INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS questions_asked INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS repeated_questions INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS owner_token TEXT;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS expires_at TEXT;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS last_latency_ms INTEGER;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS llm_failures INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE interviewer_sessions ADD COLUMN IF NOT EXISTS field_corrections INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS resolved_address TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS ward_name TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS location_method TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS location_selected_at TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS temp_password_expires_at TEXT;
+    CREATE TABLE IF NOT EXISTS email_notification_queue (
+      notification_id TEXT PRIMARY KEY,
+      idempotency_key TEXT UNIQUE NOT NULL,
+      grievance_id TEXT NOT NULL,
+      recipient_email TEXT NOT NULL,
+      recipient_name TEXT,
+      language TEXT NOT NULL DEFAULT 'en',
+      event_type TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      body_text TEXT NOT NULL,
+      body_html TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 3,
+      next_retry_at TEXT,
+      provider_message_id TEXT,
+      failure_reason TEXT,
+      triggered_at TEXT NOT NULL,
+      sent_at TEXT,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_email_queue_poll ON email_notification_queue(status, next_retry_at, triggered_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_email_queue_grv ON email_notification_queue(grievance_id, triggered_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_coords ON grievances(latitude, longitude) WHERE latitude IS NOT NULL AND longitude IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_grievances_map_scope ON grievances(is_quarantined, status, department_id, category_id, submission_date DESC);
     ALTER TABLE interviewer_learning_examples ADD COLUMN IF NOT EXISTS quality_score DOUBLE PRECISION NOT NULL DEFAULT 0.75;
     ALTER TABLE interviewer_learning_examples ADD COLUMN IF NOT EXISTS embedding_json TEXT;
     ALTER TABLE interviewer_background_jobs ADD COLUMN IF NOT EXISTS next_run_at TEXT;
@@ -2126,6 +2178,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           has_int: string | null;
           has_staff_tasks: string | null;
           has_scope: boolean;
+          has_grv_coords: boolean;
+          has_email_queue: string | null;
           has_int_model: boolean;
           has_int_telemetry: boolean;
           dept_cnt: number;
@@ -2145,7 +2199,12 @@ async function ensureInitialized(db: DbClient): Promise<void> {
             ) as has_int_model,
             EXISTS (
               SELECT 1 FROM information_schema.columns
-              WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'questions_asked'
+              WHERE table_schema = 'public' AND table_name = 'grievances' AND column_name = 'latitude'
+            ) as has_grv_coords,
+            to_regclass('public.email_notification_queue')::text as has_email_queue,
+            EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
             ) as has_int_telemetry,
             (SELECT COUNT(*) FROM departments) as dept_cnt,
             (SELECT COUNT(*) FROM department_staff_members) as staff_cnt,
@@ -2156,6 +2215,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_int &&
           probe?.has_staff_tasks &&
           probe?.has_scope &&
+          probe?.has_grv_coords &&
+          probe?.has_email_queue &&
           probe?.has_int_model &&
           probe?.has_int_telemetry &&
           (probe.dept_cnt ?? 0) > 0 &&

@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { isWithinNandedMunicipalBoundary } from "./nanded-gis";
 import { SAMPLE_TALUKAS } from "./triage";
 
 export interface SupportedCityConfig {
@@ -95,19 +96,14 @@ export async function validateComplaintServiceArea(input: {
   const rawTaluka = String(input.cityOrTaluka ?? "").trim();
   const rawLocality = String(input.locality ?? "").trim();
 
-  // Check coordinates against active city service-area bounds when supplied
+  // Check coordinates against Nanded-Waghala Municipal Corporation boundary when supplied
   if (typeof input.lat === "number" && typeof input.lng === "number" && Number.isFinite(input.lat) && Number.isFinite(input.lng)) {
-    const insideAny = cities.some((c) => {
-      if (!c.bounds) return true;
-      return (
-        input.lat! >= c.bounds.minLat &&
-        input.lat! <= c.bounds.maxLat &&
-        input.lng! >= c.bounds.minLng &&
-        input.lng! <= c.bounds.maxLng
-      );
-    });
-    if (!insideAny) {
-      return { ok: false, error: rejectionMsg };
+    if (!isWithinNandedMunicipalBoundary(input.lat, input.lng)) {
+      return {
+        ok: false,
+        error:
+          "Selected map coordinates are outside Nanded-Waghala Municipal Corporation jurisdiction. Please select a location inside Nanded city.",
+      };
     }
   }
 

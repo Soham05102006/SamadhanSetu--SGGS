@@ -28,7 +28,14 @@ import {
 } from "lucide-react";
 import { PriorityBadge } from "@/components/Badges";
 import type { LangCode, UI_COPY } from "@/lib/i18n";
+import dynamic from "next/dynamic";
+import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
+
+const NandedLocationPicker = dynamic(
+  () => import("@/components/citizen/NandedLocationPicker").then((m) => m.NandedLocationPicker),
+  { ssr: false, loading: () => <div className="h-[240px] rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] animate-pulse" /> }
+);
 import type { CategoryRecord, TriagePreviewResult } from "@/lib/types";
 
 type CopyType = (typeof UI_COPY)["en"];
@@ -74,6 +81,8 @@ interface SubmitComplaintFormProps {
   onChangeTaluka: (val: string) => void;
   locality: string;
   onChangeLocality: (val: string) => void;
+  selectedGisLocation?: SelectedGisLocation | null;
+  onSelectGisLocation?: (loc: SelectedGisLocation) => void;
   citizenName: string;
   onChangeCitizenName: (val: string) => void;
   citizenContact: string;
@@ -104,6 +113,8 @@ export function SubmitComplaintForm({
   onChangeTaluka,
   locality,
   onChangeLocality,
+  selectedGisLocation,
+  onSelectGisLocation,
   citizenName,
   onChangeCitizenName,
   citizenContact,
@@ -625,6 +636,17 @@ export function SubmitComplaintForm({
           </div>
         ) : (
           <p className="text-[11px] text-[#6B615A]">{t.locationTip}</p>
+        )}
+
+        {onSelectGisLocation && (
+          <NandedLocationPicker
+            value={selectedGisLocation}
+            onConfirm={(loc) => {
+              onSelectGisLocation(loc);
+              if (!taluka) onChangeTaluka("Nanded");
+              if (!locality.trim()) onChangeLocality(loc.resolvedAddress);
+            }}
+          />
         )}
       </div>
 

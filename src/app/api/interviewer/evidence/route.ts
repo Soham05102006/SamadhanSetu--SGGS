@@ -1,10 +1,12 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { getInterviewSession } from "@/lib/interviewer/interview-engine";
+import { getAuthorizedInterviewSession, getInterviewSession } from "@/lib/interviewer/interview-engine";
+import { GUEST_INTERVIEW_COOKIE, resolveInterviewOwner } from "@/lib/interviewer/session-auth";
 import {
   deleteStorageObject,
   downloadStorageObject,
@@ -44,8 +46,19 @@ export async function POST(req: Request) {
   const draftId = String(form.get("draftId") ?? "DRF-1").trim();
   const file = form.get("file");
 
-  if (!sessionId || !(await getInterviewSession(sessionId))) {
-    return NextResponse.json({ error: "Valid interview sessionId is required." }, { status: 400 });
+  const cookieStore = await cookies();
+  const { ownerToken } = resolveInterviewOwner({
+    userId: session.userId,
+    guestCookie: cookieStore.get(GUEST_INTERVIEW_COOKIE)?.value,
+    issueGuestIfMissing: false,
+  });
+
+  if (!sessionId || !ownerToken) {
+    return NextResponse.json({ error: "Valid authorized interview sessionId is required." }, { status: 401 });
+  }
+  const authCheck = await getAuthorizedInterviewSession(sessionId, ownerToken);
+  if (!authCheck.ok) {
+    return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
   }
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Image file is required." }, { status: 400 });

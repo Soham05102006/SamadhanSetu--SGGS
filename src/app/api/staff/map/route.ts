@@ -30,6 +30,17 @@ export async function GET(req: NextRequest) {
     }
   }
   try {
+    const rawBbox = sp.get("bbox");
+    let bbox: { minLng: number; minLat: number; maxLng: number; maxLat: number } | undefined;
+    if (rawBbox) {
+      const parts = rawBbox.split(",").map(Number);
+      if (parts.length === 4 && parts.every((n) => Number.isFinite(n))) {
+        bbox = { minLng: parts[0], minLat: parts[1], maxLng: parts[2], maxLat: parts[3] };
+      }
+    }
+    const rawLimit = sp.get("limit");
+    const limit = rawLimit ? Number(rawLimit) : undefined;
+
     const data = await getDepartmentMapData(session, {
       departmentId: sp.get("departmentId") || "ALL",
       categoryId: sp.get("categoryId") || "ALL",
@@ -41,6 +52,8 @@ export async function GET(req: NextRequest) {
       confirmedIncidentsOnly: sp.get("confirmedIncidentsOnly") === "true",
       dateFrom: sp.get("dateFrom") || undefined,
       dateTo: sp.get("dateTo") || undefined,
+      bbox,
+      limit: limit && Number.isFinite(limit) ? limit : undefined,
     });
     return NextResponse.json(data);
   } catch (err) {

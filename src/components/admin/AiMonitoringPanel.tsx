@@ -82,6 +82,28 @@ interface AiMonitoringPayload {
     duration_ms: number;
     created_at: string;
   }>;
+  interviewerTelemetry?: {
+    totalInterviews: number;
+    completedInterviews: number;
+    incompleteInterviews: number;
+    completionRatePct: number;
+    questionsAsked: number;
+    repeatedQuestions: number;
+    repeatedQuestionRatePct: number;
+    avgLatencyMs: number;
+    llmFailures: number;
+    fieldCorrections: number;
+    maskedExamples: Array<{
+      exampleId: string;
+      language: string;
+      citizenTextMasked: string;
+      predictedCategory: string;
+      expectedIntent: string;
+      expectedNextQuestion: string;
+      reviewStatus: string;
+      createdAt: string;
+    }>;
+  };
   evalMeta: {
     version: string;
     suiteName: string;
@@ -1003,6 +1025,125 @@ export function AiMonitoringPanel() {
             </div>
           )}
         </div>
+      )}
+
+      {data?.interviewerTelemetry && (
+        <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#142B49]">
+                AI Virtual Interviewer Evaluation &amp; Masked Review
+              </h3>
+              <p className="text-xs text-[#64748B]">
+                Tracks completion, repeated-question rate, field corrections, latency, and failures. Approved examples update retrieval/prompt guidance only (not automatic neural weight training).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="text-[#64748B]">Completion Rate</div>
+              <div className="text-lg font-bold text-[#142B49] mt-0.5">
+                {data.interviewerTelemetry.completionRatePct}%
+              </div>
+              <div className="text-[11px] text-[#64748B]">
+                {data.interviewerTelemetry.completedInterviews} / {data.interviewerTelemetry.totalInterviews}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="text-[#64748B]">Repeated-Question Rate</div>
+              <div className="text-lg font-bold text-[#142B49] mt-0.5">
+                {data.interviewerTelemetry.repeatedQuestionRatePct}%
+              </div>
+              <div className="text-[11px] text-[#64748B]">
+                {data.interviewerTelemetry.repeatedQuestions} / {data.interviewerTelemetry.questionsAsked}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="text-[#64748B]">Field Corrections</div>
+              <div className="text-lg font-bold text-[#142B49] mt-0.5">
+                {data.interviewerTelemetry.fieldCorrections}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="text-[#64748B]">Avg Response Latency</div>
+              <div className="text-lg font-bold text-[#142B49] mt-0.5">
+                {data.interviewerTelemetry.avgLatencyMs} ms
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="text-[#64748B]">LLM Failures / Fallbacks</div>
+              <div className="text-lg font-bold text-rose-700 mt-0.5">
+                {data.interviewerTelemetry.llmFailures}
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="text-[#64748B]">Masked Examples</div>
+              <div className="text-lg font-bold text-[#142B49] mt-0.5">
+                {data.interviewerTelemetry.maskedExamples.length}
+              </div>
+            </div>
+          </div>
+
+          {data.interviewerTelemetry.maskedExamples.length > 0 && (
+            <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0]">
+                  <tr>
+                    <th className="p-2.5">Example / Lang</th>
+                    <th className="p-2.5">Masked Citizen Input</th>
+                    <th className="p-2.5">Category / Next Question</th>
+                    <th className="p-2.5">Status / Review</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {data.interviewerTelemetry.maskedExamples.map((ex) => (
+                    <tr key={ex.exampleId} className="bg-white">
+                      <td className="p-2.5 font-mono text-[11px] text-[#142B49]">
+                        <div>{ex.exampleId}</div>
+                        <div className="text-[#64748B] uppercase">{ex.language}</div>
+                      </td>
+                      <td className="p-2.5 text-[#334155] max-w-xs">{ex.citizenTextMasked}</td>
+                      <td className="p-2.5 text-[#334155] max-w-xs">
+                        <div className="font-semibold text-[#142B49]">{ex.predictedCategory}</div>
+                        <div className="text-[11px] text-[#64748B]">{ex.expectedNextQuestion}</div>
+                      </td>
+                      <td className="p-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                            {ex.reviewStatus}
+                          </span>
+                          {ex.reviewStatus !== "approved" && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const r = await fetch("/api/admin/ai-monitoring", {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    exampleId: ex.exampleId,
+                                    reviewStatus: "approved",
+                                  }),
+                                });
+                                if (r.ok) {
+                                  showToast("ok", `Approved ${ex.exampleId} for retrieval guidance.`);
+                                  await loadData();
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-semibold"
+                            >
+                              Approve Guidance
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       <ConfirmDialog

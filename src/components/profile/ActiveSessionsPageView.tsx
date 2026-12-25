@@ -7,7 +7,7 @@ import type { StaffProfileSessionRecord } from "@/lib/types";
 export function ActiveSessionsPageView({ readOnly = false }: { readOnly?: boolean }) {
   const [sessions, setSessions] = useState<StaffProfileSessionRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const loadSessions = useCallback(async () => {
     setLoading(true);
@@ -16,7 +16,12 @@ export function ActiveSessionsPageView({ readOnly = false }: { readOnly?: boolea
       if (res.ok) {
         const data = await res.json();
         setSessions(data.sessions ?? []);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setNotice({ type: "err", text: data.error ?? "Failed to load active sessions." });
       }
+    } catch {
+      setNotice({ type: "err", text: "Network error loading active sessions." });
     } finally {
       setLoading(false);
     }
@@ -27,25 +32,45 @@ export function ActiveSessionsPageView({ readOnly = false }: { readOnly?: boolea
   }, [loadSessions]);
 
   async function handleRevokeOne(sessionId: string) {
-    const res = await fetch("/api/profile/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "REVOKE_ONE", sessionId }),
+    setNotice(null);
+    const res = await fetch(`/api/profile/sessions?sessionId=${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
     });
-    if (res.ok) {
-      setMsg("Session revoked.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setNotice({ type: "err", text: data.error ?? "Failed to revoke session." });
+      return;
+    }
+    setNotice({ type: "ok", text: "Session revoked." });
+    if (Array.isArray(data.sessions)) {
+      setSessions(data.sessions);
+    } else {
       await loadSessions();
     }
   }
 
   async function handleRevokeAllOthers() {
+    setNotice(null);
     const res = await fetch("/api/profile/sessions", {
-      method: "POST",
+      method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "REVOKE_OTHERS" }),
+      body: JSON.stringify({ mode: "ALL_OTHERS" }),
     });
-    if (res.ok) {
-      setMsg("Signed out of all other sessions.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setNotice({ type: "err", text: data.error ?? "Failed to sign out of other sessions." });
+      return;
+    }
+    setNotice({
+      type: "ok",
+      text:
+        typeof data.revokedCount === "number"
+          ? `Signed out of ${data.revokedCount} other session(s).`
+          : "Signed out of all other sessions.",
+    });
+    if (Array.isArray(data.sessions)) {
+      setSessions(data.sessions);
+    } else {
       await loadSessions();
     }
   }
@@ -61,9 +86,15 @@ export function ActiveSessionsPageView({ readOnly = false }: { readOnly?: boolea
 
   return (
     <div className="space-y-4 max-w-5xl w-full mx-auto">
-      {msg && (
-        <div className="px-4 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-          {msg}
+      {notice && (
+        <div
+          className={`px-4 py-2.5 rounded-lg border text-xs font-semibold ${
+            notice.type === "err"
+              ? "bg-red-50 border-red-200 text-red-800"
+              : "bg-emerald-50 border-emerald-200 text-emerald-800"
+          }`}
+        >
+          {notice.text}
         </div>
       )}
       <ActiveSessionsCard

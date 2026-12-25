@@ -31,6 +31,25 @@ export interface VisemeEvent {
 
 export type InterviewLanguage = "en" | "hi" | "mr";
 
+export type InterviewLifecycleStatus =
+  | "ACTIVE"
+  | "AWAITING_CLARIFICATION"
+  | "AWAITING_CONFIRMATION"
+  | "SUBMITTED"
+  | "CANCELLED"
+  | "EXPIRED"
+  | "IN_PROGRESS"
+  | "READY_FOR_REVIEW";
+
+export type SlotSource = "citizen" | "llm_inferred";
+
+export interface SlotConflict {
+  field: keyof InterviewSlots;
+  previousValue: string;
+  newValue: string;
+  promptedAt: string;
+}
+
 export interface InterviewSlots {
   description: string;
   issueType: string;
@@ -83,6 +102,8 @@ export interface GrievanceDraft {
   draftId: string;
   title: string;
   slots: InterviewSlots;
+  fieldSources?: Partial<Record<keyof InterviewSlots, SlotSource>>;
+  unresolvedConflicts?: SlotConflict[];
   askedKeys: string[];
   skippedKeys: string[];
   triage: TriagePreviewResult | null;
@@ -104,22 +125,30 @@ export interface InterviewMessage {
 export interface InterviewSessionState {
   sessionId: string;
   language: InterviewLanguage;
-  status: "IN_PROGRESS" | "READY_FOR_REVIEW" | "SUBMITTED";
+  status: InterviewLifecycleStatus;
+  version: number;
+  expiresAt: string;
   grievances: GrievanceDraft[];
   activeDraftIndex: number;
   /** Compatibility mirrors of the active grievance draft */
   slots: InterviewSlots;
+  fieldSources?: Partial<Record<keyof InterviewSlots, SlotSource>>;
+  unresolvedConflicts?: SlotConflict[];
   askedKeys: string[];
   skippedKeys: string[];
   triage: TriagePreviewResult | null;
   completionPct: number;
   missingFields: string[];
   currentQuestionKey: string;
+  lastAskedField: string;
+  lastProcessedMessageId: string | null;
   currentPrompt: string;
   messages: InterviewMessage[];
   processedMessageIds: string[];
   evidence: EvidenceAttachmentMeta[];
   lastLatencyMs: number | null;
+  llmFailures?: number;
+  fieldCorrections?: number;
   llmProviderUsed: string;
   updatedAt: string;
 }

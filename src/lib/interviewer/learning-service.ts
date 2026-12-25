@@ -1047,10 +1047,13 @@ export async function getInterviewTelemetrySummary() {
     .prepare(
       `SELECT
          COUNT(*) AS total,
-         SUM(CASE WHEN status IN ('SUBMITTED', 'READY_FOR_REVIEW') THEN 1 ELSE 0 END) AS completed,
-         SUM(CASE WHEN status NOT IN ('SUBMITTED', 'READY_FOR_REVIEW') THEN 1 ELSE 0 END) AS incomplete,
+         SUM(CASE WHEN status IN ('SUBMITTED', 'READY_FOR_REVIEW', 'AWAITING_CONFIRMATION') THEN 1 ELSE 0 END) AS completed,
+         SUM(CASE WHEN status NOT IN ('SUBMITTED', 'READY_FOR_REVIEW', 'AWAITING_CONFIRMATION') THEN 1 ELSE 0 END) AS incomplete,
          COALESCE(SUM(questions_asked), 0) AS total_questions,
          COALESCE(SUM(repeated_questions), 0) AS total_repeated,
+         COALESCE(AVG(last_latency_ms), 0) AS avg_latency_ms,
+         COALESCE(SUM(llm_failures), 0) AS total_llm_failures,
+         COALESCE(SUM(field_corrections), 0) AS total_field_corrections,
          SUM(CASE WHEN language = 'en' THEN 1 ELSE 0 END) AS lang_en,
          SUM(CASE WHEN language = 'hi' THEN 1 ELSE 0 END) AS lang_hi,
          SUM(CASE WHEN language = 'mr' THEN 1 ELSE 0 END) AS lang_mr
@@ -1068,15 +1071,33 @@ export async function getInterviewTelemetrySummary() {
     )
     .all()) as Array<{ category: string; cnt: number }>;
 
+  const maskedExamples = (await db
+    .prepare(
+      `SELECT example_id, language, citizen_text_masked, predicted_category,
+              expected_intent, expected_next_question, review_status, created_at
+       FROM interviewer_learning_examples
+       ORDER BY created_at DESC
+       LIMIT 8`
+    )
+    .all()) as Array<Record<string, unknown>>;
+
   const total = Number(sessStats?.total ?? 0);
+  const completed = Number(sessStats?.completed ?? 0);
   const totalQuestions = Number(sessStats?.total_questions ?? 0);
+  const totalRepeated = Number(sessStats?.total_repeated ?? 0);
 
   return {
     totalInterviews: total,
-    completedInterviews: Number(sessStats?.completed ?? 0),
+    completedInterviews: completed,
     incompleteInterviews: Number(sessStats?.incomplete ?? 0),
+    completionRatePct: total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0,
     questionsAsked: totalQuestions,
-    repeatedQuestions: Number(sessStats?.total_repeated ?? 0),
+    repeatedQuestions: totalRepeated,
+    repeatedQuestionRatePct:
+      totalQuestions > 0 ? Number(((totalRepeated / totalQuestions) * 100).toFixed(1)) : 0,
+    avgLatencyMs: Math.round(Number(sessStats?.avg_latency_ms ?? 0)),
+    llmFailures: Number(sessStats?.total_llm_failures ?? 0),
+    fieldCorrections: Number(sessStats?.total_field_corrections ?? 0),
     avgQuestionsPerInterview: total > 0 ? Number((totalQuestions / total).toFixed(2)) : 0,
     languageDistribution: {
       en: Number(sessStats?.lang_en ?? 0),
@@ -1086,6 +1107,16 @@ export async function getInterviewTelemetrySummary() {
     categoryDistribution: catRows.map((r) => ({
       category: String(r.category),
       count: Number(r.cnt ?? 0),
+    })),
+    maskedExamples: maskedExamples.map((ex) => ({
+      exampleId: String(ex.example_id),
+      language: String(ex.language ?? "en"),
+      citizenTextMasked: String(ex.citizen_text_masked ?? ""),
+      predictedCategory: String(ex.predicted_category ?? "UNCLASSIFIED"),
+      expectedIntent: String(ex.expected_intent ?? ""),
+      expectedNextQuestion: String(ex.expected_next_question ?? ""),
+      reviewStatus: String(ex.review_status ?? "pending"),
+      createdAt: String(ex.created_at ?? ""),
     })),
   };
 }

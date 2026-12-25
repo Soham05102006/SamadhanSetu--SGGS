@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb, UPLOADS_DIR } from "./db";
+import { enqueueCitizenStatusNotification } from "./notification-service";
 import { invalidateAllOperationalCaches } from "./server-cache";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import type {
@@ -309,6 +310,17 @@ export async function assignTaskToDepartmentStaff(
     );
 
   invalidateAllOperationalCaches();
+  void enqueueCitizenStatusNotification({
+    grievanceId: input.grievanceId,
+    eventType: "FIELD_TASK_ASSIGNED",
+    currentStatus: "In Progress",
+    category: title,
+    departmentName: session.departmentIds?.[0] ?? undefined,
+    assignedAuthority: staffUser.full_name,
+    summaryMessage: `Field inspection/task (${taskId}) has been assigned to ${staffUser.full_name} for ${locationText}.`,
+    nextExpectedStep: "Field team will visit the site and submit inspection evidence.",
+    idempotencyBucket: `field-task-assign:${taskId}`,
+  });
   return { ok: true as const, taskId };
 }
 
@@ -660,6 +672,21 @@ export async function performStaffTaskAction(
   }
 
   invalidateAllOperationalCaches();
+  if (nextStatus === "Completed" || nextStatus === "Evidence Submitted") {
+    void enqueueCitizenStatusNotification({
+      grievanceId: String(task.grievance_id),
+      eventType: "FIELD_INSPECTION_COMPLETED",
+      currentStatus: nextStatus === "Completed" ? "In Progress" : nextStatus,
+      category: String(task.title ?? "Field Inspection"),
+      departmentName: String(task.department_id ?? ""),
+      summaryMessage: `Field inspection update (${taskId}): ${nextStatus}. ${reviewerComment || progressNote || ""}`.trim(),
+      nextExpectedStep:
+        nextStatus === "Completed"
+          ? "Departmental Officer final review & resolution."
+          : "Officer verification of field inspection evidence.",
+      idempotencyBucket: `field-task-${action}:${taskId}:${now.slice(0, 16)}`,
+    });
+  }
   return { ok: true as const, status: nextStatus };
 }
 

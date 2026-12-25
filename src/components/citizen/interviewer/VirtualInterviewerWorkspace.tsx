@@ -85,6 +85,8 @@ export function VirtualInterviewerWorkspace({
   const [micMessage, setMicMessage] = useState<string | null>(null);
   const [busyTurn, setBusyTurn] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [lastFailedTurn, setLastFailedTurn] = useState<{ text: string; skip: boolean } | null>(null);
+  const pendingMessageIdRef = useRef<string | null>(null);
   const [voiceLabel, setVoiceLabel] = useState<string | null>(null);
 
   // Evidence upload state
@@ -161,10 +163,10 @@ export function VirtualInterviewerWorkspace({
         .then((data) => {
           if (!active || !data?.state) return;
           const st = data.state as InterviewSessionState;
-          if (st.status !== "SUBMITTED") {
+          if (st.status !== "SUBMITTED" && st.status !== "CANCELLED") {
             setSessionState(st);
             setLanguage(st.language);
-            if (st.status === "READY_FOR_REVIEW") {
+            if (st.status === "READY_FOR_REVIEW" || st.status === "AWAITING_CONFIRMATION") {
               setReviewMode(true);
               syncAvatarState("COMPLETED");
             }
@@ -229,8 +231,41 @@ export function VirtualInterviewerWorkspace({
     }
   }
 
+  async function handleStartNewInterview() {
+    if (busyTurn || submitting) return;
+    if (sessionState && sessionState.status !== "SUBMITTED" && sessionState.status !== "CANCELLED") {
+      await fetch("/api/interviewer/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CANCEL", sessionId: sessionState.sessionId }),
+      }).catch(() => undefined);
+    }
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+    setReviewMode(false);
+    setEditingDraft(false);
+    setTextInput("");
+    setConnectionError(null);
+    setLastFailedTurn(null);
+    pendingMessageIdRef.current = null;
+    setEvidenceItems([]);
+    setSessionState(null);
+    await handleStartInterview();
+  }
+
   async function submitTurn(text: string, skip = false) {
     if (!sessionState || busyTurn) return;
+    if (
+      sessionState.status === "SUBMITTED" ||
+      sessionState.status === "CANCELLED" ||
+      sessionState.status === "EXPIRED"
+    ) {
+      setConnectionError(
+        `This interview session is ${sessionState.status.toLowerCase()}. Please start a new interview.`
+      );
+      return;
+    }
     const trimmed = text.trim();
     if (!skip && !trimmed) return;
 
@@ -241,7 +276,16 @@ export function VirtualInterviewerWorkspace({
     setVadLevel(0);
     setBusyTurn(true);
     setConnectionError(null);
+    setLastFailedTurn(null);
     syncAvatarState("THINKING");
+
+    if (!pendingMessageIdRef.current) {
+      pendingMessageIdRef.current =
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`;
+    }
+    const msgId = pendingMessageIdRef.current;
 
     const clientT0 = performance.now();
     try {
@@ -252,10 +296,7 @@ export function VirtualInterviewerWorkspace({
           action: "TURN",
           sessionId: sessionState.sessionId,
           citizenText: trimmed,
-          messageId:
-            typeof crypto !== "undefined" && crypto.randomUUID
-              ? crypto.randomUUID()
-              : `${Date.now()}-${Math.random()}`,
+          messageId: msgId,
           skip,
           language,
         }),
@@ -263,9 +304,11 @@ export function VirtualInterviewerWorkspace({
       const json = await res.json();
       if (!res.ok || !json.state) {
         setConnectionError(json.error || "Failed to process response.");
+        setLastFailedTurn({ text: trimmed, skip });
         syncAvatarState("ERROR");
         return;
       }
+      pendingMessageIdRef.current = null;
       const st = json.state as InterviewSessionState;
       st.lastLatencyMs = Math.round(performance.now() - clientT0);
       setSessionState(st);
@@ -274,14 +317,15 @@ export function VirtualInterviewerWorkspace({
       syncAvatarState("UNDERSTANDING");
       await new Promise((r) => setTimeout(r, 280));
 
-      if (st.status === "READY_FOR_REVIEW") {
+      if (st.status === "READY_FOR_REVIEW" || st.status === "AWAITING_CONFIRMATION") {
         setReviewMode(true);
         await speakPrompt(st.currentPrompt, st.language, "COMPLETED");
       } else {
         await speakPrompt(st.currentPrompt, st.language, "IDLE");
       }
     } catch {
-      setConnectionError("Network interruption. Please try sending your response again.");
+      setConnectionError("Network interruption. Your answer is preserved—click Retry to send.");
+      setLastFailedTurn({ text: trimmed, skip });
       syncAvatarState("ERROR");
     } finally {
       setBusyTurn(false);
@@ -369,17 +413,19 @@ export function VirtualInterviewerWorkspace({
       const activeDraft =
         sessionState.grievances?.[sessionState.activeDraftIndex ?? 0];
       const form = new FormData();
+      form.append("action", "SUBMIT");
+      form.append("sessionId", sessionState.sessionId);
+      if (activeDraft?.draftId) form.append("draftId", activeDraft.draftId);
       form.append("complaintText", draftDescription.trim());
       form.append("language", language);
       form.append("taluka", draftTaluka || "Nanded");
       form.append("locality", draftLocality || "Reported via Virtual Interviewer");
       if (draftCategoryId) form.append("categoryId", draftCategoryId);
-      form.append("confirmed", "true");
       for (const ev of evidenceItems) {
         form.append("attachments", ev.file);
       }
 
-      const res = await fetch("/api/grievances", {
+      const res = await fetch("/api/interviewer/session", {
         method: "POST",
         body: form,
       });
@@ -388,17 +434,9 @@ export function VirtualInterviewerWorkspace({
         setSubmitError(json.error || "Failed to submit complaint.");
         return;
       }
-
-      await fetch("/api/interviewer/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "MARK_SUBMITTED",
-          sessionId: sessionState.sessionId,
-          draftId: activeDraft?.draftId,
-          submittedGrievanceId: json.grievanceId,
-        }),
-      });
+      if (json.state) {
+        setSessionState(json.state as InterviewSessionState);
+      }
       if (learningConsent) {
         await fetch("/api/interviewer/learning", {
           method: "POST",
@@ -651,13 +689,21 @@ export function VirtualInterviewerWorkspace({
               </button>
               <button
                 type="button"
+                disabled={busyTurn || submitting}
+                onClick={() => void handleStartNewInterview()}
+                className="px-3.5 py-2 rounded-[10px] border border-[#E5D6C6] bg-white text-xs font-semibold text-[#4A423B] inline-flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Start New Interview
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setReviewMode(false);
                   syncAvatarState("IDLE");
                 }}
                 className="px-3.5 py-2 rounded-[10px] border border-[#E5D6C6] bg-white text-xs font-semibold text-[#4A423B] inline-flex items-center gap-1.5"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
                 Continue Interview
               </button>
             </div>
@@ -1004,9 +1050,32 @@ export function VirtualInterviewerWorkspace({
                 {micMessage}
               </div>
             )}
+            {sessionState.status === "EXPIRED" && (
+              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                <span>This interview session expired due to inactivity. Please start a fresh interview.</span>
+                <button
+                  type="button"
+                  disabled={busyTurn}
+                  onClick={() => void handleStartNewInterview()}
+                  className="px-2.5 py-1 rounded-md bg-amber-700 text-white font-semibold hover:bg-amber-800"
+                >
+                  Start New Interview
+                </button>
+              </div>
+            )}
             {connectionError && (
-              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-800">
-                {connectionError}
+              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-800 flex flex-wrap items-center justify-between gap-2">
+                <span>{connectionError}</span>
+                {lastFailedTurn && (
+                  <button
+                    type="button"
+                    disabled={busyTurn}
+                    onClick={() => void submitTurn(lastFailedTurn.text, lastFailedTurn.skip)}
+                    className="px-2.5 py-1 rounded-md bg-rose-700 text-white font-semibold hover:bg-rose-800 disabled:opacity-50"
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             )}
 

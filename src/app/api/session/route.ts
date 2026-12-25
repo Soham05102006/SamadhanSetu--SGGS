@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   createUserSessionRecord,
   getSessionContext,
+  invalidateUserAuthCache,
   resolveAccountSession,
   ROLE_LABELS,
 } from "@/lib/auth";
@@ -9,6 +10,28 @@ import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import { verifyPasswordScrypt } from "@/lib/password-utils";
 import type { SessionContext, UserRole } from "@/lib/types";
+
+const loginFailures = new Map<string, { count: number; resetAt: number }>();
+
+function checkLoginRateLimit(key: string): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const entry = loginFailures.get(key);
+  if (!entry || entry.resetAt <= now) return { allowed: true };
+  if (entry.count >= 5) {
+    return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  return { allowed: true };
+}
+
+function recordLoginFailure(key: string) {
+  const now = Date.now();
+  const entry = loginFailures.get(key);
+  if (!entry || entry.resetAt <= now) {
+    loginFailures.set(key, { count: 1, resetAt: now + 10 * 60_000 });
+  } else {
+    entry.count += 1;
+  }
+}
 
 export async function GET() {
   const session = await getSessionContext();
@@ -29,6 +52,7 @@ export async function DELETE() {
       await db
         .prepare("UPDATE user_sessions SET status = 'REVOKED', revoked_at = ? WHERE session_id = ? AND user_id = ?")
         .run(new Date().toISOString(), session.sessionId, session.userId);
+      invalidateUserAuthCache(session.userId, session.sessionId);
     } catch {
       // ignore session revocation cleanup error
     }
@@ -200,10 +224,20 @@ export async function POST(req: Request) {
       );
     }
 
+    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+    const rateKey = `${identifier.toLowerCase()}:${clientIp}`;
+    const rateCheck = checkLoginRateLimit(rateKey);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: `Too many failed login attempts. Try again in ${rateCheck.retryAfterSec}s.` },
+        { status: 429 }
+      );
+    }
+
     const db = await getDb();
     const userRow = (await db
       .prepare(
-        `SELECT user_id, email_demo, full_name, role, is_active, password_hash
+        `SELECT user_id, email_demo, full_name, role, is_active, password_hash, must_change_password, temp_password_expires_at
          FROM users
          WHERE (LOWER(email_demo) = LOWER(?) OR LOWER(user_id) = LOWER(?))
          LIMIT 1`
@@ -216,10 +250,13 @@ export async function POST(req: Request) {
           role: UserRole;
           is_active: number;
           password_hash?: string | null;
+          must_change_password?: number;
+          temp_password_expires_at?: string | null;
         }
       | undefined;
 
     if (!userRow || !userRow.is_active) {
+      recordLoginFailure(rateKey);
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 
@@ -254,8 +291,21 @@ export async function POST(req: Request) {
 
     const storedHash = userRow.password_hash ? String(userRow.password_hash) : "";
     if (!storedHash || !verifyPasswordScrypt(password, storedHash)) {
+      recordLoginFailure(rateKey);
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
+
+    if (
+      userRow.must_change_password &&
+      userRow.temp_password_expires_at &&
+      Date.parse(userRow.temp_password_expires_at) <= Date.now()
+    ) {
+      return NextResponse.json(
+        { error: "Your temporary password has expired. Please ask an administrator to reset your credentials." },
+        { status: 403 }
+      );
+    }
+    loginFailures.delete(rateKey);
 
     nextSession = await resolveAccountSession(userRow.user_id);
     if (!nextSession) {

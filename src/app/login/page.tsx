@@ -32,7 +32,12 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function redirectAfterLogin(role: UserRole) {
+  function redirectAfterLogin(role: UserRole, mustChangePassword?: boolean) {
+    if (mustChangePassword) {
+      router.push("/change-password");
+      router.refresh();
+      return;
+    }
     const rawNext =
       typeof window !== "undefined"
         ? new URLSearchParams(window.location.search).get("next")
@@ -75,7 +80,10 @@ export default function LoginPage() {
         setError(data.error ?? "Invalid credentials.");
         return;
       }
-      redirectAfterLogin((data.session?.role as UserRole) ?? "CITIZEN");
+      redirectAfterLogin(
+        (data.session?.role as UserRole) ?? "CITIZEN",
+        Boolean(data.session?.mustChangePassword)
+      );
     } catch {
       setError("Network error while signing in. Please try again.");
     } finally {
