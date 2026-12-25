@@ -93,7 +93,7 @@ export function CommunicationCenterPanel() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/communications");
+      const res = await fetch("/api/admin/communications", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || "Unable to load communications data.");
@@ -178,6 +178,28 @@ export function CommunicationCenterPanel() {
       showToast("err", "Network error while sending communication.");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleQuickTogglePolicy(
+    settingKey: "email_gateway_enabled" | "whatsapp_gateway_enabled",
+    nextVal: boolean
+  ) {
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        settings: [{ setting_key: settingKey, setting_value: nextVal ? "true" : "false" }],
+      }),
+    });
+    if (res.ok) {
+      showToast(
+        "ok",
+        `${settingKey === "email_gateway_enabled" ? "Email Gateway" : "WhatsApp Gateway"} ${nextVal ? "enabled" : "disabled"}.`
+      );
+      await loadData();
+    } else {
+      showToast("err", "Unable to update gateway policy.");
     }
   }
 
@@ -314,14 +336,44 @@ export function CommunicationCenterPanel() {
 
       {data && (
         <div className="rounded-lg bg-[#F0FDFA] border border-teal-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#142B4A]">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <Info className="w-4 h-4 shrink-0 text-[#0D9488]" />
             <span>
               <strong>Active Communication Policies:</strong> Portal Inbox=
-              <strong>{data.policies.portal_inbox_notifications ?? "true"}</strong> • Email Gateway=
-              <strong>{data.policies.email_gateway_enabled ?? "false"}</strong> • WhatsApp Gateway=
-              <strong>{data.policies.whatsapp_gateway_enabled ?? "false"}</strong>
+              <strong>{data.policies.portal_inbox_notifications ?? "true"}</strong>
             </span>
+            <button
+              type="button"
+              onClick={() =>
+                void handleQuickTogglePolicy(
+                  "email_gateway_enabled",
+                  data.policies.email_gateway_enabled !== "true"
+                )
+              }
+              className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
+                data.policies.email_gateway_enabled === "true"
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                  : "bg-white border-slate-300 text-slate-700"
+              }`}
+            >
+              Email Gateway: {data.policies.email_gateway_enabled === "true" ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleQuickTogglePolicy(
+                  "whatsapp_gateway_enabled",
+                  data.policies.whatsapp_gateway_enabled !== "true"
+                )
+              }
+              className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold cursor-pointer ${
+                data.policies.whatsapp_gateway_enabled === "true"
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                  : "bg-white border-slate-300 text-slate-700"
+              }`}
+            >
+              WhatsApp Gateway: {data.policies.whatsapp_gateway_enabled === "true" ? "ON" : "OFF"}
+            </button>
           </div>
           <Link
             href="/admin/audit-settings"

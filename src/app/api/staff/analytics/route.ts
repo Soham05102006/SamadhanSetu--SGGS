@@ -21,6 +21,7 @@ export async function GET(req: Request) {
     priority: searchParams.get("priority") ?? undefined,
     status: searchParams.get("status") ?? undefined,
     slaStatus: searchParams.get("slaStatus") ?? undefined,
+    city: searchParams.get("city") ?? undefined,
     taluka: searchParams.get("taluka") ?? undefined,
     granularity,
   });

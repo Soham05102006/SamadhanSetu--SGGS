@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionContext } from "@/lib/auth";
+import { getSessionContext, getSessionCookieOptions, signSessionCookie } from "@/lib/auth";
 import { assertInternalStaffSession, changeStaffPassword } from "@/lib/profile-service";
 
 export async function POST(req: Request) {
@@ -27,11 +27,15 @@ export async function POST(req: Request) {
     revoked_other_sessions: result.revoked_other_sessions,
     session: refreshedSession,
   });
-  res.cookies.set("samadhan_session", JSON.stringify(refreshedSession), {
-    path: "/",
-    httpOnly: false,
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  res.cookies.set(
+    "samadhan_session",
+    signSessionCookie({
+      userId: refreshedSession.userId,
+      sessionId: refreshedSession.sessionId ?? null,
+      role: refreshedSession.role,
+      mustChangePassword: false,
+    }),
+    getSessionCookieOptions(req)
+  );
   return res;
 }

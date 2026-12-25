@@ -11,7 +11,8 @@ import {
 } from "./auth";
 import type { DbClient } from "./db";
 import { getDb } from "./db";
-import { detectNandedWard, isWithinNandedMunicipalBoundary } from "./nanded-gis";
+import { getSupportedCities, isWithinSupportedCityBounds } from "./city-service";
+import { detectNandedWard } from "./nanded-gis";
 import {
   enqueueCitizenStatusNotification,
   type NotificationEventType,
@@ -897,8 +898,11 @@ export async function createConfirmedGrievance(input: {
     typeof input.longitude === "number" &&
     Number.isFinite(input.latitude) &&
     Number.isFinite(input.longitude);
-  if (hasCoords && !isWithinNandedMunicipalBoundary(input.latitude!, input.longitude!)) {
-    throw new Error("Selected coordinates are outside Nanded-Waghala municipal jurisdiction.");
+  if (hasCoords) {
+    const supportedCities = await getSupportedCities();
+    if (!isWithinSupportedCityBounds(input.latitude!, input.longitude!, supportedCities)) {
+      throw new Error("Selected coordinates are outside supported platform cities.");
+    }
   }
   const detectedWard = hasCoords ? detectNandedWard(input.latitude!, input.longitude!) : null;
   const resolvedWardName = input.wardName?.trim() || detectedWard?.wardName || null;
@@ -1745,10 +1749,11 @@ export async function performWorkflowAction(
       ) {
         return { ok: false as const, error: "Valid latitude and longitude are required.", httpStatus: 400 as const };
       }
-      if (!isWithinNandedMunicipalBoundary(payload.lat, payload.lng)) {
+      const supportedCities = await getSupportedCities();
+      if (!isWithinSupportedCityBounds(payload.lat, payload.lng, supportedCities)) {
         return {
           ok: false as const,
-          error: "Selected location is outside Nanded-Waghala municipal jurisdiction.",
+          error: "Selected location is outside supported platform cities.",
           httpStatus: 400 as const,
         };
       }

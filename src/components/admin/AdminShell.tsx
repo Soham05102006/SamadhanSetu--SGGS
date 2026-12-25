@@ -40,7 +40,7 @@ import {
 } from "@/lib/admin-navigation";
 
 function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
-  const cls = `w-4 h-4 shrink-0 ${active ? "text-[#2563EB]" : "text-[#64748B]"}`;
+  const cls = `w-4 h-4 shrink-0 ${active ? "text-[#D9561F]" : "text-[#8C4A2B]"}`;
   switch (icon) {
     case "LayoutDashboard":
       return <LayoutDashboard className={cls} aria-hidden="true" />;
@@ -259,14 +259,28 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!session || session.role === "CITIZEN") {
+  if (!session || session.role !== "ADMIN") {
+    const isStaff = session?.role === "DEPT_OFFICER" || session?.role === "CATEGORY_OFFICER";
+    const isFieldStaff = session?.role === "DEPT_STAFF";
     return (
       <div className="officer-portal min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
         <AdminAccessDenied
-          requiredRole="Super Admin (or Authorized Staff)"
-          message="Citizens cannot access the Samadhan Setu Super Admin Command Center. Sign in with an Admin or authorized staff demo account."
-          fallbackHref="/citizen"
-          fallbackLabel="Return to Citizen Portal"
+          requiredRole="Super Admin (ADMIN)"
+          message={
+            isStaff
+              ? "Officers cannot access the Super Admin Command Center. Please use your assigned Officer Workbench."
+              : isFieldStaff
+                ? "Department Staff cannot access the Super Admin Command Center. Please use the Department Staff Portal."
+                : "Citizens cannot access the Samadhan Setu Super Admin Command Center. Sign in with an Admin account."
+          }
+          fallbackHref={isStaff ? "/staff" : isFieldStaff ? "/field-staff" : "/citizen"}
+          fallbackLabel={
+            isStaff
+              ? "Return to Officer Portal"
+              : isFieldStaff
+                ? "Return to Field Staff Portal"
+                : "Return to Citizen Portal"
+          }
         />
       </div>
     );
@@ -278,14 +292,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const firstPermittedHref = allowedNav[0]?.href ?? "/staff";
 
   const renderSidebarBody = (isCompact: boolean, isMobile = false) => (
-    <div className="officer-sidebar flex flex-col h-full bg-white text-[#334155] select-none">
+    <div className="officer-sidebar flex flex-col h-full bg-[#F5E8DC] text-[#2C1E16] select-none">
       {/* Sticky / Fixed Sidebar Header */}
-      <div className="officer-sidebar-header px-3.5 py-3.5 border-b border-[#E2E8F0] shrink-0 flex items-center justify-between gap-2 bg-white">
+      <div className="officer-sidebar-header px-3.5 py-3.5 border-b border-[#E2D1C2] shrink-0 flex items-center justify-between gap-2 bg-[#F5E8DC]">
         <Link
           href={session.role === "ADMIN" ? "/admin" : firstPermittedHref}
           className="flex items-center gap-2.5 min-w-0 group"
         >
-          <div className="h-9 w-10 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-1 flex items-center justify-center shrink-0">
+          <div className="h-9 w-10 rounded-lg bg-[#FFFDFB] border border-[#E2D1C2] p-1 flex items-center justify-center shrink-0">
             <Image
               src="/brand/samadhansetu-mark.png"
               alt="SamadhanSetu"
@@ -296,10 +310,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           {!isCompact && (
             <div className="min-w-0">
-              <div className="font-heading font-bold text-[15px] tracking-tight leading-tight text-[#0F172A] truncate">
+              <div className="font-heading font-bold text-[15px] tracking-tight leading-tight text-[#2C1E16] truncate">
                 SamadhanSetu
               </div>
-              <div className="text-[11px] font-medium text-[#64748B] truncate mt-0.5">
+              <div className="text-[11px] font-medium text-[#8C4A2B] truncate mt-0.5">
                 Super Admin Command Center
               </div>
             </div>
@@ -311,7 +325,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation drawer"
-            className="p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#6E5647] hover:bg-[#EAD7C5] hover:text-[#2C1E16] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -322,7 +336,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             aria-expanded={!isCompact}
             aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
             title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden lg:inline-flex p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors shrink-0 cursor-pointer"
+            className="hidden lg:inline-flex p-1.5 rounded-lg text-[#6E5647] hover:bg-[#EAD7C5] hover:text-[#2C1E16] transition-colors shrink-0 cursor-pointer"
           >
             {isCompact ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
@@ -360,10 +374,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               }
               className={`group relative flex items-center ${
                 isCompact ? "justify-center px-2" : "justify-between px-3"
-              } h-10 rounded-md text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
+              } h-10 rounded-md text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#D9561F] ${
                 isActive
-                  ? "bg-[#EAF2FF] text-[#2563EB] font-semibold"
-                  : "text-[#334155] font-medium hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                  ? "bg-[#F0D5C6] text-[#D9561F] ring-1 ring-[#D9561F]/25 font-semibold"
+                  : "text-[#3D2B22] font-medium hover:bg-[#EAD7C5] hover:text-[#2C1E16]"
               }`}
             >
               <span className={`flex items-center ${isCompact ? "justify-center" : "gap-2.5 min-w-0"}`}>
@@ -372,13 +386,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </span>
 
               {!isCompact && isPending ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB] shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D9561F] shrink-0" />
               ) : (
                 !isCompact &&
                 badgeVal !== undefined && (
                   <span
                     className={`ml-2 px-2 py-0.5 rounded-[4px] text-[11px] font-bold tabular-nums shrink-0 ${
-                      isActive ? "bg-[#2563EB] text-white" : "bg-[#E2E8F0] text-[#334155]"
+                      isActive ? "bg-[#D9561F] text-white" : "bg-[#E2D1C2] text-[#3D2B22]"
                     }`}
                     title={`${badgeCounts?.openComplaints ?? 0} open of ${badgeVal} total`}
                   >
@@ -389,7 +403,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
               {isCompact && badgeVal !== undefined && (
                 <span
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#2563EB]"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D9561F]"
                   aria-hidden="true"
                 />
               )}
@@ -398,11 +412,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {isCompact && (
                 <span
                   role="tooltip"
-                  className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#0F172A] border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+                  className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#2C1E16] border border-[#6E5647] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
                 >
                   {item.label}
                   {badgeVal !== undefined && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#2563EB] text-white text-[10px] font-bold tabular-nums">
+                    <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#D9561F] text-white text-[10px] font-bold tabular-nums">
                       {badgeVal}
                     </span>
                   )}
@@ -414,12 +428,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Sidebar Bottom Session Footer */}
-      <div className="officer-sidebar-footer p-3 border-t border-[#E2E8F0] bg-[#F8FAFC] shrink-0 space-y-2.5">
+      <div className="officer-sidebar-footer p-3 border-t border-[#E2D1C2] bg-[#EFE0D1] shrink-0 space-y-2.5">
         {!isCompact && (
           <div className="min-w-0 px-1">
-            <div className="text-xs font-semibold text-[#0F172A] truncate">{session.actorName}</div>
-            <div className="text-[11px] text-[#64748B] truncate">
-              Role: {session.role} • Demo RBAC
+            <div className="text-xs font-semibold text-[#2C1E16] truncate">{session.actorName}</div>
+            <div className="text-[11px] text-[#6E5647] truncate">
+              Role: {session.role}
             </div>
           </div>
         )}
@@ -427,15 +441,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/login"
             title="Switch Account"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155] border border-[#E2E8F0] transition-colors"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#FFFDFB] hover:bg-[#EAD7C5] text-xs font-semibold text-[#2C1E16] border border-[#E2D1C2] transition-colors"
           >
-            <LogOut className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
+            <LogOut className="w-3.5 h-3.5 text-[#D9561F]" aria-hidden="true" />
             {!isCompact && <span>Switch</span>}
           </Link>
           <Link
             href="/staff"
             title="Staff Workbench"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white transition-colors"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#D9561F] hover:bg-[#C24916] text-xs font-semibold text-white transition-colors"
           >
             {!isCompact && <span>Staff View</span>}
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -449,7 +463,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="officer-portal min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
       {/* Desktop Fixed Collapsible Sidebar */}
       <aside
-        className={`officer-sidebar hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-white border-r border-[#E2E8F0] transition-all duration-150 ${
+        className={`officer-sidebar hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-[#F5E8DC] border-r border-[#E2D1C2] transition-all duration-150 ${
           collapsed ? "lg:w-[76px]" : "lg:w-72"
         }`}
       >
@@ -508,7 +522,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           subtitle={activeItem.description}
           isLoadingRoute={Boolean(pendingHref && pendingHref !== pathname)}
           session={session}
-          roleLabel={session.role === "ADMIN" ? "Super Admin" : session.role.replace(/_/g, " ")}
+          roleLabel="Super Admin"
           search={
             session.role === "ADMIN"
               ? {

@@ -1,9 +1,10 @@
 import { getDecisionSupportMonitoringSummary } from "./ai-decision-service";
 import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
+import { DEFAULT_SUPPORTED_CITIES } from "./city-service";
 import { getDb } from "./db";
 import { getEvaluationFixtureMeta, getLastEvaluationReport } from "./eval-runner";
 import { getInterviewTelemetrySummary } from "./interviewer/learning-service";
-import { getCachedAsync } from "./server-cache";
+import { getCachedAsync, getCachedSWR } from "./server-cache";
 import type { SessionContext } from "./types";
 
 interface OfficerAggRow {
@@ -318,6 +319,7 @@ export async function getRoleScopedAnalytics(
     priority?: string;
     status?: string;
     slaStatus?: string;
+    city?: string;
     taluka?: string;
     granularity?: "daily" | "weekly" | "monthly" | "yearly";
   }
@@ -364,7 +366,7 @@ export async function getRoleScopedAnalytics(
         : `dept:${deptScope.join(",")}`;
   const cacheKey = `analytics:${scopeTag}:${JSON.stringify(filters)}`;
 
-  return getCachedAsync(cacheKey, 30_000, async () => {
+  return getCachedSWR(cacheKey, 5_000, 25_000, async () => {
     const db = await getDb();
     const conds: string[] = ["g.is_quarantined = 0"];
     const params: string[] = [];
@@ -415,6 +417,18 @@ export async function getRoleScopedAnalytics(
       conds.push("g.status NOT IN ('Resolved','Closed') AND g.sla_risk_level = 'HIGH'");
     } else if (filters.slaStatus === "ON_TRACK") {
       conds.push("((g.status IN ('Resolved','Closed')) OR (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days)");
+    }
+    if (filters.city && filters.city !== "ALL") {
+      const cityCfg = DEFAULT_SUPPORTED_CITIES.find(
+        (c) => c.city.toLowerCase() === filters.city!.toLowerCase()
+      );
+      const cityTalukas = cityCfg
+        ? Array.from(new Set([cityCfg.city, ...cityCfg.talukas]))
+        : [filters.city];
+      conds.push(
+        `LOWER(COALESCE(NULLIF(TRIM(g.broad_location_taluka), ''), 'Unspecified')) IN (${cityTalukas.map(() => "LOWER(?)").join(",")})`
+      );
+      params.push(...cityTalukas);
     }
     if (filters.taluka && filters.taluka !== "ALL") {
       conds.push("g.broad_location_taluka = ?");

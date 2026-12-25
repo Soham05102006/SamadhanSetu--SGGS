@@ -133,10 +133,12 @@ function getPool(): Pool {
     const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
-      min: 2,
-      max: 20,
-      idleTimeoutMillis: 120_000,
-      connectionTimeoutMillis: 25_000,
+      min: Number(process.env.PG_POOL_MIN || (process.env.NODE_ENV === "production" ? 5 : 2)),
+      max: Number(process.env.PG_POOL_MAX || 15),
+      idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 120_000),
+      connectionTimeoutMillis: Number(process.env.PG_CONN_TIMEOUT_MS || 15_000),
+      query_timeout: Number(process.env.PG_QUERY_TIMEOUT_MS || 15_000),
+      statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS || 15_000),
       keepAlive: true,
       keepAliveInitialDelayMillis: 10_000,
     });
@@ -170,8 +172,14 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
       params: unknown[] = []
     ) {
       const pgSql = convertPlaceholders(sql);
+      const t0 = performance.now();
       try {
         const res = await runner.query<T>(pgSql, params);
+        const ms = performance.now() - t0;
+        if (ms > 500) {
+          const snippet = pgSql.replace(/\s+/g, " ").trim().slice(0, 90);
+          console.warn(`[pg slow query ${Math.round(ms)}ms] ${snippet}`);
+        }
         return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
       } catch (err) {
         if (poolForTx && isTransientConnectionError(err)) {
@@ -2253,4 +2261,21 @@ export async function getDb(): Promise<DbClient> {
 
 export async function warmDb(): Promise<void> {
   await getDb();
+  const pool = globalForDb.__samadhanPgPool;
+  if (pool) {
+    const targetMin = Math.min(5, Number(process.env.PG_POOL_MIN || (process.env.NODE_ENV === "production" ? 5 : 2)));
+    await Promise.allSettled(
+      Array.from({ length: targetMin }, () => pool.query("SELECT 1"))
+    );
+  }
+}
+
+export function getPoolStats(): { totalCount: number; idleCount: number; waitingCount: number } {
+  const pool = globalForDb.__samadhanPgPool;
+  if (!pool) return { totalCount: 0, idleCount: 0, waitingCount: 0 };
+  return {
+    totalCount: pool.totalCount,
+    idleCount: pool.idleCount,
+    waitingCount: pool.waitingCount,
+  };
 }

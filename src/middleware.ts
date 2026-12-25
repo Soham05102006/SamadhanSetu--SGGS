@@ -28,7 +28,13 @@ export function middleware(req: NextRequest) {
 
   let mustChange = false;
   try {
-    const parsed = JSON.parse(decodeURIComponent(rawCookie)) as {
+    const decoded = decodeURIComponent(rawCookie);
+    const dotIdx = decoded.indexOf(".");
+    const jsonStr =
+      dotIdx > 0 && !decoded.startsWith("{")
+        ? Buffer.from(decoded.slice(0, dotIdx), "base64url").toString("utf8")
+        : decoded;
+    const parsed = JSON.parse(jsonStr) as {
       mustChangePassword?: boolean;
       userId?: string | null;
     };

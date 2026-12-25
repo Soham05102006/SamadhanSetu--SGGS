@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { DEFAULT_SUPPORTED_CITIES } from "@/lib/locations";
 import { cachedFetchJson } from "@/lib/client-cache";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -95,7 +96,9 @@ export function DepartmentMapView({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [slaStateFilter, setSlaStateFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [cityFilter, setCityFilter] = useState("ALL");
   const [talukaFilter, setTalukaFilter] = useState("ALL");
+  const [localityFilter, setLocalityFilter] = useState("ALL");
   const [confirmedOnly, setConfirmedOnly] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -105,6 +108,8 @@ export function DepartmentMapView({
   const [precisionNotice, setPrecisionNotice] = useState("");
   const [summary, setSummary] = useState<MapSummaryTotals>(EMPTY_SUMMARY);
   const [talukas, setTalukas] = useState<TalukaMapSummary[]>([]);
+  const [availableTalukas, setAvailableTalukas] = useState<string[]>([]);
+  const [availableLocalities, setAvailableLocalities] = useState<string[]>([]);
   const [mapMarkers, setMapMarkers] = useState<TalukaMapCase[]>([]);
   const [totalMappedCases, setTotalMappedCases] = useState(0);
   const [selectedTaluka, setSelectedTaluka] = useState<string | null>(null);
@@ -122,23 +127,34 @@ export function DepartmentMapView({
     if (statusFilter !== "ALL") params.set("status", statusFilter);
     if (slaStateFilter !== "ALL") params.set("slaState", slaStateFilter);
     if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+    if (cityFilter !== "ALL") params.set("city", cityFilter);
     if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
+    if (localityFilter !== "ALL") params.set("locality", localityFilter);
     if (confirmedOnly) params.set("confirmedIncidentsOnly", "true");
     if (dateFrom) params.set("dateFrom", dateFrom);
     if (dateTo) params.set("dateTo", dateTo);
 
     try {
-      const json = await cachedFetchJson<{
+      const res = await fetch(`/api/staff/map?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Unable to load map data");
+      }
+      const json = (await res.json()) as {
         precisionNotice?: string;
         summary?: typeof EMPTY_SUMMARY;
         talukas?: TalukaMapSummary[];
+        availableTalukas?: string[];
+        availableLocalities?: string[];
         mapMarkers?: typeof mapMarkers;
         totalMappedCases?: number;
-      }>(`/api/staff/map?${params.toString()}`, 30_000);
+      };
       setPrecisionNotice(json.precisionNotice || "");
       setSummary(json.summary || EMPTY_SUMMARY);
       const nextTalukas: TalukaMapSummary[] = json.talukas || [];
       setTalukas(nextTalukas);
+      if (Array.isArray(json.availableTalukas)) setAvailableTalukas(json.availableTalukas);
+      if (Array.isArray(json.availableLocalities)) setAvailableLocalities(json.availableLocalities);
       setMapMarkers(json.mapMarkers || []);
       setTotalMappedCases(Number(json.totalMappedCases || 0));
 
@@ -159,7 +175,9 @@ export function DepartmentMapView({
     statusFilter,
     slaStateFilter,
     priorityFilter,
+    cityFilter,
     talukaFilter,
+    localityFilter,
     confirmedOnly,
     dateFrom,
     dateTo,
@@ -219,7 +237,9 @@ export function DepartmentMapView({
     setStatusFilter("ALL");
     setSlaStateFilter("ALL");
     setPriorityFilter("ALL");
+    setCityFilter("ALL");
     setTalukaFilter("ALL");
+    setLocalityFilter("ALL");
     setConfirmedOnly(false);
     setDateFrom("");
     setDateTo("");
@@ -268,7 +288,7 @@ export function DepartmentMapView({
                 : "text-[#475569] dark:text-slate-300"
             }`}
           >
-            Nanded District
+            {cityFilter === "ALL" ? "All Regions" : `${cityFilter} District`}
           </button>
           {selectedTaluka && (
             <>
@@ -300,6 +320,7 @@ export function DepartmentMapView({
           </p>
           <p className="text-[10px] text-[#64748B] dark:text-slate-400">
             {summary.open} open · {totalMappedCases} mapped
+            {typeof summary.verifiedGpsCount === "number" ? ` (${summary.verifiedGpsCount} exact GPS)` : ""}
           </p>
         </div>
         <div className="rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 p-3 shadow-xs">
@@ -379,21 +400,63 @@ export function DepartmentMapView({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
+          <select
+            aria-label="Map city filter"
+            value={cityFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setCityFilter(val);
+              setTalukaFilter("ALL");
+              setSelectedTaluka(null);
+            }}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+          >
+            <option value="ALL">All Supported Cities</option>
+            {DEFAULT_SUPPORTED_CITIES.map((c) => (
+              <option key={c.city} value={c.city}>
+                {c.city} District
+              </option>
+            ))}
+          </select>
+
           <select
             aria-label="Map taluka filter"
             value={talukaFilter}
             onChange={(e) => {
               const val = e.target.value;
               setTalukaFilter(val);
+              setLocalityFilter("ALL");
               setSelectedTaluka(val === "ALL" ? null : val);
             }}
             className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
           >
-            <option value="ALL">All Talukas (Nanded District)</option>
-            {NANDED_TALUKA_ZONES.flatMap((z) => z.talukas).map((t) => (
+            <option value="ALL">
+              {cityFilter === "ALL" ? "All Talukas & Cities" : `All ${cityFilter} Talukas`}
+            </option>
+            {(availableTalukas.length > 0 && cityFilter === "ALL"
+              ? availableTalukas
+              : cityFilter === "ALL"
+                ? DEFAULT_SUPPORTED_CITIES.flatMap((c) => c.talukas)
+                : DEFAULT_SUPPORTED_CITIES.find((c) => c.city === cityFilter)?.talukas ??
+                  NANDED_TALUKA_ZONES.flatMap((z) => z.talukas)
+            ).map((t) => (
               <option key={t} value={t}>
                 {t}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Map village or locality filter"
+            value={localityFilter}
+            onChange={(e) => setLocalityFilter(e.target.value)}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 px-2.5"
+          >
+            <option value="ALL">All Villages / Localities ({availableLocalities.length})</option>
+            {availableLocalities.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
               </option>
             ))}
           </select>
@@ -464,9 +527,12 @@ export function DepartmentMapView({
             <option value="ALL">All Statuses</option>
             <option value="Submitted">Submitted</option>
             <option value="In Progress">In Progress</option>
+            <option value="Forwarded to Officer">Forwarded to Officer</option>
             <option value="Grievance Officer Review">Grievance Officer Review</option>
             <option value="Needs Info">Needs Info</option>
+            <option value="Returned for Correction">Returned for Correction</option>
             <option value="Disputed">Disputed</option>
+            <option value="Reopened">Reopened</option>
             <option value="Resolved">Resolved</option>
             <option value="Closed">Closed</option>
           </select>

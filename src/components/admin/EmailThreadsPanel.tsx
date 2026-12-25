@@ -138,7 +138,9 @@ export function EmailThreadsPanel({
         pageSize: String(pageSize),
       });
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
-      const res = await fetch(`/api/admin/communications/sync?${params.toString()}`);
+      const res = await fetch(`/api/admin/communications/sync?${params.toString()}`, {
+        cache: "no-store",
+      });
       const json = await res.json();
       if (res.ok) {
         setThreads(json.threads ?? []);
@@ -162,6 +164,38 @@ export function EmailThreadsPanel({
   useEffect(() => {
     void loadThreads();
   }, [loadThreads]);
+
+  // Real-time background inbox delta sync every 15 seconds when IMAP is configured & tab is visible
+  useEffect(() => {
+    if (!imapConfigured) return;
+    const runBgSync = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (syncing) return;
+      try {
+        const res = await fetch("/api/admin/communications/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "SYNC",
+            folder: activeFolder === "ALL" ? "INBOX" : activeFolder,
+            pageSize: 20,
+          }),
+        });
+        if (res.ok) {
+          const j = await res.json().catch(() => ({}));
+          if ((j.fetchedCount ?? 0) > 0 || (j.updatedCount ?? 0) > 0) {
+            await loadThreads();
+          }
+        }
+      } catch {
+        // silent background poll
+      }
+    };
+    const timer = setInterval(() => {
+      void runBgSync();
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [imapConfigured, activeFolder, syncing, loadThreads]);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.threadId === selectedThreadId) ?? threads[0] ?? null,

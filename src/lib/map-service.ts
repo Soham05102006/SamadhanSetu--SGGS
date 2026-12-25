@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { DEFAULT_SUPPORTED_CITIES } from "@/lib/city-service";
 import type { PriorityLevel, SessionContext } from "@/lib/types";
 import { getEffectiveCatScope, getEffectiveDeptScope, isStaffRole } from "@/lib/auth";
 import { getCachedAsync } from "@/lib/server-cache";
@@ -8,13 +9,18 @@ export type SlaState = "BREACHED" | "APPROACHING" | "MODERATE" | "ON_TRACK" | "R
 export interface TalukaCentroid {
   lat: number;
   lng: number;
-  zone: "NORTHERN & TRIBAL BELT" | "CENTRAL & GODAVARI CORRIDOR" | "WESTERN & SOUTHERN TALUKAS";
+  zone:
+    | "NORTHERN & TRIBAL BELT"
+    | "CENTRAL & GODAVARI CORRIDOR"
+    | "WESTERN & SOUTHERN TALUKAS"
+    | "NAGPUR METROPOLITAN & RURAL"
+    | "WARDHA REGION"
+    | "CHANDRAPUR REGION";
 }
 
 /**
- * Verified approximate taluka headquarters coordinates for Nanded District, Maharashtra.
- * Exact street-level GPS coordinates are not stored in SQLite; markers use these verified
- * taluka centroids and explicitly report location_precision = "TALUKA_CENTROID".
+ * Verified approximate taluka headquarters coordinates for supported Maharashtra regions.
+ * Exact street-level GPS coordinates are stored on individual grievances when available.
  */
 export const NANDED_TALUKA_CENTROIDS: Record<string, TalukaCentroid> = {
   Nanded: { lat: 19.1538, lng: 77.3041, zone: "CENTRAL & GODAVARI CORRIDOR" },
@@ -33,6 +39,40 @@ export const NANDED_TALUKA_CENTROIDS: Record<string, TalukaCentroid> = {
   Biloli: { lat: 18.771, lng: 77.727, zone: "WESTERN & SOUTHERN TALUKAS" },
   Mukhed: { lat: 18.704, lng: 77.3655, zone: "WESTERN & SOUTHERN TALUKAS" },
   Degloor: { lat: 18.549, lng: 77.575, zone: "WESTERN & SOUTHERN TALUKAS" },
+  // Nagpur Region
+  Nagpur: { lat: 21.1458, lng: 79.0882, zone: "NAGPUR METROPOLITAN & RURAL" },
+  "Nagpur Urban": { lat: 21.1458, lng: 79.0882, zone: "NAGPUR METROPOLITAN & RURAL" },
+  "Nagpur Rural": { lat: 21.18, lng: 79.14, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Kamptee: { lat: 21.2219, lng: 79.1932, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Hingna: { lat: 21.0942, lng: 78.9693, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Umred: { lat: 20.8535, lng: 79.3243, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Katol: { lat: 21.2721, lng: 78.5844, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Savner: { lat: 21.3917, lng: 78.9192, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Ramtek: { lat: 21.3951, lng: 79.3266, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Mouda: { lat: 21.1636, lng: 79.3982, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Kalmeshwar: { lat: 21.2315, lng: 78.9163, zone: "NAGPUR METROPOLITAN & RURAL" },
+  Narkhed: { lat: 21.4662, lng: 78.5326, zone: "NAGPUR METROPOLITAN & RURAL" },
+  // Wardha Region
+  Wardha: { lat: 20.7453, lng: 78.6022, zone: "WARDHA REGION" },
+  Hinganghat: { lat: 20.5467, lng: 78.8427, zone: "WARDHA REGION" },
+  Arvi: { lat: 20.9921, lng: 78.2293, zone: "WARDHA REGION" },
+  Deoli: { lat: 20.6602, lng: 78.4773, zone: "WARDHA REGION" },
+  Seloo: { lat: 20.8409, lng: 78.7082, zone: "WARDHA REGION" },
+  Samudrapur: { lat: 20.6295, lng: 78.9722, zone: "WARDHA REGION" },
+  Ashti: { lat: 21.1869, lng: 78.1874, zone: "WARDHA REGION" },
+  Karanja: { lat: 21.1573, lng: 78.4278, zone: "WARDHA REGION" },
+  // Chandrapur Region
+  Chandrapur: { lat: 19.9615, lng: 79.2961, zone: "CHANDRAPUR REGION" },
+  Ballarpur: { lat: 19.8453, lng: 79.3547, zone: "CHANDRAPUR REGION" },
+  Bhadravati: { lat: 20.1112, lng: 79.1157, zone: "CHANDRAPUR REGION" },
+  Warora: { lat: 20.2286, lng: 79.0029, zone: "CHANDRAPUR REGION" },
+  Brahmapuri: { lat: 20.6134, lng: 79.8589, zone: "CHANDRAPUR REGION" },
+  Chimur: { lat: 20.4945, lng: 79.3736, zone: "CHANDRAPUR REGION" },
+  Mul: { lat: 20.0725, lng: 79.6713, zone: "CHANDRAPUR REGION" },
+  Rajura: { lat: 19.7764, lng: 79.3652, zone: "CHANDRAPUR REGION" },
+  Nagbhid: { lat: 20.5789, lng: 79.6542, zone: "CHANDRAPUR REGION" },
+  Sindewahi: { lat: 20.2896, lng: 79.6693, zone: "CHANDRAPUR REGION" },
+  Gondpipri: { lat: 19.7131, lng: 79.5245, zone: "CHANDRAPUR REGION" },
 };
 
 /**
@@ -117,6 +157,16 @@ export interface MapSummaryTotals {
   resolved: number;
   critical: number;
   unmappedCount: number;
+  verifiedGpsCount?: number;
+  statusBreakdown?: {
+    submitted: number;
+    inProgress: number;
+    forwarded: number;
+    resolved: number;
+    closed: number;
+    reopened: number;
+    other: number;
+  };
 }
 
 export interface MapFilterInput {
@@ -127,7 +177,9 @@ export interface MapFilterInput {
   slaState?: string;
   priority?: string;
   taluka?: string;
+  locality?: string;
   confirmedIncidentsOnly?: boolean;
+  city?: string;
   dateFrom?: string;
   dateTo?: string;
   bbox?: { minLng: number; minLat: number; maxLng: number; maxLat: number };
@@ -292,9 +344,25 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     whereClauses.push("g.priority = ?");
     params.push(filters.priority);
   }
+  if (filters.city && filters.city !== "ALL") {
+    const cityCfg = DEFAULT_SUPPORTED_CITIES.find(
+      (c) => c.city.toLowerCase() === filters.city!.toLowerCase()
+    );
+    const cityTalukas = cityCfg
+      ? Array.from(new Set([cityCfg.city, ...cityCfg.talukas]))
+      : [filters.city];
+    whereClauses.push(
+      `LOWER(COALESCE(NULLIF(TRIM(g.broad_location_taluka), ''), 'Unspecified')) IN (${cityTalukas.map(() => "LOWER(?)").join(",")})`
+    );
+    params.push(...cityTalukas);
+  }
   if (filters.taluka && filters.taluka !== "ALL") {
     whereClauses.push("COALESCE(NULLIF(TRIM(g.broad_location_taluka), ''), 'Unspecified') = ?");
     params.push(filters.taluka);
+  }
+  if (filters.locality && filters.locality !== "ALL") {
+    whereClauses.push("COALESCE(NULLIF(TRIM(g.broad_location_locality), ''), 'Unspecified') = ?");
+    params.push(filters.locality);
   }
   if (filters.confirmedIncidentsOnly) {
     whereClauses.push("g.incident_id IS NOT NULL");
@@ -314,7 +382,7 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     params.push(filters.bbox.minLat, filters.bbox.maxLat, filters.bbox.minLng, filters.bbox.maxLng);
   }
 
-  const maxRows = Math.min(2000, Math.max(50, filters.limit ?? 1000));
+  const maxRows = Math.min(5000, Math.max(50, filters.limit ?? 5000));
 
   const sql = `
     SELECT
@@ -391,7 +459,19 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     resolved: 0,
     critical: 0,
     unmappedCount: 0,
+    verifiedGpsCount: 0,
+    statusBreakdown: {
+      submitted: 0,
+      inProgress: 0,
+      forwarded: 0,
+      resolved: 0,
+      closed: 0,
+      reopened: 0,
+      other: 0,
+    },
   };
+  const availableTalukaSet = new Set<string>();
+  const availableLocalitySet = new Set<string>();
 
   const talukaBuckets = new Map<
     string,
@@ -461,8 +541,24 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
       Number.isFinite(row.latitude) &&
       Number.isFinite(row.longitude);
 
+    availableTalukaSet.add(taluka);
+    if (!isSensitive && row.broad_location_locality?.trim()) {
+      availableLocalitySet.add(row.broad_location_locality.trim());
+    }
+
     if (row.priority === "CRITICAL") summary.critical += 1;
-    if (!hasVerifiedCoords) summary.unmappedCount += 1;
+    if (hasVerifiedCoords) summary.verifiedGpsCount = (summary.verifiedGpsCount ?? 0) + 1;
+    if (!hasVerifiedCoords && !centroid) summary.unmappedCount += 1;
+
+    if (summary.statusBreakdown) {
+      if (row.status === "Submitted") summary.statusBreakdown.submitted += 1;
+      else if (row.status === "In Progress") summary.statusBreakdown.inProgress += 1;
+      else if (row.status === "Forwarded to Officer") summary.statusBreakdown.forwarded += 1;
+      else if (row.status === "Resolved") summary.statusBreakdown.resolved += 1;
+      else if (row.status === "Closed") summary.statusBreakdown.closed += 1;
+      else if (row.status === "Reopened") summary.statusBreakdown.reopened += 1;
+      else summary.statusBreakdown.other += 1;
+    }
 
     const resolvedBy = isResolved
       ? row.resolution_actor === "HUMAN_OFFICER"
@@ -507,15 +603,19 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
       submission_date: row.submission_date,
       taluka,
       locality: isSensitive ? "Protected Locality (Ward-level only)" : row.broad_location_locality,
-      approximate_lat: hasVerifiedCoords ? Number(row.latitude) : null,
-      approximate_lng: hasVerifiedCoords ? Number(row.longitude) : null,
-      location_precision: hasVerifiedCoords ? "VERIFIED_GPS" : "UNAVAILABLE",
+      approximate_lat: hasVerifiedCoords ? Number(row.latitude) : centroid?.lat ?? null,
+      approximate_lng: hasVerifiedCoords ? Number(row.longitude) : centroid?.lng ?? null,
+      location_precision: hasVerifiedCoords
+        ? "VERIFIED_GPS"
+        : centroid
+          ? "TALUKA_CENTROID"
+          : "UNAVAILABLE",
       ward_name: row.ward_name ? String(row.ward_name) : null,
       resolved_address: isSensitive ? null : (row.resolved_address ? String(row.resolved_address) : null),
       first_attachment_id: !isSensitive && row.first_attachment_id ? String(row.first_attachment_id) : null,
     };
 
-    if (hasVerifiedCoords) {
+    if (hasVerifiedCoords || centroid !== null) {
       allMappedCases.push(mappedCase);
     }
 
@@ -651,11 +751,13 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
   return {
     ok: true,
     precisionNotice:
-      "Nanded-Waghala Municipal GIS View — displays verified complaint coordinates inside Nanded city municipal boundaries; legacy complaints without coordinates are counted separately without generating fake pins.",
+      "Displays exact citizen-selected GPS pins where recorded and verified taluka-level coordinates for historical records without GPS.",
     riskThresholds: AREA_RISK_THRESHOLDS,
     scopeRole: session.role,
     summary,
     talukas,
+    availableTalukas: Array.from(availableTalukaSet).sort(),
+    availableLocalities: Array.from(availableLocalitySet).sort(),
     mapMarkers,
     markersTruncated: false,
     totalMappedCases: allMappedCases.length,

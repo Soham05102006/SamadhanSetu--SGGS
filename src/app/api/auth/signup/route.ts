@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createUserSessionRecord, resolveAccountSession } from "@/lib/auth";
+import { getSessionCookieOptions, signSessionCookie } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import { validateAndConsumeEmailOtp } from "@/lib/otp-service";
@@ -199,12 +200,14 @@ export async function POST(req: Request) {
     { status: 201 }
   );
 
-  res.cookies.set("samadhan_session", JSON.stringify(session), {
-    path: "/",
-    httpOnly: false,
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  res.cookies.set(
+    "samadhan_session",
+    signSessionCookie({
+      userId: session.userId,
+      role: session.role,
+    }),
+    getSessionCookieOptions(req)
+  );
 
   return res;
 }

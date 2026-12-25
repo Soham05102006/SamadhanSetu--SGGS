@@ -75,10 +75,13 @@ export function AnalyticsPanel() {
       if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
       if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
 
-      const res = await fetch(`/api/admin/analytics/detailed?${params.toString()}`);
+      const res = await fetch(`/api/admin/analytics/detailed?${params.toString()}`, {
+        cache: "no-store",
+      });
       if (res.ok) {
         setData(await res.json());
       } else {
+        setData(null);
         const err = await res.json().catch(() => ({}));
         showToast("err", err.error ?? "Failed to load analytics.");
       }
@@ -103,7 +106,7 @@ export function AnalyticsPanel() {
   if (loading && !data) {
     return (
       <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
-        Computing analytics from SQLite...
+        Computing live analytics...
       </div>
     );
   }

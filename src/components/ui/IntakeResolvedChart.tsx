@@ -441,44 +441,88 @@ export function IntakeResolvedChart({
 /** Crisp SVG Donut Chart for Complaint Status Distribution */
 export function StatusDonutChart({
   segments,
+  loading = false,
+  error = null,
 }: {
   segments: Array<{ label: string; value: number; color: string }>;
+  loading?: boolean;
+  error?: string | null;
 }) {
+  if (error) {
+    return (
+      <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200">
+        {error}
+      </div>
+    );
+  }
+
+  if (loading && segments.every((s) => s.value === 0)) {
+    return (
+      <div className="flex flex-col sm:flex-row items-center gap-4 animate-pulse">
+        <div className="w-28 h-28 rounded-full border-[14px] border-slate-200 dark:border-slate-700 shrink-0" />
+        <div className="flex-1 w-full space-y-2">
+          <div className="h-3 rounded bg-slate-200 dark:bg-slate-700 w-3/4" />
+          <div className="h-3 rounded bg-slate-200 dark:bg-slate-700 w-2/3" />
+          <div className="h-3 rounded bg-slate-200 dark:bg-slate-700 w-1/2" />
+        </div>
+      </div>
+    );
+  }
+
   const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0);
   const r = 46;
   const c = 2 * Math.PI * r;
   let offset = 0;
 
+  if (total === 0) {
+    return (
+      <div className="flex flex-col sm:flex-row items-center gap-4">
+        <div className="relative w-28 h-28 shrink-0">
+          <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" role="img" aria-label="Complaint status distribution donut chart">
+            <circle cx="60" cy="60" r={r} fill="none" stroke="currentColor" className="text-slate-200 dark:text-slate-700" strokeWidth="16" />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-lg font-bold text-[#0F172A] dark:text-slate-100 tabular-nums leading-none">0</span>
+            <span className="text-[10px] font-medium text-[#64748B] dark:text-slate-400 mt-0.5">Total</span>
+          </div>
+        </div>
+        <div className="text-xs text-[#64748B] dark:text-slate-400">
+          No complaints match the current filters.
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-4">
+    <div className={`flex flex-col sm:flex-row items-center gap-4 transition-opacity ${loading ? "opacity-60" : "opacity-100"}`}>
       <div className="relative w-28 h-28 shrink-0">
         <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" role="img" aria-label="Complaint status distribution donut chart">
-          <circle cx="60" cy="60" r={r} fill="none" stroke="#F1F5F9" strokeWidth="16" />
-          {total > 0 &&
-            segments
-              .filter((s) => s.value > 0)
-              .map((s) => {
-                const len = (s.value / total) * c;
-                const el = (
-                  <circle
-                    key={s.label}
-                    cx="60"
-                    cy="60"
-                    r={r}
-                    fill="none"
-                    stroke={s.color}
-                    strokeWidth="16"
-                    strokeDasharray={`${len} ${c - len}`}
-                    strokeDashoffset={-offset}
-                  />
-                );
-                offset += len;
-                return el;
-              })}
+          <circle cx="60" cy="60" r={r} fill="none" stroke="currentColor" className="text-slate-100 dark:text-slate-800" strokeWidth="16" />
+          {segments
+            .filter((s) => s.value > 0)
+            .map((s) => {
+              const len = Math.min(c, (s.value / total) * c);
+              const gap = Math.max(0, c - len);
+              const el = (
+                <circle
+                  key={s.label}
+                  cx="60"
+                  cy="60"
+                  r={r}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth="16"
+                  strokeDasharray={`${len} ${gap}`}
+                  strokeDashoffset={-offset}
+                />
+              );
+              offset += len;
+              return el;
+            })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-lg font-bold text-[#0F172A] tabular-nums leading-none">{total}</span>
-          <span className="text-[10px] font-medium text-[#64748B] mt-0.5">Total</span>
+          <span className="text-lg font-bold text-[#0F172A] dark:text-slate-100 tabular-nums leading-none">{total}</span>
+          <span className="text-[10px] font-medium text-[#64748B] dark:text-slate-400 mt-0.5">Total</span>
         </div>
       </div>
 
@@ -488,15 +532,15 @@ export function StatusDonutChart({
           return (
             <div key={s.label} className="space-y-0.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[#334155] font-medium truncate">
+                <span className="inline-flex items-center gap-1.5 text-[#334155] dark:text-slate-300 font-medium truncate">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
                   {s.label}
                 </span>
-                <span className="font-bold text-[#0F172A] tabular-nums shrink-0">
-                  {s.value} <span className="font-normal text-[#64748B]">({pct}%)</span>
+                <span className="font-bold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
+                  {s.value} <span className="font-normal text-[#64748B] dark:text-slate-400">({pct}%)</span>
                 </span>
               </div>
-              <div className="h-1.5 rounded-full bg-[#F1F5F9] overflow-hidden">
+              <div className="h-1.5 rounded-full bg-[#F1F5F9] dark:bg-slate-800 overflow-hidden">
                 <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, backgroundColor: s.color }} />
               </div>
             </div>

@@ -44,7 +44,7 @@ interface LeaveSummary {
   upcomingApprovedCount: number;
 }
 
-const LEAVE_TYPES = ["Annual", "Casual", "Medical", "Earned", "Emergency"];
+const LEAVE_TYPES = ["Annual", "Casual", "Medical", "Earned", "Emergency", "Maternity Leave"];
 
 function computeDurationDays(startDate: string, endDate: string): number | null {
   if (!startDate || !endDate) return null;

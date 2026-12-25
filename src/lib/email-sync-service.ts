@@ -176,70 +176,94 @@ export async function parseMimeMessage(rawBuffer: Buffer): Promise<{
 class ImapClient {
   private socket!: tls.TLSSocket;
   private buffer: Buffer = Buffer.alloc(0);
+  private pendingChunks: Buffer[] = [];
   private tagCounter = 0;
-  private waitResolve: ((chunk: Buffer) => void) | null = null;
+  private waitResolve: (() => void) | null = null;
   private closed = false;
+  private lastError: Error | null = null;
+
+  private flushChunks() {
+    if (this.pendingChunks.length === 0) return;
+    if (this.buffer.length === 0 && this.pendingChunks.length === 1) {
+      this.buffer = this.pendingChunks[0];
+    } else {
+      this.buffer = Buffer.concat([this.buffer, ...this.pendingChunks]);
+    }
+    this.pendingChunks = [];
+  }
+
+  private wakeWaiter() {
+    if (this.waitResolve) {
+      const fn = this.waitResolve;
+      this.waitResolve = null;
+      fn();
+    }
+  }
 
   async connect(host: string, port: number): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       let settled = false;
-      this.socket = tls.connect({ host, port, servername: host, timeout: 15000 }, () => {});
+      this.socket = tls.connect({ host, port, servername: host, timeout: 30000 }, () => {});
       this.socket.on("data", (chunk: Buffer) => {
-        this.buffer = Buffer.concat([this.buffer, chunk]);
-        if (!settled && this.buffer.includes("\r\n")) {
-          settled = true;
-          // Consume greeting line
+        this.pendingChunks.push(chunk);
+        if (!settled) {
+          this.flushChunks();
           const idx = this.buffer.indexOf("\r\n");
-          this.buffer = this.buffer.subarray(idx + 2);
-          resolve();
-          return;
+          if (idx !== -1) {
+            settled = true;
+            this.buffer = this.buffer.subarray(idx + 2);
+            resolve();
+            return;
+          }
         }
-        if (this.waitResolve) {
-          const fn = this.waitResolve;
-          this.waitResolve = null;
-          fn(this.buffer);
-        }
+        this.wakeWaiter();
       });
       this.socket.on("error", (err) => {
         this.closed = true;
+        this.lastError = err;
         if (!settled) {
           settled = true;
           reject(err);
         }
+        this.wakeWaiter();
       });
       this.socket.on("timeout", () => {
         this.closed = true;
+        this.lastError = new Error("IMAP connection timed out.");
         if (!settled) {
           settled = true;
-          reject(new Error("IMAP connection timed out."));
+          reject(this.lastError);
         }
+        this.wakeWaiter();
       });
       this.socket.on("close", () => {
         this.closed = true;
+        this.wakeWaiter();
       });
     });
   }
 
   private async waitForMoreData(): Promise<void> {
-    if (this.closed) throw new Error("IMAP connection closed unexpectedly.");
+    if (this.pendingChunks.length > 0) {
+      this.flushChunks();
+      return;
+    }
+    if (this.closed) {
+      throw this.lastError || new Error("IMAP connection closed unexpectedly.");
+    }
     await new Promise<void>((resolve) => {
-      this.waitResolve = () => resolve();
+      this.waitResolve = resolve;
     });
+    this.flushChunks();
   }
 
   private async command(cmd: string): Promise<{ status: string; raw: Buffer }> {
     const tag = `T${++this.tagCounter}`;
     this.socket.write(`${tag} ${cmd}\r\n`);
+    this.flushChunks();
 
-    const tagOk = Buffer.from(`\r\n${tag} `);
-    const startOk = Buffer.from(`${tag} `);
-
+    let pos = 0;
     while (true) {
-      // Check if tagged response line is complete
-      const bufStr = this.buffer.toString("latin1");
-      const lines = bufStr.split("\r\n");
-      // Walk through buffer respecting {N} literals
-      let pos = 0;
       let foundTagEnd = -1;
       while (pos < this.buffer.length) {
         const lineEnd = this.buffer.indexOf("\r\n", pos);
@@ -254,7 +278,7 @@ class ImapClient {
           const litLen = Number(litMatch[1]);
           const litStart = lineEnd + 2;
           if (litStart + litLen > this.buffer.length) {
-            break; // Need more bytes for literal
+            break; // Wait for remaining literal bytes; resume from same `pos`
           }
           pos = litStart + litLen;
         } else {
@@ -277,9 +301,6 @@ class ImapClient {
         return { status, raw: responseBuf };
       }
 
-      void lines;
-      void tagOk;
-      void startOk;
       await this.waitForMoreData();
     }
   }
@@ -466,9 +487,9 @@ export async function syncIncomingEmails(
         ? folderToMailbox.has(opts.folder)
           ? [opts.folder]
           : ["INBOX"]
-        : Array.from(folderToMailbox.keys()).filter((f) => ["INBOX", "SENT", "SPAM", "TRASH", "DRAFTS", "ARCHIVED"].includes(f));
+        : (["INBOX", "SENT"] as EmailFolderKey[]).filter((f) => folderToMailbox.has(f));
 
-    const batchLimit = Math.min(50, Math.max(15, opts?.pageSize ?? 25));
+    const batchLimit = Math.min(35, Math.max(10, opts?.pageSize ?? 20));
 
     for (const folderKey of targetFolders) {
       const mailboxName = folderToMailbox.get(folderKey);
@@ -487,24 +508,32 @@ export async function syncIncomingEmails(
         continue;
       }
 
-      // Determine UIDs to fetch: newest batch + any new UIDs + optionally older batch
-      const existingUidsRows = await db
-        .prepare("SELECT imap_uid FROM email_messages WHERE folder = ? AND imap_uid IS NOT NULL")
-        .all<{ imap_uid: number }>(folderKey);
-      const existingUidSet = new Set(existingUidsRows.map((r) => r.imap_uid));
+      // Real-time delta sync: if we have a valid checkpoint, only fetch NEW UIDs (> last_uid).
+      // On initial sync (no checkpoint or uidValidity changed), fetch only the latest `batchLimit` UIDs.
+      const checkpoint = await db
+        .prepare("SELECT last_uid, uid_validity FROM email_sync_checkpoints WHERE folder = ? LIMIT 1")
+        .get<{ last_uid: number | null; uid_validity: number | null }>(folderKey);
+
+      const checkpointValid =
+        checkpoint &&
+        (checkpoint.last_uid ?? 0) > 0 &&
+        (info.uidValidity === null || checkpoint.uid_validity === info.uidValidity);
 
       let uidsToFetch: number[];
-      if (opts?.loadOlder) {
-        const missingUids = allUids.filter((u) => !existingUidSet.has(u));
-        uidsToFetch = missingUids.slice(-batchLimit);
+      if (checkpointValid) {
+        const lastUid = Number(checkpoint.last_uid);
+        uidsToFetch = allUids.filter((u) => u > lastUid).slice(-batchLimit);
       } else {
-        // Always check latest batch (for flag/read-state updates + new arrivals)
-        uidsToFetch = allUids.slice(-batchLimit);
+        const existingUidsRows = await db
+          .prepare("SELECT imap_uid FROM email_messages WHERE folder = ? AND imap_uid IS NOT NULL")
+          .all<{ imap_uid: number }>(folderKey);
+        const existingUidSet = new Set(existingUidsRows.map((r) => r.imap_uid));
+        uidsToFetch = allUids.filter((u) => !existingUidSet.has(u)).slice(-batchLimit);
       }
 
-      // Fetch in chunks of 10 to keep memory & IMAP responses fast
-      for (let i = 0; i < uidsToFetch.length; i += 10) {
-        const chunk = uidsToFetch.slice(i, i + 10);
+      // Fetch in chunks of 5 to keep memory & IMAP responses fast
+      for (let i = 0; i < uidsToFetch.length; i += 5) {
+        const chunk = uidsToFetch.slice(i, i + 5);
         const fetched = await client.fetchUidsBatch(chunk);
 
         for (const msg of fetched) {

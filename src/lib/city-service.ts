@@ -1,35 +1,23 @@
 import { getDb } from "./db";
-import { isWithinNandedMunicipalBoundary } from "./nanded-gis";
-import { SAMPLE_TALUKAS } from "./triage";
+import { getCachedAsync } from "./server-cache";
+import {
+  DEFAULT_SUPPORTED_CITIES,
+  getAllSupportedTalukas,
+  isWithinSupportedCityBounds,
+  type SupportedCityConfig,
+} from "./locations";
 
-export interface SupportedCityConfig {
-  city: string;
-  state: string;
-  active: boolean;
-  talukas: string[];
-  bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number };
-}
-
-export const DEFAULT_SUPPORTED_CITIES: SupportedCityConfig[] = [
-  {
-    city: "Nanded",
-    state: "Maharashtra",
-    active: true,
-    talukas: SAMPLE_TALUKAS,
-    bounds: {
-      minLat: 18.25,
-      maxLat: 19.95,
-      minLng: 76.75,
-      maxLng: 78.5,
-    },
-  },
-];
+export {
+  DEFAULT_SUPPORTED_CITIES,
+  getAllSupportedTalukas,
+  isWithinSupportedCityBounds,
+  type SupportedCityConfig,
+};
 
 // Known unsupported cities so explicit mentions in taluka/city/locality are caught cleanly
 const UNSUPPORTED_CITY_NAMES = [
   "mumbai",
   "pune",
-  "nagpur",
   "nashik",
   "aurangabad",
   "chhatrapati sambhajinagar",
@@ -60,21 +48,24 @@ const UNSUPPORTED_CITY_NAMES = [
 ];
 
 export async function getSupportedCities(): Promise<SupportedCityConfig[]> {
-  try {
-    const db = await getDb();
-    const row = (await db
-      .prepare("SELECT setting_value FROM system_settings WHERE setting_key = 'supported_cities_json'")
-      .get()) as { setting_value?: string } | undefined;
-    if (row?.setting_value) {
-      const parsed = JSON.parse(row.setting_value) as SupportedCityConfig[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.filter((c) => c.active);
+  return getCachedAsync("meta:supported_cities", 300_000, async () => {
+    try {
+      const db = await getDb();
+      const row = (await db
+        .prepare("SELECT setting_value FROM system_settings WHERE setting_key = 'supported_cities_json'")
+        .get()) as { setting_value?: string } | undefined;
+      if (row?.setting_value) {
+        const parsed = JSON.parse(row.setting_value) as SupportedCityConfig[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const active = parsed.filter((c) => c.active);
+          if (active.length > 0) return active;
+        }
       }
+    } catch {
+      // Fallback to default platform cities
     }
-  } catch {
-    // Fallback to default platform cities
-  }
-  return DEFAULT_SUPPORTED_CITIES;
+    return DEFAULT_SUPPORTED_CITIES;
+  });
 }
 
 export async function validateComplaintServiceArea(input: {
@@ -88,7 +79,7 @@ export async function validateComplaintServiceArea(input: {
 > {
   const cities = await getSupportedCities();
   const activeTalukas = new Set(
-    cities.flatMap((c) => [c.city, ...c.talukas]).map((t) => t.toLowerCase())
+    cities.flatMap((c) => [c.city, c.district ?? c.city, ...c.talukas]).map((t) => t.toLowerCase())
   );
   const cityNamesText = cities.map((c) => c.city).join(", ") || "Nanded";
   const rejectionMsg = `Complaints are currently accepted only within ${cityNamesText} and other supported platform cities. Please select a valid complaint location.`;
@@ -96,13 +87,12 @@ export async function validateComplaintServiceArea(input: {
   const rawTaluka = String(input.cityOrTaluka ?? "").trim();
   const rawLocality = String(input.locality ?? "").trim();
 
-  // Check coordinates against Nanded-Waghala Municipal Corporation boundary when supplied
+  // Check coordinates against any supported city bounds when supplied
   if (typeof input.lat === "number" && typeof input.lng === "number" && Number.isFinite(input.lat) && Number.isFinite(input.lng)) {
-    if (!isWithinNandedMunicipalBoundary(input.lat, input.lng)) {
+    if (!isWithinSupportedCityBounds(input.lat, input.lng, cities)) {
       return {
         ok: false,
-        error:
-          "Selected map coordinates are outside Nanded-Waghala Municipal Corporation jurisdiction. Please select a location inside Nanded city.",
+        error: `Selected map coordinates are outside supported service areas (${cityNamesText}).`,
       };
     }
   }

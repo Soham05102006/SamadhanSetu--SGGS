@@ -5,14 +5,16 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { CheckCircle2, Crosshair, Loader2, MapPin, Search } from "lucide-react";
 import {
+  DEFAULT_SUPPORTED_CITIES,
+  isWithinSupportedCityBounds,
+  type SupportedCityConfig,
+} from "@/lib/locations";
+import {
   detectNandedWard,
-  isWithinNandedMunicipalBoundary,
   NANDED_CITY_CENTER,
   NANDED_CITY_DEFAULT_ZOOM,
   NANDED_CITY_MAX_ZOOM,
-  NANDED_CITY_MIN_ZOOM,
   NANDED_MUNICIPAL_BOUNDARY_GEOJSON,
-  NANDED_PAN_BOUNDS,
   NANDED_WARDS_GEOJSON,
 } from "@/lib/nanded-gis";
 
@@ -21,15 +23,20 @@ export interface SelectedGisLocation {
   lng: number;
   resolvedAddress: string;
   wardName: string | null;
+  city?: string | null;
   locationMethod: "MAP_PIN" | "SEARCH" | "GPS";
   locationSelectedAt: string;
 }
 
 export function NandedLocationPicker({
   value,
+  selectedCity,
+  supportedCities = DEFAULT_SUPPORTED_CITIES,
   onConfirm,
 }: {
   value?: SelectedGisLocation | null;
+  selectedCity?: string;
+  supportedCities?: SupportedCityConfig[];
   onConfirm: (loc: SelectedGisLocation) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -65,9 +72,10 @@ export function NandedLocationPicker({
     method: "MAP_PIN" | "SEARCH" | "GPS",
     fallbackAddress?: string
   ) {
-    if (!isWithinNandedMunicipalBoundary(lat, lng)) {
+    if (!isWithinSupportedCityBounds(lat, lng, supportedCities)) {
+      const names = supportedCities.map((c) => c.city).join(", ");
       setOutsideError(
-        "This point is outside Nanded-Waghala Municipal Corporation jurisdiction. Please select a location within Nanded city."
+        `This point is outside supported service areas (${names}). Please select a location within a supported city.`
       );
       setConfirmed(false);
       return;
@@ -75,8 +83,17 @@ export function NandedLocationPicker({
     setOutsideError(null);
     setConfirmed(false);
 
-    const ward = detectNandedWard(lat, lng);
-    let resolvedAddress = fallbackAddress || (ward ? `${ward.wardName}, Nanded` : "Nanded City");
+    const matchedCity = supportedCities.find(
+      (c) =>
+        !c.bounds ||
+        (lat >= c.bounds.minLat &&
+          lat <= c.bounds.maxLat &&
+          lng >= c.bounds.minLng &&
+          lng <= c.bounds.maxLng)
+    );
+    const ward = matchedCity?.city === "Nanded" ? detectNandedWard(lat, lng) : null;
+    const cityLabel = matchedCity?.city || selectedCity || "Nanded";
+    let resolvedAddress = fallbackAddress || (ward ? `${ward.wardName}, ${cityLabel}` : `${cityLabel} City`);
 
     if (!fallbackAddress) {
       try {
@@ -143,13 +160,17 @@ export function NandedLocationPicker({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    const cityCfg = supportedCities.find((c) => c.city.toLowerCase() === (selectedCity || "").toLowerCase());
+    const initCenter = value
+      ? ([value.lat, value.lng] as [number, number])
+      : cityCfg?.center ?? NANDED_CITY_CENTER;
+    const initZoom = value ? 15 : cityCfg?.defaultZoom ?? NANDED_CITY_DEFAULT_ZOOM;
+
     const map = L.map(containerRef.current, {
-      center: value ? [value.lat, value.lng] : NANDED_CITY_CENTER,
-      zoom: value ? 15 : NANDED_CITY_DEFAULT_ZOOM,
-      minZoom: NANDED_CITY_MIN_ZOOM,
+      center: initCenter,
+      zoom: initZoom,
+      minZoom: 5,
       maxZoom: NANDED_CITY_MAX_ZOOM,
-      maxBounds: NANDED_PAN_BOUNDS,
-      maxBoundsViscosity: 1.0,
       attributionControl: false,
     });
 
@@ -204,6 +225,15 @@ export function NandedLocationPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedCity) return;
+    const cityCfg = supportedCities.find((c) => c.city.toLowerCase() === selectedCity.toLowerCase());
+    if (cityCfg?.center) {
+      map.flyTo(cityCfg.center, cityCfg.defaultZoom ?? 12, { duration: 0.5 });
+    }
+  }, [selectedCity, supportedCities]);
+
   async function handleSearch() {
     const q = searchQuery.trim();
     if (!q) return;
@@ -255,9 +285,10 @@ export function NandedLocationPicker({
       (pos) => {
         setGpsLoading(false);
         const { latitude, longitude } = pos.coords;
-        if (!isWithinNandedMunicipalBoundary(latitude, longitude)) {
+        if (!isWithinSupportedCityBounds(latitude, longitude, supportedCities)) {
+          const names = supportedCities.map((c) => c.city).join(", ");
           setOutsideError(
-            "Your device GPS appears outside Nanded-Waghala municipal jurisdiction. Please pin where the problem exists on the Nanded map."
+            `Your device GPS appears outside supported service areas (${names}). Please pin the complaint location on the map.`
           );
           return;
         }

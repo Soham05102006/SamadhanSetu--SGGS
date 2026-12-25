@@ -1,16 +1,17 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import {
-  createUserSessionRecord,
   getSessionContext,
+  getSessionCookieOptions,
   invalidateUserAuthCache,
   parseUserAgentMeta,
   resolveAccountSession,
   ROLE_LABELS,
+  signSessionCookie,
 } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
-import { verifyPasswordScrypt } from "@/lib/password-utils";
+import { verifyPasswordScryptAsync } from "@/lib/password-utils";
 import { setCached } from "@/lib/server-cache";
 import type { SessionContext, UserRole } from "@/lib/types";
 
@@ -177,13 +178,8 @@ export async function POST(req: Request) {
     const res = NextResponse.json({ session: supSession });
     res.cookies.set(
       "samadhan_session",
-      JSON.stringify({ userId: adminSession.userId, supervisoryTargetUserId: target.userId }),
-      {
-        path: "/",
-        httpOnly: false,
-        sameSite: "lax",
-        maxAge: 60 * 60 * 8,
-      }
+      signSessionCookie({ userId: adminSession.userId, supervisoryTargetUserId: target.userId }),
+      getSessionCookieOptions(req, 60 * 60 * 8)
     );
     return res;
   }
@@ -207,12 +203,11 @@ export async function POST(req: Request) {
     }
 
     const res = NextResponse.json({ session: adminSession });
-    res.cookies.set("samadhan_session", JSON.stringify({ userId: adminSession.userId }), {
-      path: "/",
-      httpOnly: false,
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    res.cookies.set(
+      "samadhan_session",
+      signSessionCookie({ userId: adminSession.userId }),
+      getSessionCookieOptions(req)
+    );
     return res;
   }
 
@@ -237,12 +232,24 @@ export async function POST(req: Request) {
       );
     }
 
+    const tLogin0 = performance.now();
     const db = await getDb();
+    // Single round-trip: fetch user + staff_assignments together
+    const tDb0 = performance.now();
     const userRow = (await db
       .prepare(
-        `SELECT user_id, email_demo, full_name, role, is_active, password_hash, must_change_password, temp_password_expires_at
-         FROM users
-         WHERE (LOWER(email_demo) = LOWER(?) OR LOWER(user_id) = LOWER(?))
+        `SELECT u.user_id, u.email_demo, u.full_name, u.role, u.is_active,
+                u.password_hash, u.must_change_password, u.temp_password_expires_at,
+                COALESCE(
+                  json_agg(
+                    json_build_object('department_id', sa.department_id, 'category_id', sa.category_id)
+                  ) FILTER (WHERE sa.user_id IS NOT NULL),
+                  '[]'::json
+                ) AS assignments_json
+         FROM users u
+         LEFT JOIN staff_assignments sa ON sa.user_id = u.user_id
+         WHERE (LOWER(u.email_demo) = LOWER(?) OR LOWER(u.user_id) = LOWER(?))
+         GROUP BY u.user_id
          LIMIT 1`
       )
       .get(identifier, identifier)) as
@@ -255,6 +262,7 @@ export async function POST(req: Request) {
           password_hash?: string | null;
           must_change_password?: number;
           temp_password_expires_at?: string | null;
+          assignments_json?: Array<{ department_id: string | null; category_id: string | null }> | string;
         }
       | undefined;
 
@@ -292,11 +300,14 @@ export async function POST(req: Request) {
       );
     }
 
+    const tDbMs = Math.round(performance.now() - tDb0);
+    const tScrypt0 = performance.now();
     const storedHash = userRow.password_hash ? String(userRow.password_hash) : "";
-    if (!storedHash || !verifyPasswordScrypt(password, storedHash)) {
+    if (!storedHash || !(await verifyPasswordScryptAsync(password, storedHash))) {
       recordLoginFailure(rateKey);
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
+    const tScryptMs = Math.round(performance.now() - tScrypt0);
 
     if (
       userRow.must_change_password &&
@@ -324,9 +335,14 @@ export async function POST(req: Request) {
         categoryIds: [],
       };
     } else {
-      const assigns = await db
-        .prepare("SELECT department_id, category_id FROM staff_assignments WHERE user_id = ?")
-        .all<{ department_id: string | null; category_id: string | null }>(userRow.user_id);
+      const assigns = Array.isArray(userRow.assignments_json)
+        ? userRow.assignments_json
+        : typeof userRow.assignments_json === "string"
+          ? (JSON.parse(userRow.assignments_json) as Array<{
+              department_id: string | null;
+              category_id: string | null;
+            }>)
+          : [];
       const departmentIds = assigns
         .map((a) => (a.department_id ? String(a.department_id) : null))
         .filter((v): v is string => Boolean(v));
@@ -346,11 +362,23 @@ export async function POST(req: Request) {
     }
     setCached(`auth:session:${userRow.user_id}`, 300_000, nextSession);
   } else if (body.userId) {
+    if (process.env.ALLOW_DEMO_USERID_SWITCH !== "true" && process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "Password authentication is required." },
+        { status: 403 }
+      );
+    }
     nextSession = await resolveAccountSession(body.userId);
     if (!nextSession) {
       return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
     }
   } else {
+    if (process.env.ALLOW_DEMO_USERID_SWITCH !== "true" && process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "Password authentication is required." },
+        { status: 403 }
+      );
+    }
     const role = (body.role ?? "CITIZEN") as UserRole;
     if (!(role in ROLE_LABELS)) {
       return NextResponse.json({ error: "Invalid role" }, { status: 400 });
@@ -383,70 +411,66 @@ export async function POST(req: Request) {
       const ua = req.headers.get("user-agent") ?? "";
       const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Local Session";
 
-      if (body.email !== undefined || body.password !== undefined) {
-        const sessionId = `SES-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
-        const { browserLabel, deviceLabel } = parseUserAgentMeta(ua);
-        nextSession.sessionId = sessionId;
-        setCached(`auth:ses_status:${sessionId}`, 180_000, {
-          session_id: sessionId,
-          status: "ACTIVE",
-          last_active_at: nowIso,
-        });
-        await Promise.all([
-          db
-            .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
-            .run(nowIso, nextSession.userId),
-          db
-            .prepare(
-              `INSERT INTO user_sessions (
-                session_id, user_id, user_agent, browser_label, device_label, ip_hint,
-                status, created_at, last_active_at
-              ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`
-            )
-            .run(
-              sessionId,
-              nextSession.userId,
-              ua.slice(0, 300),
-              browserLabel,
-              deviceLabel,
-              forwardedFor.slice(0, 64),
-              nowIso,
-              nowIso
-            ),
-        ]);
-      } else {
-        const [, sid] = await Promise.all([
-          db
-            .prepare("UPDATE users SET last_login_at = ? WHERE user_id = ?")
-            .run(nowIso, nextSession.userId),
-          createUserSessionRecord(nextSession.userId, ua, forwardedFor),
-        ]);
-        nextSession.sessionId = sid;
-        setCached(`auth:ses_status:${sid}`, 180_000, {
-          session_id: sid,
-          status: "ACTIVE",
-          last_active_at: nowIso,
-        });
-      }
+      const sessionId = `SES-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+      const { browserLabel, deviceLabel } = parseUserAgentMeta(ua);
+      nextSession.sessionId = sessionId;
+
+      // Persist session BEFORE populating cache or issuing cookie (Priority 1 consistency)
+      await db
+        .prepare(
+          `WITH upd AS (
+             UPDATE users SET last_login_at = ? WHERE user_id = ?
+           )
+           INSERT INTO user_sessions (
+             session_id, user_id, user_agent, browser_label, device_label, ip_hint,
+             status, created_at, last_active_at
+           ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)`
+        )
+        .run(
+          nowIso,
+          nextSession.userId,
+          sessionId,
+          nextSession.userId,
+          ua.slice(0, 300),
+          browserLabel,
+          deviceLabel,
+          forwardedFor.slice(0, 64),
+          nowIso,
+          nowIso
+        );
+
+      setCached(`auth:ses_status:${sessionId}`, 15_000, {
+        session_id: sessionId,
+        status: "ACTIVE",
+        created_at: nowIso,
+        last_active_at: nowIso,
+      });
     } catch {
-      // ignore non-critical login timestamp error
+      return NextResponse.json(
+        { error: "Unable to establish session right now. Please try again." },
+        { status: 503 }
+      );
     }
     void recordSystemAuditEvent({
       module: "SECURITY_AUTH",
       targetId: nextSession.userId,
       session: nextSession,
       action: "SESSION_LOGIN_SWITCH",
-      reason: `Authenticated demo session switched to ${nextSession.actorName} (${nextSession.role})`,
+      reason: `Authenticated session for ${nextSession.actorName} (${nextSession.role})`,
       details: { role: nextSession.role, sessionId: nextSession.sessionId ?? null },
     }).catch(() => {});
   }
 
   const res = NextResponse.json({ session: nextSession });
-  res.cookies.set("samadhan_session", JSON.stringify(nextSession), {
-    path: "/",
-    httpOnly: false,
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  res.cookies.set(
+    "samadhan_session",
+    signSessionCookie({
+      userId: nextSession.userId,
+      sessionId: nextSession.sessionId ?? null,
+      role: nextSession.role,
+      mustChangePassword: Boolean(nextSession.mustChangePassword),
+    }),
+    getSessionCookieOptions(req)
+  );
   return res;
 }

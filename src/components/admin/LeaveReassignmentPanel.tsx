@@ -39,7 +39,7 @@ interface LeaveAnimatedItem {
   submittedDate: string;
 }
 
-const DEFAULT_LEAVE_TYPES = ["Annual", "Medical", "Emergency", "Training", "Official Duty"];
+const DEFAULT_LEAVE_TYPES = ["Annual", "Casual", "Medical", "Earned", "Emergency", "Maternity Leave", "Training", "Official Duty"];
 
 export function LeaveReassignmentPanel() {
   const router = useRouter();

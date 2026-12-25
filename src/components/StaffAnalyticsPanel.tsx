@@ -11,7 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { IntakeResolvedChart, StatusDonutChart } from "@/components/ui/IntakeResolvedChart";
-import { cachedFetchJson } from "@/lib/client-cache";
+import { DEFAULT_SUPPORTED_CITIES } from "@/lib/locations";
 import type { CategoryRecord, DepartmentRecord, SessionContext } from "@/lib/types";
 
 interface ScopedAnalyticsPayload {
@@ -94,6 +94,7 @@ export function StaffAnalyticsPanel({
   const [priority, setPriority] = useState("ALL");
   const [status, setStatus] = useState("ALL");
   const [slaStatus, setSlaStatus] = useState("ALL");
+  const [city, setCity] = useState("ALL");
   const [taluka, setTaluka] = useState("ALL");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -143,21 +144,24 @@ export function StaffAnalyticsPanel({
       if (priority !== "ALL") params.set("priority", priority);
       if (status !== "ALL") params.set("status", status);
       if (slaStatus !== "ALL") params.set("slaStatus", slaStatus);
+      if (city !== "ALL") params.set("city", city);
       if (taluka !== "ALL") params.set("taluka", taluka);
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
 
-      const json = await cachedFetchJson<ScopedAnalyticsPayload>(
-        `/api/staff/analytics?${params.toString()}`,
-        10_000
-      );
+      const res = await fetch(`/api/staff/analytics?${params.toString()}`, { cache: "no-store" });
+      const json = (await res.json().catch(() => ({}))) as ScopedAnalyticsPayload & { error?: string };
+      if (!res.ok) {
+        throw new Error(json.error ?? "Failed to load role-scoped analytics.");
+      }
       setData(json);
     } catch (e) {
+      setData(null);
       setError(e instanceof Error ? e.message : "Failed to load role-scoped analytics.");
     } finally {
       setLoading(false);
     }
-  }, [granularity, categoryId, priority, status, slaStatus, taluka, dateFrom, dateTo]);
+  }, [granularity, categoryId, priority, status, slaStatus, city, taluka, dateFrom, dateTo]);
 
   useEffect(() => {
     void loadAnalytics();
@@ -270,13 +274,33 @@ export function StaffAnalyticsPanel({
           </select>
 
           <select
+            aria-label="Filter by city"
+            value={city}
+            onChange={(e) => {
+              setCity(e.target.value);
+              setTaluka("ALL");
+            }}
+            className="w-full h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[#172B4D]"
+          >
+            <option value="ALL">All Cities</option>
+            {DEFAULT_SUPPORTED_CITIES.map((c) => (
+              <option key={c.city} value={c.city}>
+                {c.city}
+              </option>
+            ))}
+          </select>
+
+          <select
             aria-label="Filter by taluka"
             value={taluka}
             onChange={(e) => setTaluka(e.target.value)}
             className="w-full h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[#172B4D]"
           >
             <option value="ALL">All Talukas</option>
-            {talukas.map((t) => (
+            {(city === "ALL"
+              ? talukas
+              : DEFAULT_SUPPORTED_CITIES.find((c) => c.city === city)?.talukas ?? talukas
+            ).map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
@@ -393,10 +417,13 @@ export function StaffAnalyticsPanel({
                 Status Distribution &amp; SLA
               </h3>
               <StatusDonutChart
+                loading={loading}
+                error={error}
                 segments={[
                   { label: "Resolved / Closed", value: data.overview.resolved + data.overview.closed, color: "#059669" },
                   { label: "In Progress", value: data.overview.inProgress, color: "#2563EB" },
                   { label: "Pending", value: data.overview.pending, color: "#F59E0B" },
+                  { label: "Reopened", value: data.overview.reopened, color: "#7C3AED" },
                   { label: "Escalated", value: data.overview.escalated, color: "#DC2626" },
                 ]}
               />

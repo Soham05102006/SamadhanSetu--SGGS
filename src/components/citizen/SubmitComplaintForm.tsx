@@ -30,6 +30,7 @@ import { PriorityBadge } from "@/components/Badges";
 import type { LangCode, UI_COPY } from "@/lib/i18n";
 import dynamic from "next/dynamic";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
+import { DEFAULT_SUPPORTED_CITIES, type SupportedCityConfig } from "@/lib/locations";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
 
 const NandedLocationPicker = dynamic(
@@ -72,6 +73,7 @@ interface SubmitComplaintFormProps {
   lang: LangCode;
   onChangeLang: (code: LangCode) => void;
   talukas: string[];
+  supportedCities?: SupportedCityConfig[];
   categories: CategoryRecord[];
   overrideCategoryId: string;
   onChangeOverrideCategoryId: (val: string) => void;
@@ -104,6 +106,7 @@ export function SubmitComplaintForm({
   t,
   onChangeLang,
   talukas,
+  supportedCities = DEFAULT_SUPPORTED_CITIES,
   categories,
   overrideCategoryId,
   onChangeOverrideCategoryId,
@@ -131,6 +134,27 @@ export function SubmitComplaintForm({
   submitError,
   onSubmitAnalyze,
 }: SubmitComplaintFormProps) {
+  const [selectedCity, setSelectedCity] = useState<string>(() => {
+    if (taluka) {
+      const found = supportedCities.find(
+        (c) =>
+          c.city.toLowerCase() === taluka.toLowerCase() ||
+          c.talukas.some((tk) => tk.toLowerCase() === taluka.toLowerCase())
+      );
+      if (found) return found.city;
+    }
+    return supportedCities[0]?.city ?? "Nanded";
+  });
+
+  const activeCityConfig = useMemo(
+    () => supportedCities.find((c) => c.city === selectedCity) ?? supportedCities[0],
+    [supportedCities, selectedCity]
+  );
+
+  const cityTalukas = useMemo(() => {
+    if (activeCityConfig?.talukas?.length) return activeCityConfig.talukas;
+    return talukas;
+  }, [activeCityConfig, talukas]);
   const [showDemoSamples, setShowDemoSamples] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -553,20 +577,32 @@ export function SubmitComplaintForm({
               htmlFor="citizen-district"
               className="block text-xs font-semibold text-[#2B2420] mb-1.5"
             >
-              District
+              City / District
             </label>
             <div className="relative">
               <Building2
                 className="w-4 h-4 text-[#6B615A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               />
-              <input
+              <select
                 id="citizen-district"
-                type="text"
-                readOnly
-                value="Nanded District"
-                className="w-full rounded-lg border border-[#E9DDD0] bg-[#F7ECDF] pl-10 pr-3 py-2.5 text-sm font-medium text-[#C24A18]"
-              />
+                value={selectedCity}
+                onChange={(e) => {
+                  const nextCity = e.target.value;
+                  setSelectedCity(nextCity);
+                  const cfg = supportedCities.find((c) => c.city === nextCity);
+                  if (cfg && taluka && !cfg.talukas.includes(taluka)) {
+                    onChangeTaluka(cfg.city);
+                  }
+                }}
+                className="w-full rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] pl-10 pr-3.5 py-2.5 text-sm font-medium text-[#15110E] transition-all focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:ring-4 focus:ring-[#C24A18]/10 focus:outline-none"
+              >
+                {supportedCities.map((c) => (
+                  <option key={c.city} value={c.city}>
+                    {c.city} ({c.district ?? c.city})
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -589,7 +625,7 @@ export function SubmitComplaintForm({
                 className="w-full rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] pl-10 pr-3.5 py-2.5 text-sm text-[#15110E] transition-all focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:ring-4 focus:ring-[#C24A18]/10 focus:outline-none"
               >
                 <option value="">{t.talukaAutoOption}</option>
-                {talukas.map((tk) => (
+                {cityTalukas.map((tk) => (
                   <option key={tk} value={tk}>
                     {tk}
                   </option>
@@ -626,7 +662,7 @@ export function SubmitComplaintForm({
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#2F6B4F]">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
-              Location ready: {locality.trim()}, {taluka} Taluka, Nanded
+              Location ready: {locality.trim()}, {taluka} Taluka, {selectedCity}
             </span>
           </div>
         ) : locality.trim() && !taluka ? (
@@ -641,9 +677,11 @@ export function SubmitComplaintForm({
         {onSelectGisLocation && (
           <NandedLocationPicker
             value={selectedGisLocation}
+            selectedCity={selectedCity}
+            supportedCities={supportedCities}
             onConfirm={(loc) => {
               onSelectGisLocation(loc);
-              if (!taluka) onChangeTaluka("Nanded");
+              if (!taluka) onChangeTaluka(selectedCity || "Nanded");
               if (!locality.trim()) onChangeLocality(loc.resolvedAddress);
             }}
           />

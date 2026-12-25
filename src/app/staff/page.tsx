@@ -123,25 +123,7 @@ export default function StaffPortalPage() {
   const lastQueueUrlRef = useRef<string | null>(null);
   const lastClusterUrlRef = useRef<string | null>(null);
 
-  const syncSessionToServer = useCallback(async (userId: string) => {
-    const res = await fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    if (res.ok) {
-      invalidateClientCache();
-      const data = await res.json();
-      setSession(data.session);
-      if (data.session.role === "DEPT_OFFICER" && data.session.departmentIds?.[0]) {
-        setDeptFilter(data.session.departmentIds[0]);
-        setCatFilter("ALL");
-      }
-      if (data.session.role !== "ADMIN") {
-        setNavView((prev) => (prev === "admin" ? "dashboard" : prev));
-      }
-    }
-  }, []);
+  const [scopeWarning, setScopeWarning] = useState<string | null>(null);
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -165,51 +147,71 @@ export default function StaffPortalPage() {
       accounts?: UserAccountRecord[];
       session?: SessionContext;
     }>("/api/meta", 60_000)
-      .then(async (meta) => {
+      .then((meta) => {
         setDepartments(meta.departments ?? []);
         setCategories(meta.categories ?? []);
         setTalukas(meta.talukas ?? []);
         setAccounts(meta.accounts ?? []);
         const activeSess = meta?.session as SessionContext | undefined;
+        if (!activeSess || !activeSess.isAuthenticated) {
+          setSession(
+            activeSess ?? {
+              userId: null,
+              role: "CITIZEN",
+              actorName: "Guest User",
+              departmentId: null,
+              categoryId: null,
+              departmentIds: [],
+              categoryIds: [],
+            }
+          );
+          return;
+        }
+
+        setSession(activeSess);
+
+        // Enforce strict department scope without ever silently switching accounts
         if (deptParam) {
-          setNavView("queue");
-          setDeptFilter(deptParam);
-          const allowedDepts = activeSess?.departmentIds ?? [];
-          if (
-            !activeSess ||
-            activeSess.role === "CITIZEN" ||
-            (!activeSess.isSupervisory &&
-              (activeSess.role !== "DEPT_OFFICER" || !allowedDepts.includes(deptParam)))
-          ) {
-            const deptOfficer = ((meta.accounts ?? []) as UserAccountRecord[]).find(
-              (a) => a.role === "DEPT_OFFICER" && a.departmentIds.includes(deptParam)
-            );
-            await syncSessionToServer(deptOfficer ? deptOfficer.user_id : "USR-ADMIN-01");
+          const allowedDepts = activeSess.departmentIds ?? [];
+          if (activeSess.role === "ADMIN" || activeSess.isSupervisory) {
+            setNavView("queue");
+            setDeptFilter(deptParam);
+          } else if (activeSess.role === "DEPT_OFFICER" && allowedDepts.includes(deptParam)) {
+            setNavView("queue");
+            setDeptFilter(deptParam);
           } else {
-            setSession(activeSess);
+            setScopeWarning(
+              `Access denied for department ${deptParam}. Showing only your authorized scope.`
+            );
+            if (activeSess.role === "DEPT_OFFICER" && allowedDepts[0]) {
+              setDeptFilter(allowedDepts[0]);
+            }
           }
-        } else if (activeSess) {
-          setSession(activeSess);
+        } else {
           if (catParam) {
-            setCatFilter(catParam);
+            const allowedCats = activeSess.categoryIds ?? [];
+            if (activeSess.role !== "CATEGORY_OFFICER" || allowedCats.includes(catParam)) {
+              setCatFilter(catParam);
+            } else {
+              setScopeWarning(`Access denied for category ${catParam}.`);
+            }
           }
           if (activeSess.role === "DEPT_OFFICER" && activeSess.departmentIds?.[0]) {
             setDeptFilter(activeSess.departmentIds[0]);
           }
-        } else {
-          await syncSessionToServer("USR-OFF-D001");
         }
+
         if (idParam) {
           setNavView("queue");
           setSelectedId(idParam);
-        } else if (viewParam === "team" && activeSess?.role !== "CATEGORY_OFFICER") {
+        } else if (viewParam === "team" && activeSess.role !== "CATEGORY_OFFICER") {
           setNavView("team");
-        } else if (viewParam === "grievance-officers" && activeSess?.role === "DEPT_OFFICER") {
+        } else if (viewParam === "grievance-officers" && activeSess.role === "DEPT_OFFICER") {
           setNavView("grievance-officers");
         }
       })
       .finally(() => setBooting(false));
-  }, [syncSessionToServer]);
+  }, []);
 
   const loadAdminAnalytics = useCallback(async () => {
     if (session.role !== "ADMIN") return;
@@ -491,11 +493,9 @@ export default function StaffPortalPage() {
     return () => controller.abort();
   }, [selectedId, session.role, navView]);
 
-  async function switchAccount(userId: string) {
-    setPage(1);
-    setDetail(null);
-    setSelectedId(null);
-    await syncSessionToServer(userId);
+  async function switchAccount(_userId: string) {
+    // Explicit sign-in is required to change identity or department
+    window.location.href = "/login";
   }
 
   async function runAction(action: string, extra?: Record<string, unknown>): Promise<boolean> {
@@ -842,6 +842,19 @@ export default function StaffPortalPage() {
         )}
       </div>
 
+      {scopeWarning && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 flex items-center justify-between gap-2">
+          <span>{scopeWarning}</span>
+          <button
+            type="button"
+            onClick={() => setScopeWarning(null)}
+            className="text-rose-700 hover:underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {navView === "dashboard" && (
         <RoleDashboard
           session={session}
@@ -1007,13 +1020,27 @@ export default function StaffPortalPage() {
                       Demo Channel: {d.contact_email_demo} | {d.mock_webhook_id}
                     </div>
                   </div>
-                  <Link
-                    href={`/departments/${d.department_id}`}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-white font-semibold shrink-0"
-                  >
-                    Open Page
-                    <ExternalLink className="w-3 h-3" />
-                  </Link>
+                  {session.role === "ADMIN" ? (
+                    <Link
+                      href={`/departments/${d.department_id}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D9561F] hover:bg-[#C24916] text-white font-semibold shrink-0"
+                    >
+                      Open Page
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeptFilter(d.department_id);
+                        setPage(1);
+                        setNavView("queue");
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#D9561F] hover:bg-[#C24916] text-white font-semibold shrink-0 cursor-pointer"
+                    >
+                      View Dept Queue
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

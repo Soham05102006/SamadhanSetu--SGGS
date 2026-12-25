@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getEffectiveDeptScope, getSessionContext } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { deliverSingleEmail } from "@/lib/notification-service";
+import { hashPasswordScrypt } from "@/lib/password-utils";
 import { getCachedAsync, invalidateAllOperationalCaches } from "@/lib/server-cache";
 import type {
   DepartmentStaffMemberRecord,
@@ -315,9 +317,13 @@ export async function POST(req: Request) {
 
   const db = await getDb();
   const now = new Date();
+  const nowIso = now.toISOString();
   const joinedDate = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
   const staffId = `STF-${departmentId}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
   const reportingOfficerId = `USR-OFF-${departmentId}`;
+  const tempPassword = `Sm#${crypto.randomBytes(9).toString("base64url")}9!`;
+  const passwordHash = hashPasswordScrypt(tempPassword);
+  const tempExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
   await db.prepare(
     `INSERT INTO department_staff_members (
@@ -337,8 +343,94 @@ export async function POST(req: Request) {
     assignedTaluka,
     body.isTeamLead ? 1 : 0,
     joinedDate,
-    now.toISOString()
+    nowIso
   );
+
+  // Create linked DEPT_STAFF user account if email doesn't already exist in users
+  const existingUser = await db
+    .prepare("SELECT user_id FROM users WHERE LOWER(email_demo) = LOWER(?) LIMIT 1")
+    .get<{ user_id: string }>(emailDemo);
+
+  let createdUserId: string | null = null;
+  let emailDelivery: "SENT" | "FAILED" | "SKIPPED_EXISTING_USER" = "SKIPPED_EXISTING_USER";
+  let emailError: string | null = null;
+
+  if (!existingUser) {
+    createdUserId = `USR-STF-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+    await db.transaction(async (tx) => {
+      await tx.prepare(
+        `INSERT INTO users (
+           user_id, email_demo, full_name, role, preferred_language, must_change_password,
+           password_hash, password_updated_at, temp_password_expires_at,
+           is_active, account_status, assigned_region, designation, created_at
+         ) VALUES (?, ?, ?, 'DEPT_STAFF', 'en', 1, ?, ?, ?, 0, 'Pending Activation', ?, ?, ?)`
+      ).run(
+        createdUserId,
+        emailDemo,
+        fullName,
+        passwordHash,
+        nowIso,
+        tempExpiresAt,
+        assignedTaluka,
+        designation,
+        nowIso
+      );
+      await tx.prepare(
+        "INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at) VALUES (?, ?, ?, NULL, 1, ?)"
+      ).run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, createdUserId, departmentId, nowIso);
+    });
+
+    const mailRes = await deliverSingleEmail({
+      to: emailDemo,
+      subject: "Welcome to Samadhan Setu – Your Account Credentials",
+      text: [
+        `Dear ${fullName},`,
+        "",
+        "Welcome to Samadhan Setu – Digital Grievance Redressal System.",
+        "",
+        "Your account has been successfully created.",
+        "",
+        "Your login details:",
+        `- Email: ${emailDemo}`,
+        `- Temporary Password: ${tempPassword}`,
+        "- Assigned Role: Department Staff",
+        `- Department: ${departmentId}`,
+        "",
+        "IMPORTANT SECURITY INSTRUCTIONS:",
+        "This is a one-time temporary password. You must log in and immediately create your new personal password before accessing your dashboard.",
+        "Your account will remain restricted until your password is successfully changed.",
+        "",
+        "Regards,",
+        "Samadhan Setu Administration Team",
+      ].join("\n"),
+      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
+        <div style="background:#142B49;color:#fff;padding:16px 20px;font-weight:700;">Welcome to Samadhan Setu – Your Account Credentials</div>
+        <div style="padding:20px;font-size:14px;line-height:1.55;color:#1e293b;">
+          <p>Dear ${fullName},</p>
+          <p>Welcome to Samadhan Setu – Digital Grievance Redressal System. Your Department Staff account has been created.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:14px 0;">
+            <div><strong>Email:</strong> ${emailDemo}</div>
+            <div><strong>Temporary Password:</strong> <code>${tempPassword}</code></div>
+            <div><strong>Assigned Role:</strong> Department Staff</div>
+            <div><strong>Department:</strong> ${departmentId}</div>
+          </div>
+          <p style="color:#991b1b;font-weight:600;">IMPORTANT SECURITY INSTRUCTIONS:</p>
+          <p>This is a one-time temporary password. You must log in and immediately create your new personal password before accessing your dashboard.</p>
+          <p style="color:#64748b;font-size:12px;">Regards,<br/>Samadhan Setu Administration Team</p>
+        </div>
+      </div>`,
+    });
+
+    if (mailRes.ok) {
+      emailDelivery = "SENT";
+      await db
+        .prepare("UPDATE users SET is_active = 1, account_status = 'Active' WHERE user_id = ?")
+        .run(createdUserId);
+    } else {
+      emailDelivery = "FAILED";
+      emailError = mailRes.error;
+    }
+  }
 
   const row = (await db
     .prepare(
@@ -350,7 +442,17 @@ export async function POST(req: Request) {
     .get(staffId)) as Record<string, unknown>;
 
   invalidateAllOperationalCaches();
-  return NextResponse.json({ ok: true, item: mapStaffRow(row) }, { status: 201 });
+  return NextResponse.json(
+    {
+      ok: true,
+      item: mapStaffRow(row),
+      userId: createdUserId,
+      mustChangePassword: Boolean(createdUserId),
+      emailDelivery,
+      emailError,
+    },
+    { status: 201 }
+  );
 }
 
 export async function PATCH(req: Request) {

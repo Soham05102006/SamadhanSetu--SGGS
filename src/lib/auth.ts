@@ -174,13 +174,21 @@ export function invalidateUserAuthCache(
 }
 
 export async function listDemoAccounts(): Promise<UserAccountRecord[]> {
-  return getCachedAsync("meta:demo_accounts", 120_000, async () => {
+  return getCachedAsync("meta:demo_accounts", 300_000, async () => {
     const db = await getDb();
     const [users, assigns] = await Promise.all([
       db
-        .prepare("SELECT * FROM users WHERE is_active = 1 ORDER BY role, user_id")
+        .prepare(
+          `SELECT user_id, email_demo, full_name, role, is_active, assigned_region,
+                  designation, permissions_json, created_at
+           FROM users
+           WHERE is_active = 1
+           ORDER BY role, user_id`
+        )
         .all<Record<string, unknown>>(),
-      db.prepare("SELECT * FROM staff_assignments").all<Record<string, unknown>>(),
+      db
+        .prepare("SELECT user_id, department_id, category_id FROM staff_assignments")
+        .all<Record<string, unknown>>(),
     ]);
 
     const assignMap = new Map<string, Record<string, unknown>[]>();
@@ -273,33 +281,44 @@ async function normalizeParsedSession(
     if (!fromDb) return null;
 
     if (parsed.sessionId) {
-      const sRow = await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, 180_000, async () => {
+      const sesTtlMs =
+        process.env.STRICT_SESSION_CHECK === "true"
+          ? 0
+          : Math.max(0, Number(process.env.SESSION_STATUS_CACHE_TTL_MS ?? 15_000));
+      const loadSessionRow = async () => {
         const db = await getDb();
         return db
           .prepare(
-            "SELECT session_id, status, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1"
+            "SELECT session_id, status, created_at, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1"
           )
-          .get<{ session_id: string; status: string; last_active_at: string }>(
+          .get<{ session_id: string; status: string; created_at: string; last_active_at: string }>(
             parsed.sessionId,
             parsed.userId
           );
-      });
-      if (sRow) {
-        if (sRow.status !== "ACTIVE") {
-          return null;
-        }
-        const elapsedMs = Date.now() - Date.parse(sRow.last_active_at || "");
-        if (!Number.isFinite(elapsedMs) || elapsedMs > 60_000) {
-          // Non-blocking activity timestamp update so API responses are never delayed
-          sRow.last_active_at = new Date().toISOString();
-          void getDb()
-            .then((db) =>
-              db
-                .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
-                .run(sRow.last_active_at, sRow.session_id)
-            )
-            .catch(() => {});
-        }
+      };
+      const sRow =
+        sesTtlMs > 0
+          ? await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, sesTtlMs, loadSessionRow)
+          : await loadSessionRow();
+      // Reject if session was never persisted, revoked, or expired (> 7 days)
+      if (!sRow || sRow.status !== "ACTIVE") {
+        return null;
+      }
+      const createdMs = Date.parse(sRow.created_at || "");
+      if (Number.isFinite(createdMs) && Date.now() - createdMs > 7 * 24 * 60 * 60 * 1000) {
+        return null;
+      }
+      const elapsedMs = Date.now() - Date.parse(sRow.last_active_at || "");
+      if (!Number.isFinite(elapsedMs) || elapsedMs > 60_000) {
+        // Non-blocking activity timestamp update so API responses are never delayed
+        sRow.last_active_at = new Date().toISOString();
+        void getDb()
+          .then((db) =>
+            db
+              .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
+              .run(sRow.last_active_at, sRow.session_id)
+          )
+          .catch(() => {});
       }
     }
 
@@ -325,26 +344,72 @@ async function normalizeParsedSession(
   return null;
 }
 
-export const getSessionContext = cache(async (): Promise<SessionContext> => {
-  const headerStore = await headers();
-  const rawHeader = headerStore.get("x-samadhan-session");
-  if (rawHeader) {
+function getAuthSigningSecret(): string {
+  const explicit = process.env.AUTH_SECRET?.trim() || process.env.SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+  const dbUrl = process.env.DATABASE_URL?.trim() || "samadhansetu-dev-fallback-key";
+  return crypto.createHash("sha256").update(`samadhan-session-v1:${dbUrl}`).digest("hex");
+}
+
+export function signSessionCookie(payload: Record<string, unknown>): string {
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getAuthSigningSecret())
+    .update(encoded)
+    .digest("hex");
+  return `${encoded}.${sig}`;
+}
+
+export function verifySessionCookie<T = Partial<SessionContext>>(raw: string): T | null {
+  if (!raw) return null;
+  const dotIdx = raw.indexOf(".");
+  if (dotIdx > 0 && !raw.startsWith("{")) {
+    const encoded = raw.slice(0, dotIdx);
+    const sigHex = raw.slice(dotIdx + 1);
+    if (!encoded || !sigHex || sigHex.length !== 64) return null;
+    const expectedHex = crypto
+      .createHmac("sha256", getAuthSigningSecret())
+      .update(encoded)
+      .digest("hex");
     try {
-      const norm = await normalizeParsedSession(JSON.parse(rawHeader) as Partial<SessionContext>);
-      if (norm) return norm;
+      const a = Buffer.from(sigHex, "hex");
+      const b = Buffer.from(expectedHex, "hex");
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+      return JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as T;
     } catch {
-      // fall through to cookie
+      return null;
     }
   }
+  return null;
+}
 
+export function getSessionCookieOptions(req?: Request, maxAge = 60 * 60 * 24 * 7) {
+  const isHttps =
+    process.env.COOKIE_SECURE === "true" ||
+    req?.headers.get("x-forwarded-proto") === "https" ||
+    Boolean(req?.url?.startsWith("https://"));
+  return {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: isHttps,
+    maxAge,
+  };
+}
+
+export const getSessionContext = cache(async (): Promise<SessionContext> => {
   const cookieStore = await cookies();
   const rawCookie = cookieStore.get("samadhan_session")?.value;
   if (rawCookie) {
     try {
-      const norm = await normalizeParsedSession(
-        JSON.parse(decodeURIComponent(rawCookie)) as Partial<SessionContext>
+      const decoded = decodeURIComponent(rawCookie);
+      const verified = verifySessionCookie<Partial<SessionContext> & { supervisoryTargetUserId?: string }>(
+        decoded
       );
-      if (norm) return norm;
+      if (verified) {
+        const norm = await normalizeParsedSession(verified);
+        if (norm) return norm;
+      }
     } catch {
       // fall through to guest
     }

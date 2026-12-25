@@ -418,17 +418,17 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
           />
         )}
 
-        {/* Sidebar (matching AppShell / AdminShell) */}
+        {/* Sidebar (Warm Cream & Terracotta matching AppShell / AdminShell) */}
         <aside
-          className={`fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#142B49] text-white border-r border-[#1E3A5F] flex flex-col justify-between transition-all duration-200 ${
+          className={`officer-sidebar fixed lg:sticky top-0 left-0 z-50 h-screen bg-[#F5E8DC] text-[#2C1E16] border-r border-[#E2D1C2] flex flex-col justify-between transition-all duration-200 ${
             mobileNavOpen ? "translate-x-0 w-[256px]" : "-translate-x-full lg:translate-x-0"
           } ${collapsed ? "lg:w-[68px]" : "lg:w-[256px]"}`}
         >
           <div className="flex flex-col flex-1 min-h-0">
             {/* Brand Header (matching AppShell) */}
-            <div className="p-3.5 sm:p-4 pb-2 flex items-center justify-between gap-2 shrink-0">
+            <div className="officer-sidebar-header p-3.5 sm:p-4 pb-2 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="h-9 w-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+                <div className="h-9 w-10 rounded-lg bg-[#FFFDFB] border border-[#E2D1C2] p-1 flex items-center justify-center shrink-0 shadow-2xs">
                   <Image
                     src="/brand/samadhansetu-mark.png"
                     alt="SamadhanSetu"
@@ -439,10 +439,10 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                 </div>
                 {!collapsed && (
                   <div className="min-w-0">
-                    <p className="font-heading text-sm font-bold leading-tight text-white truncate">
+                    <p className="font-heading text-sm font-bold leading-tight text-[#2C1E16] truncate">
                       SamadhanSetu
                     </p>
-                    <p className="text-[11px] font-medium text-[#E59866] truncate">
+                    <p className="text-[11px] font-medium text-[#8C4A2B] truncate">
                       Department Staff Portal
                     </p>
                   </div>
@@ -451,7 +451,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
               <button
                 type="button"
                 onClick={() => setCollapsed((c) => !c)}
-                className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+                className="hidden lg:inline-flex p-1.5 rounded-lg text-[#6E5647] hover:bg-[#EAD7C5] hover:text-[#2C1E16] transition-colors cursor-pointer shrink-0"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
                 {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -459,7 +459,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+                className="lg:hidden p-2 rounded-lg text-[#6E5647] hover:bg-[#EAD7C5] hover:text-[#2C1E16] transition-colors cursor-pointer shrink-0"
                 aria-label="Close navigation menu"
               >
                 <X className="w-4.5 h-4.5" />
@@ -468,20 +468,20 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
 
             {/* Staff Identity Block (matching AppShell officer card) */}
             {!collapsed && (
-              <div className="mx-3.5 mt-2 bg-[#0B192C] rounded-xl p-3 border border-slate-700/70 space-y-2">
-                <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5">
-                  <UserCircle className="w-3.5 h-3.5 text-[#0D9488]" />
+              <div className="mx-3.5 mt-2 bg-[#EFE0D1] rounded-xl p-3 border border-[#E2D1C2] space-y-2">
+                <p className="text-[10px] uppercase tracking-wider font-semibold text-[#6E5647] flex items-center gap-1.5">
+                  <UserCircle className="w-3.5 h-3.5 text-[#D9561F]" />
                   Active Department Staff
                 </p>
-                <div className="rounded-lg bg-[#142B4A] border border-slate-700 px-2.5 py-2 space-y-1">
-                  <p className="text-xs font-bold text-white leading-snug truncate">
+                <div className="rounded-lg bg-[#FFFDFB] border border-[#E2D1C2] px-2.5 py-2 space-y-1">
+                  <p className="text-xs font-bold text-[#2C1E16] leading-snug truncate">
                     {initialSession.actorName.split("—")[0]?.trim() || initialSession.actorName}
                   </p>
-                  <p className="text-[11px] font-semibold text-teal-300 leading-snug truncate">
+                  <p className="text-[11px] font-semibold text-[#D9561F] leading-snug truncate">
                     {deptCodeLabel} • {departmentLabel}
                   </p>
                 </div>
-                <p className="text-[10px] text-slate-400 leading-relaxed">
+                <p className="text-[10px] text-[#6E5647] leading-relaxed">
                   Viewing only your assigned department tasks &amp; details.
                 </p>
               </div>
@@ -492,7 +492,7 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
               {navGroups.map((grp) => (
                 <div key={grp.group} className="space-y-1">
                   {!collapsed && (
-                    <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#6E5647]">
                       {grp.group}
                     </p>
                   )}
@@ -510,18 +510,18 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
                           collapsed ? "justify-center" : "justify-between"
                         } gap-2 px-3 py-2 rounded-xl text-[13px] lg:text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
                           active
-                            ? "bg-[#D96B2B] text-white shadow-xs ring-1 ring-[#E59866]/40"
-                            : "text-slate-200 hover:bg-white/10 hover:text-white"
+                            ? "bg-[#F0D5C6] text-[#D9561F] ring-1 ring-[#D9561F]/25 shadow-2xs"
+                            : "text-[#3D2B22] hover:bg-[#EAD7C5] hover:text-[#2C1E16]"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Icon
-                            className={`w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#E59866]"}`}
+                            className={`w-4 h-4 shrink-0 ${active ? "text-[#D9561F]" : "text-[#8C4A2B]"}`}
                           />
                           {!collapsed && <span className="truncate">{item.label}</span>}
                         </span>
                         {!collapsed && item.badge !== undefined && item.badge > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-white tabular-nums">
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${active ? "bg-[#D9561F] text-white" : "bg-[#E2D1C2] text-[#3D2B22]"}`}>
                             {item.badge}
                           </span>
                         )}
@@ -534,14 +534,14 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
           </div>
 
           {/* Bottom Account Footer (matching AppShell) */}
-          <div className="officer-sidebar-footer p-3.5 border-t border-slate-800 space-y-2 shrink-0 bg-[#0B192C]">
+          <div className="officer-sidebar-footer p-3.5 border-t border-[#E2D1C2] space-y-2 shrink-0 bg-[#EFE0D1]">
             <button
               type="button"
               onClick={logout}
               title="Sign Out"
-              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#142B4A] hover:bg-white/10 text-xs font-semibold text-white border border-slate-700 transition cursor-pointer"
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#FFFDFB] hover:bg-[#EAD7C5] text-xs font-semibold text-[#2C1E16] border border-[#E2D1C2] transition cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5 text-[#E59866] shrink-0" />
+              <LogOut className="w-3.5 h-3.5 text-[#D9561F] shrink-0" />
               {!collapsed && <span>Sign Out</span>}
             </button>
           </div>

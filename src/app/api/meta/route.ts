@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { getSessionContext, listDemoAccounts } from "@/lib/auth";
+import { getAllSupportedTalukas, getSupportedCities } from "@/lib/city-service";
 import { listCategories, listDepartments } from "@/lib/grievance-service";
-import { SAMPLE_TALUKAS } from "@/lib/triage";
 
 export async function GET() {
-  const [session, departments, categories, accounts] = await Promise.all([
+  const [session, departments, categories, accounts, supportedCities] = await Promise.all([
     getSessionContext(),
     listDepartments(),
     listCategories(),
     listDemoAccounts(),
+    getSupportedCities(),
   ]);
   return NextResponse.json(
     {
@@ -16,7 +17,8 @@ export async function GET() {
       accounts,
       departments,
       categories,
-      talukas: SAMPLE_TALUKAS,
+      supportedCities,
+      talukas: getAllSupportedTalukas(supportedCities),
     },
     { headers: { "Cache-Control": "no-store" } }
   );

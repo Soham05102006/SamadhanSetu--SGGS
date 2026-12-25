@@ -11,9 +11,7 @@ import {
   NANDED_CITY_CENTER,
   NANDED_CITY_DEFAULT_ZOOM,
   NANDED_CITY_MAX_ZOOM,
-  NANDED_CITY_MIN_ZOOM,
   NANDED_MUNICIPAL_BOUNDARY_GEOJSON,
-  NANDED_PAN_BOUNDS,
   NANDED_WARDS_GEOJSON,
 } from "@/lib/nanded-gis";
 
@@ -141,10 +139,8 @@ export default function LeafletSlaMap({
     const map = L.map(containerRef.current, {
       center: NANDED_CITY_CENTER,
       zoom: NANDED_CITY_DEFAULT_ZOOM,
-      minZoom: NANDED_CITY_MIN_ZOOM,
+      minZoom: 5,
       maxZoom: NANDED_CITY_MAX_ZOOM,
-      maxBounds: NANDED_PAN_BOUNDS,
-      maxBoundsViscosity: 1.0,
       zoomControl: false,
       attributionControl: false,
       scrollWheelZoom: true,
@@ -153,7 +149,7 @@ export default function LeafletSlaMap({
     L.control.zoom({ position: "topleft" }).addTo(map);
     L.control
       .attribution({ position: "bottomright", prefix: false })
-      .addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> • NWMC GIS')
+      .addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> • SamadhanSetu GIS')
       .addTo(map);
 
     const tileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -469,15 +465,37 @@ export default function LeafletSlaMap({
 
     map.addLayer(clusterGroup as unknown as L.Layer);
     clusterGroupRef.current = clusterGroup;
-  }, [markers]);
 
-  // Smooth drill-down when selectedTaluka changes (staying within Nanded-Waghala municipal bounds)
+    // Fit initial/filtered map view to relevant complaint markers
+    if (!selectedTaluka && markers.length > 0) {
+      const validPoints = markers
+        .filter((m) => typeof m.approximate_lat === "number" && typeof m.approximate_lng === "number")
+        .map((m) => [m.approximate_lat as number, m.approximate_lng as number] as [number, number]);
+      if (validPoints.length === 1) {
+        map.flyTo(validPoints[0], 14, { duration: 0.4 });
+      } else if (validPoints.length > 1) {
+        const bounds = L.latLngBounds(validPoints);
+        map.fitBounds(bounds, { padding: [44, 44], maxZoom: 13 });
+      }
+    }
+  }, [markers, selectedTaluka]);
+
+  // Smooth drill-down when selectedTaluka changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     if (!selectedTaluka) {
-      map.flyTo(NANDED_CITY_CENTER, NANDED_CITY_DEFAULT_ZOOM, { duration: 0.5 });
+      const validPoints = markers
+        .filter((m) => typeof m.approximate_lat === "number" && typeof m.approximate_lng === "number")
+        .map((m) => [m.approximate_lat as number, m.approximate_lng as number] as [number, number]);
+      if (validPoints.length > 1) {
+        map.fitBounds(L.latLngBounds(validPoints), { padding: [44, 44], maxZoom: 13 });
+      } else if (validPoints.length === 1) {
+        map.flyTo(validPoints[0], 14, { duration: 0.4 });
+      } else {
+        map.flyTo(NANDED_CITY_CENTER, NANDED_CITY_DEFAULT_ZOOM, { duration: 0.5 });
+      }
       return;
     }
 
@@ -485,7 +503,7 @@ export default function LeafletSlaMap({
     if (match && match.approximateLat !== null && match.approximateLng !== null) {
       map.flyTo([match.approximateLat, match.approximateLng], 13, { duration: 0.5 });
     }
-  }, [selectedTaluka, talukas]);
+  }, [selectedTaluka, talukas, markers]);
 
   return (
     <div
@@ -496,7 +514,7 @@ export default function LeafletSlaMap({
       <div
         ref={containerRef}
         className="w-full h-full z-0"
-        aria-label="Nanded-Waghala Municipal GIS Grievance Map"
+        aria-label="SamadhanSetu Municipal & Regional GIS Grievance Map"
       />
       {tileError && (
         <div className="absolute bottom-10 left-3 z-[400] px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] font-medium text-amber-900 shadow-sm">
@@ -508,11 +526,22 @@ export default function LeafletSlaMap({
         onClick={() => {
           onSelectTaluka(null);
           onSelectCase?.(null);
-          mapRef.current?.flyTo(NANDED_CITY_CENTER, NANDED_CITY_DEFAULT_ZOOM, { duration: 0.5 });
+          const map = mapRef.current;
+          if (!map) return;
+          const validPoints = markers
+            .filter((m) => typeof m.approximate_lat === "number" && typeof m.approximate_lng === "number")
+            .map((m) => [m.approximate_lat as number, m.approximate_lng as number] as [number, number]);
+          if (validPoints.length > 1) {
+            map.fitBounds(L.latLngBounds(validPoints), { padding: [44, 44], maxZoom: 13 });
+          } else if (validPoints.length === 1) {
+            map.flyTo(validPoints[0], 14, { duration: 0.5 });
+          } else {
+            map.flyTo(NANDED_CITY_CENTER, NANDED_CITY_DEFAULT_ZOOM, { duration: 0.5 });
+          }
         }}
         className="absolute top-3 right-3 z-[400] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white/95 text-[#0F172A] border border-[#CBD5E1] shadow-sm hover:bg-[#F8FAFC] dark:bg-slate-900/95 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
       >
-        Reset City View
+        Fit All Markers
       </button>
     </div>
   );
