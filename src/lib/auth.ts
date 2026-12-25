@@ -3,6 +3,8 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { getDb } from "./db";
 import { getCachedAsync, invalidateCache } from "./server-cache";
+import { checkSharedSessionRevoked, isSharedRedisConfigured } from "./shared-state";
+import { isPrivilegedMfaEnforced, isPrivilegedRole } from "./mfa-service";
 import type { OfficerPermissions, SessionContext, UserAccountRecord, UserRole } from "./types";
 
 export function parseUserAgentMeta(ua: string): {
@@ -272,7 +274,7 @@ export async function resolveAccountSession(userId: string): Promise<SessionCont
 }
 
 async function normalizeParsedSession(
-  parsed: Partial<SessionContext> & { supervisoryTargetUserId?: string }
+  parsed: Partial<SessionContext> & { supervisoryTargetUserId?: string; mfaVerified?: boolean }
 ): Promise<SessionContext | null> {
   // Always resolve role and assignments from persisted Postgres users/staff_assignments
   // so client cookies/headers cannot spoof roles, departmentIds, or categoryIds.
@@ -280,11 +282,20 @@ async function normalizeParsedSession(
     const fromDb = await resolveAccountSession(parsed.userId);
     if (!fromDb) return null;
 
+    if (isPrivilegedMfaEnforced() && isPrivilegedRole(fromDb.role) && parsed.mfaVerified !== true) {
+      return null;
+    }
+
     if (parsed.sessionId) {
+      const sharedRevoked = await checkSharedSessionRevoked(parsed.sessionId);
+      if (sharedRevoked.revoked || sharedRevoked.storeError) {
+        return null;
+      }
+
       const sesTtlMs =
-        process.env.STRICT_SESSION_CHECK === "true"
-          ? 0
-          : Math.max(0, Number(process.env.SESSION_STATUS_CACHE_TTL_MS ?? 15_000));
+        isSharedRedisConfigured() && process.env.SESSION_STATUS_CACHE_TTL_MS
+          ? Math.max(0, Number(process.env.SESSION_STATUS_CACHE_TTL_MS))
+          : 0;
       const loadSessionRow = async () => {
         const db = await getDb();
         return db
@@ -296,10 +307,18 @@ async function normalizeParsedSession(
             parsed.userId
           );
       };
-      const sRow =
-        sesTtlMs > 0
-          ? await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, sesTtlMs, loadSessionRow)
-          : await loadSessionRow();
+      let sRow:
+        | { session_id: string; status: string; created_at: string; last_active_at: string }
+        | undefined;
+      try {
+        sRow =
+          sesTtlMs > 0
+            ? await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, sesTtlMs, loadSessionRow)
+            : await loadSessionRow();
+      } catch {
+        // Explicit fail-closed policy when session persistence store is unreachable
+        return null;
+      }
       // Reject if session was never persisted, revoked, or expired (> 7 days)
       if (!sRow || sRow.status !== "ACTIVE") {
         return null;

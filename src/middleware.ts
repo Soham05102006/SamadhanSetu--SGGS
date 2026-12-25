@@ -12,6 +12,16 @@ const ALLOWED_WHEN_MUST_CHANGE_API_PREFIXES = [
   "/api/meta",
 ];
 
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function applySecurityHeaders(res: NextResponse): NextResponse {
+  res.headers.set("X-Content-Type-Options", "nosniff");
+  res.headers.set("X-Frame-Options", "DENY");
+  res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(self)");
+  return res;
+}
+
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
@@ -23,8 +33,33 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // CSRF Origin check on state-changing API requests
+  if (pathname.startsWith("/api/") && MUTATING_METHODS.has(req.method.toUpperCase())) {
+    const origin = req.headers.get("origin");
+    if (origin) {
+      const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+      const allowedExtra = (process.env.ALLOWED_ORIGINS || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      let originHost = "";
+      try {
+        originHost = new URL(origin).host;
+      } catch {
+        originHost = "";
+      }
+      const sameHost = Boolean(host && originHost && originHost.toLowerCase() === host.toLowerCase());
+      const inAllowlist = allowedExtra.includes(origin);
+      if (!sameHost && !inAllowlist) {
+        return applySecurityHeaders(
+          NextResponse.json({ error: "Forbidden: cross-origin state change rejected." }, { status: 403 })
+        );
+      }
+    }
+  }
+
   const rawCookie = req.cookies.get("samadhan_session")?.value;
-  if (!rawCookie) return NextResponse.next();
+  if (!rawCookie) return applySecurityHeaders(NextResponse.next());
 
   let mustChange = false;
   try {
@@ -43,7 +78,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (!mustChange) return NextResponse.next();
+  if (!mustChange) return applySecurityHeaders(NextResponse.next());
 
   if (pathname.startsWith("/api/")) {
     const allowedApi = ALLOWED_WHEN_MUST_CHANGE_API_PREFIXES.some((p) =>
@@ -74,7 +109,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return NextResponse.next();
+  return applySecurityHeaders(NextResponse.next());
 }
 
 export const config = {

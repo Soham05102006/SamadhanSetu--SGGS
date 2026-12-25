@@ -736,7 +736,8 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
         departmentDistribution: Array.from(b.departments.values())
           .sort((a, z) => z.total - a.total)
           .slice(0, 5),
-        cases: sortedCases.slice(0, 50),
+        // Cases are already returned in mapMarkers[]; avoid duplicating all case payloads per taluka
+        cases: [],
       };
     })
     .sort((a, b) => b.breached - a.breached || b.open - a.open || b.total - a.total);

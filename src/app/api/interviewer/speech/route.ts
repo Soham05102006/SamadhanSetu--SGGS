@@ -1,5 +1,51 @@
+import dns from "node:dns/promises";
+import net from "node:net";
 import { NextResponse } from "next/server";
 import type { InterviewLanguage } from "@/lib/interviewer/types";
+
+function isPrivateOrReservedIp(ip: string): boolean {
+  const normalized = ip.toLowerCase();
+  if (net.isIPv4(normalized)) {
+    const parts = normalized.split(".").map(Number);
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (net.isIPv6(normalized)) {
+    if (normalized === "::" || normalized === "::1") return true;
+    if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
+    if (normalized.startsWith("fe80:")) return true;
+    if (normalized.startsWith("::ffff:")) {
+      return isPrivateOrReservedIp(normalized.slice(7));
+    }
+    return false;
+  }
+  return true;
+}
+
+async function isSafeOutboundUrl(rawUrl: string): Promise<boolean> {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === "metadata.google.internal" || host.endsWith(".internal")) return false;
+    const allowLocal = process.env.INTERVIEWER_ALLOW_LOCALHOST === "true";
+    if (net.isIP(host)) {
+      if (allowLocal && (host === "127.0.0.1" || host === "::1")) return true;
+      return !isPrivateOrReservedIp(host);
+    }
+    if (allowLocal && host === "localhost") return true;
+    const resolved = await dns.lookup(host, { all: true });
+    if (!resolved.length) return false;
+    return resolved.every((entry) => !isPrivateOrReservedIp(entry.address));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Verified Female Voice Mapping per Language.
@@ -53,13 +99,17 @@ export async function POST(req: Request) {
 
   // 1. Primary Open-Source Backend: Self-hosted FastAPI Indic-TTS service
   const fastapiUrl = process.env.INTERVIEWER_BACKEND_URL?.trim();
-  if (fastapiUrl && body.action === "TTS" && body.text?.trim()) {
+  const safeText = typeof body.text === "string" ? body.text.trim().slice(0, 1000) : "";
+  const validFastapiOrigin = fastapiUrl ? await isSafeOutboundUrl(fastapiUrl) : false;
+  if (validFastapiOrigin && fastapiUrl && body.action === "TTS" && safeText) {
     try {
       const resp = await fetch(`${fastapiUrl.replace(/\/$/, "")}/api/tts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        redirect: "error",
+        signal: AbortSignal.timeout(8_000),
         body: JSON.stringify({
-          text: body.text.trim(),
+          text: safeText,
           language: lang,
           speaker_gender: "female",
           speaker_id: voiceCfg.speakerId,

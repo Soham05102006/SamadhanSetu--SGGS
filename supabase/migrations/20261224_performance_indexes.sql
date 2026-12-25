@@ -40,3 +40,13 @@ CREATE INDEX IF NOT EXISTS idx_mock_notifications_created
 
 CREATE INDEX IF NOT EXISTS idx_mock_work_orders_created
   ON mock_work_orders(created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_grievances_active_coords
+  ON grievances(is_quarantined, submission_date DESC)
+  WHERE latitude IS NOT NULL AND longitude IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_grievances_citizen_sub
+  ON grievances(citizen_user_id, is_quarantined, submission_date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_grievances_dept_sub
+  ON grievances(department_id, is_quarantined, submission_date DESC);

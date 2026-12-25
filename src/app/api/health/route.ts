@@ -42,6 +42,8 @@ export async function GET(req: Request) {
         pool: getPoolStats(),
         cache: getCacheMetrics(),
         memoryRssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+        heapUsedMb: Math.round(process.memoryUsage().heapUsed / (1024 * 1024)),
+        heapTotalMb: Math.round(process.memoryUsage().heapTotal / (1024 * 1024)),
         uptimeSec: Math.round(process.uptime()),
         timestamp: new Date().toISOString(),
       },

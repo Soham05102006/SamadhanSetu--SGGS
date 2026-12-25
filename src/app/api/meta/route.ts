@@ -4,11 +4,12 @@ import { getAllSupportedTalukas, getSupportedCities } from "@/lib/city-service";
 import { listCategories, listDepartments } from "@/lib/grievance-service";
 
 export async function GET() {
-  const [session, departments, categories, accounts, supportedCities] = await Promise.all([
-    getSessionContext(),
+  const session = await getSessionContext();
+  const isAdmin = Boolean(session.isAuthenticated && session.role === "ADMIN");
+  const [departments, categories, accounts, supportedCities] = await Promise.all([
     listDepartments(),
     listCategories(),
-    listDemoAccounts(),
+    isAdmin ? listDemoAccounts() : Promise.resolve([]),
     getSupportedCities(),
   ]);
   return NextResponse.json(

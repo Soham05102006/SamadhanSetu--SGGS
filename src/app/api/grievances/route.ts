@@ -3,6 +3,7 @@ import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { validateComplaintServiceArea } from "@/lib/city-service";
 import { getDb } from "@/lib/db";
 import { createConfirmedGrievance, listGrievances } from "@/lib/grievance-service";
+import { consumeDistributedRateLimit } from "@/lib/shared-state";
 
 export async function GET(req: Request) {
   const session = await getSessionContext();
@@ -56,6 +57,19 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "Please sign in or create a citizen account before submitting a complaint." },
       { status: 401 }
+    );
+  }
+  const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const rl = await consumeDistributedRateLimit({
+    key: `submit:${session.userId}:${clientIp}`,
+    limit: 25,
+    windowMs: 10 * 60_000,
+    failClosed: true,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many complaint submissions in a short window. Please wait a few minutes." },
+      { status: rl.backend === "fail-closed" ? 503 : 429 }
     );
   }
 

@@ -10,32 +10,26 @@ import {
   signSessionCookie,
 } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { isDemoCredentialsDisabled, isSeededDemoAccount } from "@/lib/demo-credentials";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
+import {
+  createMfaChallengeToken,
+  getUserMfaStatus,
+  isPrivilegedMfaEnforced,
+  isPrivilegedRole,
+} from "@/lib/mfa-service";
 import { verifyPasswordScryptAsync } from "@/lib/password-utils";
 import { setCached } from "@/lib/server-cache";
+import {
+  checkDistributedCounter,
+  consumeDistributedRateLimit,
+  markSharedSessionRevoked,
+  resetDistributedRateLimit,
+} from "@/lib/shared-state";
 import type { SessionContext, UserRole } from "@/lib/types";
 
-const loginFailures = new Map<string, { count: number; resetAt: number }>();
-
-function checkLoginRateLimit(key: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  const entry = loginFailures.get(key);
-  if (!entry || entry.resetAt <= now) return { allowed: true };
-  if (entry.count >= 5) {
-    return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
-}
-
-function recordLoginFailure(key: string) {
-  const now = Date.now();
-  const entry = loginFailures.get(key);
-  if (!entry || entry.resetAt <= now) {
-    loginFailures.set(key, { count: 1, resetAt: now + 10 * 60_000 });
-  } else {
-    entry.count += 1;
-  }
-}
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_WINDOW_MS = 10 * 60_000;
 
 export async function GET() {
   const session = await getSessionContext();
@@ -56,6 +50,7 @@ export async function DELETE() {
       await db
         .prepare("UPDATE user_sessions SET status = 'REVOKED', revoked_at = ? WHERE session_id = ? AND user_id = ?")
         .run(new Date().toISOString(), session.sessionId, session.userId);
+      await markSharedSessionRevoked(session.sessionId).catch(() => {});
       invalidateUserAuthCache(session.userId, session.sessionId);
     } catch {
       // ignore session revocation cleanup error
@@ -223,12 +218,16 @@ export async function POST(req: Request) {
     }
 
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-    const rateKey = `${identifier.toLowerCase()}:${clientIp}`;
-    const rateCheck = checkLoginRateLimit(rateKey);
+    const rateKey = `login:${identifier.toLowerCase()}:${clientIp}`;
+    const rateCheck = await checkDistributedCounter({
+      key: rateKey,
+      limit: LOGIN_MAX_FAILURES,
+      failClosed: true,
+    });
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: `Too many failed login attempts. Try again in ${rateCheck.retryAfterSec}s.` },
-        { status: 429 }
+        { status: rateCheck.backend === "fail-closed" ? 503 : 429 }
       );
     }
 
@@ -267,8 +266,20 @@ export async function POST(req: Request) {
       | undefined;
 
     if (!userRow || !userRow.is_active) {
-      recordLoginFailure(rateKey);
+      await consumeDistributedRateLimit({
+        key: rateKey,
+        limit: LOGIN_MAX_FAILURES,
+        windowMs: LOGIN_WINDOW_MS,
+        failClosed: true,
+      });
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
+    }
+
+    if (isDemoCredentialsDisabled() && isSeededDemoAccount(userRow.user_id)) {
+      return NextResponse.json(
+        { error: "Demo credentials are disabled in production." },
+        { status: 401 }
+      );
     }
 
     if (body.portalRole === "CITIZEN" && userRow.role !== "CITIZEN") {
@@ -304,7 +315,12 @@ export async function POST(req: Request) {
     const tScrypt0 = performance.now();
     const storedHash = userRow.password_hash ? String(userRow.password_hash) : "";
     if (!storedHash || !(await verifyPasswordScryptAsync(password, storedHash))) {
-      recordLoginFailure(rateKey);
+      await consumeDistributedRateLimit({
+        key: rateKey,
+        limit: LOGIN_MAX_FAILURES,
+        windowMs: LOGIN_WINDOW_MS,
+        failClosed: true,
+      });
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
     const tScryptMs = Math.round(performance.now() - tScrypt0);
@@ -319,7 +335,7 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
-    loginFailures.delete(rateKey);
+    await resetDistributedRateLimit(rateKey);
 
     const normalizedRole = (
       String(userRow.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : userRow.role
@@ -361,6 +377,19 @@ export async function POST(req: Request) {
       };
     }
     setCached(`auth:session:${userRow.user_id}`, 300_000, nextSession);
+
+    if (isPrivilegedMfaEnforced() && isPrivilegedRole(normalizedRole)) {
+      const mfaStatus = await getUserMfaStatus(userRow.user_id);
+      const challengeToken = createMfaChallengeToken(userRow.user_id, normalizedRole);
+      return NextResponse.json({
+        ok: true,
+        mfaRequired: true,
+        mfaEnrolled: mfaStatus.enrolled,
+        challengeToken,
+        userId: userRow.user_id,
+        role: normalizedRole,
+      });
+    }
   } else if (body.userId) {
     if (process.env.ALLOW_DEMO_USERID_SWITCH !== "true" && process.env.NODE_ENV === "production") {
       return NextResponse.json(
@@ -437,27 +466,22 @@ export async function POST(req: Request) {
           nowIso,
           nowIso
         );
-
-      setCached(`auth:ses_status:${sessionId}`, 15_000, {
-        session_id: sessionId,
-        status: "ACTIVE",
-        created_at: nowIso,
-        last_active_at: nowIso,
-      });
     } catch {
       return NextResponse.json(
         { error: "Unable to establish session right now. Please try again." },
         { status: 503 }
       );
     }
-    void recordSystemAuditEvent({
-      module: "SECURITY_AUTH",
-      targetId: nextSession.userId,
-      session: nextSession,
-      action: "SESSION_LOGIN_SWITCH",
-      reason: `Authenticated session for ${nextSession.actorName} (${nextSession.role})`,
-      details: { role: nextSession.role, sessionId: nextSession.sessionId ?? null },
-    }).catch(() => {});
+    after(() => {
+      void recordSystemAuditEvent({
+        module: "SECURITY_AUTH",
+        targetId: nextSession.userId ?? "",
+        session: nextSession,
+        action: "SESSION_LOGIN_SWITCH",
+        reason: `Authenticated session for ${nextSession.actorName} (${nextSession.role})`,
+        details: { role: nextSession.role, sessionId: nextSession.sessionId ?? null },
+      }).catch(() => {});
+    });
   }
 
   const res = NextResponse.json({ session: nextSession });

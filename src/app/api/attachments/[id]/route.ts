@@ -39,9 +39,10 @@ export async function GET(
   const storagePath = String(row.storage_path || "");
   let data = await downloadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storagePath);
 
-  if (!data) {
-    const fullPath = path.join(process.cwd(), storagePath);
-    if (fs.existsSync(fullPath)) {
+  if (!data && storagePath) {
+    const rootDir = path.resolve(process.cwd());
+    const fullPath = path.resolve(rootDir, storagePath);
+    if (fullPath.startsWith(rootDir + path.sep) && fs.existsSync(fullPath)) {
       data = fs.readFileSync(fullPath);
     }
   }
@@ -50,10 +51,13 @@ export async function GET(
     return NextResponse.json({ error: "Attachment file unavailable" }, { status: 404 });
   }
 
+  const safeName = String(row.original_name || "attachment").replace(/[^\w.\- ]/g, "_");
   return new NextResponse(new Uint8Array(data), {
     headers: {
       "Content-Type": String(row.mime_type || "application/octet-stream"),
-      "Content-Disposition": `inline; filename="${String(row.original_name)}"`,
+      "Content-Disposition": `attachment; filename="${safeName}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store, max-age=0",
     },
   });
 }

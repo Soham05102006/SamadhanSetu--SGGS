@@ -1073,7 +1073,7 @@ export async function getInterviewTelemetrySummary() {
 
   const maskedExamples = (await db
     .prepare(
-      `SELECT example_id, language, citizen_text_masked, predicted_category,
+      `SELECT example_id, language, conversation_json, predicted_category,
               expected_intent, expected_next_question, review_status, created_at
        FROM interviewer_learning_examples
        ORDER BY created_at DESC
@@ -1108,15 +1108,31 @@ export async function getInterviewTelemetrySummary() {
       category: String(r.category),
       count: Number(r.cnt ?? 0),
     })),
-    maskedExamples: maskedExamples.map((ex) => ({
-      exampleId: String(ex.example_id),
-      language: String(ex.language ?? "en"),
-      citizenTextMasked: String(ex.citizen_text_masked ?? ""),
-      predictedCategory: String(ex.predicted_category ?? "UNCLASSIFIED"),
-      expectedIntent: String(ex.expected_intent ?? ""),
-      expectedNextQuestion: String(ex.expected_next_question ?? ""),
-      reviewStatus: String(ex.review_status ?? "pending"),
-      createdAt: String(ex.created_at ?? ""),
-    })),
+    maskedExamples: maskedExamples.map((ex) => {
+      let maskedText = "";
+      try {
+        const conv = JSON.parse(String(ex.conversation_json ?? "[]")) as Array<{
+          role?: string;
+          text?: string;
+          content?: string;
+        }>;
+        const citizenMsg = Array.isArray(conv)
+          ? conv.find((m) => m.role === "citizen" || m.role === "user")
+          : null;
+        maskedText = String(citizenMsg?.text ?? citizenMsg?.content ?? "").slice(0, 180);
+      } catch {
+        maskedText = "";
+      }
+      return {
+        exampleId: String(ex.example_id),
+        language: String(ex.language ?? "en"),
+        citizenTextMasked: maskedText,
+        predictedCategory: String(ex.predicted_category ?? "UNCLASSIFIED"),
+        expectedIntent: String(ex.expected_intent ?? ""),
+        expectedNextQuestion: String(ex.expected_next_question ?? ""),
+        reviewStatus: String(ex.review_status ?? "pending"),
+        createdAt: String(ex.created_at ?? ""),
+      };
+    }),
   };
 }

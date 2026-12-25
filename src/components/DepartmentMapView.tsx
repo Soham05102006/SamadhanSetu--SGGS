@@ -857,7 +857,10 @@ export function DepartmentMapView({
                       Authorized Cases in {activeTaluka.taluka} (Privacy-Safe)
                     </p>
                     <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
-                      {activeTaluka.cases.map((c) => (
+                      {(activeTaluka.cases?.length
+                        ? activeTaluka.cases
+                        : mapMarkers.filter((m) => m.taluka === activeTaluka.taluka).slice(0, 30)
+                      ).map((c) => (
                         <div
                           key={c.grievance_id}
                           className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC]/60 dark:bg-slate-800/60 p-3 flex items-center justify-between gap-3"

@@ -660,8 +660,36 @@ export async function getGrievanceDetail(
     row,
     isPublicLookup || session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78)
   );
+  if (isPublicLookup && (grievance.sensitive || grievance.identity_hiding)) {
+    return { forbidden: true as const };
+  }
   if (!isPublicLookup && !canAccessGrievance(session, grievance)) {
     return { forbidden: true as const };
+  }
+
+  if (isPublicLookup) {
+    // Public tracking returns status timeline & category metadata only — never citizen PII, complaint text, or exact GPS
+    return {
+      grievance: {
+        ...grievance,
+        complaint_text: "Sign in as the complaint owner or authorized officer to view full description.",
+        citizen_name: "Protected",
+        citizen_contact_masked: "Protected",
+        broad_location_locality: "Protected",
+        resolved_address: null,
+        latitude: null,
+        longitude: null,
+      },
+      attachments: [],
+      auditEvents: [],
+      infoRequests: [],
+      incident: null,
+      incidentMembers: [],
+      similarCases: [],
+      agentRuns: [],
+      workOrders: [],
+      notifications: [],
+    };
   }
 
   const maskDetail = isPublicLookup || session.role === String.fromCharCode(67, 73, 84, 73, 90, 69, 78);
@@ -950,20 +978,37 @@ export async function createConfirmedGrievance(input: {
   }> = [];
 
   if (input.files && input.files.length > 0) {
+    if (input.files.length > 5) {
+      throw new Error("A maximum of 5 attachments is allowed per complaint.");
+    }
+    const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".pdf"]);
+    const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "application/pdf"]);
     for (const file of input.files) {
       if (!file || file.size === 0) continue;
-      const ext = path.extname(file.name) || ".bin";
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error(`Attachment "${file.name}" exceeds the 5 MB size limit.`);
+      }
+      const ext = path.extname(file.name).toLowerCase();
+      const mimeType = (file.type || "").toLowerCase();
+      if (!ALLOWED_EXT.has(ext) || (mimeType && !ALLOWED_MIME.has(mimeType))) {
+        throw new Error(`Unsupported attachment format for "${file.name}". Only JPG, PNG, and PDF are allowed.`);
+      }
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+      const isPng = buffer.length >= 4 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+      const isPdf = buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+      if ((ext === ".pdf" && !isPdf) || ((ext === ".jpg" || ext === ".jpeg") && !isJpeg) || (ext === ".png" && !isPng)) {
+        throw new Error(`Attachment "${file.name}" content does not match its declared file type.`);
+      }
       const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
       const storedName = `${attId}${ext}`;
       const storageKey = `grievances/${grievanceId}/${storedName}`;
-      const mimeType = file.type || "application/octet-stream";
-      const buffer = Buffer.from(await file.arrayBuffer());
-      await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storageKey, buffer, mimeType);
+      await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storageKey, buffer, mimeType || "application/octet-stream");
       uploadedFiles.push({
         attId,
-        originalName: file.name,
+        originalName: file.name.replace(/[^\w.\- ]/g, "_").slice(0, 120),
         storedName,
-        mimeType,
+        mimeType: mimeType || "application/octet-stream",
         sizeBytes: file.size,
         storagePath: storageKey,
       });
