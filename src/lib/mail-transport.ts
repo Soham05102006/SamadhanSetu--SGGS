@@ -27,13 +27,19 @@ export async function sendEmailSmart(params: {
   headers?: Record<string, string>;
 }): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const resendKey = process.env.RESEND_API_KEY?.trim();
-  const fromAddr =
+  const explicitResendFrom = process.env.RESEND_FROM?.trim();
+  const candidateFrom =
     params.from?.trim() ||
-    process.env.RESEND_FROM?.trim() ||
     process.env.SMTP_FROM?.trim() ||
-    (process.env.SMTP_USER?.trim() ? `"Samadhan Setu" <${process.env.SMTP_USER.trim()}>` : "Samadhan Setu <onboarding@resend.dev>");
+    (process.env.SMTP_USER?.trim() ? `"Samadhan Setu" <${process.env.SMTP_USER.trim()}>` : "");
 
   if (resendKey) {
+    const isUnverifiableFreeOrLocal = /@(gmail\.com|yahoo\.com|outlook\.com|hotmail\.com|samadhansetu\.local)>?$/i.test(
+      candidateFrom
+    );
+    const resendFrom =
+      explicitResendFrom ||
+      (!isUnverifiableFreeOrLocal && candidateFrom ? candidateFrom : "Samadhan Setu <onboarding@resend.dev>");
     try {
       const resp = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -43,7 +49,7 @@ export async function sendEmailSmart(params: {
         },
         signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
-          from: fromAddr,
+          from: resendFrom,
           to: Array.isArray(params.to) ? params.to : [params.to],
           subject: params.subject,
           text: params.text,
@@ -61,6 +67,8 @@ export async function sendEmailSmart(params: {
       return { ok: false, error: err instanceof Error ? err.message : "Resend delivery failed." };
     }
   }
+
+  const fromAddr = candidateFrom || "Samadhan Setu <noreply@samadhansetu.local>";
 
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
