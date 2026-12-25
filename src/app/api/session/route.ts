@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import {
   getSessionContext,
   getSessionCookieOptions,
@@ -405,16 +405,15 @@ export async function POST(req: Request) {
   }
 
   if (nextSession.userId) {
+    const nowIso = new Date().toISOString();
+    const ua = req.headers.get("user-agent") ?? "";
+    const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Local Session";
+    const sessionId = `SES-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+    const { browserLabel, deviceLabel } = parseUserAgentMeta(ua);
+    nextSession.sessionId = sessionId;
+
     try {
       const db = await getDb();
-      const nowIso = new Date().toISOString();
-      const ua = req.headers.get("user-agent") ?? "";
-      const forwardedFor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "Local Session";
-
-      const sessionId = `SES-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
-      const { browserLabel, deviceLabel } = parseUserAgentMeta(ua);
-      nextSession.sessionId = sessionId;
-
       // Persist session BEFORE populating cache or issuing cookie (Priority 1 consistency)
       await db
         .prepare(

@@ -93,9 +93,9 @@ export function LandingNavbar({
 
   return (
     <>
-      {/* Sticky Top Navbar (~62px) */}
+      {/* Sticky Top Navbar (~66px) */}
       <header className="bg-[#FFFCF8]/95 backdrop-blur-md border-b border-[#EFE5DA] sticky top-0 z-40">
-        <div className="w-full px-3 sm:px-6 lg:px-10 xl:px-12 2xl:px-16 h-[62px] flex items-center justify-between gap-2 sm:gap-4">
+        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 md:px-12 xl:px-16 2xl:px-20 h-[66px] flex items-center justify-between gap-4">
           {/* Left: Hamburger (mobile/tablet) + Brand */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
             <button
@@ -113,7 +113,7 @@ export function LandingNavbar({
             <Link
               href="/"
               prefetch={false}
-              className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C24A18] rounded-lg"
+              className="flex items-center gap-2.5 min-w-0 shrink focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C24A18] rounded-lg"
             >
               <Image
                 src="/images/landing/samadhansetu-round-logo.png"
@@ -125,7 +125,7 @@ export function LandingNavbar({
               />
               <div className="leading-tight min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[14px] sm:text-[15px] font-semibold text-[#15110E] truncate">
+                  <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#15110E] truncate">
                     {navT.brand}
                   </span>
                   <span className="hidden xs:inline-flex px-1.5 py-0.5 rounded bg-[#F7E3D3] text-[#A63D12] text-[10px] font-semibold uppercase tracking-wider shrink-0">
@@ -139,16 +139,16 @@ export function LandingNavbar({
             </Link>
           </div>
 
-          {/* Center Navigation (Desktop & Laptop >= xl) */}
+          {/* Center Navigation (Desktop >= xl) */}
           <nav
             aria-label="Main navigation"
-            className="hidden xl:flex items-center gap-6 text-[13px] font-medium text-[#2B2420]"
+            className="hidden xl:flex items-center gap-6 text-[13.5px] font-medium text-[#3B322C]"
           >
             <Link
               href="/"
               prefetch={false}
               aria-current={activePath === "home" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors ${
+              className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 activePath === "home"
                   ? "text-[#C24A18] font-semibold"
                   : "hover:text-[#C24A18]"
@@ -161,7 +161,7 @@ export function LandingNavbar({
               href="/citizen?tab=help"
               prefetch={false}
               aria-current={activePath === "help" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors ${
+              className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 activePath === "help"
                   ? "text-[#C24A18] font-semibold"
                   : "hover:text-[#C24A18]"
@@ -175,7 +175,7 @@ export function LandingNavbar({
                 href="/citizen?tab=track"
                 prefetch={false}
                 aria-current={activePath === "track" ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 transition-colors ${
+                className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   activePath === "track"
                     ? "text-[#C24A18] font-semibold"
                     : "hover:text-[#C24A18]"
@@ -189,7 +189,7 @@ export function LandingNavbar({
               href="/about"
               prefetch={false}
               aria-current={activePath === "about" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors ${
+              className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                 activePath === "about"
                   ? "text-[#C24A18] font-semibold"
                   : "hover:text-[#C24A18]"
@@ -201,8 +201,7 @@ export function LandingNavbar({
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Global Light / Dark Mode Toggle */}
+          <div className="flex items-center gap-2 shrink-0">
             <ThemeToggle variant="icon" />
 
             <div className="relative" ref={langRef}>
@@ -216,36 +215,36 @@ export function LandingNavbar({
                   e.stopPropagation();
                   setLangMenuOpen((v) => !v);
                 }}
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18] transition-colors cursor-pointer"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18] transition-colors cursor-pointer shrink-0"
               >
                 <Globe className="w-4 h-4" aria-hidden="true" />
               </button>
-              {langMenuOpen && (
-                <ul
-                  role="listbox"
-                  aria-label="Select display language"
-                  className="absolute right-0 mt-1.5 w-40 rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.10)] py-1 z-50 text-xs animate-menu-down"
-                >
-                  {LANG_OPTIONS.map((opt) => (
-                    <li key={opt.code}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onChangeLang(opt.code);
-                          setLangMenuOpen(false);
-                        }}
-                        className={`w-full text-left px-3 py-2 hover:bg-[#F7ECDF] cursor-pointer ${
-                          lang === opt.code
-                            ? "font-semibold text-[#C24A18]"
-                            : "text-[#15110E]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                {langMenuOpen && (
+                  <ul
+                    role="listbox"
+                    aria-label="Select display language"
+                    className="absolute right-0 mt-1.5 w-40 rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.10)] py-1 z-50 text-xs animate-menu-down"
+                  >
+                    {LANG_OPTIONS.map((opt) => (
+                      <li key={opt.code}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChangeLang(opt.code);
+                            setLangMenuOpen(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 hover:bg-[#F7ECDF] cursor-pointer ${
+                            lang === opt.code
+                              ? "font-semibold text-[#C24A18]"
+                              : "text-[#15110E]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
             </div>
 
             {/* Compact mobile account/login icon button (< sm) */}
@@ -332,7 +331,7 @@ export function LandingNavbar({
                 <Link
                   href="/signup"
                   aria-current={activePath === "signup" ? "page" : undefined}
-                  className={`hidden sm:inline-flex h-9 px-3 rounded-[10px] border text-[13px] font-medium items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  className={`hidden sm:inline-flex h-9 px-3.5 rounded-[10px] border text-[13px] font-medium items-center gap-1.5 transition-colors whitespace-nowrap ${
                     activePath === "signup"
                       ? "border-[#C24A18] bg-[#FCEEE5] text-[#C24A18] font-semibold"
                       : "border-[#E5D6C6] bg-[#FFFDFB] hover:bg-[#FBF4EC] text-[#2B2420]"
@@ -345,7 +344,7 @@ export function LandingNavbar({
                 <Link
                   href="/login"
                   aria-current={activePath === "login" ? "page" : undefined}
-                  className={`hidden sm:inline-flex h-9 px-3.5 rounded-[10px] text-white text-[13px] font-semibold items-center gap-1.5 transition-colors whitespace-nowrap ${
+                  className={`hidden sm:inline-flex h-9 px-4 rounded-[10px] text-white text-[13px] font-semibold items-center gap-1.5 transition-colors whitespace-nowrap ${
                     activePath === "login"
                       ? "bg-[#15110E]"
                       : "bg-[#C24A18] hover:bg-[#A63D12]"

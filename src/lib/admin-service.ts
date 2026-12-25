@@ -110,109 +110,179 @@ async function computeAdminAnalytics(rangeMonths: number | "all"): Promise<Admin
   const db = await getDb();
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const summaryRow = (await db
-    .prepare(
-      `SELECT
-         COUNT(*) as total_grievances,
-         SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_grievances,
-         SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_grievances,
-         SUM(CASE WHEN submission_date = ? THEN 1 ELSE 0 END) as received_today,
-         SUM(CASE WHEN resolution_date = ? AND status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_today,
-         SUM(CASE WHEN status = 'In Progress' AND is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress,
-         SUM(CASE WHEN priority = 'CRITICAL' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as critical_count,
-         SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as sla_breached,
-         AVG(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) ELSE NULL END) as avg_res_days,
-         SUM(CASE WHEN (sensitive = 1 OR identity_hiding = 1 OR routing_mode = 'HUMAN_REVIEW' OR status = 'Grievance Officer Review' OR status = 'Disputed') AND status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as human_review_holds,
-         SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
-         SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
-         SUM(CASE WHEN incident_match_status = 'POSSIBLE_MATCH' THEN 1 ELSE 0 END) as possible_matches,
-         SUM(CASE WHEN is_quarantined = 0 THEN 1 ELSE 0 END) as sla_eval_cnt,
-         SUM(CASE WHEN is_quarantined = 0 AND ((status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days)) THEN 1 ELSE 0 END) as within_sla,
-         MIN(submission_date) as min_date,
-         MAX(submission_date) as max_date
-       FROM grievances`
-    )
-    .get<Record<string, number | string | null>>(todayIso, todayIso)) ?? {};
+  const [
+    summaryRowRes,
+    incCountRow,
+    byDept,
+    byStatus,
+    byTaluka,
+    aiStats,
+    routingBreakdown,
+    intakeRows,
+    resolvedRows,
+    urgentRows,
+    woRow,
+    notifRow,
+    byPriority,
+    recentAudit,
+    officerCountsRow,
+    pendingLeavesRow,
+    pendingReassignRow,
+  ] = await Promise.all([
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) as total_grievances,
+           SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_grievances,
+           SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_grievances,
+           SUM(CASE WHEN submission_date = ? THEN 1 ELSE 0 END) as received_today,
+           SUM(CASE WHEN resolution_date = ? AND status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_today,
+           SUM(CASE WHEN status = 'In Progress' AND is_quarantined = 0 THEN 1 ELSE 0 END) as in_progress,
+           SUM(CASE WHEN priority = 'CRITICAL' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as critical_count,
+           SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as sla_breached,
+           AVG(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date)::double precision) ELSE NULL END) as avg_res_days,
+           SUM(CASE WHEN (sensitive = 1 OR identity_hiding = 1 OR routing_mode = 'HUMAN_REVIEW' OR status = 'Grievance Officer Review' OR status = 'Disputed') AND status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as human_review_holds,
+           SUM(CASE WHEN sla_risk_level = 'HIGH' AND status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
+           SUM(CASE WHEN is_quarantined = 1 THEN 1 ELSE 0 END) as quarantined_count,
+           SUM(CASE WHEN incident_match_status = 'POSSIBLE_MATCH' THEN 1 ELSE 0 END) as possible_matches,
+           SUM(CASE WHEN is_quarantined = 0 THEN 1 ELSE 0 END) as sla_eval_cnt,
+           SUM(CASE WHEN is_quarantined = 0 AND ((status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days)) THEN 1 ELSE 0 END) as within_sla,
+           MIN(submission_date) as min_date,
+           MAX(submission_date) as max_date
+         FROM grievances`
+      )
+      .get<Record<string, number | string | null>>(todayIso, todayIso),
+    db.prepare("SELECT COUNT(*) as cnt FROM incidents").get<{ cnt: number }>(),
+    db
+      .prepare(
+        `SELECT d.department_id, d.department_name,
+                COUNT(g.grievance_id) as total,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+                SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
+                SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
+                SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as sla_breached,
+                ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_resolution_days,
+                ROUND((CASE WHEN COUNT(g.grievance_id) > 0 THEN 100.0 * SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (NULLIF(g.resolution_date, '') IS NULL OR (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days) THEN 1 ELSE 0 END) / COUNT(g.grievance_id) ELSE 100 END)::numeric, 1) as sla_compliance_pct
+         FROM departments d
+         LEFT JOIN grievances g ON d.department_id = g.department_id
+         GROUP BY d.department_id, d.department_name
+         ORDER BY open_count DESC, d.department_id ASC`
+      )
+      .all<AdminAnalyticsPayload["byDept"][number]>(),
+    db
+      .prepare("SELECT status, COUNT(*) as count FROM grievances GROUP BY status ORDER BY count DESC")
+      .all<AdminAnalyticsPayload["byStatus"][number]>(),
+    db
+      .prepare(
+        `SELECT broad_location_taluka as taluka,
+                COUNT(*) as total,
+                SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
+                SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
+                SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as sla_breached,
+                ROUND((CASE WHEN COUNT(*) > 0 THEN 100.0 * SUM(CASE WHEN (status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '') ::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days) THEN 1 ELSE 0 END) / COUNT(*) ELSE 100 END)::numeric, 1) as sla_compliance_pct
+         FROM grievances
+         WHERE broad_location_taluka != ''
+         GROUP BY broad_location_taluka
+         ORDER BY total DESC
+         LIMIT 10`
+      )
+      .all<AdminAnalyticsPayload["byTaluka"][number]>(),
+    db
+      .prepare(
+        `SELECT
+           COUNT(*) as total_runs,
+           COUNT(DISTINCT trace_id) as total_traces,
+           SUM(CASE WHEN outcome = 'AUTO_ACTION' THEN 1 ELSE 0 END) as auto_actions,
+           SUM(CASE WHEN outcome = 'HUMAN_REVIEW' THEN 1 ELSE 0 END) as human_holds,
+           SUM(CASE WHEN outcome = 'QUARANTINED' THEN 1 ELSE 0 END) as spam_quarantines
+         FROM agent_runs`
+      )
+      .get<Record<string, number>>(),
+    db
+      .prepare(
+        `SELECT routing_mode, COUNT(*) as count
+         FROM grievances
+         GROUP BY routing_mode
+         ORDER BY count DESC`
+      )
+      .all<AdminAnalyticsPayload["routingBreakdown"][number]>(),
+    db
+      .prepare(
+        `SELECT substr(submission_date, 1, 7) as month, COUNT(*) as intake_count
+         FROM grievances
+         WHERE length(submission_date) >= 7
+         GROUP BY substr(submission_date, 1, 7)
+         ORDER BY month ASC`
+      )
+      .all<{ month: string; intake_count: number }>(),
+    db
+      .prepare(
+        `SELECT substr(resolution_date, 1, 7) as month, COUNT(*) as resolved_count
+         FROM grievances
+         WHERE resolution_date IS NOT NULL AND length(resolution_date) >= 7
+         GROUP BY substr(resolution_date, 1, 7)
+         ORDER BY month ASC`
+      )
+      .all<{ month: string; resolved_count: number }>(),
+    db
+      .prepare(
+        `SELECT g.grievance_id, g.subcategory, g.department_id, d.department_name,
+                g.status, g.priority, g.sla_risk_level, g.sensitive, g.identity_hiding,
+                g.incident_match_status, g.submission_date, g.broad_location_taluka
+         FROM grievances g
+         LEFT JOIN departments d ON g.department_id = d.department_id
+         WHERE g.status NOT IN ('Resolved','Closed')
+           AND g.is_quarantined = 0
+           AND (g.sla_risk_level = 'HIGH' OR g.sensitive = 1 OR g.status = 'Disputed' OR g.incident_match_status = 'POSSIBLE_MATCH')
+         ORDER BY
+           CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END,
+           g.submission_date DESC
+         LIMIT 8`
+      )
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT COUNT(*) as cnt,
+                SUM(CASE WHEN status != 'COMPLETED' THEN 1 ELSE 0 END) as pending_cnt
+         FROM mock_work_orders`
+      )
+      .get<{ cnt: number; pending_cnt: number | null }>(),
+    db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get<{ cnt: number }>(),
+    db
+      .prepare(
+        "SELECT priority, COUNT(*) as count FROM grievances GROUP BY priority ORDER BY CASE priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END"
+      )
+      .all<AdminAnalyticsPayload["byPriority"][number]>(),
+    db
+      .prepare(
+        `SELECT event_id, grievance_id, actor_type, actor_role, actor_name, action, explanation, created_at
+         FROM audit_events
+         ORDER BY created_at DESC
+         LIMIT 20`
+      )
+      .all<AdminAnalyticsPayload["recentAudit"][number]>(),
+    db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN is_active = 1 AND role IN ('DEPT_OFFICER','CATEGORY_OFFICER') THEN 1 ELSE 0 END) as active_officers,
+           SUM(CASE WHEN is_active = 1 AND role = 'CATEGORY_OFFICER' THEN 1 ELSE 0 END) as active_cat_officers,
+           SUM(CASE WHEN is_active = 1 AND role = 'DEPT_OFFICER' THEN 1 ELSE 0 END) as active_dept_officers
+         FROM users`
+      )
+      .get<Record<string, number | null>>(),
+    db
+      .prepare("SELECT COUNT(*) as cnt FROM officer_leave_requests WHERE status = 'Pending'")
+      .get<{ cnt: number }>(),
+    db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM complaint_reassignments WHERE status = 'Pending') +
+           (SELECT COUNT(*) FROM internal_requests WHERE category = 'Complaint Reassignment' AND status IN ('Pending','In Progress')) as cnt`
+      )
+      .get<{ cnt: number }>(),
+  ]);
 
-  const incCountRow = await db.prepare("SELECT COUNT(*) as cnt FROM incidents").get<{ cnt: number }>();
-
-  const byDept = await db
-    .prepare(
-      `SELECT d.department_id, d.department_name,
-              COUNT(g.grievance_id) as total,
-              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-              SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
-              SUM(CASE WHEN g.sla_risk_level = 'HIGH' AND g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 THEN 1 ELSE 0 END) as high_sla_risk,
-              SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') AND g.is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) > g.sla_days THEN 1 ELSE 0 END) as sla_breached,
-              ROUND((COALESCE(AVG(CASE WHEN g.status IN ('Resolved','Closed') AND NULLIF(g.resolution_date, '') IS NOT NULL THEN GREATEST(0, (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date)::double precision) ELSE NULL END), 0))::numeric, 1) as avg_resolution_days,
-              ROUND((CASE WHEN COUNT(g.grievance_id) > 0 THEN 100.0 * SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (NULLIF(g.resolution_date, '') IS NULL OR (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days) THEN 1 ELSE 0 END) / COUNT(g.grievance_id) ELSE 100 END)::numeric, 1) as sla_compliance_pct
-       FROM departments d
-       LEFT JOIN grievances g ON d.department_id = g.department_id
-       GROUP BY d.department_id, d.department_name
-       ORDER BY open_count DESC, d.department_id ASC`
-    )
-    .all<AdminAnalyticsPayload["byDept"][number]>();
-
-  const byStatus = await db
-    .prepare("SELECT status, COUNT(*) as count FROM grievances GROUP BY status ORDER BY count DESC")
-    .all<AdminAnalyticsPayload["byStatus"][number]>();
-
-  const byTaluka = await db
-    .prepare(
-      `SELECT broad_location_taluka as taluka,
-              COUNT(*) as total,
-              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
-              SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved_count,
-              SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as sla_breached,
-              ROUND((CASE WHEN COUNT(*) > 0 THEN 100.0 * SUM(CASE WHEN (status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days) THEN 1 ELSE 0 END) / COUNT(*) ELSE 100 END)::numeric, 1) as sla_compliance_pct
-       FROM grievances
-       WHERE broad_location_taluka != ''
-       GROUP BY broad_location_taluka
-       ORDER BY total DESC
-       LIMIT 10`
-    )
-    .all<AdminAnalyticsPayload["byTaluka"][number]>();
-
-  const aiStats = await db
-    .prepare(
-      `SELECT
-         COUNT(*) as total_runs,
-         COUNT(DISTINCT trace_id) as total_traces,
-         SUM(CASE WHEN outcome = 'AUTO_ACTION' THEN 1 ELSE 0 END) as auto_actions,
-         SUM(CASE WHEN outcome = 'HUMAN_REVIEW' THEN 1 ELSE 0 END) as human_holds,
-         SUM(CASE WHEN outcome = 'QUARANTINED' THEN 1 ELSE 0 END) as spam_quarantines
-       FROM agent_runs`
-    )
-    .get<Record<string, number>>();
-
-  const routingBreakdown = await db
-    .prepare(
-      `SELECT routing_mode, COUNT(*) as count
-       FROM grievances
-       GROUP BY routing_mode
-       ORDER BY count DESC`
-    )
-    .all<AdminAnalyticsPayload["routingBreakdown"][number]>();
-
-  const intakeRows = await db
-    .prepare(
-      `SELECT substr(submission_date, 1, 7) as month, COUNT(*) as intake_count
-       FROM grievances
-       WHERE length(submission_date) >= 7
-       GROUP BY substr(submission_date, 1, 7)
-       ORDER BY month ASC`
-    )
-    .all<{ month: string; intake_count: number }>();
-
-  const resolvedRows = await db
-    .prepare(
-      `SELECT substr(resolution_date, 1, 7) as month, COUNT(*) as resolved_count
-       FROM grievances
-       WHERE resolution_date IS NOT NULL AND length(resolution_date) >= 7
-       GROUP BY substr(resolution_date, 1, 7)
-       ORDER BY month ASC`
-    )
-    .all<{ month: string; resolved_count: number }>();
+  const summaryRow = summaryRowRes ?? {};
 
   const monthMap = new Map<string, { month: string; intake: number; resolved: number }>();
   for (const r of intakeRows) {
@@ -226,23 +296,6 @@ async function computeAdminAnalytics(rangeMonths: number | "all"): Promise<Admin
   const allTrends = Array.from(monthMap.values()).sort((a, b) => a.month.localeCompare(b.month));
   const trends =
     rangeMonths === "all" ? allTrends : allTrends.slice(-Math.max(1, Number(rangeMonths) || 12));
-
-  const urgentRows = await db
-    .prepare(
-      `SELECT g.grievance_id, g.subcategory, g.department_id, d.department_name,
-              g.status, g.priority, g.sla_risk_level, g.sensitive, g.identity_hiding,
-              g.incident_match_status, g.submission_date, g.broad_location_taluka
-       FROM grievances g
-       LEFT JOIN departments d ON g.department_id = d.department_id
-       WHERE g.status NOT IN ('Resolved','Closed')
-         AND g.is_quarantined = 0
-         AND (g.sla_risk_level = 'HIGH' OR g.sensitive = 1 OR g.status = 'Disputed' OR g.incident_match_status = 'POSSIBLE_MATCH')
-       ORDER BY
-         CASE g.priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END,
-         g.submission_date DESC
-       LIMIT 8`
-    )
-    .all<Record<string, unknown>>();
 
   const urgentReview: AdminAnalyticsPayload["urgentReview"] = urgentRows.map((r) => ({
     grievance_id: String(r.grievance_id),
@@ -258,49 +311,6 @@ async function computeAdminAnalytics(rangeMonths: number | "all"): Promise<Admin
     submission_date: String(r.submission_date),
     broad_location_taluka: String(r.broad_location_taluka ?? ""),
   }));
-
-  const woRow = await db
-    .prepare(
-      `SELECT COUNT(*) as cnt,
-              SUM(CASE WHEN status != 'COMPLETED' THEN 1 ELSE 0 END) as pending_cnt
-       FROM mock_work_orders`
-    )
-    .get<{ cnt: number; pending_cnt: number | null }>();
-  const notifRow = await db.prepare("SELECT COUNT(*) as cnt FROM mock_notifications").get<{ cnt: number }>();
-  const byPriority = await db
-    .prepare(
-      "SELECT priority, COUNT(*) as count FROM grievances GROUP BY priority ORDER BY CASE priority WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END"
-    )
-    .all<AdminAnalyticsPayload["byPriority"][number]>();
-
-  const recentAudit = await db
-    .prepare(
-      `SELECT event_id, grievance_id, actor_type, actor_role, actor_name, action, explanation, created_at
-       FROM audit_events
-       ORDER BY created_at DESC
-       LIMIT 20`
-    )
-    .all<AdminAnalyticsPayload["recentAudit"][number]>();
-
-  const officerCountsRow = await db
-    .prepare(
-      `SELECT
-         SUM(CASE WHEN is_active = 1 AND role IN ('DEPT_OFFICER','CATEGORY_OFFICER') THEN 1 ELSE 0 END) as active_officers,
-         SUM(CASE WHEN is_active = 1 AND role = 'CATEGORY_OFFICER' THEN 1 ELSE 0 END) as active_cat_officers,
-         SUM(CASE WHEN is_active = 1 AND role = 'DEPT_OFFICER' THEN 1 ELSE 0 END) as active_dept_officers
-       FROM users`
-    )
-    .get<Record<string, number | null>>();
-  const pendingLeavesRow = await db
-    .prepare("SELECT COUNT(*) as cnt FROM officer_leave_requests WHERE status = 'Pending'")
-    .get<{ cnt: number }>();
-  const pendingReassignRow = await db
-    .prepare(
-      `SELECT
-         (SELECT COUNT(*) FROM complaint_reassignments WHERE status = 'Pending') +
-         (SELECT COUNT(*) FROM internal_requests WHERE category = 'Complaint Reassignment' AND status IN ('Pending','In Progress')) as cnt`
-    )
-    .get<{ cnt: number }>();
 
   const totalG = Number(summaryRow?.total_grievances ?? 0);
   const resolvedG = Number(summaryRow?.resolved_grievances ?? 0);

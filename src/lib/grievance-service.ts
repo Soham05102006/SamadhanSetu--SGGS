@@ -605,29 +605,33 @@ export async function listCitizenGrievances(
     `citizen:list:${ownerId}:${filters.status ?? "ALL"}:${page}:${pageSize}`,
     25_000,
     async () => {
-      const [totalRowRes, rows] = await Promise.all([
-        db
+      const rows = await db
+        .prepare(
+          `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name,
+                  COUNT(*) OVER()::int as __total_count
+           FROM grievances g
+           LEFT JOIN departments d ON g.department_id = d.department_id
+           LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
+           ${whereClause}
+           ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC
+           LIMIT ? OFFSET ?`
+        )
+        .all<Record<string, unknown>>(...params, pageSize, offset);
+
+      let total = rows.length > 0 ? Number(rows[0].__total_count ?? rows.length) : 0;
+      if (rows.length === 0 && page > 1) {
+        const countRow = await db
           .prepare(`SELECT COUNT(*) as total FROM grievances g ${whereClause}`)
-          .get<{ total: number }>(...params),
-        db
-          .prepare(
-            `SELECT g.*, d.department_name, u_assign.full_name as assigned_officer_name
-             FROM grievances g
-             LEFT JOIN departments d ON g.department_id = d.department_id
-             LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
-             ${whereClause}
-             ORDER BY g.submission_date DESC, g.created_at DESC, g.grievance_id DESC
-             LIMIT ? OFFSET ?`
-          )
-          .all<Record<string, unknown>>(...params, pageSize, offset),
-      ]);
-      const totalRow = totalRowRes ?? { total: 0 };
+          .get<{ total: number }>(...params);
+        total = Number(countRow?.total ?? 0);
+      }
+
       return {
         items: rows.map((r) => mapGrievance(r, true)),
-        total: totalRow.total,
+        total,
         page,
         pageSize,
-        totalPages: Math.max(1, Math.ceil(totalRow.total / pageSize)),
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
       };
     }
   );

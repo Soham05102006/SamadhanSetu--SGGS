@@ -961,6 +961,8 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_sys_audit_created ON system_audit_events(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id, status, last_active_at DESC);
     CREATE INDEX IF NOT EXISTS idx_users_citizen_mod ON users(role, account_status, verification_status);
+    CREATE INDEX IF NOT EXISTS idx_users_lower_email ON users (LOWER(email_demo));
+    CREATE INDEX IF NOT EXISTS idx_users_lower_id ON users (LOWER(user_id));
     CREATE INDEX IF NOT EXISTS idx_req_recipient ON internal_requests(recipient_user_id, status);
     CREATE INDEX IF NOT EXISTS idx_req_sender ON internal_requests(sender_user_id, status);
     CREATE INDEX IF NOT EXISTS idx_comm_recipient ON official_communications(recipient_user_id, is_read);
