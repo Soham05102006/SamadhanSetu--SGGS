@@ -178,7 +178,9 @@ export async function listDemoAccounts(): Promise<UserAccountRecord[]> {
     const db = await getDb();
     const [users, assigns] = await Promise.all([
       db
-        .prepare("SELECT * FROM users WHERE is_active = 1 ORDER BY role, user_id")
+        .prepare(
+          "SELECT user_id, email_demo, full_name, role, is_active, assigned_region, designation, permissions_json, created_at FROM users WHERE is_active = 1 ORDER BY role, user_id"
+        )
         .all<Record<string, unknown>>(),
       db.prepare("SELECT * FROM staff_assignments").all<Record<string, unknown>>(),
     ]);

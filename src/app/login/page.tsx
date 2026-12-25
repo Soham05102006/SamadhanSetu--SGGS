@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,10 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    router.prefetch("/staff");
+  }, [router]);
 
   function redirectAfterLogin(role: UserRole, mustChangePassword?: boolean) {
     if (mustChangePassword) {
@@ -64,6 +68,7 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
+    let redirected = false;
     try {
       const res = await fetch("/api/session", {
         method: "POST",
@@ -78,6 +83,7 @@ export default function LoginPage() {
         setError(data.error ?? "Invalid credentials.");
         return;
       }
+      redirected = true;
       redirectAfterLogin(
         (data.session?.role as UserRole) ?? "CITIZEN",
         Boolean(data.session?.mustChangePassword)
@@ -85,7 +91,9 @@ export default function LoginPage() {
     } catch {
       setError("Network error while signing in. Please try again.");
     } finally {
-      setSubmitting(false);
+      if (!redirected) {
+        setSubmitting(false);
+      }
     }
   }
 

@@ -36,6 +36,7 @@ import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { UI_COPY, type LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
+import type { CitizenProfilePayload } from "@/lib/citizen-profile-service";
 import type { DepartmentRecord, PriorityLevel, SessionContext } from "@/lib/types";
 
 interface CitizenProfileInfo {
@@ -82,26 +83,34 @@ export function CitizenProfileDashboard({
   initialSession,
   departments,
   talukas,
+  initialProfileData = null,
 }: {
   initialSession: SessionContext;
   departments: DepartmentRecord[];
   talukas: string[];
+  initialProfileData?: CitizenProfilePayload | null;
 }) {
   const [lang, setLang] = usePortalLang();
   const { session, logout, refreshSession } = usePortalSession(initialSession);
   const t = UI_COPY[lang];
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProfileData);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [profile, setProfile] = useState<CitizenProfileInfo | null>(null);
-  const [complaints, setComplaints] = useState<CitizenDashboardComplaint[]>([]);
+  const [profile, setProfile] = useState<CitizenProfileInfo | null>(
+    initialProfileData?.profile ?? null
+  );
+  const [complaints, setComplaints] = useState<CitizenDashboardComplaint[]>(
+    (initialProfileData?.complaints as CitizenDashboardComplaint[] | undefined) ?? []
+  );
 
   // Edit profile state
   const [editingProfile, setEditingProfile] = useState(false);
-  const [editName, setEditName] = useState("");
-  const [editMobile, setEditMobile] = useState("");
-  const [editTaluka, setEditTaluka] = useState("Nanded");
-  const [editLang, setEditLang] = useState<LangCode>("en");
+  const [editName, setEditName] = useState(initialProfileData?.profile.fullName ?? "");
+  const [editMobile, setEditMobile] = useState(initialProfileData?.profile.mobile ?? "");
+  const [editTaluka, setEditTaluka] = useState(initialProfileData?.profile.taluka ?? "Nanded");
+  const [editLang, setEditLang] = useState<LangCode>(
+    initialProfileData?.profile.preferredLanguage ?? "en"
+  );
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -151,8 +160,10 @@ export function CitizenProfileDashboard({
   }, []);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    if (!initialProfileData) {
+      loadDashboard();
+    }
+  }, [initialProfileData, loadDashboard]);
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();

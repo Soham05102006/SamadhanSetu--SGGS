@@ -6,10 +6,15 @@ import { useAppTheme } from "@/components/ThemeProvider";
 
 interface ThemeToggleProps {
   variant?: "icon" | "segmented";
+  minimal?: boolean;
   className?: string;
 }
 
-export function ThemeToggle({ variant = "icon", className = "" }: ThemeToggleProps) {
+export function ThemeToggle({
+  variant = "icon",
+  minimal = false,
+  className = "",
+}: ThemeToggleProps) {
   const { theme, mounted, setTheme, toggleTheme } = useAppTheme();
   const isDark = mounted && theme === "dark";
 
@@ -58,7 +63,11 @@ export function ThemeToggle({ variant = "icon", className = "" }: ThemeTogglePro
       aria-pressed={isDark}
       aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
       title={isDark ? "Light Mode (click to switch)" : "Dark Mode (click to switch)"}
-      className={`h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18] active:scale-95 transition-all cursor-pointer shrink-0 ${className}`}
+      className={`h-9 w-9 inline-flex items-center justify-center rounded-lg transition-all cursor-pointer shrink-0 active:scale-95 ${
+        minimal
+          ? "text-[#4A4039] hover:text-[#C24A18] hover:bg-[#F5E8D9]/80"
+          : "border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18]"
+      } ${className}`}
     >
       {isDark ? (
         <Sun className="w-4 h-4 text-amber-400 transition-transform duration-200" aria-hidden="true" />

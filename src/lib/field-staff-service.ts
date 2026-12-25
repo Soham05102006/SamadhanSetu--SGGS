@@ -406,7 +406,7 @@ export async function listStaffTasks(
     const pageSize = Math.min(100, Math.max(1, filters?.pageSize ?? 25));
     const offset = (page - 1) * pageSize;
 
-    const [kpiRow, countRow, rows] = await Promise.all([
+    const [kpiRow, rows] = await Promise.all([
       db
         .prepare(
           `SELECT
@@ -424,15 +424,8 @@ export async function listStaffTasks(
         .get(todayIso, ...scopeParams) as Promise<Record<string, number | null> | undefined>,
       db
         .prepare(
-          `SELECT COUNT(*) AS total
-           FROM staff_tasks t
-           LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
-           ${where}`
-        )
-        .get(...params) as Promise<{ total: number } | undefined>,
-      db
-        .prepare(
-          `SELECT t.*, d.department_name, u_stf.full_name AS assigned_staff_name, u_by.full_name AS assigned_by_name
+          `SELECT t.*, d.department_name, u_stf.full_name AS assigned_staff_name, u_by.full_name AS assigned_by_name,
+                  COUNT(*) OVER()::int AS __total_count
            FROM staff_tasks t
            LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
            LEFT JOIN departments d ON d.department_id = t.department_id
@@ -444,6 +437,19 @@ export async function listStaffTasks(
         )
         .all(...params, pageSize, offset) as Promise<Record<string, unknown>[]>,
     ]);
+
+    let totalCount = rows.length > 0 ? Number(rows[0].__total_count ?? rows.length) : 0;
+    if (rows.length === 0 && page > 1) {
+      const countRow = (await db
+        .prepare(
+          `SELECT COUNT(*) AS total
+           FROM staff_tasks t
+           LEFT JOIN grievances g ON g.grievance_id = t.grievance_id
+           ${where}`
+        )
+        .get(...params)) as { total: number } | undefined;
+      totalCount = Number(countRow?.total ?? 0);
+    }
 
     const taskIds = rows.map((r) => String(r.task_id));
     const evidenceByTask = new Map<string, StaffTaskEvidenceRecord[]>();
@@ -472,7 +478,7 @@ export async function listStaffTasks(
           evidence: evidenceByTask.get(mapped.task_id) ?? [],
         };
       }),
-      total: Number(countRow?.total ?? 0),
+      total: totalCount,
       page,
       pageSize,
       kpi: {
