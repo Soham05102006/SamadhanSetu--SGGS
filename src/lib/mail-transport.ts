@@ -26,6 +26,43 @@ export async function sendEmailSmart(params: {
   replyTo?: string;
   headers?: Record<string, string>;
 }): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const brevoKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoKey) {
+    const senderEmail =
+      process.env.BREVO_SENDER_EMAIL?.trim() ||
+      process.env.SMTP_USER?.trim() ||
+      "noreply@samadhansetu.local";
+    const senderName = process.env.BREVO_SENDER_NAME?.trim() || "Samadhan Setu";
+    const toList = (Array.isArray(params.to) ? params.to : [params.to]).map((email) => ({ email }));
+    try {
+      const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": brevoKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({
+          sender: { name: senderName, email: senderEmail },
+          to: toList,
+          subject: params.subject,
+          textContent: params.text,
+          ...(params.html ? { htmlContent: params.html } : {}),
+          ...(params.replyTo ? { replyTo: { email: params.replyTo } } : {}),
+          ...(params.headers ? { headers: params.headers } : {}),
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as { messageId?: string; message?: string };
+      if (!resp.ok) {
+        return { ok: false, error: data.message || `Brevo HTTP ${resp.status}` };
+      }
+      return { ok: true, messageId: data.messageId || `brevo-${Date.now()}` };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : "Brevo delivery failed." };
+    }
+  }
+
   const resendKey = process.env.RESEND_API_KEY?.trim();
   const explicitResendFrom = process.env.RESEND_FROM?.trim();
   const candidateFrom =
