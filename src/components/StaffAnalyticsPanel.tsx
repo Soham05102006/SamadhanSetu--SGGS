@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   TrendingUp,
 } from "lucide-react";
+import { IntakeResolvedChart, StatusDonutChart } from "@/components/ui/IntakeResolvedChart";
 import { cachedFetchJson } from "@/lib/client-cache";
 import type { CategoryRecord, DepartmentRecord, SessionContext } from "@/lib/types";
 
@@ -96,6 +97,42 @@ export function StaffAnalyticsPanel({
   const [taluka, setTaluka] = useState("ALL");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [datePreset, setDatePreset] = useState<"all" | "today" | "7d" | "30d" | "6m" | "year" | "custom">("all");
+
+  function applyDatePreset(preset: "all" | "today" | "7d" | "30d" | "6m" | "year" | "custom") {
+    setDatePreset(preset);
+    if (preset === "custom") return;
+    if (preset === "all") {
+      setDateFrom("");
+      setDateTo("");
+      return;
+    }
+    const now = new Date();
+    const fmt = (d: Date) => d.toISOString().slice(0, 10);
+    setDateTo(fmt(now));
+    if (preset === "today") {
+      setDateFrom(fmt(now));
+      setGranularity("daily");
+    } else if (preset === "7d") {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 7);
+      setDateFrom(fmt(start));
+      setGranularity("daily");
+    } else if (preset === "30d") {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 30);
+      setDateFrom(fmt(start));
+      setGranularity("weekly");
+    } else if (preset === "6m") {
+      const start = new Date(now);
+      start.setMonth(start.getMonth() - 6);
+      setDateFrom(fmt(start));
+      setGranularity("monthly");
+    } else if (preset === "year") {
+      setDateFrom(`${now.getFullYear()}-01-01`);
+      setGranularity("monthly");
+    }
+  }
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
@@ -316,75 +353,69 @@ export function StaffAnalyticsPanel({
             </div>
           </div>
 
-          {/* Time Trends + SLA Summary */}
+          {/* Quick Date Range Preset Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {(
+              [
+                { id: "today", label: "Today" },
+                { id: "7d", label: "Last 7 Days" },
+                { id: "30d", label: "Last 30 Days" },
+                { id: "6m", label: "Last 6 Months" },
+                { id: "year", label: "This Year" },
+                { id: "all", label: "All Time" },
+                { id: "custom", label: "Custom" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => applyDatePreset(opt.id)}
+                className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+                  datePreset === opt.id
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-white text-[#334155] border border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Time Trends + Donut Status Distribution + SLA Summary */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-            <div className="xl:col-span-8 min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h3 className="text-sm font-bold text-[#142B4A] flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-[#2563EB]" />
-                  Intake vs Resolved ({granularity})
-                </h3>
-                <div className="flex items-center gap-3 text-[11px] text-[#64748B]">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded bg-[#142B4A]" /> Intake
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded bg-emerald-600" /> Resolved
-                  </span>
-                </div>
-              </div>
-              {data.trends.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#64748B]">No trend data for selected filters.</div>
-              ) : (
-                <div className="flex items-end gap-2 h-44 pt-3 overflow-x-auto">
-                  {data.trends.map((t) => (
-                    <div key={t.period} className="flex-1 min-w-[36px] flex flex-col items-center gap-1">
-                      <div className="w-full flex items-end justify-center gap-1 h-32">
-                        <div
-                          title={`Intake: ${t.intake}`}
-                          className="w-3 rounded-t bg-[#142B4A]"
-                          style={{ height: `${Math.max(4, Math.round((t.intake / maxTrend) * 100))}%` }}
-                        />
-                        <div
-                          title={`Resolved: ${t.resolved}`}
-                          className="w-3 rounded-t bg-emerald-600"
-                          style={{ height: `${Math.max(4, Math.round((t.resolved / maxTrend) * 100))}%` }}
-                        />
-                      </div>
-                      <span className="text-[10px] text-[#64748B] truncate max-w-full">{t.period}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="xl:col-span-8 min-w-0 h-full">
+              <IntakeResolvedChart trends={data.trends} granularity={granularity} />
             </div>
 
-            <div className="xl:col-span-4 min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col justify-between space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-[#142B4A] flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-[#E06D2B]" />
-                SLA &amp; Status Breakdown
+            <div className="xl:col-span-4 min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col justify-between space-y-4 text-xs shadow-2xs">
+              <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-[#2563EB]" />
+                Status Distribution &amp; SLA
               </h3>
-              <div className="space-y-2">
+              <StatusDonutChart
+                segments={[
+                  { label: "Resolved / Closed", value: data.overview.resolved + data.overview.closed, color: "#059669" },
+                  { label: "In Progress", value: data.overview.inProgress, color: "#2563EB" },
+                  { label: "Pending", value: data.overview.pending, color: "#F59E0B" },
+                  { label: "Escalated", value: data.overview.escalated, color: "#DC2626" },
+                ]}
+              />
+              <div className="space-y-1.5 pt-2 border-t border-[#E2E8F0]">
                 <div className="flex justify-between p-2 rounded bg-emerald-50 text-emerald-900">
-                  <span>SLA Met / Within SLA</span>
+                  <span>Within SLA</span>
                   <strong>{data.slaSummary.withinSla}</strong>
                 </div>
                 <div className="flex justify-between p-2 rounded bg-rose-50 text-rose-900">
-                  <span>SLA Breached (Overdue)</span>
+                  <span>SLA Breached</span>
                   <strong>{data.slaSummary.breached}</strong>
                 </div>
                 <div className="flex justify-between p-2 rounded bg-amber-50 text-amber-900">
-                  <span>Approaching / High Risk</span>
+                  <span>At Risk</span>
                   <strong>{data.slaSummary.atRisk}</strong>
-                </div>
-                <div className="flex justify-between p-2 rounded bg-slate-50 text-[#142B4A]">
-                  <span>Reopened / Escalated</span>
-                  <strong>
-                    {data.overview.reopened} / {data.overview.escalated}
-                  </strong>
                 </div>
               </div>
               <div className="text-[11px] text-[#64748B]">
-                Average Resolution Time: <strong>{data.slaSummary.avgResolutionDays} days</strong>
+                Avg Resolution Time: <strong>{data.slaSummary.avgResolutionDays} days</strong>
               </div>
             </div>
           </div>

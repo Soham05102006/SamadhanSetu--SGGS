@@ -40,7 +40,7 @@ import {
 } from "@/lib/admin-navigation";
 
 function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
-  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#E59866]"}`;
+  const cls = `w-4 h-4 shrink-0 ${active ? "text-[#2563EB]" : "text-[#64748B]"}`;
   switch (icon) {
     case "LayoutDashboard":
       return <LayoutDashboard className={cls} aria-hidden="true" />;
@@ -278,14 +278,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const firstPermittedHref = allowedNav[0]?.href ?? "/staff";
 
   const renderSidebarBody = (isCompact: boolean, isMobile = false) => (
-    <div className="officer-sidebar flex flex-col h-full bg-[#142B40] text-white select-none">
+    <div className="officer-sidebar flex flex-col h-full bg-white text-[#334155] select-none">
       {/* Sticky / Fixed Sidebar Header */}
-      <div className="officer-sidebar-header px-3.5 py-3.5 border-b border-white/10 shrink-0 flex items-center justify-between gap-2 bg-[#102D49]">
+      <div className="officer-sidebar-header px-3.5 py-3.5 border-b border-[#E2E8F0] shrink-0 flex items-center justify-between gap-2 bg-white">
         <Link
           href={session.role === "ADMIN" ? "/admin" : firstPermittedHref}
           className="flex items-center gap-2.5 min-w-0 group"
         >
-          <div className="h-9 w-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+          <div className="h-9 w-10 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-1 flex items-center justify-center shrink-0">
             <Image
               src="/brand/samadhansetu-mark.png"
               alt="SamadhanSetu"
@@ -296,10 +296,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           {!isCompact && (
             <div className="min-w-0">
-              <div className="font-heading font-bold text-[15px] tracking-tight leading-tight text-white truncate">
+              <div className="font-heading font-bold text-[15px] tracking-tight leading-tight text-[#0F172A] truncate">
                 SamadhanSetu
               </div>
-              <div className="text-[11px] font-medium text-[#E59866] truncate mt-0.5">
+              <div className="text-[11px] font-medium text-[#64748B] truncate mt-0.5">
                 Super Admin Command Center
               </div>
             </div>
@@ -311,7 +311,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation drawer"
-            className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -322,14 +322,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             aria-expanded={!isCompact}
             aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
             title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors shrink-0 cursor-pointer"
+            className="hidden lg:inline-flex p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors shrink-0 cursor-pointer"
           >
             {isCompact ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
         )}
       </div>
 
-      {/* Scrollable Navigation Menu (Exact 14 Items in Exact Order) */}
+      {/* Scrollable Navigation Menu (Exact Items in Exact Order) */}
       <nav
         ref={!isMobile ? navRef : undefined}
         onKeyDown={handleNavKeyDown}
@@ -360,10 +360,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               }
               className={`group relative flex items-center ${
                 isCompact ? "justify-center px-2" : "justify-between px-3"
-              } h-10 rounded-md text-[13px] transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
+              } h-10 rounded-md text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
                 isActive
-                  ? "bg-[#D96B2B] text-white font-semibold ring-1 ring-[#E59866]/40 shadow-xs"
-                  : "text-slate-200 font-medium hover:bg-white/10 hover:text-white"
+                  ? "bg-[#EAF2FF] text-[#2563EB] font-semibold"
+                  : "text-[#334155] font-medium hover:bg-[#F1F5F9] hover:text-[#0F172A]"
               }`}
             >
               <span className={`flex items-center ${isCompact ? "justify-center" : "gap-2.5 min-w-0"}`}>
@@ -372,13 +372,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </span>
 
               {!isCompact && isPending ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-white/90 shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB] shrink-0" />
               ) : (
                 !isCompact &&
                 badgeVal !== undefined && (
                   <span
                     className={`ml-2 px-2 py-0.5 rounded-[4px] text-[11px] font-bold tabular-nums shrink-0 ${
-                      isActive ? "bg-white/20 text-white" : "bg-[#0D9488] text-white"
+                      isActive ? "bg-[#2563EB] text-white" : "bg-[#E2E8F0] text-[#334155]"
                     }`}
                     title={`${badgeCounts?.openComplaints ?? 0} open of ${badgeVal} total`}
                   >
@@ -389,7 +389,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
               {isCompact && badgeVal !== undefined && (
                 <span
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0D9488]"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#2563EB]"
                   aria-hidden="true"
                 />
               )}
@@ -398,11 +398,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {isCompact && (
                 <span
                   role="tooltip"
-                  className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#0B192C] border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+                  className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#0F172A] border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
                 >
                   {item.label}
                   {badgeVal !== undefined && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#0D9488] text-white text-[10px] font-bold tabular-nums">
+                    <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#2563EB] text-white text-[10px] font-bold tabular-nums">
                       {badgeVal}
                     </span>
                   )}
@@ -414,11 +414,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Sidebar Bottom Session Footer */}
-      <div className="officer-sidebar-footer p-3 border-t border-white/10 bg-[#102D49] shrink-0 space-y-2.5">
+      <div className="officer-sidebar-footer p-3 border-t border-[#E2E8F0] bg-[#F8FAFC] shrink-0 space-y-2.5">
         {!isCompact && (
           <div className="min-w-0 px-1">
-            <div className="text-xs font-semibold text-white truncate">{session.actorName}</div>
-            <div className="text-[11px] text-slate-300 truncate">
+            <div className="text-xs font-semibold text-[#0F172A] truncate">{session.actorName}</div>
+            <div className="text-[11px] text-[#64748B] truncate">
               Role: {session.role} • Demo RBAC
             </div>
           </div>
@@ -427,15 +427,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <Link
             href="/login"
             title="Switch Account"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-slate-700 transition-colors"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155] border border-[#E2E8F0] transition-colors"
           >
-            <LogOut className="w-3.5 h-3.5 text-[#5EEAD4]" aria-hidden="true" />
+            <LogOut className="w-3.5 h-3.5 text-[#64748B]" aria-hidden="true" />
             {!isCompact && <span>Switch</span>}
           </Link>
           <Link
             href="/staff"
             title="Staff Workbench"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#D96B2B] hover:bg-[#BD5520] text-xs font-semibold text-white transition-colors"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white transition-colors"
           >
             {!isCompact && <span>Staff View</span>}
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -449,7 +449,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="officer-portal min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
       {/* Desktop Fixed Collapsible Sidebar */}
       <aside
-        className={`officer-sidebar hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-[#142B40] border-r border-white/10 transition-all duration-150 ${
+        className={`officer-sidebar hidden lg:block lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 bg-white border-r border-[#E2E8F0] transition-all duration-150 ${
           collapsed ? "lg:w-[76px]" : "lg:w-72"
         }`}
       >
@@ -457,14 +457,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile / Tablet Top Sticky Header */}
-      <div className="officer-sidebar-header lg:hidden h-14 bg-[#0B192C] text-white px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-slate-800">
+      <div className="officer-sidebar-header lg:hidden h-14 bg-white text-[#0F172A] px-4 flex items-center justify-between gap-3 sticky top-0 z-40 border-b border-[#E2E8F0]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#2563EB] border border-blue-400/40 flex items-center justify-center font-extrabold text-xs text-white shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center font-extrabold text-xs text-white shrink-0">
             SS
           </div>
           <div className="min-w-0">
-            <div className="font-bold text-sm leading-tight truncate">Samadhan Setu</div>
-            <div className="text-[11px] text-[#5EEAD4] truncate">{activeItem.label}</div>
+            <div className="font-bold text-sm leading-tight truncate text-[#0F172A]">Samadhan Setu</div>
+            <div className="text-[11px] text-[#64748B] truncate">{activeItem.label}</div>
           </div>
         </div>
         <button
@@ -472,7 +472,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileOpen((v) => !v)}
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="p-2 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white border border-slate-700 transition-colors cursor-pointer"
+          className="p-2 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0] transition-colors cursor-pointer"
         >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -482,12 +482,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] animate-backdrop-in"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] animate-backdrop-in"
             aria-hidden="true"
             onClick={() => setMobileOpen(false)}
           />
           <aside
-            className="officer-sidebar relative z-10 w-72 max-w-[85vw] h-full bg-[#142B4A] shadow-2xl flex flex-col animate-drawer-in"
+            className="officer-sidebar relative z-10 w-72 max-w-[85vw] h-full bg-white shadow-2xl border-r border-[#E2E8F0] flex flex-col animate-drawer-in"
             aria-label="Mobile Super Admin Navigation"
           >
             {renderSidebarBody(false, true)}

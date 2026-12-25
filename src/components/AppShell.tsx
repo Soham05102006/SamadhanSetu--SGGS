@@ -65,7 +65,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 function NavIcon({ id, active }: { id: StaffNavSection; active: boolean }) {
-  const cls = `w-4 h-4 shrink-0 ${active ? "text-white" : "text-[#E59866]"}`;
+  const cls = `w-4 h-4 shrink-0 ${active ? "text-[#2563EB]" : "text-[#64748B]"}`;
   switch (id) {
     case "dashboard":
       return <LayoutDashboard className={cls} />;
@@ -149,7 +149,7 @@ export function AppShell({
       <div className="p-3.5 sm:p-4 space-y-4 sm:space-y-5 overflow-y-auto overscroll-contain flex-1">
         <div className="flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2.5 min-w-0 group">
-            <div className="h-9 w-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
+            <div className="h-9 w-10 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-1 flex items-center justify-center shrink-0">
               <Image
                 src="/brand/samadhansetu-mark.png"
                 alt="SamadhanSetu"
@@ -160,10 +160,10 @@ export function AppShell({
             </div>
             {!isCompact && (
               <div className="min-w-0">
-                <div className="font-heading font-bold text-sm leading-tight text-white truncate">
+                <div className="font-heading font-bold text-sm leading-tight text-[#0F172A] truncate">
                   SamadhanSetu
                 </div>
-                <div className="text-[11px] font-medium text-[#E59866] truncate">
+                <div className="text-[11px] font-medium text-[#64748B] truncate">
                   Staff Workbench
                 </div>
               </div>
@@ -175,7 +175,7 @@ export function AppShell({
               type="button"
               onClick={() => setCollapsed((c) => !c)}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="hidden lg:inline-flex p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors cursor-pointer shrink-0"
             >
               {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             </button>
@@ -185,7 +185,7 @@ export function AppShell({
               type="button"
               onClick={onItemClick}
               aria-label="Close navigation menu"
-              className="lg:hidden p-2 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="lg:hidden p-2 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A] transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4.5 h-4.5" />
             </button>
@@ -194,14 +194,14 @@ export function AppShell({
 
         {/* Quick Demo Account Switcher (Admin) or Scoped Officer Card (Dept / Category Officer) */}
         {!isCompact && (
-          <div className="bg-[#0B192C] rounded-xl p-3 border border-slate-700/70 space-y-2">
+          <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0] space-y-2">
             {session.role === "ADMIN" ? (
               <>
                 <label
                   htmlFor="shell-demo-account"
-                  className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5"
+                  className="text-[10px] uppercase tracking-wider font-semibold text-[#64748B] flex items-center gap-1.5"
                 >
-                  <UserCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+                  <UserCheck className="w-3.5 h-3.5 text-[#2563EB]" />
                   Demo Account (RBAC)
                 </label>
                 <select
@@ -211,7 +211,7 @@ export function AppShell({
                     onSwitchAccount(e.target.value);
                     onItemClick?.();
                   }}
-                  className="w-full rounded-lg bg-[#142B4A] border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-lg bg-white border border-[#E2E8F0] px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#2563EB]"
                 >
                   {accounts
                     .filter((a) => a.role !== "CITIZEN")
@@ -221,22 +221,22 @@ export function AppShell({
                       </option>
                     ))}
                 </select>
-                <div className="text-[10px] text-slate-400">
+                <div className="text-[10px] text-[#64748B]">
                   Synthetic demo auth; enforced server-side.
                 </div>
               </>
             ) : (
               <>
-                <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-300 flex items-center gap-1.5">
-                  <UserCheck className="w-3.5 h-3.5 text-[#0D9488]" />
+                <div className="text-[10px] uppercase tracking-wider font-semibold text-[#64748B] flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-[#2563EB]" />
                   {session.role === "DEPT_OFFICER" ? "Active Department Officer" : "Category Grievance Officer"}
                 </div>
-                <div className="rounded-lg bg-[#142B4A] border border-slate-700 px-2.5 py-2 space-y-1">
-                  <div className="text-xs font-bold text-white leading-snug">
+                <div className="rounded-lg bg-white border border-[#E2E8F0] px-2.5 py-2 space-y-1">
+                  <div className="text-xs font-bold text-[#0F172A] leading-snug">
                     {session.actorName.split("—")[0]?.trim() || session.actorName}
                   </div>
                   {session.departmentIds && session.departmentIds.length > 0 && (
-                    <div className="text-[11px] font-semibold text-teal-300 leading-snug">
+                    <div className="text-[11px] font-semibold text-[#2563EB] leading-snug">
                       {session.departmentIds
                         .map((id) => {
                           const match = departments.find((d) => d.department_id === id);
@@ -246,7 +246,7 @@ export function AppShell({
                     </div>
                   )}
                 </div>
-                <div className="text-[10px] text-slate-400 leading-relaxed">
+                <div className="text-[10px] text-[#64748B] leading-relaxed">
                   {session.role === "DEPT_OFFICER"
                     ? "Viewing only this department's complaints, staff & details."
                     : "Viewing only your assigned grievance categories."}
@@ -262,8 +262,8 @@ export function AppShell({
             const active = activeNav === item.id;
             const classes = `w-full min-h-[42px] flex items-center ${isCompact ? "justify-center" : "justify-between"} px-3 py-2.5 rounded-xl text-[13px] lg:text-xs font-semibold transition-all duration-150 active:scale-[0.99] cursor-pointer whitespace-nowrap ${
               active
-                ? "bg-[#D96B2B] text-white shadow-xs ring-1 ring-[#E59866]/40"
-                : "text-slate-200 hover:bg-white/10 hover:text-white"
+                ? "bg-[#EAF2FF] text-[#2563EB] font-semibold"
+                : "text-[#334155] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
             }`;
 
             if (item.id === "profile") {
@@ -310,13 +310,13 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="officer-sidebar-footer p-3.5 border-t border-slate-800 space-y-2 shrink-0 bg-[#0B192C]">
+      <div className="officer-sidebar-footer p-3.5 border-t border-[#E2E8F0] space-y-2 shrink-0 bg-[#F8FAFC]">
         {!isCompact ? (
           <>
             {session.role === "ADMIN" && (
               <Link
                 href="/admin"
-                className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#142B49] transition"
+                className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-bold text-white transition"
               >
                 Admin Command Center
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -324,9 +324,9 @@ export function AppShell({
             )}
             <Link
               href="/login"
-              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#142B49] hover:bg-[#1D3B63] text-xs font-semibold text-slate-200 border border-white/10 transition"
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155] border border-[#E2E8F0] transition"
             >
-              <LogOut className="w-3.5 h-3.5 text-[#5EEAD4]" />
+              <LogOut className="w-3.5 h-3.5 text-[#64748B]" />
               Switch Account / Logout
             </Link>
             <div className="grid grid-cols-2 gap-1.5">
@@ -336,7 +336,7 @@ export function AppShell({
                     ? `/departments/${session.departmentId}`
                     : "/departments"
                 }
-                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-medium text-slate-200 border border-slate-800 transition"
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-white hover:bg-[#F1F5F9] text-[11px] font-medium text-[#334155] border border-[#E2E8F0] transition"
               >
                 {session.role === "DEPT_OFFICER" && session.departmentId
                   ? `${session.departmentId} Page`
@@ -344,7 +344,7 @@ export function AppShell({
               </Link>
               <Link
                 href="/citizen"
-                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#0D9488]/20 hover:bg-[#0D9488]/30 text-[11px] font-semibold text-teal-200 border border-[#0D9488]/35 transition"
+                className="flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-[#EAF2FF] hover:bg-[#DBEAFE] text-[11px] font-semibold text-[#2563EB] border border-[#BFDBFE] transition"
               >
                 Citizen View
               </Link>
@@ -354,7 +354,7 @@ export function AppShell({
           <Link
             href="/login"
             title="Switch Account / Logout"
-            className="flex items-center justify-center w-full py-2 rounded-lg bg-[#142B49] hover:bg-[#1D3B63] text-slate-200"
+            className="flex items-center justify-center w-full py-2 rounded-lg bg-white hover:bg-[#F1F5F9] text-[#334155] border border-[#E2E8F0]"
           >
             <LogOut className="w-4 h-4" />
           </Link>
@@ -420,7 +420,7 @@ export function AppShell({
       <div className="officer-portal min-h-screen flex flex-col lg:flex-row bg-[#F8FAFC] text-[#172033]">
         {/* Desktop Left Sidebar */}
         <aside
-          className={`officer-sidebar hidden lg:block bg-[#142B40] text-white shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-white/10 transition-all duration-200 ${
+          className={`officer-sidebar hidden lg:block bg-white text-[#334155] shrink-0 lg:sticky lg:top-0 lg:h-screen border-r border-[#E2E8F0] transition-all duration-200 ${
             collapsed ? "lg:w-20" : "lg:w-64 xl:w-[272px]"
           }`}
         >
@@ -428,7 +428,7 @@ export function AppShell({
         </aside>
 
         {/* Mobile Header + Off-Canvas Drawer */}
-        <div className="officer-sidebar-header lg:hidden h-14 bg-[#142B40] text-white px-3.5 sm:px-4 flex items-center justify-between gap-2.5 sticky top-0 z-40 border-b border-white/10">
+        <div className="officer-sidebar-header lg:hidden h-14 bg-white text-[#0F172A] px-3.5 sm:px-4 flex items-center justify-between gap-2.5 sticky top-0 z-40 border-b border-[#E2E8F0]">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               ref={hamburgerRef}
@@ -437,13 +437,13 @@ export function AppShell({
               aria-expanded={mobileMenuOpen}
               aria-controls="staff-mobile-drawer"
               aria-label="Open navigation menu"
-              className="p-2 -ml-1 rounded-lg bg-[#0B192C] hover:bg-[#1D3B63] active:scale-95 transition-all cursor-pointer shrink-0"
+              className="p-2 -ml-1 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E2E8F0] text-[#334155] active:scale-95 transition-all cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <Link href="/" className="flex items-center gap-2 min-w-0">
-              <div className="h-8 w-9 rounded-lg bg-white p-1 flex items-center justify-center shrink-0">
+              <div className="h-8 w-9 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] p-1 flex items-center justify-center shrink-0">
                 <Image
                   src="/brand/samadhansetu-mark.png"
                   alt="SamadhanSetu"
@@ -453,8 +453,8 @@ export function AppShell({
                 />
               </div>
               <div className="min-w-0">
-                <div className="font-heading font-bold text-sm leading-tight truncate">SamadhanSetu</div>
-                <div className="text-[11px] text-[#B8C7D6] truncate">
+                <div className="font-heading font-bold text-sm leading-tight truncate text-[#0F172A]">SamadhanSetu</div>
+                <div className="text-[11px] text-[#64748B] truncate">
                   {ROLE_LABELS[session.role] ?? session.role}
                 </div>
               </div>
@@ -471,7 +471,7 @@ export function AppShell({
         >
           <div
             onClick={() => setMobileMenuOpen(false)}
-            className={`fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] transition-opacity duration-300 ease-out ${
+            className={`fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] transition-opacity duration-300 ease-out ${
               mobileMenuOpen ? "opacity-100" : "opacity-0"
             }`}
             aria-hidden="true"
@@ -481,7 +481,7 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label="Mobile Staff Navigation"
-            className={`officer-sidebar fixed inset-y-0 left-0 w-[82vw] max-w-[300px] h-full bg-[#142B40] text-white shadow-2xl border-r border-white/10 flex flex-col transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`officer-sidebar fixed inset-y-0 left-0 w-[82vw] max-w-[300px] h-full bg-white text-[#334155] shadow-2xl border-r border-[#E2E8F0] flex flex-col transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
             }`}
           >
