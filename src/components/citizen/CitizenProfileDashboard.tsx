@@ -377,12 +377,12 @@ export function CitizenProfileDashboard({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
               <Link
                 href="/citizen?tab=submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold transition-colors text-center"
               >
-                <FilePlus2 className="w-4 h-4" />
+                <FilePlus2 className="w-4 h-4 shrink-0" />
                 <span>Submit New Complaint</span>
               </Link>
               <button

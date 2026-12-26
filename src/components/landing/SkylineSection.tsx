@@ -34,24 +34,58 @@ export function SkylineSection({ lang = "en" }: { lang?: LangCode }) {
 
   return (
     <section className="relative z-10 w-full mt-auto pt-8 sm:pt-16 lg:pt-24">
-      {/* Centered Floating Feature Bar over Full-Screen Heritage Background */}
+      {/* Centered Floating Process Stepper over Full-Screen Heritage Background */}
       <div className="flex justify-center px-3 sm:px-4 pb-4 sm:pb-0">
-        <div className="w-full max-w-4xl rounded-xl sm:rounded-t-2xl sm:rounded-b-none bg-[#FFFCF8]/95 backdrop-blur-md border sm:border-b-0 border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.12)] px-4 sm:px-7 py-3 sm:py-3.5 grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:flex md:items-center md:justify-between gap-2.5 sm:gap-3 md:gap-5 text-xs sm:text-[13px] font-medium text-[#15110E]">
+        <ol
+          aria-label="Grievance redressal workflow"
+          className="w-full max-w-5xl rounded-xl sm:rounded-t-2xl sm:rounded-b-none bg-[#FFFCF8]/95 backdrop-blur-md border sm:border-b-0 border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.12)] px-4 sm:px-6 py-3 sm:py-3.5 grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:flex md:items-center md:justify-between gap-2.5 sm:gap-3 md:gap-2 text-xs sm:text-[13px] font-medium text-[#15110E]"
+        >
           {features.map((item, idx) => {
             const Icon = item.icon;
+            const isActive = idx === 0;
+            const stepNum = String(idx + 1).padStart(2, "0");
             return (
-              <span
+              <li
                 key={item.label}
-                className={`inline-flex items-center gap-1.5 min-w-0 ${
-                  idx === features.length - 1 ? "sm:col-span-1" : ""
-                }`}
+                aria-current={isActive ? "step" : undefined}
+                className="flex items-center gap-2 min-w-0 flex-1"
               >
-                <Icon className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
-              </span>
+                <div
+                  className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-0 w-full md:w-auto transition-colors ${
+                    isActive
+                      ? "bg-[#FCEEE5] border border-[#E5B89B] text-[#15110E] shadow-2xs"
+                      : "text-[#4A423B]"
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 ${
+                      isActive
+                        ? "bg-[#C24A18] text-white"
+                        : "bg-[#F3E7DA] text-[#6B615A] border border-[#E5D6C6]"
+                    }`}
+                  >
+                    {stepNum}
+                  </span>
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isActive ? "text-[#C24A18]" : "text-[#8A6D57]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className={`truncate ${isActive ? "font-semibold text-[#15110E]" : ""}`}>
+                    {item.label}
+                  </span>
+                </div>
+                {idx < features.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden md:block flex-1 h-px bg-[#E5D6C6] min-w-[12px]"
+                  />
+                )}
+              </li>
             );
           })}
-        </div>
+        </ol>
       </div>
     </section>
   );

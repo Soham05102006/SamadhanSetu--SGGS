@@ -109,14 +109,14 @@ export function CitizenHero({
               <button
                 type="button"
                 onClick={() => onSelectTab("interview")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer text-center ${
                   activeTab === "interview"
                     ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
                     : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
               >
-                <Bot className="w-4 h-4" aria-hidden="true" />
-                AI Virtual Interviewer
+                <Bot className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>AI Virtual Interviewer</span>
               </button>
 
               <button

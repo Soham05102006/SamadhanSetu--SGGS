@@ -91,6 +91,9 @@ export function VirtualInterviewerWorkspace({
 
   // Evidence upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const transcriptRef = useRef<HTMLDivElement | null>(null);
+  const answerInputRef = useRef<HTMLInputElement | null>(null);
+  const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const [evidenceItems, setEvidenceItems] = useState<
     Array<{
       evidenceId: string;
@@ -521,6 +524,18 @@ export function VirtualInterviewerWorkspace({
       return prev.filter((p) => p.evidenceId !== evidenceId);
     });
   }
+
+  const messageCount = sessionState?.messages?.length ?? 0;
+  useEffect(() => {
+    if (!messageCount || isUserScrolledUp) return;
+    const container = transcriptRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+    }
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      answerInputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [messageCount, isUserScrolledUp]);
 
   const predictedCat = useMemo(() => {
     const id = draftCategoryId || sessionState?.triage?.category.category_id;
@@ -1026,7 +1041,15 @@ export function VirtualInterviewerWorkspace({
                   Review Draft →
                 </button>
               </div>
-              <div className="flex-1 max-h-[290px] overflow-y-auto space-y-2 pr-1 text-xs">
+              <div
+                ref={transcriptRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+                  setIsUserScrolledUp(!nearBottom);
+                }}
+                className="flex-1 max-h-[290px] overflow-y-auto space-y-2 pr-1 text-xs relative"
+              >
                 {sessionState.messages.map((m) => (
                   <div
                     key={m.id}
@@ -1043,6 +1066,23 @@ export function VirtualInterviewerWorkspace({
                   </div>
                 ))}
               </div>
+              {isUserScrolledUp && (
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsUserScrolledUp(false);
+                      transcriptRef.current?.scrollTo({
+                        top: transcriptRef.current.scrollHeight,
+                        behavior: "smooth",
+                      });
+                    }}
+                    className="px-3 py-1 rounded-full bg-[#FBF4EC] border border-[#E5D6C6] text-[11px] font-semibold text-[#C24A18] hover:bg-[#FCEEE5] shadow-2xs"
+                  >
+                    Jump to latest ↓
+                  </button>
+                </div>
+              )}
             </div>
 
             {micMessage && (
@@ -1108,11 +1148,12 @@ export function VirtualInterviewerWorkspace({
                     )}
                   </button>
                   <input
+                    ref={answerInputRef}
                     type="text"
                     value={textInput}
                     onChange={(e) => setTextInput(e.target.value)}
                     placeholder="Type your answer or use the mic..."
-                    className="flex-1 min-w-0 w-full h-10 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] px-3 text-xs text-[#15110E]"
+                    className="scroll-mt-24 flex-1 min-w-0 w-full h-10 rounded-[10px] border border-[#E5D6C6] bg-[#FBF4EC] px-3 text-xs text-[#15110E]"
                   />
                 </div>
                 <button
@@ -1164,22 +1205,23 @@ export function VirtualInterviewerWorkspace({
                     {muted ? "Unmute" : "Mute"}
                   </button>
                   <input
+                    id="interviewer-evidence-upload"
                     ref={fileInputRef}
                     type="file"
-                    accept="image/jpeg,image/jpg,image/png,image/webp"
+                    accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/jpg,image/png,application/pdf"
                     multiple
-                    className="hidden"
+                    className="sr-only"
                     onChange={(e) => void handleUploadEvidenceFiles(e.target.files)}
                   />
-                  <button
-                    type="button"
-                    disabled={uploadingEvidence}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-2.5 py-1.5 rounded-lg border border-[#E5D6C6] bg-white text-[#15110E] hover:bg-[#F7ECDF] inline-flex items-center gap-1"
+                  <label
+                    htmlFor="interviewer-evidence-upload"
+                    className={`px-2.5 py-1.5 rounded-lg border border-[#E5D6C6] bg-white text-[#15110E] hover:bg-[#F7ECDF] inline-flex items-center gap-1 cursor-pointer ${
+                      uploadingEvidence ? "opacity-60 pointer-events-none" : ""
+                    }`}
                   >
                     <ImagePlus className="w-3 h-3 text-[#D9561F]" />
                     {uploadingEvidence ? "Uploading..." : `Evidence (${evidenceItems.length})`}
-                  </button>
+                  </label>
                 </div>
 
                 <button

@@ -43,7 +43,7 @@ type CopyType = (typeof UI_COPY)["en"];
 
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "application/pdf"]);
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "application/pdf"]);
 const ALLOWED_EXTENSIONS = /\.(jpe?g|png|pdf)$/i;
 
 export function validateCitizenContact(raw: string): {
@@ -788,7 +788,8 @@ export function SubmitComplaintForm({
             <span className="text-[11px] text-[#6B615A]">{t.uploadRestrictions}</span>
           </div>
 
-          <div
+          <label
+            htmlFor="citizen-evidence-upload"
             onDragOver={(e) => {
               e.preventDefault();
               setDragActive(true);
@@ -799,17 +800,8 @@ export function SubmitComplaintForm({
               setDragActive(false);
               handleIncomingFiles(e.dataTransfer.files);
             }}
-            onClick={() => fileInputRef.current?.click()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                fileInputRef.current?.click();
-              }
-            }}
-            role="button"
-            tabIndex={0}
             aria-label={t.attachLabel}
-            className={`rounded-lg border-2 border-dashed px-4 py-6 text-center transition-all cursor-pointer ${
+            className={`block rounded-lg border-2 border-dashed px-4 py-6 text-center transition-all cursor-pointer ${
               dragActive
                 ? "border-[#C24A18] bg-[#FCEEE5]/70"
                 : "border-slate-300 bg-[#FDF8F3] hover:bg-[#FCEEE5]/40 hover:border-[#C24A18]"
@@ -822,11 +814,12 @@ export function SubmitComplaintForm({
             <div className="text-[11px] text-[#6B615A] mt-1">{t.uploadRestrictions}</div>
 
             <input
+              id="citizen-evidence-upload"
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-              className="hidden"
+              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/jpg,image/png,application/pdf"
+              className="sr-only"
               onChange={(e) => {
                 if (e.target.files) {
                   handleIncomingFiles(e.target.files);
@@ -834,7 +827,7 @@ export function SubmitComplaintForm({
                 e.target.value = "";
               }}
             />
-          </div>
+          </label>
 
           {fileError && (
             <div

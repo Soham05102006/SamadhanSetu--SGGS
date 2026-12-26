@@ -1354,8 +1354,95 @@ export function StaffWorkbench({
                     ))}
                   </div>
                 ) : (
-                  <div className="overflow-x-auto flex-1">
-                    <table className="w-full table-fixed text-left border-collapse text-xs">
+                  <>
+                    {/* Mobile Compact Card List (prevents overlapping table headers on <768px) */}
+                    <div className="md:hidden divide-y divide-[#F1F5F9] flex-1">
+                      {queueData?.items.map((item) => {
+                        const active = workspaceOpen && item.grievance_id === selectedId;
+                        const checked = selectedIds.includes(item.grievance_id);
+                        return (
+                          <div
+                            key={`m-${item.grievance_id}`}
+                            onClick={() => {
+                              onSelectId(item.grievance_id);
+                              setDetailTab("overview");
+                              setWorkspaceOpen(true);
+                              setOpenRowMenuId(null);
+                            }}
+                            className={`p-3 space-y-2 cursor-pointer transition hover:bg-[#F8FAFC] ${
+                              active ? "bg-[#EFF6FF]" : ""
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {(session.role === "ADMIN" ||
+                                  session.role === "DEPT_OFFICER" ||
+                                  session.role === "CATEGORY_OFFICER") &&
+                                  onBulkAction && (
+                                    <input
+                                      type="checkbox"
+                                      aria-label={`Select ${item.grievance_id}`}
+                                      checked={checked}
+                                      onClick={(e) => e.stopPropagation()}
+                                      onChange={(e) => {
+                                        setSelectedIds((prev) =>
+                                          e.target.checked
+                                            ? [...prev, item.grievance_id]
+                                            : prev.filter((id) => id !== item.grievance_id)
+                                        );
+                                      }}
+                                      className="rounded border-[#E2E8F0] text-[#142B49] shrink-0"
+                                    />
+                                  )}
+                                <span className="font-bold text-xs text-[#142B49] tabular-nums">
+                                  {item.grievance_id}
+                                </span>
+                                {item.sensitive && (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 shrink-0">
+                                    SENSITIVE
+                                  </span>
+                                )}
+                              </div>
+                              <PriorityBadge priority={item.priority} />
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[#172B4D] line-clamp-1">
+                                {item.subcategory}
+                              </p>
+                              <p className="text-[11px] text-[#64748B] line-clamp-2 mt-0.5">
+                                {item.complaint_text}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <StatusBadge status={item.status} />
+                                <span className="text-[10px] text-[#64748B] truncate">
+                                  {item.broad_location_taluka}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectId(item.grievance_id);
+                                  setDetailTab("overview");
+                                  setWorkspaceOpen(true);
+                                }}
+                                className="px-2.5 py-1 rounded-md bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[11px] font-semibold text-[#142B49] shrink-0"
+                              >
+                                View →
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden md:block overflow-x-auto flex-1">
+                      <table className="w-full table-fixed text-left border-collapse text-xs">
                       <thead className="bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wide text-[#64748B] border-b border-[#E2E8F0] sticky top-0 z-10">
                         <tr>
                           <th className="py-2.5 px-2 w-8">
@@ -1609,6 +1696,7 @@ export function StaffWorkbench({
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
 
             {queueData && queueData.total > queueData.pageSize && (
