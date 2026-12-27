@@ -79,11 +79,53 @@ export function ReviewConfirmCard({
           </div>
         </div>
         <span className="text-xs font-semibold px-3 py-1 rounded-md bg-[#FFFDFB] text-[#C24A18]">
-          AI Confidence: {Math.round(preview.confidence * 100)}%
+          {Number.isFinite(preview.confidence) && preview.confidence > 0
+            ? `AI Confidence: ${Math.round(preview.confidence * 100)}%`
+            : "Confidence unavailable"}
         </span>
       </div>
 
       <div className="p-5 sm:p-6 space-y-5 bg-[#FDF8F3]">
+        {/* AI Classification & Routing Explanation */}
+        <div
+          aria-labelledby="why-routed-heading"
+          className="rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] p-4 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="why-routed-heading" className="text-xs sm:text-sm font-bold text-[#15110E] flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
+              Why was this routed here?
+            </h3>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#F7ECDF] text-[#6B4A35] border border-[#E8D7C3]">
+              AI Suggestion • Pending Human Officer Review
+            </span>
+          </div>
+          <p className="text-xs text-[#4A423B] leading-relaxed">
+            Based on your complaint description, SamadhanSetu AI suggests{" "}
+            <strong className="text-[#15110E]">{preview.department.department_name}</strong>{" "}
+            under{" "}
+            <strong className="text-[#15110E]">{preview.category.subcategory}</strong>{" "}
+            with <strong className="text-[#15110E]">{preview.priority}</strong> priority
+            {Number.isFinite(preview.confidence) && preview.confidence > 0
+              ? ` (${Math.round(preview.confidence * 100)}% model confidence).`
+              : " (Confidence unavailable)."}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5D534A]">
+            {preview.evidence?.length > 0 && (
+              <span>
+                <strong>Supporting signals:</strong> {preview.evidence.slice(0, 5).join(", ")}
+              </span>
+            )}
+            {preview.priorityRationale && (
+              <span>
+                <strong>Factors:</strong> {preview.priorityRationale}
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-[#6B615A]">
+            You can change the suggested category below before submitting; final routing and actions remain under authorized officer review.
+          </p>
+        </div>
         {preview.policyFlags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {preview.policyFlags.map((flag) => (

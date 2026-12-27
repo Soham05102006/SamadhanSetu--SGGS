@@ -343,86 +343,101 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      {/* Scrollable Navigation Menu (Exact Items in Exact Order) */}
+      {/* Scrollable Navigation Menu Grouped by Section */}
       <nav
         ref={!isMobile ? navRef : undefined}
         onKeyDown={handleNavKeyDown}
         aria-label="Super Admin Navigation"
-        className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-1"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-3 space-y-3"
       >
-        {allowedNav.map((item) => {
-          const isActive = activeItem.id === item.id;
-          const isPending = pendingHref === item.href && pathname !== item.href;
-          const badgeVal = item.hasComplaintBadge ? badgeCounts?.totalComplaints : undefined;
-
+        {(["OPERATIONS", "CONFIGURATION", "ANALYTICS", "GOVERNANCE"] as const).map((sectionName, sIdx) => {
+          const sectionItems = allowedNav.filter((it) => it.section === sectionName);
+          if (sectionItems.length === 0) return null;
           return (
-            <Link
-              key={item.id}
-              href={item.href}
-              prefetch={true}
-              data-nav-item="true"
-              aria-current={isActive ? "page" : undefined}
-              onClick={() => {
-                if (pathname !== item.href) {
-                  setPendingHref(item.href);
-                }
-              }}
-              title={
-                isCompact
-                  ? `${item.label}${badgeVal !== undefined ? ` (${badgeVal})` : ""}`
-                  : undefined
-              }
-              className={`group relative flex items-center ${
-                isCompact ? "justify-center px-2" : "justify-between px-3"
-              } h-10 rounded-md text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#D9561F] ${
-                isActive
-                  ? "bg-[#F0D5C6] text-[#D9561F] ring-1 ring-[#D9561F]/25 font-semibold"
-                  : "text-[#3D2B22] font-medium hover:bg-[#EAD7C5] hover:text-[#2C1E16]"
-              }`}
-            >
-              <span className={`flex items-center ${isCompact ? "justify-center" : "gap-2.5 min-w-0"}`}>
-                {renderNavIcon(item.icon, isActive)}
-                {!isCompact && <span className="truncate">{item.label}</span>}
-              </span>
-
-              {!isCompact && isPending ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D9561F] shrink-0" />
+            <div key={sectionName} className="space-y-1">
+              {!isCompact ? (
+                <div className="px-3 pt-1 pb-0.5 text-[10px] font-bold tracking-wider text-[#8C4A2B]/80 uppercase">
+                  {sectionName}
+                </div>
               ) : (
-                !isCompact &&
-                badgeVal !== undefined && (
-                  <span
-                    className={`ml-2 px-2 py-0.5 rounded-[4px] text-[11px] font-bold tabular-nums shrink-0 ${
-                      isActive ? "bg-[#D9561F] text-white" : "bg-[#E2D1C2] text-[#3D2B22]"
+                sIdx > 0 && <div className="mx-2 my-1.5 h-px bg-[#E5D6C6]" aria-hidden="true" />
+              )}
+              {sectionItems.map((item) => {
+                const isActive = activeItem.id === item.id;
+                const isPending = pendingHref === item.href && pathname !== item.href;
+                const badgeVal = item.hasComplaintBadge ? badgeCounts?.totalComplaints : undefined;
+
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    prefetch={true}
+                    data-nav-item="true"
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => {
+                      if (pathname !== item.href) {
+                        setPendingHref(item.href);
+                      }
+                    }}
+                    title={
+                      isCompact
+                        ? `${item.label}${badgeVal !== undefined ? ` (${badgeVal})` : ""}`
+                        : undefined
+                    }
+                    className={`group relative flex items-center ${
+                      isCompact ? "justify-center px-2" : "justify-between px-3"
+                    } h-10 rounded-md text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[#D9561F] ${
+                      isActive
+                        ? "bg-[#F0D5C6] text-[#D9561F] ring-1 ring-[#D9561F]/25 font-semibold"
+                        : "text-[#3D2B22] font-medium hover:bg-[#EAD7C5] hover:text-[#2C1E16]"
                     }`}
-                    title={`${badgeCounts?.openComplaints ?? 0} open of ${badgeVal} total`}
                   >
-                    {badgeVal}
-                  </span>
-                )
-              )}
-
-              {isCompact && badgeVal !== undefined && (
-                <span
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D9561F]"
-                  aria-hidden="true"
-                />
-              )}
-
-              {/* Styled Tooltip in Collapsed Mode */}
-              {isCompact && (
-                <span
-                  role="tooltip"
-                  className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#2C1E16] border border-[#6E5647] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
-                >
-                  {item.label}
-                  {badgeVal !== undefined && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#D9561F] text-white text-[10px] font-bold tabular-nums">
-                      {badgeVal}
+                    <span className={`flex items-center ${isCompact ? "justify-center" : "gap-2.5 min-w-0"}`}>
+                      {renderNavIcon(item.icon, isActive)}
+                      {!isCompact && <span className="truncate">{item.label}</span>}
                     </span>
-                  )}
-                </span>
-              )}
-            </Link>
+
+                    {!isCompact && isPending ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D9561F] shrink-0" />
+                    ) : (
+                      !isCompact &&
+                      badgeVal !== undefined && (
+                        <span
+                          className={`ml-2 px-2 py-0.5 rounded-[4px] text-[11px] font-bold tabular-nums shrink-0 ${
+                            isActive ? "bg-[#D9561F] text-white" : "bg-[#E2D1C2] text-[#3D2B22]"
+                          }`}
+                          title={`${badgeCounts?.openComplaints ?? 0} open of ${badgeVal} total`}
+                        >
+                          {badgeVal}
+                        </span>
+                      )
+                    )}
+
+                    {isCompact && badgeVal !== undefined && (
+                      <span
+                        className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D9561F]"
+                        aria-hidden="true"
+                      />
+                    )}
+
+                    {/* Styled Tooltip in Collapsed Mode */}
+                    {isCompact && (
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity absolute left-full ml-2.5 z-50 whitespace-nowrap rounded-lg bg-[#2C1E16] border border-[#6E5647] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+                      >
+                        {item.label}
+                        {badgeVal !== undefined && (
+                          <span className="ml-2 px-1.5 py-0.5 rounded-[4px] bg-[#D9561F] text-white text-[10px] font-bold tabular-nums">
+                            {badgeVal}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </nav>

@@ -1139,8 +1139,8 @@ export function StaffWorkbench({
                   workspaceOpen ? "xl:col-span-5" : "xl:col-span-12"
                 } min-w-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden flex flex-col`}
               >
-                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
-                  <div className="flex items-center justify-between">
+                <div className="px-3 sm:px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-[#172B4D] flex items-center gap-2">
                       <ClipboardList className="w-4 h-4 text-[#142B49]" />
                       {mode === "quarantine" ? "Quarantined Queue" : "Complaint Queue"}
@@ -1148,78 +1148,166 @@ export function StaffWorkbench({
                         {queueData?.total ?? 0}
                       </span>
                     </span>
-                    {loadingQueue && <span className="text-xs text-[#64748B]">Loading...</span>}
+                    <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
+                      <span className="px-2 py-0.5 rounded bg-white border border-[#E2E8F0] font-medium">
+                        {session.role === "ADMIN" ? "Admin Live DB" : "Role-Scoped Live DB"}
+                      </span>
+                      {loadingQueue && <span>Loading...</span>}
+                    </div>
                   </div>
 
                   {mode === "queue" && (
-                    <div className="flex flex-wrap gap-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onChangeFilters({
-                            statusFilter: "ALL",
-                            sortBy: "newest",
-                            wrongRoutedOnly: false,
-                            page: 1,
-                          })
-                        }
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
-                          !wrongRoutedOnly && statusFilter === "ALL" && sortBy === "newest"
-                            ? "bg-[#D9561F] text-white"
-                            : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
-                        }`}
-                      >
-                        Recent
-                      </button>
-                      {(
-                        [
-                          { id: "ALL", label: "All" },
-                          { id: "Submitted", label: "New / Pending" },
-                          { id: "In Progress", label: "In Progress" },
-                          { id: "Resolved", label: "Resolved" },
-                          { id: "Closed", label: "Closed" },
-                        ] as const
-                      ).map((tab) => (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible md:pb-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] shrink-0 mr-1">
+                          Saved Views:
+                        </span>
+                        {(
+                          [
+                            {
+                              id: "overdue",
+                              label: "My Overdue Cases",
+                              active: Boolean(overdueOnly),
+                              apply: {
+                                overdueOnly: true,
+                                statusFilter: "ALL",
+                                priorityFilter: "ALL",
+                                wrongRoutedOnly: false,
+                                sortBy: "overdue_first" as const,
+                              },
+                            },
+                            {
+                              id: "critical",
+                              label: "Critical Today",
+                              active: priorityFilter === "CRITICAL" && !overdueOnly,
+                              apply: {
+                                priorityFilter: "CRITICAL",
+                                statusFilter: "ALL",
+                                overdueOnly: false,
+                                wrongRoutedOnly: false,
+                                sortBy: "newest" as const,
+                              },
+                            },
+                            {
+                              id: "pending_citizen",
+                              label: "Pending Citizen Response",
+                              active: statusFilter === "Additional Information Required",
+                              apply: {
+                                statusFilter: "Additional Information Required",
+                                priorityFilter: "ALL",
+                                overdueOnly: false,
+                                wrongRoutedOnly: false,
+                              },
+                            },
+                            {
+                              id: "newly_assigned",
+                              label: "Newly Assigned",
+                              active: statusFilter === "Submitted" && !overdueOnly,
+                              apply: {
+                                statusFilter: "Submitted",
+                                priorityFilter: "ALL",
+                                overdueOnly: false,
+                                wrongRoutedOnly: false,
+                                sortBy: "newest" as const,
+                              },
+                            },
+                            {
+                              id: "in_progress",
+                              label: "In Progress",
+                              active: statusFilter === "In Progress" && !overdueOnly,
+                              apply: {
+                                statusFilter: "In Progress",
+                                priorityFilter: "ALL",
+                                overdueOnly: false,
+                                wrongRoutedOnly: false,
+                              },
+                            },
+                            {
+                              id: "awaiting_verification",
+                              label: "Awaiting Verification",
+                              active: statusFilter === "Under Operator Review",
+                              apply: {
+                                statusFilter: "Under Operator Review",
+                                priorityFilter: "ALL",
+                                overdueOnly: false,
+                                wrongRoutedOnly: false,
+                              },
+                            },
+                            {
+                              id: "recent",
+                              label: "Recently Updated",
+                              active:
+                                !wrongRoutedOnly &&
+                                !overdueOnly &&
+                                priorityFilter === "ALL" &&
+                                statusFilter === "ALL" &&
+                                sortBy === "newest",
+                              apply: {
+                                statusFilter: "ALL",
+                                priorityFilter: "ALL",
+                                overdueOnly: false,
+                                wrongRoutedOnly: false,
+                                sortBy: "newest" as const,
+                              },
+                            },
+                          ]
+                        ).map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={preset.active}
+                            onClick={() => onChangeFilters({ ...preset.apply, page: 1 })}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 transition ${
+                              preset.active
+                                ? "bg-[#142B4A] text-white"
+                                : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
                         <button
-                          key={tab.id}
                           type="button"
+                          aria-pressed={Boolean(wrongRoutedOnly)}
                           onClick={() =>
                             onChangeFilters({
-                              statusFilter: tab.id,
-                              sortBy: tab.id === "ALL" && sortBy === "newest" ? "priority_desc" : sortBy,
-                              wrongRoutedOnly: false,
+                              wrongRoutedOnly: !wrongRoutedOnly,
+                              statusFilter: "ALL",
+                              overdueOnly: false,
                               page: 1,
                             })
                           }
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
-                            !wrongRoutedOnly &&
-                            statusFilter === tab.id &&
-                            !(tab.id === "ALL" && sortBy === "newest")
-                              ? "bg-[#142B4A] text-white"
-                              : "bg-white border border-[#E2E8F0] text-[#475569] hover:bg-[#F1F5F9]"
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 transition inline-flex items-center gap-1 ${
+                            wrongRoutedOnly
+                              ? "bg-[#C24A18] text-white"
+                              : "bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100"
                           }`}
                         >
-                          {tab.label}
+                          <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                          Wrong Routed
                         </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onChangeFilters({
-                            wrongRoutedOnly: !wrongRoutedOnly,
-                            statusFilter: "ALL",
-                            page: 1,
-                          })
-                        }
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition inline-flex items-center gap-1 ${
-                          wrongRoutedOnly
-                            ? "bg-[#C24A18] text-white"
-                            : "bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100"
-                        }`}
-                      >
-                        <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-                        Wrong Routed
-                      </button>
+                        {(statusFilter !== "ALL" ||
+                          priorityFilter !== "ALL" ||
+                          overdueOnly ||
+                          wrongRoutedOnly) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChangeFilters({
+                                statusFilter: "ALL",
+                                priorityFilter: "ALL",
+                                overdueOnly: false,
+                                wrongRoutedOnly: false,
+                                sortBy: "priority_desc",
+                                page: 1,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 text-[#C24A18] hover:underline"
+                          >
+                            Clear Filters
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

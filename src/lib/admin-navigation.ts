@@ -19,8 +19,11 @@ export type AdminNavId =
   | "profile"
   | "sessions";
 
+export type AdminNavSection = "OPERATIONS" | "CONFIGURATION" | "ANALYTICS" | "GOVERNANCE";
+
 export interface AdminNavItem {
   id: AdminNavId;
+  section: AdminNavSection;
   href: string;
   label: string;
   shortLabel: string;
@@ -49,6 +52,7 @@ export interface AdminNavItem {
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   {
     id: "overview",
+    section: "OPERATIONS",
     href: "/admin",
     label: "Executive Overview",
     shortLabel: "Overview",
@@ -58,6 +62,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "complaints",
+    section: "OPERATIONS",
     href: "/admin/complaints",
     label: "All Complaints",
     shortLabel: "Complaints",
@@ -68,6 +73,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "grievance-officers",
+    section: "OPERATIONS",
     href: "/admin/grievance-officers",
     label: "Grievance Officers",
     shortLabel: "Grievance Off.",
@@ -77,6 +83,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "department-officers",
+    section: "OPERATIONS",
     href: "/admin/department-officers",
     label: "Department Officers",
     shortLabel: "Dept Off.",
@@ -86,6 +93,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "citizens",
+    section: "OPERATIONS",
     href: "/admin/citizens",
     label: "Citizen Management",
     shortLabel: "Citizens",
@@ -95,6 +103,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "registry",
+    section: "CONFIGURATION",
     href: "/admin/registry",
     label: "Department & Category Registry",
     shortLabel: "Dept & Cat Registry",
@@ -104,6 +113,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "departments-sla",
+    section: "CONFIGURATION",
     href: "/admin/departments-sla",
     label: "Depts, Categories & SLA",
     shortLabel: "Depts & SLA",
@@ -113,6 +123,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "regional-map",
+    section: "ANALYTICS",
     href: "/admin/regional-map",
     label: "Regional 2D Map",
     shortLabel: "Regional Map",
@@ -122,6 +133,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "analytics",
+    section: "ANALYTICS",
     href: "/admin/analytics",
     label: "Analytics",
     shortLabel: "Analytics",
@@ -131,6 +143,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "communication",
+    section: "OPERATIONS",
     href: "/admin/communication",
     label: "Communication",
     shortLabel: "Communication",
@@ -140,6 +153,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "requests",
+    section: "OPERATIONS",
     href: "/admin/requests",
     label: "Requests",
     shortLabel: "Requests",
@@ -149,6 +163,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "reports",
+    section: "ANALYTICS",
     href: "/admin/reports",
     label: "Reports & Export",
     shortLabel: "Reports",
@@ -158,6 +173,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "ai-monitoring",
+    section: "ANALYTICS",
     href: "/admin/ai-monitoring",
     label: "AI Monitoring & Eval",
     shortLabel: "AI & Eval",
@@ -167,6 +183,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "learning",
+    section: "ANALYTICS",
     href: "/admin/learning",
     label: "AI Continuous Learning",
     shortLabel: "AI Learning",
@@ -176,6 +193,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "audit-settings",
+    section: "GOVERNANCE",
     href: "/admin/audit-settings",
     label: "Audit Logs & Settings",
     shortLabel: "Audit & Settings",
@@ -185,6 +203,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "profile",
+    section: "GOVERNANCE",
     href: "/profile",
     label: "My Profile",
     shortLabel: "My Profile",
@@ -194,6 +213,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
   {
     id: "sessions",
+    section: "GOVERNANCE",
     href: "/admin/sessions",
     label: "Active Sessions",
     shortLabel: "Sessions",

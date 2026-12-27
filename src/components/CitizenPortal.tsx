@@ -22,6 +22,7 @@ import { SafetyPrivacyCard } from "@/components/citizen/SafetyPrivacyCard";
 import { SmartAiAssistanceCard } from "@/components/citizen/SmartAiAssistanceCard";
 import { SubmissionReceiptCard } from "@/components/citizen/SubmissionReceiptCard";
 import { SubmitComplaintForm } from "@/components/citizen/SubmitComplaintForm";
+import { WhatHappensNextTimeline } from "@/components/citizen/WhatHappensNextTimeline";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 import { TrackSearchPanel } from "@/components/citizen/TrackSearchPanel";
 
@@ -126,6 +127,18 @@ export function CitizenPortal({
   const analyzingRef = useRef(false);
   const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
+
+  useEffect(() => {
+    const syncOnline = () => setIsOffline(typeof navigator !== "undefined" ? !navigator.onLine : false);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
+  }, []);
   const [submittedReceipt, setSubmittedReceipt] = useState<{
     grievanceId: string;
     status: string;
@@ -814,6 +827,15 @@ export function CitizenPortal({
               }`
         }
       >
+        {isOffline && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 font-medium"
+          >
+            You appear to be offline. Unsent complaint edits remain local and are not submitted until your connection is restored.
+          </div>
+        )}
         {activeTab === "interview" ? (
           <VirtualInterviewerWorkspace
             initialLanguage={lang}
@@ -933,7 +955,7 @@ export function CitizenPortal({
           </section>
         ) : activeTab === "submit" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-8">
+            <div className="lg:col-span-8 space-y-5">
               {submittedReceipt ? (
                 <SubmissionReceiptCard
                   t={t}
@@ -1032,6 +1054,12 @@ export function CitizenPortal({
                   onBackEdit={() => setPreview(null)}
                 />
               )}
+
+              <WhatHappensNextTimeline
+                lang={lang}
+                categories={categories}
+                selectedCategoryId={overrideCategoryId || preview?.category.category_id}
+              />
             </div>
 
             <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
