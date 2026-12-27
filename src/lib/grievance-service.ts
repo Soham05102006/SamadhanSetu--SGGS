@@ -1895,6 +1895,75 @@ export async function performWorkflowAction(
       nowIso
     );
 
+  if (payload.action === "ASSIGN_OPERATOR_TEAM" && nextAssignedTeam) {
+    try {
+      const deptStaffRows = (await db
+        .prepare(
+          `SELECT u.user_id, u.full_name
+           FROM users u
+           JOIN staff_assignments sa ON sa.user_id = u.user_id
+           WHERE sa.department_id = ? AND u.role = 'DEPT_STAFF' AND u.is_active = 1`
+        )
+        .all(nextDept)) as Array<{ user_id: string; full_name: string }>;
+      const teamLower = nextAssignedTeam.toLowerCase();
+      const matchedStaff = deptStaffRows.find((s) => {
+        const needle = s.full_name.split("—")[0].trim().toLowerCase();
+        return Boolean(needle) && teamLower.includes(needle);
+      });
+      if (matchedStaff) {
+        const existingTask = await db
+          .prepare(
+            `SELECT task_id FROM staff_tasks
+             WHERE grievance_id = ? AND assigned_user_id = ? AND status NOT IN ('Completed', 'Cancelled')
+             LIMIT 1`
+          )
+          .get(grievanceId, matchedStaff.user_id);
+        if (!existingTask) {
+          const baseMs = Date.parse(`${String(grievance.submission_date).slice(0, 10)}T00:00:00Z`);
+          const dueDate = Number.isFinite(baseMs)
+            ? new Date(baseMs + (Number(nextSlaDays) || 5) * 86400000).toISOString().slice(0, 10)
+            : null;
+          const taskTitle = `${nextSubcat || "Field Inspection"} — ${grievance.broad_location_locality || grievance.broad_location_taluka || "Nanded"}`.slice(0, 200);
+          const locText = [grievance.broad_location_locality, grievance.broad_location_taluka]
+            .filter(Boolean)
+            .join(", ");
+          await db
+            .prepare(
+              `INSERT INTO staff_tasks (
+                task_id, grievance_id, department_id, assigned_staff_id, assigned_user_id,
+                assigned_by_user_id, title, instructions, priority, location_text, taluka, locality,
+                due_date, status, created_at, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            )
+            .run(
+              `TSK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+              grievanceId,
+              nextDept,
+              matchedStaff.user_id,
+              matchedStaff.user_id,
+              session.userId ?? session.role,
+              taskTitle,
+              explanation || String(grievance.complaint_text || "").slice(0, 400),
+              nextPriority,
+              locText,
+              grievance.broad_location_taluka || "Nanded",
+              grievance.broad_location_locality || "",
+              dueDate,
+              nextStatus === "Resolved" || nextStatus === "Closed"
+                ? "Completed"
+                : nextStatus === "In Progress"
+                  ? "In Progress"
+                  : "Assigned",
+              nowIso,
+              nowIso
+            );
+        }
+      }
+    } catch {
+      // non-fatal sync error
+    }
+  }
+
   const resDays =
     nextResolutionDate && grievance.submission_date
       ? Math.max(

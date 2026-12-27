@@ -210,12 +210,20 @@ export async function listDemoAccounts(): Promise<UserAccountRecord[]> {
         full_name: String(u.full_name),
         role: (String(u.role) === "DEPT_OPERATOR" ? "DEPT_OFFICER" : String(u.role)) as UserRole,
         is_active: Boolean(u.is_active),
-        departmentIds: myAssigns
-          .map((a) => (a.department_id ? String(a.department_id) : null))
-          .filter((v): v is string => Boolean(v)),
-        categoryIds: myAssigns
-          .map((a) => (a.category_id ? String(a.category_id) : null))
-          .filter((v): v is string => Boolean(v)),
+        departmentIds: Array.from(
+          new Set(
+            myAssigns
+              .map((a) => (a.department_id ? String(a.department_id) : null))
+              .filter((v): v is string => Boolean(v))
+          )
+        ),
+        categoryIds: Array.from(
+          new Set(
+            myAssigns
+              .map((a) => (a.category_id ? String(a.category_id) : null))
+              .filter((v): v is string => Boolean(v))
+          )
+        ),
         assigned_region: u.assigned_region ? String(u.assigned_region) : null,
         designation: u.designation ? String(u.designation) : null,
         permissions: parseOfficerPermissions(u.permissions_json),
@@ -243,12 +251,20 @@ export async function resolveAccountSession(userId: string): Promise<SessionCont
 
     if (normalizedRole !== "CITIZEN") {
       if (!row.is_active) return null;
-      const departmentIds = assigns
-        .map((a) => (a.department_id ? String(a.department_id) : null))
-        .filter((v): v is string => Boolean(v));
-      const categoryIds = assigns
-        .map((a) => (a.category_id ? String(a.category_id) : null))
-        .filter((v): v is string => Boolean(v));
+      const departmentIds = Array.from(
+        new Set(
+          assigns
+            .map((a) => (a.department_id ? String(a.department_id) : null))
+            .filter((v): v is string => Boolean(v))
+        )
+      );
+      const categoryIds = Array.from(
+        new Set(
+          assigns
+            .map((a) => (a.category_id ? String(a.category_id) : null))
+            .filter((v): v is string => Boolean(v))
+        )
+      );
       return {
         userId: row.user_id,
         role: normalizedRole,

@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionContext } from "@/lib/auth";
+import { listDepartments } from "@/lib/grievance-service";
 import { FieldStaffPortal } from "@/components/field-staff/FieldStaffPortal";
 
 export const dynamic = "force-dynamic";
@@ -32,5 +33,7 @@ export default async function FieldStaffPage() {
     );
   }
 
-  return <FieldStaffPortal initialSession={session} />;
+  const departments = await listDepartments();
+
+  return <FieldStaffPortal initialSession={session} departments={departments} />;
 }

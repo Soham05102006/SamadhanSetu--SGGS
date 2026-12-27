@@ -359,12 +359,20 @@ export async function POST(req: Request) {
               category_id: string | null;
             }>)
           : [];
-      const departmentIds = assigns
-        .map((a) => (a.department_id ? String(a.department_id) : null))
-        .filter((v): v is string => Boolean(v));
-      const categoryIds = assigns
-        .map((a) => (a.category_id ? String(a.category_id) : null))
-        .filter((v): v is string => Boolean(v));
+      const departmentIds = Array.from(
+        new Set(
+          assigns
+            .map((a) => (a.department_id ? String(a.department_id) : null))
+            .filter((v): v is string => Boolean(v))
+        )
+      );
+      const categoryIds = Array.from(
+        new Set(
+          assigns
+            .map((a) => (a.category_id ? String(a.category_id) : null))
+            .filter((v): v is string => Boolean(v))
+        )
+      );
       nextSession = {
         userId: userRow.user_id,
         role: normalizedRole,

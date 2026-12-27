@@ -51,6 +51,7 @@ import {
 import { cachedFetchJson, invalidateClientCache } from "@/lib/client-cache";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
 import type {
+  DepartmentRecord,
   SessionContext,
   StaffTaskEvidenceRecord,
   StaffTaskRecord,
@@ -130,7 +131,13 @@ const SECTION_META: Record<StaffNavTab, { title: string; subtitle: string }> = {
   },
 };
 
-export function FieldStaffPortal({ initialSession }: { initialSession: SessionContext }) {
+export function FieldStaffPortal({
+  initialSession,
+  departments = [],
+}: {
+  initialSession: SessionContext;
+  departments?: DepartmentRecord[];
+}) {
   const [tab, setTab] = useState<StaffNavTab>("dashboard");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -383,18 +390,37 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
     [tasks]
   );
 
-  const departmentLabel = useMemo(
-    () =>
-      tasks[0]?.department_name ||
-      initialSession.departmentIds?.join(", ") ||
-      "Assigned Department",
-    [tasks, initialSession.departmentIds]
-  );
+  const departmentLabel = useMemo(() => {
+    const deptIds = Array.from(
+      new Set(
+        (initialSession.departmentIds && initialSession.departmentIds.length > 0
+          ? initialSession.departmentIds
+          : initialSession.departmentId
+            ? [initialSession.departmentId]
+            : []
+        ).filter(Boolean)
+      )
+    );
+    const resolvedFromCatalog = deptIds
+      .map((id) => departments.find((d) => d.department_id === id)?.department_name)
+      .filter((name): name is string => Boolean(name));
+    if (resolvedFromCatalog.length > 0) return resolvedFromCatalog.join(", ");
+    return tasks[0]?.department_name || deptIds.join(", ") || "Assigned Department";
+  }, [departments, tasks, initialSession.departmentIds, initialSession.departmentId]);
 
-  const deptCodeLabel = useMemo(
-    () => initialSession.departmentIds?.join(", ") || initialSession.departmentId || "Staff",
-    [initialSession.departmentIds, initialSession.departmentId]
-  );
+  const deptCodeLabel = useMemo(() => {
+    const deptIds = Array.from(
+      new Set(
+        (initialSession.departmentIds && initialSession.departmentIds.length > 0
+          ? initialSession.departmentIds
+          : initialSession.departmentId
+            ? [initialSession.departmentId]
+            : []
+        ).filter(Boolean)
+      )
+    );
+    return deptIds.join(", ") || "Staff";
+  }, [initialSession.departmentIds, initialSession.departmentId]);
 
   const openTask = (t: StaffTaskRecord) => {
     setSelectedTaskId(t.task_id);
@@ -647,9 +673,10 @@ export function FieldStaffPortal({ initialSession }: { initialSession: SessionCo
             {tab === "dashboard" && (() => {
               const completionRate = kpi.total > 0 ? Math.round((kpi.completed / kpi.total) * 100) : 0;
               const activeLoad = kpi.pending + kpi.inProgress + kpi.awaitingVerification + kpi.returned;
-              const staffFirstName =
-                (initialSession.actorName.split("—")[0]?.trim() || initialSession.actorName).split(/\s+/)[0] ||
-                "Staff";
+              const rawPersonName = (initialSession.actorName.split("—")[0]?.trim() || initialSession.actorName)
+                .replace(/^(?:Adv\.|Dr\.|Prof\.|Capt\.|ASI|Inspector|Mr\.|Mrs\.|Ms\.|Shri|Smt\.)\s*/i, "")
+                .trim();
+              const staffFirstName = rawPersonName.split(/\s+/)[0] || "Staff";
 
               return (
                 <div className="space-y-5">

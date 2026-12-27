@@ -209,7 +209,7 @@ export function AppShell({
               </div>
               {session.departmentIds && session.departmentIds.length > 0 && (
                 <div className="text-[11px] font-semibold text-[#D9561F] leading-snug">
-                  {session.departmentIds
+                  {Array.from(new Set(session.departmentIds))
                     .map((id) => {
                       const match = departments.find((d) => d.department_id === id);
                       return match ? `${id} • ${match.department_name}` : id;
