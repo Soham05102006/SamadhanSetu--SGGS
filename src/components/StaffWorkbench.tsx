@@ -232,6 +232,7 @@ export function StaffWorkbench({
   const [workspaceOpen, setWorkspaceOpen] = useState(initialWorkspaceOpen);
   const [detailTab, setDetailTab] = useState<"overview" | "actions" | "ai" | "audit">("overview");
   const pendingMobileScrollIdRef = useRef<string | null>(null);
+  const detailHeaderRef = useRef<HTMLDivElement | null>(null);
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   function openComplaintWorkspace(
@@ -294,13 +295,13 @@ export function StaffWorkbench({
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     requestAnimationFrame(() => {
-      const heading = detailHeadingRef.current;
-      if (!heading) return;
-      heading.scrollIntoView({
+      const headerEl = detailHeaderRef.current ?? detailHeadingRef.current;
+      if (!headerEl) return;
+      headerEl.scrollIntoView({
         behavior: reducedMotion ? "auto" : "smooth",
         block: "start",
       });
-      heading.focus({ preventScroll: true });
+      detailHeadingRef.current?.focus({ preventScroll: true });
     });
   }, [workspaceOpen, loadingDetail, detail?.grievance?.grievance_id]);
 
@@ -1827,7 +1828,10 @@ export function StaffWorkbench({
             ) : (
               <div className="flex flex-col h-full min-h-0">
                 {/* A. Sticky Complaint Header + Close */}
-                <div className="sticky top-0 z-10 px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                <div
+                  ref={detailHeaderRef}
+                  className="sticky top-0 z-10 scroll-mt-20 px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3"
+                >
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[#2563EB] tabular-nums flex flex-wrap items-center gap-1.5">
                       <span>{detail.grievance.grievance_id}</span>
@@ -1841,7 +1845,7 @@ export function StaffWorkbench({
                     <h2
                       ref={detailHeadingRef}
                       tabIndex={-1}
-                      className="scroll-mt-24 text-base font-bold text-[#172B4D] mt-0.5 truncate focus:outline-none"
+                      className="text-base font-bold text-[#172B4D] mt-0.5 truncate focus:outline-none"
                     >
                       {detail.grievance.category} — {detail.grievance.subcategory}
                     </h2>
