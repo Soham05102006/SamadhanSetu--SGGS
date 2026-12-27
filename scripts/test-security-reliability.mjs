@@ -43,6 +43,15 @@ const unitOnly = process.argv.includes("--unit-only");
   console.log("[PASS] FIND-03: mfaVerified preserved only when previously verified");
 }
 
+// 2b. FIND-01 (unit): No runtime setval/CREATE SEQUENCE in grievance-service.ts & missing sequence fails clearly
+{
+  const svcSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/grievance-service.ts"), "utf8");
+  assert.equal(/\bsetval\s*\(/i.test(svcSrc), false, "Runtime setval() must not exist in grievance-service.ts");
+  assert.equal(/CREATE\s+SEQUENCE/i.test(svcSrc), false, "Runtime CREATE SEQUENCE must not exist in grievance-service.ts");
+  assert.equal(svcSrc.includes("20261227_atomic_sequences.sql"), true, "Actionable migration hint missing");
+  console.log("[PASS] FIND-01 (unit): no runtime setval/CREATE SEQUENCE; actionable migration error present");
+}
+
 if (unitOnly) {
   process.exit(0);
 }
@@ -69,21 +78,44 @@ const pool = new Pool({
 });
 
 try {
-  // 3. FIND-01: Concurrent grievance_id_seq uniqueness test
-  await pool.query(`
-    CREATE SEQUENCE IF NOT EXISTS grievance_id_seq START WITH 801;
-    SELECT setval(
-      'grievance_id_seq',
-      GREATEST(COALESCE((SELECT MAX(NULLIF(regexp_replace(grievance_id, '[^0-9]', '', 'g'), '')::bigint) FROM grievances), 800), 800),
-      true
+  // 3. FIND-01: Multi-instance monotonic sequence & missing-sequence failure test (no runtime setval)
+  const poolB = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+    max: 5,
+  });
+  try {
+    // 3a. Missing sequence produces PostgreSQL 42P01 rather than unsafe fallback
+    await assert.rejects(
+      () => pool.query("SELECT nextval('missing_grievance_id_seq_verify')"),
+      (err) => err?.code === "42P01"
     );
-  `);
-  const seqResults = await Promise.all(
-    Array.from({ length: 10 }, () => pool.query("SELECT nextval('grievance_id_seq') AS v"))
-  );
-  const seqNums = seqResults.map((r) => Number(r.rows[0].v));
-  assert.equal(new Set(seqNums).size, 10, "Concurrent sequence values collided");
-  console.log(`[PASS] FIND-01: 10 concurrent sequence IDs unique (${seqNums[0]}..${seqNums[9]})`);
+
+    // 3b. Instance A allocates an ID (uninserted); Instance B allocates next without rewinding
+    const allocRes = await pool.query("SELECT nextval('grievance_id_seq') AS v");
+    const allocatedUninserted = Number(allocRes.rows[0].v);
+    const instBRes = await poolB.query("SELECT nextval('grievance_id_seq') AS v");
+    const instBVal = Number(instBRes.rows[0].v);
+    assert.equal(instBVal > allocatedUninserted, true, `Sequence rewound: ${instBVal} <= ${allocatedUninserted}`);
+
+    // 3c. 10 concurrent allocations across two instances remain unique and monotonic
+    const seqResults = await Promise.all([
+      ...Array.from({ length: 5 }, () => pool.query("SELECT nextval('grievance_id_seq') AS v")),
+      ...Array.from({ length: 5 }, () => poolB.query("SELECT nextval('grievance_id_seq') AS v")),
+    ]);
+    const seqNums = seqResults.map((r) => Number(r.rows[0].v));
+    const sorted = [...seqNums].sort((a, b) => a - b);
+    assert.equal(new Set(seqNums).size, 10, "Concurrent sequence values collided");
+    assert.equal(sorted[0] > instBVal, true, "Concurrent sequence rewound below prior allocation");
+    for (let i = 1; i < sorted.length; i++) {
+      assert.equal(sorted[i] > sorted[i - 1], true, "Sequence not strictly monotonic");
+    }
+    console.log(
+      `[PASS] FIND-01: multi-instance monotonic (${allocatedUninserted} -> ${instBVal}) + 10 concurrent IDs unique (${sorted[0]}..${sorted[9]})`
+    );
+  } finally {
+    await poolB.end();
+  }
 
   // 4. FIND-02: Atomic OTP consumption concurrency test
   const otpId = `OTP-TEST-${Date.now()}`;

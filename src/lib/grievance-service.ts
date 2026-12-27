@@ -62,35 +62,31 @@ export function computeSlaDueDate(submissionDate: string, slaDays: number): stri
   return IST_DATE_FORMATTER.format(new Date(dueMs));
 }
 
-let grievanceSeqReady = false;
-let grievanceSeqPromise: Promise<void> | null = null;
-
-async function ensureGrievanceSequence(): Promise<void> {
-  if (grievanceSeqReady) return;
-  if (!grievanceSeqPromise) {
-    grievanceSeqPromise = (async () => {
-      const db = await getDb();
-      await db.exec(`
-        CREATE SEQUENCE IF NOT EXISTS grievance_id_seq START WITH 801;
-        SELECT setval(
-          'grievance_id_seq',
-          GREATEST(
-            COALESCE(
-              (SELECT MAX(NULLIF(regexp_replace(grievance_id, '[^0-9]', '', 'g'), '')::bigint) FROM grievances),
-              800
-            ),
-            800
-          ),
-          true
-        );
-      `);
-      grievanceSeqReady = true;
-    })().catch((err) => {
-      grievanceSeqPromise = null;
-      throw err;
-    });
+export async function allocateNextGrievanceId(
+  db: Pick<Awaited<ReturnType<typeof getDb>>, "prepare">
+): Promise<string> {
+  try {
+    const seqRow = await db
+      .prepare("SELECT nextval('grievance_id_seq') AS seq_val")
+      .get<{ seq_val: number | string }>();
+    const seqNum = Number(seqRow?.seq_val);
+    if (!Number.isSafeInteger(seqNum) || seqNum <= 0) {
+      throw new Error("Invalid sequence value returned from 'grievance_id_seq'.");
+    }
+    return `GRV-${String(seqNum).padStart(5, "0")}`;
+  } catch (err) {
+    const pgCode =
+      typeof err === "object" && err !== null && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "";
+    const msg = err instanceof Error ? err.message : String(err);
+    if (pgCode === "42P01" || /grievance_id_seq|does not exist/i.test(msg)) {
+      throw new Error(
+        "Missing database sequence 'grievance_id_seq'. Apply migration supabase/migrations/20261227_atomic_sequences.sql before creating grievances."
+      );
+    }
+    throw err;
   }
-  return grievanceSeqPromise;
 }
 
 function mapGrievance(row: Record<string, unknown>, _maskIdentity = false): GrievanceRecord {
@@ -986,13 +982,8 @@ export async function createConfirmedGrievance(input: {
     submissionDate: today,
   });
 
-  // Generate atomic sequential GRV-XXXXX ID via PostgreSQL sequence
-  await ensureGrievanceSequence();
-  const seqRow = await db
-    .prepare("SELECT nextval('grievance_id_seq') AS seq_val")
-    .get<{ seq_val: number | string }>();
-  const seqNum = Number(seqRow?.seq_val ?? 801);
-  const grievanceId = `GRV-${String(seqNum).padStart(5, "0")}`;
+  // Generate atomic sequential GRV-XXXXX ID via PostgreSQL sequence (initialized by migration)
+  const grievanceId = await allocateNextGrievanceId(db);
 
   const isQuarantined = triage.suspectedSpam ? 1 : 0;
   const status = triage.suspectedSpam
