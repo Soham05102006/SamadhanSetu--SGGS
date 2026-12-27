@@ -257,16 +257,18 @@ export async function consumeUserRecoveryCode(userId: string, recoveryCode: stri
   if (!clean) return false;
   const targetHash = crypto.createHash("sha256").update(`${userId}:${clean}`).digest("hex");
   const db = await getDb();
-  const row = await db
-    .prepare("SELECT mfa_enabled, recovery_hashes_json FROM user_mfa WHERE user_id = ? LIMIT 1")
-    .get<{ mfa_enabled: number; recovery_hashes_json: string }>(userId);
-  if (!row || Number(row.mfa_enabled) !== 1) return false;
-  const hashes = JSON.parse(row.recovery_hashes_json || "[]") as string[];
-  const idx = hashes.indexOf(targetHash);
-  if (idx === -1) return false;
-  hashes.splice(idx, 1);
-  await db
-    .prepare("UPDATE user_mfa SET recovery_hashes_json = ?, updated_at = ? WHERE user_id = ?")
-    .run(JSON.stringify(hashes), new Date().toISOString(), userId);
-  return true;
+  return db.transaction(async (tx) => {
+    const row = await tx
+      .prepare("SELECT mfa_enabled, recovery_hashes_json FROM user_mfa WHERE user_id = ? LIMIT 1 FOR UPDATE")
+      .get<{ mfa_enabled: number; recovery_hashes_json: string }>(userId);
+    if (!row || Number(row.mfa_enabled) !== 1) return false;
+    const hashes = JSON.parse(row.recovery_hashes_json || "[]") as string[];
+    const idx = hashes.indexOf(targetHash);
+    if (idx === -1) return false;
+    hashes.splice(idx, 1);
+    await tx
+      .prepare("UPDATE user_mfa SET recovery_hashes_json = ?, updated_at = ? WHERE user_id = ?")
+      .run(JSON.stringify(hashes), new Date().toISOString(), userId);
+    return true;
+  });
 }

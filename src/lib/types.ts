@@ -44,6 +44,7 @@ export interface SessionContext {
   supervisoryAdminName?: string | null;
   readOnly?: boolean;
   mustChangePassword?: boolean;
+  mfaVerified?: boolean;
 }
 
 export interface UserAccountRecord {

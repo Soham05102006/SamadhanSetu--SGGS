@@ -374,6 +374,7 @@ async function normalizeParsedSession(
       ...fromDb,
       sessionId: parsed.sessionId ?? null,
       isAuthenticated: true,
+      ...(parsed.mfaVerified === true ? { mfaVerified: true } : {}),
     };
   }
   return null;

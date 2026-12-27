@@ -222,14 +222,23 @@ export async function validateAndConsumeEmailOtp(input: {
   emailVerificationToken: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = await getDb();
+  const nowIso = new Date().toISOString();
 
+  // Atomic single-statement claim prevents concurrent replay of the same OTP token
   const emailRow = await db
     .prepare(
-      `SELECT otp_id, verified_at FROM signup_otps
-       WHERE channel = 'EMAIL' AND target = ? AND verified_token = ? AND consumed_at IS NULL
-       LIMIT 1`
+      `UPDATE signup_otps
+       SET consumed_at = ?
+       WHERE otp_id = (
+         SELECT otp_id FROM signup_otps
+         WHERE channel = 'EMAIL' AND target = ? AND verified_token = ? AND consumed_at IS NULL
+         LIMIT 1
+       )
+       AND consumed_at IS NULL
+       RETURNING otp_id, verified_at`
     )
     .get<{ otp_id: string; verified_at: string | null }>(
+      nowIso,
       input.email.trim().toLowerCase(),
       input.emailVerificationToken.trim()
     );
@@ -240,12 +249,6 @@ export async function validateAndConsumeEmailOtp(input: {
   if (Date.now() - new Date(emailRow.verified_at).getTime() > VERIFIED_TOKEN_TTL_MS) {
     return { ok: false, error: "Email verification expired. Please request a fresh Email OTP." };
   }
-
-  const nowIso = new Date().toISOString();
-  await db.prepare("UPDATE signup_otps SET consumed_at = ? WHERE otp_id = ?").run(
-    nowIso,
-    emailRow.otp_id
-  );
 
   return { ok: true };
 }

@@ -34,6 +34,7 @@ export async function POST(req: Request) {
       sessionId: refreshedSession.sessionId ?? null,
       role: refreshedSession.role,
       mustChangePassword: false,
+      ...(session.mfaVerified === true ? { mfaVerified: true } : {}),
     }),
     getSessionCookieOptions(req)
   );
