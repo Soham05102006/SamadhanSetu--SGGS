@@ -8,7 +8,7 @@ INTELLIGENT • PROACTIVE • TRANSPARENT
 
 ## Architecture
 - **Framework**: Next.js 15 (App Router, TypeScript, Tailwind CSS v4)
-- **Database**: SQLite via Node.js built-in `node:sqlite` (`data/samadhansetu.db`), auto-seeded from:
+- **Database**: PostgreSQL (Supabase via `pg.Pool` and `DATABASE_URL` in `src/lib/db.ts`), with SQL migrations in `supabase/migrations/` (including `supabase/migrations/20261227_atomic_sequences.sql` for atomic `grievance_id_seq` ID generation) and seed fixtures in `data/seed/*.csv`:
   - `data/seed/departments.csv` (20 departments: `D001`–`D020`)
   - `data/seed/categories.csv` (30 categories: `C001`–`C030`, source of truth for SLA, sensitivity, identity hiding, and auto-resolution rules)
   - `data/seed/grievances.csv` (800 synthetic grievances: `GRV-00001`–`GRV-00800`)
@@ -97,6 +97,15 @@ On `http://localhost:3000/citizen`, switch between **EN**, **हिन्दी*
   4. Submission dates within `INCIDENT_WINDOW_DAYS` (14 days).
 - If location/category/window match but issue description overlap is uncertain, the case is marked **Possible Match Awaiting Review** instead of auto-grouping.
 - Grouping never merges citizen records, never leaks one citizen's PII to another, and never auto-escalates priority or overrides Category Master policy.
+
+To run the security, reliability, cache, and evaluation checks:
+```bash
+node scripts/test-security-reliability.mjs --unit-only
+node scripts/test-security-reliability.mjs   # requires DATABASE_URL
+node scripts/test-cache-and-perf.mjs
+node scripts/test-keyboard.mjs
+```
+Before creating grievances on a new database, apply `supabase/migrations/20261227_atomic_sequences.sql` to initialize `grievance_id_seq`.
 
 To run the automated end-to-end API, scale, and evaluation verification against a running server:
 ```bash

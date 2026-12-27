@@ -48,11 +48,45 @@ function parseJsonArray(val: unknown): string[] {
   }
 }
 
-function computeSlaDueDate(submissionDate: string, slaDays: number): string {
+const IST_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function computeSlaDueDate(submissionDate: string, slaDays: number): string {
   const baseMs = Date.parse(submissionDate);
   if (Number.isNaN(baseMs)) return submissionDate;
   const dueMs = baseMs + Math.max(1, slaDays) * 86400000;
-  return new Date(dueMs).toISOString().slice(0, 10);
+  return IST_DATE_FORMATTER.format(new Date(dueMs));
+}
+
+export async function allocateNextGrievanceId(
+  db: Pick<Awaited<ReturnType<typeof getDb>>, "prepare">
+): Promise<string> {
+  try {
+    const seqRow = await db
+      .prepare("SELECT nextval('grievance_id_seq') AS seq_val")
+      .get<{ seq_val: number | string }>();
+    const seqNum = Number(seqRow?.seq_val);
+    if (!Number.isSafeInteger(seqNum) || seqNum <= 0) {
+      throw new Error("Invalid sequence value returned from 'grievance_id_seq'.");
+    }
+    return `GRV-${String(seqNum).padStart(5, "0")}`;
+  } catch (err) {
+    const pgCode =
+      typeof err === "object" && err !== null && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "";
+    const msg = err instanceof Error ? err.message : String(err);
+    if (pgCode === "42P01" || /grievance_id_seq|does not exist/i.test(msg)) {
+      throw new Error(
+        "Missing database sequence 'grievance_id_seq'. Apply migration supabase/migrations/20261227_atomic_sequences.sql before creating grievances."
+      );
+    }
+    throw err;
+  }
 }
 
 function mapGrievance(row: Record<string, unknown>, _maskIdentity = false): GrievanceRecord {
@@ -948,12 +982,8 @@ export async function createConfirmedGrievance(input: {
     submissionDate: today,
   });
 
-  // Generate sequential GRV-XXXXX ID
-  const maxRow = await db
-    .prepare("SELECT grievance_id FROM grievances ORDER BY grievance_id DESC LIMIT 1")
-    .get<{ grievance_id: string }>();
-  const lastNum = maxRow ? Number(maxRow.grievance_id.replace("GRV-", "")) || 800 : 800;
-  const grievanceId = `GRV-${String(lastNum + 1).padStart(5, "0")}`;
+  // Generate atomic sequential GRV-XXXXX ID via PostgreSQL sequence (initialized by migration)
+  const grievanceId = await allocateNextGrievanceId(db);
 
   const isQuarantined = triage.suspectedSpam ? 1 : 0;
   const status = triage.suspectedSpam
