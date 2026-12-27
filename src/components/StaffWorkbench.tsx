@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -231,6 +231,19 @@ export function StaffWorkbench({
   const [criticalCollapsed, setCriticalCollapsed] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(initialWorkspaceOpen);
   const [detailTab, setDetailTab] = useState<"overview" | "actions" | "ai" | "audit">("overview");
+  const pendingMobileScrollIdRef = useRef<string | null>(null);
+  const detailHeadingRef = useRef<HTMLHeadingElement | null>(null);
+
+  function openComplaintWorkspace(
+    grievanceId: string,
+    tab: "overview" | "actions" | "ai" | "audit" = "overview"
+  ) {
+    pendingMobileScrollIdRef.current = grievanceId;
+    onSelectId(grievanceId);
+    setDetailTab(tab);
+    setWorkspaceOpen(true);
+    setOpenRowMenuId(null);
+  }
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [showAiTechDetails, setShowAiTechDetails] = useState(false);
   const [incidentPage, setIncidentPage] = useState(1);
@@ -269,6 +282,27 @@ export function StaffWorkbench({
       setWorkspaceOpen(true);
     }
   }, [initialWorkspaceOpen, selectedId]);
+
+  useEffect(() => {
+    if (!workspaceOpen || loadingDetail || !detail?.grievance?.grievance_id) return;
+    if (pendingMobileScrollIdRef.current !== detail.grievance.grievance_id) return;
+    pendingMobileScrollIdRef.current = null;
+
+    if (typeof window === "undefined") return;
+    // Scroll only on stacked layouts (< xl / 1280px) where details render below the queue
+    if (!window.matchMedia("(max-width: 1279px)").matches) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => {
+      const heading = detailHeadingRef.current;
+      if (!heading) return;
+      heading.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
+      heading.focus({ preventScroll: true });
+    });
+  }, [workspaceOpen, loadingDetail, detail?.grievance?.grievance_id]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -1089,11 +1123,7 @@ export function StaffWorkbench({
                           <button
                             key={c.grievance_id}
                             type="button"
-                            onClick={() => {
-                              onSelectId(c.grievance_id);
-                              setDetailTab("overview");
-                              setWorkspaceOpen(true);
-                            }}
+                            onClick={() => openComplaintWorkspace(c.grievance_id, "overview")}
                             className={`w-full text-left px-4 py-2 flex flex-wrap items-center justify-between gap-2 hover:bg-rose-50/50 transition ${
                               active ? "bg-rose-50 border-l-4 border-l-rose-700" : ""
                             }`}
@@ -1451,12 +1481,7 @@ export function StaffWorkbench({
                         return (
                           <div
                             key={`m-${item.grievance_id}`}
-                            onClick={() => {
-                              onSelectId(item.grievance_id);
-                              setDetailTab("overview");
-                              setWorkspaceOpen(true);
-                              setOpenRowMenuId(null);
-                            }}
+                            onClick={() => openComplaintWorkspace(item.grievance_id, "overview")}
                             className={`p-3 space-y-2 cursor-pointer transition hover:bg-[#F8FAFC] ${
                               active ? "bg-[#EFF6FF]" : ""
                             }`}
@@ -1514,13 +1539,11 @@ export function StaffWorkbench({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onSelectId(item.grievance_id);
-                                  setDetailTab("overview");
-                                  setWorkspaceOpen(true);
+                                  openComplaintWorkspace(item.grievance_id, "overview");
                                 }}
                                 className="px-2.5 py-1 rounded-md bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[11px] font-semibold text-[#142B49] shrink-0"
                               >
-                                View →
+                                View Complaint →
                               </button>
                             </div>
                           </div>
@@ -1573,12 +1596,7 @@ export function StaffWorkbench({
                           return (
                             <tr
                               key={item.grievance_id}
-                              onClick={() => {
-                                onSelectId(item.grievance_id);
-                                setDetailTab("overview");
-                                setWorkspaceOpen(true);
-                                setOpenRowMenuId(null);
-                              }}
+                              onClick={() => openComplaintWorkspace(item.grievance_id, "overview")}
                               className={`cursor-pointer transition hover:bg-[#F8FAFC] ${
                                 active ? "bg-[#EFF6FF]" : ""
                               }`}
@@ -1693,36 +1711,21 @@ export function StaffWorkbench({
                                   <div className="absolute right-3 top-10 z-30 w-48 rounded-xl border border-slate-200 bg-white shadow-lg py-1 text-left text-xs">
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        onSelectId(item.grievance_id);
-                                        setDetailTab("overview");
-                                        setWorkspaceOpen(true);
-                                        setOpenRowMenuId(null);
-                                      }}
+                                      onClick={() => openComplaintWorkspace(item.grievance_id, "overview")}
                                       className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
                                     >
                                       View Complaint
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        onSelectId(item.grievance_id);
-                                        setDetailTab("ai");
-                                        setWorkspaceOpen(true);
-                                        setOpenRowMenuId(null);
-                                      }}
+                                      onClick={() => openComplaintWorkspace(item.grievance_id, "ai")}
                                       className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
                                     >
                                       AI Decision Support
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        onSelectId(item.grievance_id);
-                                        setDetailTab("actions");
-                                        setWorkspaceOpen(true);
-                                        setOpenRowMenuId(null);
-                                      }}
+                                      onClick={() => openComplaintWorkspace(item.grievance_id, "actions")}
                                       className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#C24A18] font-semibold"
                                     >
                                       {session.role === "DEPT_OFFICER"
@@ -1731,12 +1734,7 @@ export function StaffWorkbench({
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        onSelectId(item.grievance_id);
-                                        setDetailTab("actions");
-                                        setWorkspaceOpen(true);
-                                        setOpenRowMenuId(null);
-                                      }}
+                                      onClick={() => openComplaintWorkspace(item.grievance_id, "actions")}
                                       className="w-full px-3 py-1.5 hover:bg-slate-50 text-[#142B49] font-medium"
                                     >
                                       Request Info / Resolve
@@ -1745,11 +1743,8 @@ export function StaffWorkbench({
                                       <button
                                         type="button"
                                         onClick={() => {
-                                          onSelectId(item.grievance_id);
-                                          setDetailTab("actions");
                                           setShowAdvancedActions(true);
-                                          setWorkspaceOpen(true);
-                                          setOpenRowMenuId(null);
+                                          openComplaintWorkspace(item.grievance_id, "actions");
                                         }}
                                         className="w-full px-3 py-1.5 hover:bg-slate-50 text-amber-800 font-medium"
                                       >
@@ -1843,7 +1838,11 @@ export function StaffWorkbench({
                         • SLA Due: {detail.grievance.sla_due_date ?? `${detail.grievance.sla_days}d`}
                       </span>
                     </div>
-                    <h2 className="text-base font-bold text-[#172B4D] mt-0.5 truncate">
+                    <h2
+                      ref={detailHeadingRef}
+                      tabIndex={-1}
+                      className="scroll-mt-24 text-base font-bold text-[#172B4D] mt-0.5 truncate focus:outline-none"
+                    >
                       {detail.grievance.category} — {detail.grievance.subcategory}
                     </h2>
                   </div>
