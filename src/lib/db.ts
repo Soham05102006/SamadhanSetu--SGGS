@@ -1556,26 +1556,26 @@ async function seedIfEmpty(db: DbClient) {
 async function ensureAllDepartmentOfficers(db: DbClient) {
   const now = new Date().toISOString();
   const officers: Array<{ userId: string; deptId: string; email: string; fullName: string }> = [
-    { userId: "USR-OFF-D001", deptId: "D001", email: "pwd.officer@nanded.samadhansetu.in", fullName: "Meera Joshi — PWD Dept Officer (Demo)" },
-    { userId: "USR-OFF-D002", deptId: "D002", email: "water.officer@nanded.samadhansetu.in", fullName: "Anil Patil — Water Dept Officer (Demo)" },
-    { userId: "USR-OFF-D003", deptId: "D003", email: "sanitation.officer@nanded.samadhansetu.in", fullName: "Kavita Shinde — Sanitation Dept Officer (Demo)" },
-    { userId: "USR-OFF-D004", deptId: "D004", email: "health.officer@nanded.samadhansetu.in", fullName: "Dr. Sneha Kulkarni — Public Health Officer (Demo)" },
-    { userId: "USR-OFF-D005", deptId: "D005", email: "electricity.officer@nanded.samadhansetu.in", fullName: "Vikram Jadhav — Electricity Dept Officer (Demo)" },
-    { userId: "USR-OFF-D006", deptId: "D006", email: "revenue.officer@nanded.samadhansetu.in", fullName: "Prashant Deshpande — Revenue Dept Officer (Demo)" },
-    { userId: "USR-OFF-D007", deptId: "D007", email: "rural.officer@nanded.samadhansetu.in", fullName: "Sunita Pawar — Rural Dev Officer (Demo)" },
-    { userId: "USR-OFF-D008", deptId: "D008", email: "municipal.officer@nanded.samadhansetu.in", fullName: "Nitin More — Municipal Admin Officer (Demo)" },
-    { userId: "USR-OFF-D009", deptId: "D009", email: "wcd.officer@nanded.samadhansetu.in", fullName: "Anjali Bhosale — WCD Dept Officer (Demo)" },
-    { userId: "USR-OFF-D010", deptId: "D010", email: "socialjustice.officer@nanded.samadhansetu.in", fullName: "Mahesh Kamble — Social Justice Officer (Demo)" },
-    { userId: "USR-OFF-D011", deptId: "D011", email: "education.officer@nanded.samadhansetu.in", fullName: "Vandana Gaikwad — Education Dept Officer (Demo)" },
-    { userId: "USR-OFF-D012", deptId: "D012", email: "transport.officer@nanded.samadhansetu.in", fullName: "Rameshwar Mane — Transport Dept Officer (Demo)" },
-    { userId: "USR-OFF-D013", deptId: "D013", email: "agriculture.officer@nanded.samadhansetu.in", fullName: "Sharad Wagh — Agriculture Dept Officer (Demo)" },
-    { userId: "USR-OFF-D014", deptId: "D014", email: "animal.officer@nanded.samadhansetu.in", fullName: "Dr. Pallavi Shastri — Animal Husbandry Officer (Demo)" },
-    { userId: "USR-OFF-D015", deptId: "D015", email: "foodsupply.officer@nanded.samadhansetu.in", fullName: "Sanjay Ingale — Food & Supplies Officer (Demo)" },
-    { userId: "USR-OFF-D016", deptId: "D016", email: "safety.officer@nanded.samadhansetu.in", fullName: "Inspector Ajay Rathod — Safety Liaison Officer (Demo)" },
-    { userId: "USR-OFF-D017", deptId: "D017", email: "womensupport.officer@nanded.samadhansetu.in", fullName: "Adv. Rohini Deshmukh — Women Support Officer (Demo)" },
-    { userId: "USR-OFF-D018", deptId: "D018", email: "childprotection.officer@nanded.samadhansetu.in", fullName: "Deepak Suryawanshi — Child Protection Officer (Demo)" },
-    { userId: "USR-OFF-D019", deptId: "D019", email: "disaster.officer@nanded.samadhansetu.in", fullName: "Kiran Kadam — Disaster Mgmt Officer (Demo)" },
-    { userId: "USR-OFF-D020", deptId: "D020", email: "coordination.officer@nanded.samadhansetu.in", fullName: "Ashwini Gokhale — Grievance Coordination Officer (Demo)" },
+    { userId: "USR-OFF-D001", deptId: "D001", email: "pwd.officer@nanded.samadhansetu.in", fullName: "Meera Joshi — PWD Dept Officer" },
+    { userId: "USR-OFF-D002", deptId: "D002", email: "water.officer@nanded.samadhansetu.in", fullName: "Anil Patil — Water Dept Officer" },
+    { userId: "USR-OFF-D003", deptId: "D003", email: "sanitation.officer@nanded.samadhansetu.in", fullName: "Kavita Shinde — Sanitation Dept Officer" },
+    { userId: "USR-OFF-D004", deptId: "D004", email: "health.officer@nanded.samadhansetu.in", fullName: "Dr. Sneha Kulkarni — Public Health Officer" },
+    { userId: "USR-OFF-D005", deptId: "D005", email: "electricity.officer@nanded.samadhansetu.in", fullName: "Vikram Jadhav — Electricity Dept Officer" },
+    { userId: "USR-OFF-D006", deptId: "D006", email: "revenue.officer@nanded.samadhansetu.in", fullName: "Prashant Deshpande — Revenue Dept Officer" },
+    { userId: "USR-OFF-D007", deptId: "D007", email: "rural.officer@nanded.samadhansetu.in", fullName: "Sunita Pawar — Rural Dev Officer" },
+    { userId: "USR-OFF-D008", deptId: "D008", email: "municipal.officer@nanded.samadhansetu.in", fullName: "Nitin More — Municipal Admin Officer" },
+    { userId: "USR-OFF-D009", deptId: "D009", email: "wcd.officer@nanded.samadhansetu.in", fullName: "Anjali Bhosale — WCD Dept Officer" },
+    { userId: "USR-OFF-D010", deptId: "D010", email: "socialjustice.officer@nanded.samadhansetu.in", fullName: "Mahesh Kamble — Social Justice Officer" },
+    { userId: "USR-OFF-D011", deptId: "D011", email: "education.officer@nanded.samadhansetu.in", fullName: "Vandana Gaikwad — Education Dept Officer" },
+    { userId: "USR-OFF-D012", deptId: "D012", email: "transport.officer@nanded.samadhansetu.in", fullName: "Rameshwar Mane — Transport Dept Officer" },
+    { userId: "USR-OFF-D013", deptId: "D013", email: "agriculture.officer@nanded.samadhansetu.in", fullName: "Sharad Wagh — Agriculture Dept Officer" },
+    { userId: "USR-OFF-D014", deptId: "D014", email: "animal.officer@nanded.samadhansetu.in", fullName: "Dr. Pallavi Shastri — Animal Husbandry Officer" },
+    { userId: "USR-OFF-D015", deptId: "D015", email: "foodsupply.officer@nanded.samadhansetu.in", fullName: "Sanjay Ingale — Food & Supplies Officer" },
+    { userId: "USR-OFF-D016", deptId: "D016", email: "safety.officer@nanded.samadhansetu.in", fullName: "Inspector Ajay Rathod — Safety Liaison Officer" },
+    { userId: "USR-OFF-D017", deptId: "D017", email: "womensupport.officer@nanded.samadhansetu.in", fullName: "Adv. Rohini Deshmukh — Women Support Officer" },
+    { userId: "USR-OFF-D018", deptId: "D018", email: "childprotection.officer@nanded.samadhansetu.in", fullName: "Deepak Suryawanshi — Child Protection Officer" },
+    { userId: "USR-OFF-D019", deptId: "D019", email: "disaster.officer@nanded.samadhansetu.in", fullName: "Kiran Kadam — Disaster Mgmt Officer" },
+    { userId: "USR-OFF-D020", deptId: "D020", email: "coordination.officer@nanded.samadhansetu.in", fullName: "Ashwini Gokhale — Grievance Coordination Officer" },
   ];
 
   const existing = await db.get<{ cnt: number }>(
@@ -1923,7 +1923,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-CITIZEN-01",
       email_demo: "aarav.citizen@nanded.samadhansetu.in",
-      full_name: "Aarav Citizen (Demo)",
+      full_name: "Aarav Citizen",
       role: "CITIZEN",
       depts: [],
       cats: [],
@@ -1931,7 +1931,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-OFF-D001",
       email_demo: "pwd.officer@nanded.samadhansetu.in",
-      full_name: "Meera Joshi — PWD Dept Officer (Demo)",
+      full_name: "Meera Joshi — PWD Dept Officer",
       role: "DEPT_OFFICER",
       depts: ["D001"],
       cats: [],
@@ -1939,7 +1939,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-OFF-D002",
       email_demo: "water.officer@nanded.samadhansetu.in",
-      full_name: "Anil Patil — Water Dept Officer (Demo)",
+      full_name: "Anil Patil — Water Dept Officer",
       role: "DEPT_OFFICER",
       depts: ["D002"],
       cats: [],
@@ -1947,7 +1947,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-OFF-D003",
       email_demo: "sanitation.officer@nanded.samadhansetu.in",
-      full_name: "Kavita Shinde — Sanitation Dept Officer (Demo)",
+      full_name: "Kavita Shinde — Sanitation Dept Officer",
       role: "DEPT_OFFICER",
       depts: ["D003"],
       cats: [],
@@ -1955,7 +1955,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-CAT-INFRA",
       email_demo: "grievance.infra@nanded.samadhansetu.in",
-      full_name: "Dr. Rajesh Sawant — Infra & Water Grievance Officer (Demo)",
+      full_name: "Dr. Rajesh Sawant — Infra & Water Grievance Officer",
       role: "CATEGORY_OFFICER",
       depts: [],
       cats: ["C001", "C002", "C003", "C004", "C005", "C008"],
@@ -1963,7 +1963,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-CAT-SAFETY",
       email_demo: "grievance.safety@nanded.samadhansetu.in",
-      full_name: "Priya Nair — Safety & Sensitive Grievance Officer (Demo)",
+      full_name: "Priya Nair — Safety & Sensitive Grievance Officer",
       role: "CATEGORY_OFFICER",
       depts: [],
       cats: ["C010", "C017", "C018", "C026", "C030"],
@@ -1971,7 +1971,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-CAT-CIVIC",
       email_demo: "grievance.civic@nanded.samadhansetu.in",
-      full_name: "Suresh Chavan — Civic & Welfare Grievance Officer (Demo)",
+      full_name: "Suresh Chavan — Civic & Welfare Grievance Officer",
       role: "CATEGORY_OFFICER",
       depts: [],
       cats: [
@@ -1982,7 +1982,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-ADMIN-01",
       email_demo: "admin@nanded.samadhansetu.in",
-      full_name: "System Administrator (Demo)",
+      full_name: "System Administrator",
       role: "ADMIN",
       depts: [],
       cats: [],
@@ -2026,14 +2026,14 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
     {
       user_id: "USR-STAFF-D001",
       email_demo: "field.pwd@nanded.samadhansetu.in",
-      full_name: "Ramesh Kulkarni — PWD Field Staff (Demo)",
+      full_name: "Ramesh Kulkarni — PWD Field Staff",
       dept: "D001",
       assign_id: "ASN-STF-0001",
     },
     {
       user_id: "USR-STAFF-D002",
       email_demo: "field.water@nanded.samadhansetu.in",
-      full_name: "Sunita Deshmukh — Water Supply Field Staff (Demo)",
+      full_name: "Sunita Deshmukh — Water Supply Field Staff",
       dept: "D002",
       assign_id: "ASN-STF-0002",
     },
@@ -2081,9 +2081,9 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
       "created_at",
     ],
     [
-      ["USR-CITIZEN-02", "priya.citizen@nanded.samadhansetu.in", "Priya Deshmukh (Demo)", "CITIZEN", "mr", "9800000002", "Pending Verification", "Active", 0, null, 1, nowDemo],
-      ["USR-CITIZEN-03", "rohan.citizen@nanded.samadhansetu.in", "Rohan Kulkarni (Demo)", "CITIZEN", "hi", "9800000003", "Additional Information Required", "Active", 0, null, 1, nowDemo],
-      ["USR-CITIZEN-04", "anita.citizen@nanded.samadhansetu.in", "Anita Patil (Demo)", "CITIZEN", "en", "9800000004", "Pending Verification", "Active", 1, "Repeated duplicate submissions in 24h (Synthetic demo signal)", 1, nowDemo],
+      ["USR-CITIZEN-02", "priya.citizen@nanded.samadhansetu.in", "Priya Deshmukh", "CITIZEN", "mr", "9800000002", "Pending Verification", "Active", 0, null, 1, nowDemo],
+      ["USR-CITIZEN-03", "rohan.citizen@nanded.samadhansetu.in", "Rohan Kulkarni", "CITIZEN", "hi", "9800000003", "Additional Information Required", "Active", 0, null, 1, nowDemo],
+      ["USR-CITIZEN-04", "anita.citizen@nanded.samadhansetu.in", "Anita Patil", "CITIZEN", "en", "9800000004", "Pending Verification", "Active", 1, "Repeated duplicate submissions in 24h (Synthetic demo signal)", 1, nowDemo],
     ],
     "ON CONFLICT DO NOTHING"
   );

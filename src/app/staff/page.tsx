@@ -63,7 +63,7 @@ export default function StaffPortalPage() {
   const [session, setSession] = useState<SessionContext>({
     userId: "USR-OFF-D001",
     role: "DEPT_OFFICER",
-    actorName: "Meera Joshi — PWD Dept Officer (Demo)",
+    actorName: "Meera Joshi — PWD Dept Officer",
     departmentId: "D001",
     categoryId: null,
     departmentIds: ["D001"],

@@ -433,7 +433,7 @@ export async function POST(req: Request) {
     nextSession = {
       userId: null,
       role,
-      actorName: body.actorName?.trim() || `${ROLE_LABELS[role]} (Demo)`,
+      actorName: body.actorName?.trim() || `${ROLE_LABELS[role]}`,
       departmentId: deptIds[0] ?? null,
       categoryId: catIds[0] ?? null,
       departmentIds: deptIds,

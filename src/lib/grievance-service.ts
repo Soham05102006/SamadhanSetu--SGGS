@@ -1533,7 +1533,7 @@ export async function performWorkflowAction(
       } else {
         nextAssignedUser = payload.assignedUserId ?? nextAssignedUser;
       }
-      nextAssignedTeam = payload.assignedTeam?.trim() || nextAssignedTeam || "Field Inspection Team (Demo)";
+      nextAssignedTeam = payload.assignedTeam?.trim() || nextAssignedTeam || "Field Inspection Team";
       explanation = explanation || `Assigned to ${nextAssignedUser ?? "team"} (${nextAssignedTeam}).`;
       break;
     case "CREATE_MOCK_WORK_ORDER": {
