@@ -98,10 +98,21 @@ export interface EvidenceAttachmentMeta {
   createdAt: string;
 }
 
+export interface LocationMemory {
+  district: string | null;
+  taluka: string | null;
+  locality: string | null;
+  landmarks: string[];
+  raw_location_text: string[];
+  verified_location: boolean;
+  location_confirmation_status: "pending" | "candidate" | "confirmed";
+}
+
 export interface GrievanceDraft {
   draftId: string;
   title: string;
   slots: InterviewSlots;
+  locationMemory?: LocationMemory;
   fieldSources?: Partial<Record<keyof InterviewSlots, SlotSource>>;
   unresolvedConflicts?: SlotConflict[];
   askedKeys: string[];

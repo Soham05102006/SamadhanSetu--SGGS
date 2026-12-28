@@ -34,6 +34,7 @@ const VirtualInterviewerWorkspace = dynamic(
   { ssr: false }
 );
 import { UI_COPY } from "@/lib/i18n";
+import { scrollElementIntoMobileView } from "@/lib/use-mobile-scroll";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
 import type {
@@ -171,6 +172,7 @@ export function CitizenPortal({
   } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trackedResultRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollToDetailRef = useRef(false);
 
   const t = UI_COPY[lang];
 
@@ -576,9 +578,9 @@ export function CitizenPortal({
               : "info",
             `${data.grievance.grievance_id} loaded — Status: ${data.grievance.status}`
           );
-          setTimeout(() => {
-            trackedResultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          }, 80);
+          if (!silent) {
+            pendingScrollToDetailRef.current = true;
+          }
         }
       }
     } catch {
@@ -590,6 +592,13 @@ export function CitizenPortal({
       if (!silent) setTracking(false);
     }
   }
+
+  useEffect(() => {
+    if (!tracking && trackedCase && pendingScrollToDetailRef.current) {
+      pendingScrollToDetailRef.current = false;
+      scrollElementIntoMobileView(trackedResultRef.current);
+    }
+  }, [tracking, trackedCase]);
 
   useEffect(() => {
     if (!autoSync || activeTab !== "track" || !trackedCase?.grievance.grievance_id) return;
@@ -1086,7 +1095,7 @@ export function CitizenPortal({
               isAuthenticated={isAuthenticated}
             />
 
-            <div ref={trackedResultRef}>
+            <div ref={trackedResultRef} className="scroll-mt-20 md:scroll-mt-0">
               {tracking ? (
                 <ComplaintDetailSkeleton />
               ) : (
@@ -1128,7 +1137,6 @@ export function CitizenPortal({
                 selectedId={trackedCase?.grievance.grievance_id ?? ""}
                 onSelectCase={(id) => {
                   lookupCase(id);
-                  window.scrollTo({ top: 180, behavior: "smooth" });
                 }}
                 onPageChange={loadMyHistory}
                 onSubmitFirst={() => setActiveTab("submit")}

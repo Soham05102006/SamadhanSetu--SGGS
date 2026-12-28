@@ -2,6 +2,8 @@
 
 import { textToVisemeTimeline } from "./avatar-controller";
 import type { InterviewLanguage, VisemeEvent } from "./types";
+import { isInterviewerV2Enabled } from "./v2/config";
+import { AdaptiveTurnTakingController } from "./v2/turn-taking";
 
 export interface SpeechSynthesisCallbacks {
   onStart?: (timeline: VisemeEvent[], voiceLabel?: string) => void;
@@ -12,10 +14,11 @@ export interface SpeechSynthesisCallbacks {
 
 export interface SpeechRecognitionCallbacks {
   onInterim?: (text: string) => void;
-  onFinal?: (text: string) => void;
+  onFinal?: (text: string, confidence?: number) => void;
   onVadLevel?: (level: number) => void;
   onError?: (code: string, message: string) => void;
   onEnd?: () => void;
+  v2Mode?: boolean;
 }
 
 const LANG_TO_BCP47: Record<InterviewLanguage, string> = {
@@ -92,7 +95,7 @@ interface BrowserSpeechRecognition {
   maxAlternatives: number;
   onresult: ((ev: {
     resultIndex: number;
-    results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+    results: ArrayLike<{ isFinal: boolean; 0: { transcript: string; confidence?: number } }>;
   }) => void) | null;
   onerror: ((ev: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -320,18 +323,38 @@ export class ModularSpeechProvider {
       return;
     }
 
+    const useV2 = callbacks.v2Mode ?? isInterviewerV2Enabled();
     const rec = new RecognitionCtor();
     rec.lang = LANG_TO_BCP47[language];
     rec.interimResults = true;
-    rec.continuous = false;
-    rec.maxAlternatives = 1;
+    rec.continuous = useV2;
+    rec.maxAlternatives = useV2 ? 3 : 1;
 
+    const turnCtrl = useV2 ? new AdaptiveTurnTakingController() : null;
+    let silenceTimer: ReturnType<typeof setTimeout> | null = null;
     let finalTranscript = "";
+    let lastConfidence: number | undefined;
+
+    const flushV2Turn = () => {
+      if (silenceTimer) {
+        clearTimeout(silenceTimer);
+        silenceTimer = null;
+      }
+      const trimmed = finalTranscript.trim();
+      if (trimmed) {
+        finalTranscript = "";
+        callbacks.onFinal?.(trimmed, lastConfidence);
+      }
+    };
+
     rec.onresult = (ev) => {
       let interim = "";
       for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
         const res = ev.results[i];
         const txt = res[0]?.transcript ?? "";
+        if (typeof res[0]?.confidence === "number") {
+          lastConfidence = res[0].confidence;
+        }
         if (res.isFinal) {
           finalTranscript += (finalTranscript ? " " : "") + txt;
         } else {
@@ -339,10 +362,40 @@ export class ModularSpeechProvider {
         }
       }
       if (interim.trim()) callbacks.onInterim?.(interim.trim());
-      if (finalTranscript.trim()) callbacks.onFinal?.(finalTranscript.trim());
+
+      if (useV2 && turnCtrl) {
+        if (silenceTimer) clearTimeout(silenceTimer);
+        const combined = `${finalTranscript} ${interim}`.trim();
+        const waitMs = turnCtrl.getAdaptiveSilenceMs(combined);
+        silenceTimer = setTimeout(() => {
+          flushV2Turn();
+          try {
+            rec.stop();
+          } catch {
+            // Ignore already stopped
+          }
+        }, waitMs);
+      } else if (finalTranscript.trim()) {
+        callbacks.onFinal?.(finalTranscript.trim(), lastConfidence);
+      }
     };
 
     rec.onerror = (ev) => {
+      if (silenceTimer) {
+        clearTimeout(silenceTimer);
+        silenceTimer = null;
+      }
+      if (useV2) {
+        const failure = turnCtrl?.recordAsrFailure();
+        const msg =
+          ev.error === "no-speech"
+            ? "Take your time — I did not catch any speech yet. You can keep speaking or type below."
+            : failure?.suggestTextFallback
+              ? "Voice recognition is having trouble right now. You can continue by typing below without restarting."
+              : "I had trouble hearing that clearly. Please try again at your own pace, or type below.";
+        callbacks.onError?.(ev.error || "RECOGNITION_ERROR", msg);
+        return;
+      }
       callbacks.onError?.(
         ev.error || "RECOGNITION_ERROR",
         ev.error === "no-speech"
@@ -352,6 +405,7 @@ export class ModularSpeechProvider {
     };
 
     rec.onend = () => {
+      if (useV2) flushV2Turn();
       this.stopListening();
       callbacks.onEnd?.();
     };
