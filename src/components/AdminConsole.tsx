@@ -239,7 +239,7 @@ export function AdminConsole({
                 const data = await res.json();
                 if (res.ok) {
                   onAccountsUpdated(data.accounts);
-                  setAdminMsg("Assignments updated in SQLite.");
+                  setAdminMsg("Assignments updated in PostgreSQL.");
                 } else {
                   setAdminMsg(data.error ?? "Failed to update.");
                 }

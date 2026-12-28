@@ -68,7 +68,7 @@ const ABOUT_COPY: Record<LangCode, AboutCopy> = {
     heroDesc:
       "SamadhanSetu is a multilingual civic grievance redressal platform built for Nanded District. It pairs responsible AI triage with mandatory human officer review so every citizen voice is heard, routed accurately, and tracked end-to-end.",
     snapshotTitle: "District Platform Snapshot",
-    snapshotSub: "Configured civic workflows in synthetic Nanded demo mode",
+    snapshotSub: "Configured civic workflows across Nanded District",
     statDepts: "Civic Departments",
     statCats: "Service Categories",
     statCases: "Tracked Grievances",
@@ -126,7 +126,7 @@ const ABOUT_COPY: Record<LangCode, AboutCopy> = {
     heroDesc:
       "समाधानसेतु नांदेड़ जिले के लिए तैयार एक बहुभाषी जन-शिकायत निवारण मंच है। यह ज़िम्मेदार एआई रूटिंग को अनिवार्य मानवीय अधिकारी समीक्षा के साथ जोड़ता है ताकि हर नागरिक की आवाज़ सही विभाग तक पहुँचे और ट्रैक की जा सके।",
     snapshotTitle: "जिला मंच सारांश",
-    snapshotSub: "नांदेड़ डेमो मोड में कॉन्फ़िगर किए गए नागरिक सेवा कार्यप्रवाह",
+    snapshotSub: "नांदेड़ जिले के लिए कॉन्फ़िगर किए गए नागरिक सेवा कार्यप्रवाह",
     statDepts: "नागरिक विभाग",
     statCats: "सेवा श्रेणियाँ",
     statCases: "दर्ज शिकायतें",
@@ -182,7 +182,7 @@ const ABOUT_COPY: Record<LangCode, AboutCopy> = {
     heroDesc:
       "समाधानसेतू हे नांदेड जिल्ह्यासाठी तयार केलेले बहुभाषिक नागरी तक्रार निवारण व्यासपीठ आहे. यात जबाबदार AI वर्गीकरण आणि अनिवार्य मानवी अधिकारी पडताळणी यांचा समन्वय आहे, ज्यामुळे प्रत्येक तक्रार योग्य विभागाकडे पोहोचते.",
     snapshotTitle: "जिल्हा पोर्टल आढावा",
-    snapshotSub: "नांदेड डेमो मोडमधील कॉन्फिगर केलेली नागरी सेवा प्रणाली",
+    snapshotSub: "नांदेड जिल्ह्यासाठी कॉन्फिगर केलेली नागरी सेवा प्रणाली",
     statDepts: "नागरी विभाग",
     statCats: "सेवा श्रेणी",
     statCases: "नोंदवलेल्या तक्रारी",

@@ -38,7 +38,7 @@ export default function AdminOverviewPage() {
   if (loading && !analytics) {
     return (
       <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
-        Loading Executive Overview from SQLite...
+        Loading Executive Overview from PostgreSQL...
       </div>
     );
   }

@@ -95,9 +95,9 @@ export function LandingNavbar({
     <>
       {/* Sticky Top Navbar (~66px) */}
       <header className="bg-[#FFFCF8]/95 backdrop-blur-md border-b border-[#EFE5DA] sticky top-0 z-40">
-        <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 md:px-12 xl:px-16 2xl:px-20 h-[66px] flex items-center justify-between gap-4">
+        <div className="w-full max-w-[1760px] mx-auto px-3 sm:px-6 md:px-12 xl:px-16 2xl:px-20 h-[66px] flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Hamburger (mobile/tablet) + Brand */}
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink">
             <button
               ref={hamburgerRef}
               type="button"
@@ -105,15 +105,15 @@ export function LandingNavbar({
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav-drawer"
               aria-label="Open navigation menu"
-              className="xl:hidden h-10 w-10 -ml-0.5 rounded-xl border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18] active:scale-95 inline-flex items-center justify-center transition-all cursor-pointer shrink-0"
+              className="xl:hidden h-9 w-9 sm:h-10 sm:w-10 rounded-xl border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18] active:scale-95 inline-flex items-center justify-center transition-all cursor-pointer shrink-0"
             >
-              <Menu className="w-5 h-5" aria-hidden="true" />
+              <Menu className="w-4.5 h-4.5 sm:w-5 sm:h-5" aria-hidden="true" />
             </button>
 
             <Link
               href="/"
               prefetch={false}
-              className="flex items-center gap-2.5 min-w-0 shrink focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C24A18] rounded-lg"
+              className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C24A18] rounded-lg"
             >
               <Image
                 src="/images/landing/samadhansetu-round-logo.png"
@@ -125,10 +125,10 @@ export function LandingNavbar({
               />
               <div className="leading-tight min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#15110E] truncate">
+                  <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#15110E] whitespace-nowrap sm:truncate">
                     {navT.brand}
                   </span>
-                  <span className="hidden xs:inline-flex px-1.5 py-0.5 rounded bg-[#F7E3D3] text-[#A63D12] text-[10px] font-semibold uppercase tracking-wider shrink-0">
+                  <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded bg-[#F7E3D3] text-[#A63D12] text-[10px] font-semibold uppercase tracking-wider shrink-0">
                     GOVTECH
                   </span>
                 </div>

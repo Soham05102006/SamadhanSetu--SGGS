@@ -117,7 +117,7 @@ export function AdminProfilePanel({
               Editable Profile &amp; Preferences
             </h2>
             <p className="text-xs text-[#64748B] mt-0.5">
-              Changes are validated on the server, persisted in SQLite, and audited.
+              Changes are validated on the server, persisted in PostgreSQL, and audited.
             </p>
           </div>
           <span className="px-2.5 py-1 rounded-[4px] bg-[#F1F5F9] text-[#142B4A] border border-[#E2E8F0] text-[11px] font-semibold">

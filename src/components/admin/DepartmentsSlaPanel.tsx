@@ -458,7 +458,7 @@ export function DepartmentsSlaPanel() {
         <div className="space-y-5">
           <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
             <div>
-              <h3 className="text-sm font-bold text-[#142B4A]">Configurable SLA Escalation Rules (SQLite)</h3>
+              <h3 className="text-sm font-bold text-[#142B4A]">Configurable SLA Escalation Rules (PostgreSQL)</h3>
               <p className="text-xs text-[#64748B]">
                 Adjust escalation thresholds, target roles, and notification flags. Changes are persisted and audited.
               </p>

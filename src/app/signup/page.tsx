@@ -474,7 +474,7 @@ export default function CitizenSignupPage() {
                       id="signup-taluka"
                       value={taluka}
                       onChange={(e) => setTaluka(e.target.value)}
-                      className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
+                      className="w-full h-11 pl-9 pr-3 py-0 leading-[42px] rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm cursor-pointer"
                     >
                       {talukas.map((t) => (
                         <option key={t} value={t}>
@@ -496,7 +496,7 @@ export default function CitizenSignupPage() {
                     id="signup-lang"
                     value={preferredLanguage}
                     onChange={(e) => setPreferredLanguage(e.target.value as LangCode)}
-                    className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
+                    className="w-full h-11 pl-9 pr-3 py-0 leading-[42px] rounded-[10px] border border-[#E5D6C6] bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm cursor-pointer"
                   >
                     <option value="en">English</option>
                     <option value="hi">हिंदी (Hindi)</option>

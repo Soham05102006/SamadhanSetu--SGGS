@@ -89,7 +89,7 @@ export function AdminOverview({
       {/* Data Scope Banner + Dashboard Controls */}
       <div className="bg-white rounded-lg border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-[#334155]">
-          <strong className="text-[#142B4A]">Live SQLite Monitoring:</strong> Computed across registered records ({s.minDate || "N/A"} to {s.maxDate || "N/A"}). Seeded/demo channels are labeled; no external systems are contacted.
+          <strong className="text-[#142B4A]">Live Database Monitoring:</strong> Computed across registered records ({s.minDate || "N/A"} to {s.maxDate || "N/A"}). Seeded/demo channels are labeled; no external systems are contacted.
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onRefresh && (
@@ -123,7 +123,7 @@ export function AdminOverview({
             <strong className="text-[#142B4A]">SLA Compliance %:</strong> Share of non-quarantined grievances resolved within or currently within Category Master SLA days.
           </div>
           <div>
-            <strong className="text-[#142B4A]">Active Officers:</strong> Active accounts in SQLite with role <code>DEPT_OFFICER</code> or <code>CATEGORY_OFFICER</code>.
+            <strong className="text-[#142B4A]">Active Officers:</strong> Active accounts in PostgreSQL with role <code>DEPT_OFFICER</code> or <code>CATEGORY_OFFICER</code>.
           </div>
         </div>
       )}
@@ -139,7 +139,7 @@ export function AdminOverview({
             <FileText className="w-3.5 h-3.5 text-[#142B4A] shrink-0" />
           </div>
           <div className="text-xl font-bold text-[#172033] mt-1.5 tabular-nums">{s.totalGrievances}</div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">All SQLite records</div>
+          <div className="text-[11px] text-[#64748B] mt-0.5">All registered records</div>
         </Link>
 
         <Link
@@ -278,7 +278,7 @@ export function AdminOverview({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-bold text-[#172033]">
-                Intake &amp; Resolution Trend (Monthly SQLite Dates)
+                Intake &amp; Resolution Trend (Monthly)
               </h2>
               <p className="text-[11px] text-[#64748B]">
                 Based on <code>submission_date</code> and <code>resolution_date</code>.

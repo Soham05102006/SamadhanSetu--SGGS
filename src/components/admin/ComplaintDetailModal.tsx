@@ -426,7 +426,7 @@ export function ComplaintDetailModal({
                 )}
               </div>
               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
-                AI-Generated Complaint Analysis · Authoritative SQLite Record &amp; Six-Agent Trace
+                AI-Generated Complaint Analysis · Authoritative PostgreSQL Record &amp; Six-Agent Trace
               </p>
             </div>
           </div>

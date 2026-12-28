@@ -120,7 +120,7 @@ export function AiRecommendationPanel({
         <div className="h-24 bg-slate-100 rounded-lg animate-pulse" />
         <div className="text-xs text-[#64748B] flex items-center gap-2">
           <Sparkles className="w-3.5 h-3.5 animate-pulse text-[#E06D2B]" />
-          Analyzing complaint record, SQLite historical cases, and AI model synthesis...
+          Analyzing complaint record, PostgreSQL historical cases, and AI model synthesis...
         </div>
       </div>
     );
@@ -373,7 +373,7 @@ export function AiRecommendationPanel({
         </div>
         {rec.similar_cases.length === 0 ? (
           <div className="text-[11px] text-[#64748B] bg-slate-50 border border-slate-200 rounded p-2.5">
-            No matching historical resolved records were found in SQLite for this grievance.
+            No matching historical resolved records were found in PostgreSQL for this grievance.
           </div>
         ) : (
           <div className="space-y-1.5">

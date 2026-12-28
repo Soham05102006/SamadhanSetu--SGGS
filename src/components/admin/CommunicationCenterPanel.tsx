@@ -483,7 +483,7 @@ export function CommunicationCenterPanel() {
                 onChange={(e) => setChannel(e.target.value as typeof channel)}
                 className="w-full h-11 px-3.5 rounded-md border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-slate-800 text-[14.5px] text-[#172033] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#142B4A]/20 dark:focus:ring-blue-500/30"
               >
-                <option value="PORTAL_INBOX">Portal Inbox (SQLite)</option>
+                <option value="PORTAL_INBOX">Portal Inbox (Database)</option>
                 <option value="EMAIL">Email (SMTP Gateway)</option>
                 <option value="WHATSAPP">WhatsApp Business API</option>
               </select>
@@ -690,7 +690,7 @@ export function CommunicationCenterPanel() {
           <div>
             <h2 className="text-sm font-bold text-[#142B4A]">User &amp; Officer Notification Preferences</h2>
             <p className="text-xs text-[#64748B]">
-              Dispatches respect recipient opt-out choices before delivery. Toggle switches below update SQLite preferences live.
+              Dispatches respect recipient opt-out choices before delivery. Toggle switches below update database preferences live.
             </p>
           </div>
           <div className="overflow-x-auto border border-[#E2E8F0] rounded-md">

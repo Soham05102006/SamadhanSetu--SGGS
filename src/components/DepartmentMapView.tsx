@@ -261,7 +261,7 @@ export function DepartmentMapView({
           <div>
             <p className="font-semibold text-[#0F172A] dark:text-slate-100">
               {precisionNotice ||
-                "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in SQLite."}
+                "Approximate Taluka-Level Geographic View — exact street GPS coordinates are not stored in PostgreSQL."}
             </p>
             <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
               Scoped strictly to your authorized {session.role.replace("_", " ")} permissions. Sensitive cases mask exact locality and citizen identity.

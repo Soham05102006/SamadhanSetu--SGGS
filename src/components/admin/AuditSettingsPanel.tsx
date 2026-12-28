@@ -381,7 +381,7 @@ export function AuditSettingsPanel() {
           {/* Save bar */}
           <div className="bg-white rounded-lg border border-[#E2E8F0] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-[#475569]">
-              Changes to system settings, notification gateways, and role permissions are permanently written to the SQLite audit log.
+              Changes to system settings, notification gateways, and role permissions are permanently written to the PostgreSQL audit log.
             </div>
             <button
               type="button"

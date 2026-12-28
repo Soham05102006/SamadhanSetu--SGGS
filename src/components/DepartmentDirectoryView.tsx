@@ -156,7 +156,7 @@ export function DepartmentDirectoryView({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 sm:flex-wrap sm:overflow-visible">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: "ALL", label: `All (${summaries.length})` },
@@ -347,16 +347,16 @@ export function DepartmentDirectoryView({
         </section>
       ) : (
         <section className="bg-white rounded-xl sm:rounded-2xl border border-[#E2E8F0] p-3.5 sm:p-5 shadow-sm overflow-x-auto">
-          <table className="w-full text-xs text-left tabular-nums">
+          <table className="w-full min-w-[660px] text-xs text-left tabular-nums">
             <thead>
-              <tr className="border-b border-[#E2E8F0] text-[#64748B] uppercase text-[11px]">
+              <tr className="border-b border-[#E2E8F0] text-[#64748B] uppercase text-[11px] whitespace-nowrap">
                 <th className="py-2.5 pr-3">Department</th>
-                <th className="py-2.5 pr-3 text-right">Services</th>
-                <th className="py-2.5 pr-3 text-right">Open</th>
-                <th className="py-2.5 pr-3 text-right">Resolved</th>
-                <th className="py-2.5 pr-3 text-right">Avg Days</th>
-                <th className="py-2.5 pr-3 text-right">Clusters</th>
-                <th className="py-2.5 text-right">Actions</th>
+                <th className="py-2.5 px-2.5 text-right">Services</th>
+                <th className="py-2.5 px-2.5 text-right">Open</th>
+                <th className="py-2.5 px-2.5 text-right">Resolved</th>
+                <th className="py-2.5 px-2.5 text-right">Avg Days</th>
+                <th className="py-2.5 px-2.5 text-right">Clusters</th>
+                <th className="py-2.5 pl-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
@@ -365,7 +365,7 @@ export function DepartmentDirectoryView({
                 const theme = getDepartmentTheme(d.department_id);
                 return (
                   <tr key={d.department_id} className="hover:bg-[#F8FAFC] transition">
-                    <td className="py-3 pr-3">
+                    <td className="py-3 pr-3 min-w-[230px]">
                       <div className="flex items-center gap-2.5">
                         <span
                           className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${theme.iconBox}`}
@@ -386,12 +386,12 @@ export function DepartmentDirectoryView({
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 pr-3 text-right text-[#475569]">{item.categoriesCount}</td>
-                    <td className="py-3 pr-3 text-right font-bold text-amber-700">{item.openCount}</td>
-                    <td className="py-3 pr-3 text-right font-bold text-emerald-700">{item.resolvedCount}</td>
-                    <td className="py-3 pr-3 text-right font-semibold text-[#172033]">{item.avgResolutionDays}d</td>
-                    <td className="py-3 pr-3 text-right text-amber-700 font-semibold">{item.activeIncidentCount}</td>
-                    <td className="py-3 text-right whitespace-nowrap">
+                    <td className="py-3 px-2.5 text-right text-[#475569]">{item.categoriesCount}</td>
+                    <td className="py-3 px-2.5 text-right font-bold text-amber-700">{item.openCount}</td>
+                    <td className="py-3 px-2.5 text-right font-bold text-emerald-700">{item.resolvedCount}</td>
+                    <td className="py-3 px-2.5 text-right font-semibold text-[#172033]">{item.avgResolutionDays}d</td>
+                    <td className="py-3 px-2.5 text-right text-amber-700 font-semibold">{item.activeIncidentCount}</td>
+                    <td className="py-3 pl-2.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <Link
                           href={`/staff?dept=${d.department_id}`}

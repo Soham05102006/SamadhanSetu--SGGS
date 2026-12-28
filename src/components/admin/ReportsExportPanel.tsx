@@ -149,7 +149,7 @@ export function ReportsExportPanel() {
             Reports &amp; Export Center
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
-            Generate PII-protected operational reports from live SQLite records and export to CSV, Excel (.xlsx), or PDF.
+            Generate PII-protected operational reports from live PostgreSQL records and export to CSV, Excel (.xlsx), or PDF.
           </p>
         </div>
 
