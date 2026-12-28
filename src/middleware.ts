@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const ALLOWED_WHEN_MUST_CHANGE_PAGES = new Set([
   "/change-password",
+  "/forgot-password",
   "/login",
   "/signup",
 ]);
@@ -9,6 +10,7 @@ const ALLOWED_WHEN_MUST_CHANGE_PAGES = new Set([
 const ALLOWED_WHEN_MUST_CHANGE_API_PREFIXES = [
   "/api/session",
   "/api/profile/password",
+  "/api/auth/forgot-password",
   "/api/meta",
 ];
 

@@ -236,6 +236,18 @@ export default function LoginPage() {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
+                  <div className="flex justify-end pt-0.5">
+                    <Link
+                      href={
+                        email.trim()
+                          ? `/forgot-password?id=${encodeURIComponent(email.trim())}`
+                          : "/forgot-password"
+                      }
+                      className="text-xs font-semibold text-[#C24A18] hover:text-[#A63D12] hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
                 </div>
 
                 <button
