@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { performClientLogout } from "@/lib/logout-client";
 import {
   AlertTriangle,
   Bell,
@@ -823,14 +824,15 @@ export function AdminCommandCenter() {
           </>
         )}
         <div className={collapsed ? "flex flex-col gap-1.5" : "grid grid-cols-2 gap-2 pt-1"}>
-          <Link
-            href="/login"
-            title="Switch Account"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/15"
+          <button
+            type="button"
+            onClick={() => void performClientLogout({ redirectTo: "/" })}
+            title="Logout"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/15 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            {!collapsed && <span>Switch</span>}
-          </Link>
+            {!collapsed && <span>Logout</span>}
+          </button>
           <Link
             href="/staff"
             title="Staff View"

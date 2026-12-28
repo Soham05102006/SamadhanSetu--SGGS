@@ -18,6 +18,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
+import { MagneticButton } from "@/components/ui/MagneticButton";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { guardFormKeyDown } from "@/lib/keyboard";
 import { usePortalLang } from "@/lib/use-portal-lang";
@@ -102,22 +103,25 @@ export default function LoginPage() {
       <LandingNavbar activePath="login" lang={lang} onChangeLang={setLang} />
 
       <main className="flex-1 flex items-center justify-center w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          {/* Left Hero & Trust Column */}
-          <div className="lg:col-span-7 space-y-5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[11px] font-semibold tracking-wide uppercase text-[#6B4A35]">
-                <span className="w-2 h-2 rounded-full bg-[#C24A18]" aria-hidden="true" />
-                Citizen &amp; Officer Access • Nanded District
-              </span>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDFB] border border-[#E5D6C6] hover:border-[#C24A18] text-xs font-semibold text-[#2B2420] transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Back to Home</span>
-              </Link>
-            </div>
+        <div className="w-full space-y-5">
+          <div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDFB] border border-[#E5D6C6] hover:border-[#C24A18] text-xs font-semibold text-[#2B2420] transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Back to Home</span>
+            </Link>
+          </div>
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* Left Hero & Trust Column */}
+            <div className="lg:col-span-7 space-y-5 min-w-0">
+              <div>
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[11px] font-semibold tracking-wide uppercase text-[#6B4A35]">
+                  <span className="w-2 h-2 rounded-full bg-[#C24A18]" aria-hidden="true" />
+                  Citizen &amp; Officer Access • Nanded District
+                </span>
+              </div>
 
             <div className="space-y-3">
               <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold leading-[1.12] tracking-tight text-[#15110E]">
@@ -154,7 +158,7 @@ export default function LoginPage() {
                 alt="SamadhanSetu — Bridging Citizens and Governance"
                 width={900}
                 height={220}
-                className="w-full h-24 sm:h-28 object-cover rounded-xl"
+                className="w-full h-32 sm:h-36 object-cover object-bottom rounded-xl"
               />
             </div>
           </div>
@@ -250,24 +254,26 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full h-11 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer shadow-[0_6px_16px_rgba(194,74,24,0.22)]"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Signing in...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-4 h-4" aria-hidden="true" />
-                      <span>Sign In to Portal</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
+                <MagneticButton className="w-full">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full h-11 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer shadow-[0_6px_16px_rgba(194,74,24,0.22)]"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>Signing in...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="w-4 h-4" aria-hidden="true" />
+                        <span>Sign In to Portal</span>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </MagneticButton>
 
                 <div className="pt-3 border-t border-[#EFE5DA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B615A]">
                   <span>First time filing?</span>
@@ -288,6 +294,7 @@ export default function LoginPage() {
                 </div>
               </form>
             </section>
+            </div>
           </div>
         </div>
       </main>

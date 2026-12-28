@@ -16,6 +16,7 @@ import { AdminProfilePanel } from "@/components/AdminProfilePanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useAdminContext } from "@/components/admin/AdminContext";
 import { EmptyStateCard } from "@/components/ui/DesignSystem";
+import { PillToggle } from "@/components/ui/PillToggle";
 import type { RolePermissionRecord, SystemSettingRecord } from "@/lib/types";
 
 export function AuditSettingsPanel() {
@@ -496,18 +497,16 @@ export function AuditSettingsPanel() {
                         </td>
                         <td className="p-3 text-[#64748B]">{p.description}</td>
                         <td className="p-3">
-                          <input
-                            type="checkbox"
-                            aria-label={`${p.role} ${p.permission_key}`}
+                          <PillToggle
+                            ariaLabel={`${p.role} ${p.permission_key}`}
                             disabled={p.locked}
                             checked={checked}
-                            onChange={(e) =>
+                            onChange={(next) =>
                               setEditedPermissions((prev) => ({
                                 ...prev,
-                                [key]: e.target.checked,
+                                [key]: next,
                               }))
                             }
-                            className="w-4 h-4 accent-[#2563EB] cursor-pointer disabled:opacity-50"
                           />
                         </td>
                       </tr>

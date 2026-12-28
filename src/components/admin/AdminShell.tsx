@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { performClientLogout } from "@/lib/logout-client";
 import { OfficerNavbar } from "@/components/officer/OfficerNavbar";
 import {
   canRoleAccessAdminNav,
@@ -103,7 +104,7 @@ export function AdminAccessDenied({
           href="/login"
           className="px-4 py-2 rounded-lg bg-[#142B4A] text-white text-xs font-semibold hover:bg-[#1D3B63] transition"
         >
-          Switch Account (Demo)
+          Sign In
         </Link>
         {fallbackHref && fallbackLabel && (
           <Link
@@ -453,14 +454,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <div className={isCompact ? "flex flex-col gap-1.5" : "grid grid-cols-2 gap-2"}>
-          <Link
-            href="/login"
-            title="Switch Account"
-            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#FFFDFB] hover:bg-[#EAD7C5] text-xs font-semibold text-[#2C1E16] border border-[#E2D1C2] transition-colors"
+          <button
+            type="button"
+            onClick={() => void performClientLogout({ redirectTo: "/" })}
+            title="Logout"
+            className="h-8 flex items-center justify-center gap-1.5 px-2 rounded-lg bg-[#FFFDFB] hover:bg-rose-50 text-xs font-semibold text-[#2C1E16] hover:text-rose-700 border border-[#E2D1C2] transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5 text-[#D9561F]" aria-hidden="true" />
-            {!isCompact && <span>Switch</span>}
-          </Link>
+            {!isCompact && <span>Logout</span>}
+          </button>
           <Link
             href="/staff"
             title="Staff Workbench"
