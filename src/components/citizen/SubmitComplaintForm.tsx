@@ -152,8 +152,8 @@ export function SubmitComplaintForm({
   );
 
   const cityTalukas = useMemo(() => {
-    if (activeCityConfig?.talukas?.length) return activeCityConfig.talukas;
-    return talukas;
+    const list = activeCityConfig?.talukas?.length ? activeCityConfig.talukas : talukas;
+    return [...list].sort((a, b) => a.localeCompare(b));
   }, [activeCityConfig, talukas]);
   const [showDemoSamples, setShowDemoSamples] = useState(false);
   const [dragActive, setDragActive] = useState(false);

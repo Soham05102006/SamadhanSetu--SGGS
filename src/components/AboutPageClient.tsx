@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
-import type { LangCode } from "@/lib/i18n";
+import { formatApproxPlus, type LangCode } from "@/lib/i18n";
 import type { SessionContext } from "@/lib/types";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
@@ -297,7 +297,7 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
                 </div>
                 <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
                   <div className="text-xl sm:text-2xl font-bold text-[#15110E] tabular-nums">
-                    {stats.totalComplaints}
+                    {formatApproxPlus(stats.totalComplaints, 800)}
                   </div>
                   <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
                     {copy.statCases}
@@ -305,7 +305,7 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
                 </div>
                 <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
                   <div className="text-xl sm:text-2xl font-bold text-[#1F7A52] tabular-nums">
-                    {stats.resolvedComplaints}
+                    {formatApproxPlus(stats.resolvedComplaints, 450)}
                   </div>
                   <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
                     {copy.statResolved}

@@ -113,7 +113,11 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
 
           {/* Right Column (~425px Civic Governance Hub Card) */}
           <div className="lg:col-span-5 flex justify-center lg:justify-end">
-            <GovernanceHubCard lang={lang} />
+            <GovernanceHubCard
+              lang={lang}
+              totalComplaints={stats.totalComplaints}
+              resolvedComplaints={stats.resolvedComplaints}
+            />
           </div>
         </section>
 

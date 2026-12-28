@@ -808,3 +808,17 @@ html[data-theme="dark"] .home-heritage-overlay {
     );
   }
 }
+
+/* Hide native scrollbar track/arrows inside portal sidebars while keeping scroll functional */
+.officer-sidebar,
+.officer-sidebar * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.officer-sidebar::-webkit-scrollbar,
+.officer-sidebar *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}

@@ -29,22 +29,22 @@ import type { LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
 
 const DEFAULT_TALUKAS = [
-  "Nanded",
   "Ardhapur",
-  "Mudkhed",
   "Bhokar",
   "Biloli",
   "Degloor",
-  "Kandhar",
-  "Loha",
-  "Naigaon",
-  "Hadgaon",
-  "Kinwat",
-  "Mahur",
   "Dharmabad",
-  "Umri",
+  "Hadgaon",
   "Himayatnagar",
+  "Kandhar",
+  "Kinwat",
+  "Loha",
+  "Mahur",
+  "Mudkhed",
   "Mukhed",
+  "Naigaon",
+  "Nanded",
+  "Umri",
 ];
 
 const PASSWORD_RULES = [
@@ -87,7 +87,7 @@ export default function CitizenSignupPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (Array.isArray(data?.talukas) && data.talukas.length > 0) {
-          setTalukas(data.talukas);
+          setTalukas([...data.talukas].sort((a: string, b: string) => a.localeCompare(b)));
         }
       })
       .catch(() => {});

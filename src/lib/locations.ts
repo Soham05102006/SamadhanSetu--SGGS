@@ -1,20 +1,20 @@
 export const NANDED_TALUKAS: string[] = [
-  "Nanded",
   "Ardhapur",
-  "Mudkhed",
   "Bhokar",
-  "Umri",
-  "Loha",
-  "Kandhar",
-  "Kinwat",
-  "Mahur",
+  "Biloli",
+  "Degloor",
+  "Dharmabad",
   "Hadgaon",
   "Himayatnagar",
-  "Degloor",
-  "Biloli",
-  "Dharmabad",
-  "Naigaon",
+  "Kandhar",
+  "Kinwat",
+  "Loha",
+  "Mahur",
+  "Mudkhed",
   "Mukhed",
+  "Naigaon",
+  "Nanded",
+  "Umri",
 ];
 
 export interface SupportedCityConfig {
@@ -44,91 +44,14 @@ export const DEFAULT_SUPPORTED_CITIES: SupportedCityConfig[] = [
       maxLng: 78.5,
     },
   },
-  {
-    city: "Nagpur",
-    district: "Nagpur",
-    state: "Maharashtra",
-    active: true,
-    center: [21.1458, 79.0882],
-    defaultZoom: 12,
-    talukas: [
-      "Nagpur",
-      "Nagpur Urban",
-      "Nagpur Rural",
-      "Kamptee",
-      "Hingna",
-      "Umred",
-      "Katol",
-      "Savner",
-      "Ramtek",
-      "Mouda",
-      "Kalmeshwar",
-      "Narkhed",
-    ],
-    bounds: {
-      minLat: 20.55,
-      maxLat: 21.75,
-      minLng: 78.4,
-      maxLng: 79.65,
-    },
-  },
-  {
-    city: "Wardha",
-    district: "Wardha",
-    state: "Maharashtra",
-    active: true,
-    center: [20.7453, 78.6022],
-    defaultZoom: 12,
-    talukas: [
-      "Wardha",
-      "Hinganghat",
-      "Arvi",
-      "Deoli",
-      "Seloo",
-      "Samudrapur",
-      "Ashti",
-      "Karanja",
-    ],
-    bounds: {
-      minLat: 20.3,
-      maxLat: 21.25,
-      minLng: 78.05,
-      maxLng: 79.15,
-    },
-  },
-  {
-    city: "Chandrapur",
-    district: "Chandrapur",
-    state: "Maharashtra",
-    active: true,
-    center: [19.9615, 79.2961],
-    defaultZoom: 12,
-    talukas: [
-      "Chandrapur",
-      "Ballarpur",
-      "Bhadravati",
-      "Warora",
-      "Brahmapuri",
-      "Chimur",
-      "Mul",
-      "Rajura",
-      "Nagbhid",
-      "Sindewahi",
-      "Gondpipri",
-    ],
-    bounds: {
-      minLat: 19.35,
-      maxLat: 20.75,
-      minLng: 78.8,
-      maxLng: 80.15,
-    },
-  },
 ];
 
 export function getAllSupportedTalukas(
   cities: SupportedCityConfig[] = DEFAULT_SUPPORTED_CITIES
 ): string[] {
-  return Array.from(new Set(cities.flatMap((c) => c.talukas)));
+  return Array.from(new Set(cities.flatMap((c) => c.talukas))).sort((a, b) =>
+    a.localeCompare(b)
+  );
 }
 
 export function isWithinSupportedCityBounds(

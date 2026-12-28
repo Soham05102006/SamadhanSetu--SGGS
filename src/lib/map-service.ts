@@ -12,14 +12,11 @@ export interface TalukaCentroid {
   zone:
     | "NORTHERN & TRIBAL BELT"
     | "CENTRAL & GODAVARI CORRIDOR"
-    | "WESTERN & SOUTHERN TALUKAS"
-    | "NAGPUR METROPOLITAN & RURAL"
-    | "WARDHA REGION"
-    | "CHANDRAPUR REGION";
+    | "WESTERN & SOUTHERN TALUKAS";
 }
 
 /**
- * Verified approximate taluka headquarters coordinates for supported Maharashtra regions.
+ * Verified approximate taluka headquarters coordinates for Nanded District.
  * Exact street-level GPS coordinates are stored on individual grievances when available.
  */
 export const NANDED_TALUKA_CENTROIDS: Record<string, TalukaCentroid> = {
@@ -39,40 +36,6 @@ export const NANDED_TALUKA_CENTROIDS: Record<string, TalukaCentroid> = {
   Biloli: { lat: 18.771, lng: 77.727, zone: "WESTERN & SOUTHERN TALUKAS" },
   Mukhed: { lat: 18.704, lng: 77.3655, zone: "WESTERN & SOUTHERN TALUKAS" },
   Degloor: { lat: 18.549, lng: 77.575, zone: "WESTERN & SOUTHERN TALUKAS" },
-  // Nagpur Region
-  Nagpur: { lat: 21.1458, lng: 79.0882, zone: "NAGPUR METROPOLITAN & RURAL" },
-  "Nagpur Urban": { lat: 21.1458, lng: 79.0882, zone: "NAGPUR METROPOLITAN & RURAL" },
-  "Nagpur Rural": { lat: 21.18, lng: 79.14, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Kamptee: { lat: 21.2219, lng: 79.1932, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Hingna: { lat: 21.0942, lng: 78.9693, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Umred: { lat: 20.8535, lng: 79.3243, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Katol: { lat: 21.2721, lng: 78.5844, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Savner: { lat: 21.3917, lng: 78.9192, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Ramtek: { lat: 21.3951, lng: 79.3266, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Mouda: { lat: 21.1636, lng: 79.3982, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Kalmeshwar: { lat: 21.2315, lng: 78.9163, zone: "NAGPUR METROPOLITAN & RURAL" },
-  Narkhed: { lat: 21.4662, lng: 78.5326, zone: "NAGPUR METROPOLITAN & RURAL" },
-  // Wardha Region
-  Wardha: { lat: 20.7453, lng: 78.6022, zone: "WARDHA REGION" },
-  Hinganghat: { lat: 20.5467, lng: 78.8427, zone: "WARDHA REGION" },
-  Arvi: { lat: 20.9921, lng: 78.2293, zone: "WARDHA REGION" },
-  Deoli: { lat: 20.6602, lng: 78.4773, zone: "WARDHA REGION" },
-  Seloo: { lat: 20.8409, lng: 78.7082, zone: "WARDHA REGION" },
-  Samudrapur: { lat: 20.6295, lng: 78.9722, zone: "WARDHA REGION" },
-  Ashti: { lat: 21.1869, lng: 78.1874, zone: "WARDHA REGION" },
-  Karanja: { lat: 21.1573, lng: 78.4278, zone: "WARDHA REGION" },
-  // Chandrapur Region
-  Chandrapur: { lat: 19.9615, lng: 79.2961, zone: "CHANDRAPUR REGION" },
-  Ballarpur: { lat: 19.8453, lng: 79.3547, zone: "CHANDRAPUR REGION" },
-  Bhadravati: { lat: 20.1112, lng: 79.1157, zone: "CHANDRAPUR REGION" },
-  Warora: { lat: 20.2286, lng: 79.0029, zone: "CHANDRAPUR REGION" },
-  Brahmapuri: { lat: 20.6134, lng: 79.8589, zone: "CHANDRAPUR REGION" },
-  Chimur: { lat: 20.4945, lng: 79.3736, zone: "CHANDRAPUR REGION" },
-  Mul: { lat: 20.0725, lng: 79.6713, zone: "CHANDRAPUR REGION" },
-  Rajura: { lat: 19.7764, lng: 79.3652, zone: "CHANDRAPUR REGION" },
-  Nagbhid: { lat: 20.5789, lng: 79.6542, zone: "CHANDRAPUR REGION" },
-  Sindewahi: { lat: 20.2896, lng: 79.6693, zone: "CHANDRAPUR REGION" },
-  Gondpipri: { lat: 19.7131, lng: 79.5245, zone: "CHANDRAPUR REGION" },
 };
 
 /**
