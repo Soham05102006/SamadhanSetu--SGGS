@@ -34,6 +34,7 @@ import {
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { UI_COPY, type LangCode } from "@/lib/i18n";
+import { scrollElementIntoMobileView } from "@/lib/use-mobile-scroll";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
 import type { CitizenProfilePayload } from "@/lib/citizen-profile-service";
@@ -130,6 +131,8 @@ export function CitizenProfileDashboard({
     null
   );
   const detailRef = useRef<HTMLDivElement | null>(null);
+  const complaintsListRef = useRef<HTMLElement | null>(null);
+  const pendingMobileScrollRef = useRef(false);
 
   const notify = useCallback((type: "success" | "info" | "error", message: string) => {
     setToast({ type, message });
@@ -218,9 +221,7 @@ export function CitizenProfileDashboard({
         notify("error", msg);
       } else {
         setTrackedCase(data);
-        setTimeout(() => {
-          detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }, 80);
+        pendingMobileScrollRef.current = true;
       }
     } catch {
       setTrackError("Network error while loading complaint details.");
@@ -228,6 +229,13 @@ export function CitizenProfileDashboard({
       setTracking(false);
     }
   }
+
+  useEffect(() => {
+    if (!tracking && trackedCase && pendingMobileScrollRef.current) {
+      pendingMobileScrollRef.current = false;
+      scrollElementIntoMobileView(detailRef.current);
+    }
+  }, [tracking, trackedCase]);
 
   async function handleRespondInfo(requestId: string) {
     if (!trackedCase) return;
@@ -310,7 +318,15 @@ export function CitizenProfileDashboard({
   const filteredComplaints = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return complaints.filter((c) => {
-      if (statusFilter !== "ALL" && c.status !== statusFilter) return false;
+      if (statusFilter === "ACTIVE_GROUP") {
+        if (["Resolved", "Closed"].includes(c.status)) return false;
+      } else if (statusFilter === "RESOLVED_GROUP") {
+        if (!["Resolved", "Closed"].includes(c.status)) return false;
+      } else if (statusFilter === "ACTION_NEEDED") {
+        if (c.open_info_requests <= 0 && c.status !== "Needs Info") return false;
+      } else if (statusFilter !== "ALL" && c.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         c.grievance_id.toLowerCase().includes(q) ||
@@ -348,7 +364,7 @@ export function CitizenProfileDashboard({
         </div>
       )}
 
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6 flex-1">
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 flex-1 overflow-x-hidden">
         {/* Top Citizen Identity & Profile Card */}
         <section className="rounded-[20px] border border-[#E9DDD0] bg-[#FFFDFB] p-6 sm:p-8 shadow-[0_10px_30px_rgba(120,80,40,0.08)] space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -610,43 +626,71 @@ export function CitizenProfileDashboard({
         </section>
 
         {/* Dashboard Summary Counters */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-4 shadow-2xs">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter("ALL");
+              scrollElementIntoMobileView(complaintsListRef.current);
+            }}
+            className="text-left rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] hover:border-[#173B5E] p-3.5 sm:p-4 shadow-2xs transition-colors cursor-pointer min-h-[44px]"
+          >
             <div className="flex items-center justify-between text-xs text-[#6B615A] font-medium">
               <span>Total Submitted</span>
-              <Inbox className="w-4 h-4 text-[#173B5E]" />
+              <Inbox className="w-4 h-4 text-[#173B5E] shrink-0" />
             </div>
             <div className="text-2xl font-bold text-[#15110E] mt-1 tabular-nums">
               {metrics.total}
             </div>
-          </div>
-          <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-4 shadow-2xs">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter("ACTIVE_GROUP");
+              scrollElementIntoMobileView(complaintsListRef.current);
+            }}
+            className="text-left rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] hover:border-[#C24A18] p-3.5 sm:p-4 shadow-2xs transition-colors cursor-pointer min-h-[44px]"
+          >
             <div className="flex items-center justify-between text-xs text-[#6B615A] font-medium">
               <span>Active / In Progress</span>
-              <Clock className="w-4 h-4 text-[#C24A18]" />
+              <Clock className="w-4 h-4 text-[#C24A18] shrink-0" />
             </div>
             <div className="text-2xl font-bold text-[#C24A18] mt-1 tabular-nums">
               {metrics.active}
             </div>
-          </div>
-          <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-4 shadow-2xs">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter("RESOLVED_GROUP");
+              scrollElementIntoMobileView(complaintsListRef.current);
+            }}
+            className="text-left rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] hover:border-[#2F6B4F] p-3.5 sm:p-4 shadow-2xs transition-colors cursor-pointer min-h-[44px]"
+          >
             <div className="flex items-center justify-between text-xs text-[#6B615A] font-medium">
               <span>Resolved / Closed</span>
-              <CheckCircle2 className="w-4 h-4 text-[#2F6B4F]" />
+              <CheckCircle2 className="w-4 h-4 text-[#2F6B4F] shrink-0" />
             </div>
             <div className="text-2xl font-bold text-[#2F6B4F] mt-1 tabular-nums">
               {metrics.resolved}
             </div>
-          </div>
-          <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-4 shadow-2xs">
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter("ACTION_NEEDED");
+              scrollElementIntoMobileView(complaintsListRef.current);
+            }}
+            className="text-left rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] hover:border-amber-600 p-3.5 sm:p-4 shadow-2xs transition-colors cursor-pointer min-h-[44px]"
+          >
             <div className="flex items-center justify-between text-xs text-[#6B615A] font-medium">
               <span>Action Needed</span>
-              <AlertCircle className="w-4 h-4 text-amber-600" />
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             </div>
             <div className="text-2xl font-bold text-amber-700 mt-1 tabular-nums">
               {metrics.actionNeeded}
             </div>
-          </div>
+          </button>
         </section>
 
         {/* Own-Complaint Quick Tracker */}
@@ -701,7 +745,7 @@ export function CitizenProfileDashboard({
         </section>
 
         {/* Tracked Complaint Interactive Detail */}
-        <div ref={detailRef}>
+        <div ref={detailRef} className="scroll-mt-20 md:scroll-mt-0">
           {tracking ? (
             <ComplaintDetailSkeleton />
           ) : (
@@ -727,7 +771,7 @@ export function CitizenProfileDashboard({
         </div>
 
         {/* My Submitted Complaints & Latest Updates */}
-        <section className="rounded-[20px] bg-[#FFFDFB] border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-4">
+        <section ref={complaintsListRef} className="scroll-mt-20 md:scroll-mt-0 rounded-[20px] bg-[#FFFDFB] border border-[#E9DDD0] p-4 sm:p-6 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E]">
@@ -738,24 +782,27 @@ export function CitizenProfileDashboard({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:w-auto">
                 <Search className="w-3.5 h-3.5 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search ID, category..."
-                  className="h-9 pl-8 pr-3 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] text-xs focus:bg-white focus:border-[#C24A18] focus:outline-none"
+                  className="w-full sm:w-auto h-11 sm:h-9 pl-8 pr-3 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] text-xs focus:bg-white focus:border-[#C24A18] focus:outline-none"
                 />
               </div>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 aria-label="Filter complaints by status"
-                className="h-9 px-3 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] text-xs text-[#15110E] focus:outline-none"
+                className="w-full sm:w-auto h-11 sm:h-9 px-3 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] text-xs text-[#15110E] focus:outline-none"
               >
                 <option value="ALL">All Statuses</option>
+                <option value="ACTIVE_GROUP">Active / In Progress</option>
+                <option value="RESOLVED_GROUP">Resolved / Closed</option>
+                <option value="ACTION_NEEDED">Action Needed</option>
                 {statusOptions.map((st) => (
                   <option key={st} value={st}>
                     {st}
@@ -831,7 +878,7 @@ export function CitizenProfileDashboard({
                       <button
                         type="button"
                         onClick={() => lookupOwnComplaint(c.grievance_id)}
-                        className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#173B5E] hover:bg-[#142B40] text-white text-xs font-semibold transition-colors cursor-pointer"
+                        className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-lg bg-[#173B5E] hover:bg-[#142B40] text-white text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <span>{isSelected ? "Viewing Timeline" : "Track & View Details"}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
