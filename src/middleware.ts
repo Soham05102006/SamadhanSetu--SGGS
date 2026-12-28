@@ -16,12 +16,26 @@ const ALLOWED_WHEN_MUST_CHANGE_API_PREFIXES = [
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-function applySecurityHeaders(res: NextResponse): NextResponse {
+function applySecurityHeaders(res: NextResponse, noStore = false): NextResponse {
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(self)");
+  if (noStore) {
+    res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.headers.set("Pragma", "no-cache");
+  }
   return res;
+}
+
+function isProtectedPagePath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/staff") ||
+    pathname.startsWith("/field-staff") ||
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/citizen/profile")
+  );
 }
 
 export function middleware(req: NextRequest) {
@@ -60,8 +74,16 @@ export function middleware(req: NextRequest) {
     }
   }
 
+  const protectedPage = isProtectedPagePath(pathname);
   const rawCookie = req.cookies.get("samadhan_session")?.value;
-  if (!rawCookie) return applySecurityHeaders(NextResponse.next());
+  if (!rawCookie) {
+    if (protectedPage) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/";
+      return applySecurityHeaders(NextResponse.redirect(url), true);
+    }
+    return applySecurityHeaders(NextResponse.next(), pathname.startsWith("/api/"));
+  }
 
   let mustChange = false;
   try {
@@ -80,7 +102,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (!mustChange) return applySecurityHeaders(NextResponse.next());
+  if (!mustChange) return applySecurityHeaders(NextResponse.next(), protectedPage || pathname.startsWith("/api/"));
 
   if (pathname.startsWith("/api/")) {
     const allowedApi = ALLOWED_WHEN_MUST_CHANGE_API_PREFIXES.some((p) =>
@@ -111,7 +133,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return applySecurityHeaders(NextResponse.next());
+  return applySecurityHeaders(NextResponse.next(), protectedPage || pathname.startsWith("/api/"));
 }
 
 export const config = {
@@ -120,6 +142,7 @@ export const config = {
     "/staff/:path*",
     "/field-staff/:path*",
     "/profile/:path*",
+    "/citizen/profile/:path*",
     "/api/:path*",
   ],
 };

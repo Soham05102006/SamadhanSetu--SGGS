@@ -17,6 +17,7 @@ import { PolicyFlagBadge, PriorityBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SlaMonitoringPanel } from "@/components/SlaMonitoringPanel";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { PillToggle } from "@/components/ui/PillToggle";
 import type { PriorityLevel, SlaEscalationRuleRecord } from "@/lib/types";
 
 interface DeptStatRow {
@@ -748,47 +749,41 @@ export function DepartmentsSlaPanel() {
                 />
               </div>
               <div className="sm:col-span-2 flex flex-wrap gap-4 pt-1">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={catModal.data.sensitive}
-                    onChange={(e) =>
-                      setCatModal({
-                        ...catModal,
-                        data: {
-                          ...catModal.data,
-                          sensitive: e.target.checked,
-                          auto_resolution_allowed: e.target.checked ? false : catModal.data.auto_resolution_allowed,
-                        },
-                      })
-                    }
-                  />
-                  <span>Sensitive (Mandatory Human Review)</span>
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={catModal.data.identity_hiding}
-                    onChange={(e) =>
-                      setCatModal({ ...catModal, data: { ...catModal.data, identity_hiding: e.target.checked } })
-                    }
-                  />
-                  <span>Identity Protected</span>
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={catModal.data.sensitive}
-                    checked={catModal.data.auto_resolution_allowed}
-                    onChange={(e) =>
-                      setCatModal({
-                        ...catModal,
-                        data: { ...catModal.data, auto_resolution_allowed: e.target.checked },
-                      })
-                    }
-                  />
-                  <span>Allow Routine Auto-Routing</span>
-                </label>
+                <PillToggle
+                  ariaLabel="Sensitive (Mandatory Human Review)"
+                  label="Sensitive (Mandatory Human Review)"
+                  checked={catModal.data.sensitive}
+                  onChange={(next) =>
+                    setCatModal({
+                      ...catModal,
+                      data: {
+                        ...catModal.data,
+                        sensitive: next,
+                        auto_resolution_allowed: next ? false : catModal.data.auto_resolution_allowed,
+                      },
+                    })
+                  }
+                />
+                <PillToggle
+                  ariaLabel="Identity Protected"
+                  label="Identity Protected"
+                  checked={catModal.data.identity_hiding}
+                  onChange={(next) =>
+                    setCatModal({ ...catModal, data: { ...catModal.data, identity_hiding: next } })
+                  }
+                />
+                <PillToggle
+                  ariaLabel="Allow Routine Auto-Routing"
+                  label="Allow Routine Auto-Routing"
+                  disabled={catModal.data.sensitive}
+                  checked={catModal.data.auto_resolution_allowed}
+                  onChange={(next) =>
+                    setCatModal({
+                      ...catModal,
+                      data: { ...catModal.data, auto_resolution_allowed: next },
+                    })
+                  }
+                />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">

@@ -427,11 +427,11 @@ textarea:focus-visible {
 @keyframes menuSlideDown {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-4px) scale(0.95);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -783,13 +783,15 @@ html[data-theme="dark"] .home-heritage-overlay {
 
 @media (max-width: 1023px) {
   .home-heritage-bg {
-    background-position: center calc(72% + 30px);
+    background-size: 100% auto;
+    background-position: center bottom;
   }
 }
 
 @media (max-width: 639px) {
   .home-heritage-bg {
-    background-position: 52% calc(100% + 30px);
+    background-size: 100% auto;
+    background-position: center bottom;
   }
   .home-heritage-overlay {
     background: linear-gradient(

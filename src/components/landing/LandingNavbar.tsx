@@ -21,7 +21,7 @@ import {
   MobileNavDrawer,
   type NavActivePath,
 } from "@/components/landing/MobileNavDrawer";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { AdaptiveMenu } from "@/components/ui/AdaptiveMenu";
 import { NAV_COPY, type LangCode } from "@/lib/i18n";
 import { usePortalSession } from "@/lib/use-portal-session";
 import type { SessionContext } from "@/lib/types";
@@ -52,6 +52,7 @@ export function LandingNavbar({
   const navT = NAV_COPY[lang];
   const { session, logout } = usePortalSession(initialSession);
 
+  const showMobileDrawer = activePath !== "home" && activePath !== "login";
   const isAuthenticated = Boolean(session.isAuthenticated && session.userId);
   const isCitizen = isAuthenticated && session.role === "CITIZEN";
   const isStaff = isAuthenticated && session.role !== "CITIZEN";
@@ -96,19 +97,21 @@ export function LandingNavbar({
       {/* Sticky Top Navbar (~66px) */}
       <header className="bg-[#FFFCF8]/95 backdrop-blur-md border-b border-[#EFE5DA] sticky top-0 z-40">
         <div className="w-full max-w-[1760px] mx-auto px-4 sm:px-6 md:px-12 xl:px-16 2xl:px-20 h-[66px] flex items-center justify-between gap-4">
-          {/* Left: Hamburger (mobile/tablet) + Brand */}
+          {/* Left: Hamburger (portal pages only, hidden on landing & login) + Brand */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
-            <button
-              ref={hamburgerRef}
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-expanded={mobileOpen}
-              aria-controls="mobile-nav-drawer"
-              aria-label="Open navigation menu"
-              className="xl:hidden h-10 w-10 -ml-0.5 rounded-xl border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18] active:scale-95 inline-flex items-center justify-center transition-all cursor-pointer shrink-0"
-            >
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            </button>
+            {showMobileDrawer && (
+              <button
+                ref={hamburgerRef}
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-expanded={mobileOpen}
+                aria-controls="mobile-nav-drawer"
+                aria-label="Open navigation menu"
+                className="xl:hidden h-10 w-10 -ml-0.5 rounded-xl border border-[#E9DDD0] bg-[#FFFDFB] text-[#15110E] hover:border-[#C24A18] hover:text-[#C24A18] active:scale-95 inline-flex items-center justify-center transition-all cursor-pointer shrink-0"
+              >
+                <Menu className="w-5 h-5" aria-hidden="true" />
+              </button>
+            )}
 
             <Link
               href="/"
@@ -202,8 +205,6 @@ export function LandingNavbar({
 
           {/* Right Controls */}
           <div className="flex items-center gap-2 shrink-0">
-            <ThemeToggle variant="icon" />
-
             <div className="relative" ref={langRef}>
               <button
                 type="button"
@@ -219,32 +220,34 @@ export function LandingNavbar({
               >
                 <Globe className="w-4 h-4" aria-hidden="true" />
               </button>
-                {langMenuOpen && (
-                  <ul
-                    role="listbox"
-                    aria-label="Select display language"
-                    className="absolute right-0 mt-1.5 w-40 rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.10)] py-1 z-50 text-xs animate-menu-down"
-                  >
-                    {LANG_OPTIONS.map((opt) => (
-                      <li key={opt.code}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onChangeLang(opt.code);
-                            setLangMenuOpen(false);
-                          }}
-                          className={`w-full text-left px-3 py-2 hover:bg-[#F7ECDF] cursor-pointer ${
-                            lang === opt.code
-                              ? "font-semibold text-[#C24A18]"
-                              : "text-[#15110E]"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+              <AdaptiveMenu
+                open={langMenuOpen}
+                onClose={() => setLangMenuOpen(false)}
+                anchorRef={langRef}
+                preferredAlign="right"
+                className="w-40 rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.10)] py-1 text-xs"
+              >
+                <ul role="listbox" aria-label="Select display language">
+                  {LANG_OPTIONS.map((opt) => (
+                    <li key={opt.code}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChangeLang(opt.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 hover:bg-[#F7ECDF] cursor-pointer ${
+                          lang === opt.code
+                            ? "font-semibold text-[#C24A18]"
+                            : "text-[#15110E]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </AdaptiveMenu>
             </div>
 
             {/* Compact mobile account/login icon button (< sm) */}
@@ -360,16 +363,18 @@ export function LandingNavbar({
       </header>
 
       {/* Reusable Left-Side Slide-Out Mobile Navigation Drawer */}
-      <MobileNavDrawer
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        activePath={activePath}
-        lang={lang}
-        onChangeLang={onChangeLang}
-        session={session}
-        onLogout={logout}
-        triggerRef={hamburgerRef}
-      />
+      {showMobileDrawer && (
+        <MobileNavDrawer
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+          activePath={activePath}
+          lang={lang}
+          onChangeLang={onChangeLang}
+          session={session}
+          onLogout={logout}
+          triggerRef={hamburgerRef}
+        />
+      )}
     </>
   );
 }

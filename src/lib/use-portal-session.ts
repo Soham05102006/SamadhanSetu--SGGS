@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { performClientLogout } from "./logout-client";
 import type { SessionContext } from "./types";
 
 const GUEST_SESSION: SessionContext = {
@@ -14,7 +14,6 @@ const GUEST_SESSION: SessionContext = {
 };
 
 export function usePortalSession(initialSession?: SessionContext | null) {
-  const router = useRouter();
   const [session, setSession] = useState<SessionContext>(initialSession ?? GUEST_SESSION);
   const [loading, setLoading] = useState(!initialSession);
 
@@ -52,19 +51,10 @@ export function usePortalSession(initialSession?: SessionContext | null) {
     }
   }, [initialSession, refreshSession]);
 
-  const logout = useCallback(
-    async (redirectTo = "/") => {
-      try {
-        await fetch("/api/session", { method: "DELETE" });
-      } catch {
-        // ignore
-      }
-      setSession(GUEST_SESSION);
-      router.push(redirectTo);
-      router.refresh();
-    },
-    [router]
-  );
+  const logout = useCallback(async (redirectTo = "/") => {
+    setSession(GUEST_SESSION);
+    await performClientLogout({ redirectTo });
+  }, []);
 
   return { session, loading, refreshSession, logout };
 }

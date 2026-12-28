@@ -33,21 +33,9 @@ export function ProfileRouteShell({ initialData }: ProfileRouteShellProps) {
     );
   }
 
-  async function handleSwitchAccount(userId: string) {
-    const res = await fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const next = data.session as SessionContext;
-      if (next.role === "CITIZEN") {
-        router.replace("/citizen");
-        return;
-      }
-      window.location.assign("/profile");
-    }
+  async function handleSwitchAccount(_userId: string) {
+    const { performClientLogout } = await import("@/lib/logout-client");
+    await performClientLogout({ redirectTo: "/" });
   }
 
   function handleSelectNav(nav: StaffNavSection) {

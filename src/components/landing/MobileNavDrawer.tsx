@@ -17,7 +17,6 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { NAV_COPY, type LangCode } from "@/lib/i18n";
 import type { SessionContext } from "@/lib/types";
 
@@ -327,15 +326,7 @@ export function MobileNavDrawer({
 
         {/* Pinned Account Footer */}
         <div className="p-3.5 border-t border-[#EFE5DA] bg-[#FDF8F3] shrink-0 space-y-3">
-          {/* Segmented Theme Toggle (Light / Dark) */}
-          <div className="space-y-1.5">
-            <div className="px-1 text-[10px] font-bold uppercase tracking-[0.09em] text-[#8C7E73]">
-              Theme
-            </div>
-            <ThemeToggle variant="segmented" />
-          </div>
-
-          <div className="pt-2 border-t border-[#EFE5DA] space-y-2">
+          <div className="space-y-2">
             <div className="px-1 text-[10px] font-bold uppercase tracking-[0.09em] text-[#8C7E73]">
               {dT.account}
             </div>

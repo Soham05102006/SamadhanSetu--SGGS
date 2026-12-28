@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { SessionLifecycleGuard } from "@/components/SessionLifecycleGuard";
 import "./globals.css";
 
 const GOOGLE_FONTS_URL =
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
     "SamadhanSetu citizen grievance submission, transparent AI triage, tracking, and role-based governance portal.",
 };
 
-const THEME_AND_FONT_BOOT_SCRIPT = `(function(){try{var p=window.location.pathname;var t=localStorage.getItem("samadhansetu_theme");var ot=localStorage.getItem("samadhan_officer_theme");var isDark=t==="dark"||(!t&&ot==="dark");if(isDark){document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";}else{delete document.documentElement.dataset.theme;document.documentElement.style.colorScheme="light";}if(/^\\/(admin|staff)(\\/|$)/.test(p)&&isDark){document.documentElement.dataset.officerTheme="dark";}else{delete document.documentElement.dataset.officerTheme;}}catch(e){}try{var l=document.getElementById("samadhan-google-fonts");if(!l){l=document.createElement("link");l.id="samadhan-google-fonts";l.rel="stylesheet";l.media="print";l.href=${JSON.stringify(GOOGLE_FONTS_URL)};l.onload=function(){this.media="all";};document.head.appendChild(l);}}catch(e){}})();`;
+const THEME_AND_FONT_BOOT_SCRIPT = `(function(){try{delete document.documentElement.dataset.theme;delete document.documentElement.dataset.officerTheme;document.documentElement.style.colorScheme="light";}catch(e){}try{var l=document.getElementById("samadhan-google-fonts");if(!l){l=document.createElement("link");l.id="samadhan-google-fonts";l.rel="stylesheet";l.media="print";l.href=${JSON.stringify(GOOGLE_FONTS_URL)};l.onload=function(){this.media="all";};document.head.appendChild(l);}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -26,7 +27,10 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_AND_FONT_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[#F7F8FA] text-[#17212B] font-sans antialiased selection:bg-[#173B5E]/15 selection:text-[#17212B]">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <SessionLifecycleGuard />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

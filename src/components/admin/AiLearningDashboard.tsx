@@ -66,6 +66,7 @@ export function AiLearningDashboard() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [tab, setTab] = useState<"review" | "datasets" | "models">("review");
+  const [reviewFilter, setReviewFilter] = useState<"pending" | "approved" | "rejected" | "all">("pending");
   const [editIntent, setEditIntent] = useState<Record<string, string>>({});
   const [editQuestion, setEditQuestion] = useState<Record<string, string>>({});
   const [minThreshold, setMinThreshold] = useState(20);
@@ -337,23 +338,65 @@ export function AiLearningDashboard() {
         </div>
       )}
 
-      {tab === "review" && (
+      {tab === "review" && (() => {
+        const allExamples = data?.examples ?? [];
+        const filteredExamples = allExamples.filter((ex) => {
+          const st = String(ex.review_status ?? "pending").toLowerCase();
+          if (reviewFilter === "pending") return st !== "approved" && st !== "rejected";
+          if (reviewFilter === "approved") return st === "approved";
+          if (reviewFilter === "rejected") return st === "rejected";
+          return true;
+        });
+        const pendingCount = allExamples.filter((ex) => {
+          const st = String(ex.review_status ?? "pending").toLowerCase();
+          return st !== "approved" && st !== "rejected";
+        }).length;
+        const approvedCount = allExamples.filter(
+          (ex) => String(ex.review_status ?? "").toLowerCase() === "approved"
+        ).length;
+        const rejectedCount = allExamples.filter(
+          (ex) => String(ex.review_status ?? "").toLowerCase() === "rejected"
+        ).length;
+
+        return (
         <div className="bg-white rounded-lg border border-slate-200 divide-y divide-slate-100">
-          <div className="px-4 py-3 bg-[#F8FAFC] flex items-center justify-between text-xs">
+          <div className="px-4 py-3 bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-[#142B4A] flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-700" />
               Anonymized Learning Examples (PII Redacted)
             </span>
-            <span className="text-[#64748B]">
-              Only approved examples enter versioned training datasets
-            </span>
+            <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+              {(
+                [
+                  { id: "pending", label: `Pending (${pendingCount})` },
+                  { id: "approved", label: `Approved (${approvedCount})` },
+                  { id: "rejected", label: `Rejected (${rejectedCount})` },
+                  { id: "all", label: `All (${allExamples.length})` },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setReviewFilter(pill.id)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+                    reviewFilter === pill.id
+                      ? "bg-white text-[#142B4A] shadow-2xs"
+                      : "text-[#64748B] hover:text-[#142B4A]"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
           </div>
-          {!data || data.examples.length === 0 ? (
+          {!data || filteredExamples.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#64748B]">
-              No consented anonymized examples collected yet. Complete an interview with opt-in consent to populate this queue.
+              {allExamples.length === 0
+                ? "No consented anonymized examples collected yet. Complete an interview with opt-in consent to populate this queue."
+                : `No ${reviewFilter === "pending" ? "pending" : reviewFilter} examples in this view.`}
             </div>
           ) : (
-            data.examples.map((ex) => {
+            filteredExamples.map((ex) => {
               const id = String(ex.example_id);
               const conv = JSON.parse(String(ex.conversation_json || "[]")) as Array<{
                 role: string;
@@ -423,7 +466,7 @@ export function AiLearningDashboard() {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleReview(id, "approved")}
-                      className="h-7 px-3 rounded-md bg-emerald-700 text-white font-semibold inline-flex items-center gap-1"
+                      className="h-7 px-3 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-semibold inline-flex items-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
                     >
                       <CheckCircle2 className="w-3 h-3" /> Approve
                     </button>
@@ -431,7 +474,7 @@ export function AiLearningDashboard() {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleReview(id, "needs_review")}
-                      className="h-7 px-3 rounded-md bg-amber-100 text-amber-900 font-semibold"
+                      className="h-7 px-3 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold transition-all active:scale-95 cursor-pointer disabled:opacity-60"
                     >
                       Needs Review
                     </button>
@@ -439,7 +482,7 @@ export function AiLearningDashboard() {
                       type="button"
                       disabled={busy}
                       onClick={() => void handleReview(id, "rejected")}
-                      className="h-7 px-3 rounded-md bg-rose-100 text-rose-800 font-semibold inline-flex items-center gap-1"
+                      className="h-7 px-3 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold inline-flex items-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
                     >
                       <XCircle className="w-3 h-3" /> Reject
                     </button>
@@ -449,7 +492,8 @@ export function AiLearningDashboard() {
             })
           )}
         </div>
-      )}
+        );
+      })()}
 
       {tab === "datasets" && (
         <div className="space-y-4">

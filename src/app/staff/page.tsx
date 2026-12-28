@@ -494,8 +494,8 @@ export default function StaffPortalPage() {
   }, [selectedId, session.role, navView]);
 
   async function switchAccount(_userId: string) {
-    // Explicit sign-in is required to change identity or department
-    window.location.href = "/login";
+    const { performClientLogout } = await import("@/lib/logout-client");
+    await performClientLogout({ redirectTo: "/" });
   }
 
   async function runAction(action: string, extra?: Record<string, unknown>): Promise<boolean> {

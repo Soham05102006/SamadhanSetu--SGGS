@@ -3,11 +3,13 @@ import { after, NextResponse } from "next/server";
 import {
   getSessionContext,
   getSessionCookieOptions,
+  getSessionTiming,
   invalidateUserAuthCache,
   parseUserAgentMeta,
   resolveAccountSession,
   ROLE_LABELS,
   signSessionCookie,
+  touchSessionActivity,
 } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { isDemoCredentialsDisabled, isSeededDemoAccount } from "@/lib/demo-credentials";
@@ -31,12 +33,39 @@ import type { SessionContext, UserRole } from "@/lib/types";
 const LOGIN_MAX_FAILURES = 5;
 const LOGIN_WINDOW_MS = 10 * 60_000;
 
-export async function GET() {
+export async function GET(req: Request) {
+  const cookieHeader = req.headers.get("cookie") || "";
+  const hadSessionCookie = /(?:^|;\s*)samadhan_session=/.test(cookieHeader);
   const session = await getSessionContext();
+
+  if (!session.isAuthenticated) {
+    const res = NextResponse.json(
+      {
+        session,
+        authenticated: false,
+        expired: hadSessionCookie,
+        expiredReason: hadSessionCookie ? "inactivity" : null,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+    if (hadSessionCookie) {
+      res.cookies.delete("samadhan_session");
+    }
+    return res;
+  }
+
+  const timing =
+    session.sessionId && session.userId
+      ? await getSessionTiming(session.sessionId, session.userId)
+      : null;
+
   return NextResponse.json(
     {
       session,
-      authenticated: Boolean(session.isAuthenticated),
+      authenticated: true,
+      expired: false,
+      idleExpiresAt: timing?.idleExpiresAt ?? null,
+      maxExpiresAt: timing?.maxExpiresAt ?? null,
     },
     { headers: { "Cache-Control": "no-store" } }
   );
@@ -84,7 +113,7 @@ export async function DELETE() {
 
 export async function POST(req: Request) {
   const body = (await req.json()) as Partial<SessionContext> & {
-    action?: "START_SUPERVISORY" | "EXIT_SUPERVISORY";
+    action?: "START_SUPERVISORY" | "EXIT_SUPERVISORY" | "TOUCH_ACTIVITY";
     targetUserId?: string;
     departmentId?: string;
     categoryId?: string;
@@ -92,6 +121,36 @@ export async function POST(req: Request) {
     password?: string;
     portalRole?: "CITIZEN" | "OFFICER" | "ADMIN";
   };
+
+  if (body.action === "TOUCH_ACTIVITY") {
+    const current = await getSessionContext();
+    if (!current.isAuthenticated || !current.userId || !current.sessionId) {
+      const res = NextResponse.json(
+        { ok: false, authenticated: false, expired: true, reason: "inactivity" },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
+      res.cookies.delete("samadhan_session");
+      return res;
+    }
+    const touched = await touchSessionActivity(current.sessionId, current.userId);
+    if (!touched.ok) {
+      const res = NextResponse.json(
+        { ok: false, authenticated: false, expired: true, reason: touched.reason ?? "inactivity" },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
+      res.cookies.delete("samadhan_session");
+      return res;
+    }
+    return NextResponse.json(
+      {
+        ok: true,
+        authenticated: true,
+        idleExpiresAt: touched.idleExpiresAt ?? null,
+        maxExpiresAt: touched.maxExpiresAt ?? null,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
   if (body.action === "START_SUPERVISORY") {
     const current = await getSessionContext();

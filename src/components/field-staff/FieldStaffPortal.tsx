@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { OfficerNavbar } from "@/components/officer/OfficerNavbar";
 import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
+import { performClientLogout } from "@/lib/logout-client";
 import { ActiveSessionsPageView } from "@/components/profile/ActiveSessionsPageView";
 import { UniversalProfilePage } from "@/components/profile/UniversalProfilePage";
 import { StaffLeavePanel } from "@/components/StaffLeavePanel";
@@ -349,8 +350,7 @@ export function FieldStaffPortal({
   }
 
   async function logout() {
-    await fetch("/api/session", { method: "DELETE" });
-    window.location.href = "/login";
+    await performClientLogout({ redirectTo: "/" });
   }
 
   const navGroups: Array<{

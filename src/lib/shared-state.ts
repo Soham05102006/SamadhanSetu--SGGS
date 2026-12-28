@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 
-const SESSION_MAX_AGE_SEC = 7 * 24 * 60 * 60;
+const SESSION_MAX_AGE_SEC = 2 * 60 * 60;
 
 let rateTableReady = false;
 let rateTablePromise: Promise<void> | null = null;

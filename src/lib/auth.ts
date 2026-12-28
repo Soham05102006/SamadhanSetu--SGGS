@@ -335,25 +335,24 @@ async function normalizeParsedSession(
         // Explicit fail-closed policy when session persistence store is unreachable
         return null;
       }
-      // Reject if session was never persisted, revoked, or expired (> 7 days)
+      // Reject if session was never persisted, revoked, or expired (1h inactivity / 2h max lifetime)
       if (!sRow || sRow.status !== "ACTIVE") {
         return null;
       }
+      const nowMs = Date.now();
       const createdMs = Date.parse(sRow.created_at || "");
-      if (Number.isFinite(createdMs) && Date.now() - createdMs > 7 * 24 * 60 * 60 * 1000) {
-        return null;
-      }
-      const elapsedMs = Date.now() - Date.parse(sRow.last_active_at || "");
-      if (!Number.isFinite(elapsedMs) || elapsedMs > 60_000) {
-        // Non-blocking activity timestamp update so API responses are never delayed
-        sRow.last_active_at = new Date().toISOString();
+      const lastActiveMs = Date.parse(sRow.last_active_at || "");
+      const expiredByMax = Number.isFinite(createdMs) && nowMs - createdMs > SESSION_MAX_LIFETIME_MS;
+      const expiredByIdle = Number.isFinite(lastActiveMs) && nowMs - lastActiveMs > SESSION_IDLE_TIMEOUT_MS;
+      if (expiredByMax || expiredByIdle) {
         void getDb()
           .then((db) =>
             db
-              .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
-              .run(sRow.last_active_at, sRow.session_id)
+              .prepare("UPDATE user_sessions SET status = 'EXPIRED', revoked_at = ? WHERE session_id = ? AND status = 'ACTIVE'")
+              .run(new Date(nowMs).toISOString(), sRow.session_id)
           )
           .catch(() => {});
+        return null;
       }
     }
 
@@ -419,7 +418,77 @@ export function verifySessionCookie<T = Partial<SessionContext>>(raw: string): T
   return null;
 }
 
-export function getSessionCookieOptions(req?: Request, maxAge = 60 * 60 * 24 * 7) {
+export const SESSION_IDLE_TIMEOUT_MS = 60 * 60 * 1000; // 1 hour inactivity
+export const SESSION_MAX_LIFETIME_MS = 2 * 60 * 60 * 1000; // 2 hours max session
+export const SESSION_MAX_AGE_SEC = 2 * 60 * 60;
+
+export async function getSessionTiming(
+  sessionId: string,
+  userId: string
+): Promise<{ idleExpiresAt: number; maxExpiresAt: number } | null> {
+  try {
+    const db = await getDb();
+    const row = await db
+      .prepare("SELECT status, created_at, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1")
+      .get<{ status: string; created_at: string; last_active_at: string }>(sessionId, userId);
+    if (!row || row.status !== "ACTIVE") return null;
+    const createdMs = Date.parse(row.created_at || "");
+    const lastActiveMs = Date.parse(row.last_active_at || "");
+    const nowMs = Date.now();
+    const baseCreated = Number.isFinite(createdMs) ? createdMs : nowMs;
+    const baseActive = Number.isFinite(lastActiveMs) ? lastActiveMs : nowMs;
+    return {
+      idleExpiresAt: baseActive + SESSION_IDLE_TIMEOUT_MS,
+      maxExpiresAt: baseCreated + SESSION_MAX_LIFETIME_MS,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function touchSessionActivity(
+  sessionId: string,
+  userId: string
+): Promise<{ ok: boolean; idleExpiresAt?: number; maxExpiresAt?: number; reason?: string }> {
+  try {
+    const db = await getDb();
+    const row = await db
+      .prepare("SELECT status, created_at, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1")
+      .get<{ status: string; created_at: string; last_active_at: string }>(sessionId, userId);
+    if (!row || row.status !== "ACTIVE") {
+      return { ok: false, reason: "revoked" };
+    }
+    const nowMs = Date.now();
+    const createdMs = Date.parse(row.created_at || "");
+    const lastActiveMs = Date.parse(row.last_active_at || "");
+    if (Number.isFinite(createdMs) && nowMs - createdMs > SESSION_MAX_LIFETIME_MS) {
+      await db
+        .prepare("UPDATE user_sessions SET status = 'EXPIRED', revoked_at = ? WHERE session_id = ?")
+        .run(new Date(nowMs).toISOString(), sessionId);
+      return { ok: false, reason: "max_lifetime" };
+    }
+    if (Number.isFinite(lastActiveMs) && nowMs - lastActiveMs > SESSION_IDLE_TIMEOUT_MS) {
+      await db
+        .prepare("UPDATE user_sessions SET status = 'EXPIRED', revoked_at = ? WHERE session_id = ?")
+        .run(new Date(nowMs).toISOString(), sessionId);
+      return { ok: false, reason: "inactivity" };
+    }
+    if (!Number.isFinite(lastActiveMs) || nowMs - lastActiveMs >= 30_000) {
+      await db
+        .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
+        .run(new Date(nowMs).toISOString(), sessionId);
+    }
+    return {
+      ok: true,
+      idleExpiresAt: nowMs + SESSION_IDLE_TIMEOUT_MS,
+      maxExpiresAt: (Number.isFinite(createdMs) ? createdMs : nowMs) + SESSION_MAX_LIFETIME_MS,
+    };
+  } catch {
+    return { ok: false, reason: "store_error" };
+  }
+}
+
+export function getSessionCookieOptions(req?: Request, maxAge = SESSION_MAX_AGE_SEC) {
   const isHttps =
     process.env.COOKIE_SECURE === "true" ||
     req?.headers.get("x-forwarded-proto") === "https" ||

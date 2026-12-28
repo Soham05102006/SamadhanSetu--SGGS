@@ -30,6 +30,7 @@ import {
   type OfficerNavbarAlertItem,
 } from "@/components/officer/OfficerNavbar";
 import { OfficerThemeProvider } from "@/components/officer/OfficerThemeContext";
+import { performClientLogout } from "@/lib/logout-client";
 import { getAllowedNavForRole, type StaffNavSection } from "@/lib/navigation";
 import type { DepartmentRecord, SessionContext, UserAccountRecord } from "@/lib/types";
 
@@ -299,13 +300,14 @@ export function AppShell({
                 <ExternalLink className="w-3.5 h-3.5" />
               </Link>
             )}
-            <Link
-              href="/login"
-              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#FFFDFB] hover:bg-[#EAD7C5] text-xs font-semibold text-[#2C1E16] border border-[#E2D1C2] transition"
+            <button
+              type="button"
+              onClick={() => void performClientLogout({ redirectTo: "/" })}
+              className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-[#FFFDFB] hover:bg-rose-50 text-xs font-semibold text-[#2C1E16] hover:text-rose-700 border border-[#E2D1C2] transition cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 text-[#D9561F]" />
-              Switch Account / Logout
-            </Link>
+              Logout
+            </button>
             <div className={session.role === "ADMIN" ? "grid grid-cols-2 gap-1.5" : "grid grid-cols-1"}>
               <button
                 type="button"
@@ -330,13 +332,14 @@ export function AppShell({
             </div>
           </>
         ) : (
-          <Link
-            href="/login"
-            title="Switch Account / Logout"
-            className="flex items-center justify-center w-full py-2 rounded-lg bg-[#FFFDFB] hover:bg-[#EAD7C5] text-[#2C1E16] border border-[#E2D1C2]"
+          <button
+            type="button"
+            onClick={() => void performClientLogout({ redirectTo: "/" })}
+            title="Logout"
+            className="flex items-center justify-center w-full py-2 rounded-lg bg-[#FFFDFB] hover:bg-rose-50 text-[#2C1E16] hover:text-rose-700 border border-[#E2D1C2] cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-[#D9561F]" />
-          </Link>
+          </button>
         )}
       </div>
     </div>
