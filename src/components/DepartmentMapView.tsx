@@ -440,7 +440,10 @@ export function DepartmentMapView({
                 ? DEFAULT_SUPPORTED_CITIES.flatMap((c) => c.talukas)
                 : DEFAULT_SUPPORTED_CITIES.find((c) => c.city === cityFilter)?.talukas ??
                   NANDED_TALUKA_ZONES.flatMap((z) => z.talukas)
-            ).map((t) => (
+            )
+              .slice()
+              .sort((a, b) => a.localeCompare(b))
+              .map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>

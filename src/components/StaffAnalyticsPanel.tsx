@@ -300,7 +300,10 @@ export function StaffAnalyticsPanel({
             {(city === "ALL"
               ? talukas
               : DEFAULT_SUPPORTED_CITIES.find((c) => c.city === city)?.talukas ?? talukas
-            ).map((t) => (
+            )
+              .slice()
+              .sort((a, b) => a.localeCompare(b))
+              .map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>

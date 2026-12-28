@@ -1,35 +1,39 @@
 import React from "react";
 import Image from "next/image";
-import { Droplets, Route, Settings, Shield, Trash2 } from "lucide-react";
-import { HOME_COPY, type LangCode } from "@/lib/i18n";
+import { CheckCircle2, FileText, Settings } from "lucide-react";
+import { formatApproxPlus, HOME_COPY, type LangCode } from "@/lib/i18n";
 
-const FEATURED_DEPARTMENTS: Record<
+const HUB_STAT_LABELS: Record<
   LangCode,
-  Array<{ name: string; code: string; icon: typeof Droplets }>
+  { totalTitle: string; solvedTitle: string }
 > = {
-  en: [
-    { name: "Water Supply", code: "D002", icon: Droplets },
-    { name: "Roads & PWD", code: "D001", icon: Route },
-    { name: "Sanitation", code: "D003", icon: Trash2 },
-    { name: "Public Safety", code: "D017", icon: Shield },
-  ],
-  hi: [
-    { name: "जल आपूर्ति", code: "D002", icon: Droplets },
-    { name: "सड़क व लो.नि.वि.", code: "D001", icon: Route },
-    { name: "स्वच्छता", code: "D003", icon: Trash2 },
-    { name: "जन सुरक्षा", code: "D017", icon: Shield },
-  ],
-  mr: [
-    { name: "पाणी पुरवठा", code: "D002", icon: Droplets },
-    { name: "रस्ते व बांधकाम", code: "D001", icon: Route },
-    { name: "स्वच्छता", code: "D003", icon: Trash2 },
-    { name: "सार्वजनिक सुरक्षा", code: "D017", icon: Shield },
-  ],
+  en: {
+    totalTitle: "Total Complaints",
+    solvedTitle: "Solved Complaints",
+  },
+  hi: {
+    totalTitle: "कुल शिकायतें",
+    solvedTitle: "हल की गई शिकायतें",
+  },
+  mr: {
+    totalTitle: "एकूण तक्रारी",
+    solvedTitle: "सोडवलेल्या तक्रारी",
+  },
 };
 
-export function GovernanceHubCard({ lang = "en" }: { lang?: LangCode }) {
+export function GovernanceHubCard({
+  lang = "en",
+  totalComplaints = 0,
+  resolvedComplaints = 0,
+}: {
+  lang?: LangCode;
+  totalComplaints?: number;
+  resolvedComplaints?: number;
+}) {
   const copy = HOME_COPY[lang];
-  const featured = FEATURED_DEPARTMENTS[lang];
+  const labels = HUB_STAT_LABELS[lang];
+  const totalDisplay = formatApproxPlus(totalComplaints, 800);
+  const solvedDisplay = formatApproxPlus(resolvedComplaints, 450);
 
   return (
     <div className="w-full max-w-[425px] rounded-[20px] bg-[#FFFDFB]/95 backdrop-blur-sm border border-[#E9DDD0] p-4 sm:p-5 shadow-[0_12px_32px_rgba(120,80,40,0.12)] flex flex-col gap-3.5 sm:gap-4">
@@ -53,29 +57,35 @@ export function GovernanceHubCard({ lang = "en" }: { lang?: LangCode }) {
         </span>
       </div>
 
-      {/* 2x2 Civic Coverage Tiles */}
+      {/* Summary Counters (800+ / 450+) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {featured.map((dept) => {
-          const Icon = dept.icon;
-          return (
-            <div
-              key={dept.code}
-              className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] px-3 py-2.5 flex items-center justify-between gap-2"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-7 h-7 rounded-lg bg-[#FCEEE5] text-[#A63D12] flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <span className="text-[13px] font-medium text-[#15110E] leading-tight">
-                  {dept.name}
-                </span>
-              </div>
-              <span className="px-1.5 py-0.5 rounded bg-[#E3EFE6] text-[#2F6B4F] text-[11px] font-semibold tabular-nums shrink-0">
-                {dept.code}
-              </span>
-            </div>
-          );
-        })}
+        <div className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] px-3.5 py-3 flex items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#6B615A] leading-tight">
+              {labels.totalTitle}
+            </p>
+            <p className="text-xl font-bold text-[#15110E] tabular-nums mt-1">
+              {totalDisplay}
+            </p>
+          </div>
+          <span className="w-8 h-8 rounded-lg bg-[#FCEEE5] text-[#C24A18] flex items-center justify-center shrink-0">
+            <FileText className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="rounded-xl bg-[#FDF8F3] border border-[#E9DDD0] px-3.5 py-3 flex items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#6B615A] leading-tight">
+              {labels.solvedTitle}
+            </p>
+            <p className="text-xl font-bold text-[#2F6B4F] tabular-nums mt-1">
+              {solvedDisplay}
+            </p>
+          </div>
+          <span className="w-8 h-8 rounded-lg bg-[#E3EFE6] text-[#2F6B4F] flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </div>
       </div>
     </div>
   );

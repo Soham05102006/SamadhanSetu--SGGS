@@ -11,22 +11,22 @@ import type {
 } from "./types";
 
 export const SAMPLE_TALUKAS = [
-  "Nanded",
   "Ardhapur",
-  "Mudkhed",
   "Bhokar",
   "Biloli",
   "Degloor",
-  "Kandhar",
-  "Loha",
-  "Naigaon",
-  "Hadgaon",
-  "Kinwat",
-  "Mahur",
   "Dharmabad",
-  "Umri",
+  "Hadgaon",
   "Himayatnagar",
+  "Kandhar",
+  "Kinwat",
+  "Loha",
+  "Mahur",
+  "Mudkhed",
   "Mukhed",
+  "Naigaon",
+  "Nanded",
+  "Umri",
 ];
 
 const TALUKA_ALIASES: Record<string, string[]> = {

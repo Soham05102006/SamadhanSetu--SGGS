@@ -45,6 +45,9 @@ const UNSUPPORTED_CITY_NAMES = [
   "beed",
   "satara",
   "sangli",
+  "nagpur",
+  "wardha",
+  "chandrapur",
 ];
 
 export async function getSupportedCities(): Promise<SupportedCityConfig[]> {
@@ -82,7 +85,10 @@ export async function validateComplaintServiceArea(input: {
     cities.flatMap((c) => [c.city, c.district ?? c.city, ...c.talukas]).map((t) => t.toLowerCase())
   );
   const cityNamesText = cities.map((c) => c.city).join(", ") || "Nanded";
-  const rejectionMsg = `Complaints are currently accepted only within ${cityNamesText} and other supported platform cities. Please select a valid complaint location.`;
+  const rejectionMsg =
+    cities.length <= 1
+      ? `Complaints are currently accepted only within ${cityNamesText} District. Please select a valid complaint location.`
+      : `Complaints are currently accepted only within ${cityNamesText} and other supported platform cities. Please select a valid complaint location.`;
 
   const rawTaluka = String(input.cityOrTaluka ?? "").trim();
   const rawLocality = String(input.locality ?? "").trim();

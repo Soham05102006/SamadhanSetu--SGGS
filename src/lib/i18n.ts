@@ -1070,3 +1070,12 @@ export const PROFILE_COPY: Record<
       "पर्यवेक्षी मोड (केवळ वाचन): इतर अधिकाऱ्याचे कार्यक्षेत्र पाहताना प्रोफाइल संपादन व पासवर्ड बदल अक्षम केले आहेत.",
   },
 };
+
+/**
+ * Formats a public counter as an approximate 50-step floor with a trailing '+'
+ * (e.g., 835 -> "800+", 499 -> "450+") so exact DB counts aren't exposed publicly.
+ */
+export function formatApproxPlus(count: number, minFloor: number): string {
+  const bucket = Math.floor(count / 50) * 50;
+  return `${Math.max(minFloor, bucket).toLocaleString("en-IN")}+`;
+}
