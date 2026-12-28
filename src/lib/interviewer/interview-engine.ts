@@ -9,6 +9,10 @@ import {
 } from "./conversation-planner";
 import { evaluateDomainGuard } from "./domain-guard";
 import { findSimilarApprovedExamples } from "./learning-service";
+import { isInterviewerV2Enabled } from "./v2/config";
+import { evaluateDynamicTurnV2 } from "./v2/dynamic-engine";
+import { resolveNandedLocation } from "./v2/nanded-geo-resolver";
+import { analyzeCitizenUtteranceV2 } from "./v2/v2-conversation";
 import type {
   GrievanceDraft,
   InterviewLanguage,
@@ -894,7 +898,10 @@ export async function processInterviewTurn(params: {
   }
 
   let lang: InterviewLanguage = params.language ?? existing.language;
-  const text = params.citizenText.trim();
+  const rawText = params.citizenText.trim();
+  const v2Enabled = isInterviewerV2Enabled();
+  const v2Analysis = v2Enabled && rawText ? analyzeCitizenUtteranceV2(rawText, lang) : null;
+  const text = v2Analysis ? v2Analysis.normalizedText : rawText;
   const now = new Date().toISOString();
   const nextExpiry = new Date(Date.now() + getInactivityTimeoutMs()).toISOString();
   const expectedVersion = existing.version;
@@ -917,14 +924,154 @@ export async function processInterviewTurn(params: {
   let llmFailures = existing.llmFailures ?? 0;
   let fieldCorrections = existing.fieldCorrections ?? 0;
 
-  if (text) {
+  if (rawText) {
     messages.push({
       id: params.messageId || `MSG-${crypto.randomUUID().slice(0, 8)}`,
       role: "citizen",
-      text,
+      text: rawText,
       language: lang,
       timestamp: now,
     });
+  }
+
+  // V2 Accessible & Dynamic Conversation Understanding (only when INTERVIEWER_VERSION=v2)
+  if (v2Enabled && !params.skip && rawText) {
+    // Handle refusal to give precise location/landmark without repeating the same question
+    const isRefusingLocation =
+      (existing.currentQuestionKey === "location" || existing.currentQuestionKey === "landmark") &&
+      /(?:माहित नाही|माहीत नाही|पता नहीं|don'?t know|not sure|no idea|skip|नाही)/i.test(text);
+    if (isRefusingLocation) {
+      if (!activeDraft.skippedKeys.includes(existing.currentQuestionKey)) {
+        activeDraft.skippedKeys.push(existing.currentQuestionKey);
+      }
+      if (!activeDraft.askedKeys.includes(existing.currentQuestionKey)) {
+        activeDraft.askedKeys.push(existing.currentQuestionKey);
+      }
+    }
+
+    // If answering impact stage directly, record impact before evaluating next stage
+    if (existing.currentQuestionKey === "impact" && !activeDraft.slots.impact) {
+      activeDraft.slots.impact = text;
+      (activeDraft.fieldSources ??= {}).impact = "citizen";
+    }
+
+    // If answering duration stage, extract or accept duration before evaluating next stage
+    const durFromV2Pre = extractDuration(text);
+    if (durFromV2Pre && !activeDraft.slots.duration) {
+      activeDraft.slots.duration = durFromV2Pre;
+      (activeDraft.fieldSources ??= {}).duration = "citizen";
+    } else if (existing.currentQuestionKey === "duration" && !activeDraft.slots.duration) {
+      activeDraft.slots.duration = text;
+      (activeDraft.fieldSources ??= {}).duration = "citizen";
+    }
+
+    const v2Decision = evaluateDynamicTurnV2({
+      rawCitizenText: rawText,
+      language: lang,
+      slots: activeDraft.slots,
+      history: messages,
+      locationMemory: activeDraft.locationMemory,
+      askedKeys: [...activeDraft.askedKeys, ...activeDraft.skippedKeys],
+    });
+    if (v2Decision.diagnostics) {
+      console.info("[interviewer:v2.3]", JSON.stringify(v2Decision.diagnostics));
+    }
+
+    if (v2Decision.updated_location_memory) {
+      activeDraft.locationMemory = v2Decision.updated_location_memory;
+      if (v2Decision.updated_location_memory.locality && !activeDraft.slots.locality) {
+        activeDraft.slots.locality = v2Decision.updated_location_memory.locality;
+        (activeDraft.fieldSources ??= {}).locality = "citizen";
+      }
+      if (v2Decision.updated_location_memory.taluka && !activeDraft.slots.taluka) {
+        activeDraft.slots.taluka = v2Decision.updated_location_memory.taluka;
+        (activeDraft.fieldSources ??= {}).taluka = "citizen";
+      }
+    }
+
+    // Preserve confirmed category, subtype, impact, and description across turns
+    if (v2Decision.grievance_identified) {
+      if (v2Decision.grievance_category) {
+        activeDraft.slots.issueType = v2Decision.grievance_category;
+        (activeDraft.fieldSources ??= {}).issueType = "citizen";
+      }
+      if (v2Decision.grievance_subtype) {
+        activeDraft.slots.categoryClues = v2Decision.grievance_subtype;
+      }
+      if (v2Decision.impact_noted) {
+        activeDraft.slots.impact = v2Decision.impact_noted;
+      }
+      if (!activeDraft.slots.description) {
+        activeDraft.slots.description = v2Decision.confirmed_information.problem_description || text;
+        activeDraft.title = activeDraft.slots.description.slice(0, 60);
+        (activeDraft.fieldSources ??= {}).description = "citizen";
+      } else if (
+        text &&
+        !activeDraft.slots.description.includes(text) &&
+        v2Decision.intent !== "acknowledge_already_provided"
+      ) {
+        activeDraft.slots.description = `${activeDraft.slots.description}. ${text}`;
+      }
+    }
+
+    // Handle V2 turns directly so V1 domain-guard/pickNextQuestion never overrides with generic clarification
+    const guardCheck = evaluateDomainGuard({
+      citizenText: text,
+      currentLanguage: lang,
+      currentQuestionKey: existing.currentQuestionKey,
+      hasActiveDescription: activeDraft.slots.description.trim().length >= 8,
+    });
+    if (guardCheck.kind !== "LANGUAGE_SWITCH" && guardCheck.kind !== "REPEAT_REQUEST") {
+      const replyText = v2Analysis?.directReply || v2Decision.next_question;
+      const nextKey =
+        v2Decision.next_stage_key ||
+        (!v2Decision.grievance_identified
+          ? "clarify_problem"
+          : v2Decision.next_action === "clarify_location"
+            ? "location"
+            : v2Decision.next_action === "ask_duration"
+              ? "duration"
+              : "completed");
+      if (nextKey !== "clarify_problem" && nextKey !== "completed" && !activeDraft.askedKeys.includes(nextKey)) {
+        activeDraft.askedKeys.push(nextKey);
+      }
+      if (nextKey === "completed") {
+        activeDraft.triage = await previewTriage({
+          complaintText: activeDraft.slots.description || text,
+          language: lang,
+          taluka: activeDraft.slots.taluka || undefined,
+          locality: activeDraft.slots.locality || undefined,
+        });
+      }
+      messages.push({
+        id: `MSG-${crypto.randomUUID().slice(0, 8)}`,
+        role: "assistant",
+        text: replyText,
+        language: lang,
+        timestamp: now,
+        questionKey: nextKey,
+      });
+      const updated = syncCompatibilityMirrors({
+        ...existing,
+        language: lang,
+        grievances,
+        activeDraftIndex: activeIdx,
+        status: nextKey === "completed" ? "READY_FOR_REVIEW" : existing.status,
+        currentQuestionKey: nextKey,
+        currentPrompt: replyText,
+        messages,
+        processedMessageIds,
+        lastLatencyMs: Math.max(1, Math.round(performance.now() - t0)),
+        updatedAt: now,
+      });
+      const savedEarly = await saveSessionToDb(updated, {
+        userId: params.userId,
+        ownerToken: authCheck?.ownerToken,
+        expectedVersion,
+      });
+      if (!savedEarly.ok) throw new Error("CONCURRENT_UPDATE");
+      return updated;
+    }
   }
 
   // Layer 1: Application-Level Context-Aware Domain Guard
@@ -1182,8 +1329,17 @@ export async function processInterviewTurn(params: {
         srcMap.taluka = "llm_inferred";
       }
       if (fu.locality && (!activeDraft.slots.locality || isCorrection)) {
-        activeDraft.slots.locality = fu.locality;
-        srcMap.locality = "llm_inferred";
+        if (v2Enabled) {
+          const geo = resolveNandedLocation(fu.locality);
+          if (geo.confirmationStatus === "CONFIRMED" && geo.canonicalName) {
+            activeDraft.slots.locality = geo.canonicalName;
+            if (geo.taluka && !activeDraft.slots.taluka) activeDraft.slots.taluka = geo.taluka;
+            srcMap.locality = "llm_inferred";
+          }
+        } else {
+          activeDraft.slots.locality = fu.locality;
+          srcMap.locality = "llm_inferred";
+        }
       }
       if (fu.duration && (!activeDraft.slots.duration || isCorrection)) {
         activeDraft.slots.duration = fu.duration;
@@ -1348,9 +1504,19 @@ export async function processInterviewTurn(params: {
       srcMap.affectedPeople = "citizen";
     } else if (qKey === "location") {
       if (!activeDraft.slots.locality || isCorrection || /^(?:माझ्या\s+शेतामध्ये|my\s+farm)[.!?।]*$/i.test(activeDraft.slots.locality.trim())) {
-        activeDraft.slots.locality = loc.locality ?? text;
-        srcMap.locality = "citizen";
-        extractedNow.push(activeDraft.slots.locality);
+        if (v2Enabled) {
+          const geo = resolveNandedLocation(text);
+          if (geo.confirmationStatus === "CONFIRMED" && geo.canonicalName && geo.geoLevel !== "DISTRICT") {
+            activeDraft.slots.locality = geo.canonicalName;
+            if (geo.taluka) activeDraft.slots.taluka = geo.taluka;
+            srcMap.locality = "citizen";
+            extractedNow.push(geo.canonicalName);
+          }
+        } else {
+          activeDraft.slots.locality = loc.locality ?? text;
+          srcMap.locality = "citizen";
+          extractedNow.push(activeDraft.slots.locality);
+        }
       }
     } else if (qKey === "duration") {
       if (!activeDraft.slots.duration || isCorrection) {

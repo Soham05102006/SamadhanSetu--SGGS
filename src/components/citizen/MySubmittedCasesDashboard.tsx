@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Building2,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import type { UI_COPY } from "@/lib/i18n";
+import { scrollElementIntoMobileView } from "@/lib/use-mobile-scroll";
 import type { GrievanceRecord } from "@/lib/types";
 
 type CopyType = (typeof UI_COPY)["en"];
@@ -51,6 +52,7 @@ export function MySubmittedCasesDashboard({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [localPage, setLocalPage] = useState(1);
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
 
   const items = myHistory?.items ?? [];
 
@@ -90,7 +92,19 @@ export function MySubmittedCasesDashboard({
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = items.filter((item) => {
-      if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
+      if (statusFilter === "PENDING_GROUP") {
+        if (["Resolved", "Closed", "In Progress", "Forwarded to Officer", "Under Operator Review", "Grievance Officer Review", "Reopened", "Disputed"].includes(item.status)) {
+          return false;
+        }
+      } else if (statusFilter === "IN_PROGRESS_GROUP") {
+        if (!["In Progress", "Forwarded to Officer", "Under Operator Review", "Grievance Officer Review", "Reopened", "Disputed"].includes(item.status)) {
+          return false;
+        }
+      } else if (statusFilter === "RESOLVED_GROUP") {
+        if (!["Resolved", "Closed"].includes(item.status)) return false;
+      } else if (statusFilter !== "ALL" && item.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.grievance_id.toLowerCase().includes(q) ||
@@ -121,24 +135,28 @@ export function MySubmittedCasesDashboard({
     {
       label: "Total Complaints",
       value: counts.total,
+      filterKey: "ALL",
       icon: FileText,
       tone: "bg-[#FDF8F3] border-[#E9DDD0] text-[#C24A18]",
     },
     {
       label: "Pending / Submitted",
       value: counts.pending,
+      filterKey: "PENDING_GROUP",
       icon: Clock,
       tone: "bg-[#FCEEE5]/70 border-[#E8D7C3] text-[#C24A18]",
     },
     {
       label: "In Progress / Review",
       value: counts.inProgress,
+      filterKey: "IN_PROGRESS_GROUP",
       icon: Sparkles,
       tone: "bg-amber-50/70 border-amber-200 text-amber-800",
     },
     {
       label: "Resolved / Closed",
       value: counts.resolved,
+      filterKey: "RESOLVED_GROUP",
       icon: CheckCircle2,
       tone: "bg-[#E3EFE6]/70 border-[#CBE0D1] text-[#2F6B4F]",
     },
@@ -170,13 +188,22 @@ export function MySubmittedCasesDashboard({
         {statCards.map((sc) => {
           const Icon = sc.icon;
           return (
-            <div key={sc.label} className={`rounded-lg border p-3.5 ${sc.tone}`}>
+            <button
+              key={sc.label}
+              type="button"
+              onClick={() => {
+                setStatusFilter(sc.filterKey);
+                setLocalPage(1);
+                scrollElementIntoMobileView(listContainerRef.current);
+              }}
+              className={`text-left rounded-lg border p-3.5 transition-colors cursor-pointer min-h-[44px] hover:border-[#C24A18] ${sc.tone}`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold opacity-85">{sc.label}</span>
                 <Icon className="w-4 h-4 opacity-80 shrink-0" aria-hidden="true" />
               </div>
               <div className="text-2xl font-bold mt-1 tabular-nums">{sc.value}</div>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -203,7 +230,7 @@ export function MySubmittedCasesDashboard({
         </div>
       ) : items.length > 0 ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <div ref={listContainerRef} className="scroll-mt-20 md:scroll-mt-0 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div className="sm:col-span-6 relative">
               <Search
                 className="w-4 h-4 text-[#6B615A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -313,7 +340,7 @@ export function MySubmittedCasesDashboard({
                       <button
                         type="button"
                         onClick={() => onSelectCase(item.grievance_id)}
-                        className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#FFFDFB] hover:bg-[#C24A18] text-[#C24A18] hover:text-white border border-[#E9DDD0] hover:border-[#C24A18] text-xs font-semibold transition-all shrink-0 cursor-pointer"
+                        className="w-full md:w-auto min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 md:py-2 rounded-lg bg-[#FFFDFB] hover:bg-[#C24A18] text-[#C24A18] hover:text-white border border-[#E9DDD0] hover:border-[#C24A18] text-xs font-semibold transition-all shrink-0 cursor-pointer"
                       >
                         <span>View Details</span>
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0-staging",
+  "featureFlag": "INTERVIEWER_VERSION=v2",
+  "isolatedFromV1": true,
+  "asr": {
+    "primaryRecommended": "ai4bharat/indicconformer_stt_multi_hybrid_rnnt_600m",
+    "secondaryFallback": "Systran/faster-whisper-large-v3",
+    "browserFallback": "WebSpeechAPI(continuous=true,maxAlternatives=3)",
+    "languages": ["en-IN", "hi-IN", "mr-IN"],
+    "lowConfidenceThreshold": 0.48
+  },
+  "turnTaking": {
+    "baseSilenceMs": 1800,
+    "extendedSilenceMs": 3400,
+    "maxConsecutiveAsrFailuresBeforeTextFallback": 2
+  },
+  "llm": {
+    "provider": "groq-or-ollama-isolated",
+    "model": "llama-3.3-70b-versatile",
+    "maxFollowUpQuestionsPerTurn": 1
+  },
+  "tts": {
+    "en": "ai4bharat/indic-parler-tts",
+    "hi": "ai4bharat/indic-tts-hi-v1",
+    "mr": "ai4bharat/indic-tts-mr-v1",
+    "speakerGender": "female"
+  }
+}

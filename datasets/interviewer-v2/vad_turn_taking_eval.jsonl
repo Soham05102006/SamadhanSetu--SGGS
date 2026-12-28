@@ -1,0 +1,60 @@
+{"id":"SHCVB-VAD-00001","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Vazirabad... um...","expected_min_silence_ms":3000,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00002","scenario":"completed_utterance","transcript":"There is no streetlight in CIDCO for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00003","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Taroda Naka... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00004","scenario":"completed_utterance","transcript":"There is no streetlight in Shivaji Nagar for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00005","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Itwara... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00006","scenario":"completed_utterance","transcript":"There is no streetlight in Degloor Naka for three days.","expected_min_silence_ms":1500,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00007","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Workshop Corner... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00008","scenario":"completed_utterance","transcript":"There is no streetlight in Nanded Gaon for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00009","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Hingoli Gate... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00010","scenario":"completed_utterance","transcript":"There is no streetlight in Maltekdi for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00011","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Kalamandir... um...","expected_min_silence_ms":3000,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00012","scenario":"completed_utterance","transcript":"There is no streetlight in Gokul Nagar for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00013","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Bhagya Nagar... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00014","scenario":"completed_utterance","transcript":"There is no streetlight in Purna Road for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00015","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Mukhed... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00016","scenario":"completed_utterance","transcript":"There is no streetlight in Kandhar for three days.","expected_min_silence_ms":1500,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00017","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Biloli... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00018","scenario":"completed_utterance","transcript":"There is no streetlight in Kinwat for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00019","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Hadgaon... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00020","scenario":"completed_utterance","transcript":"There is no streetlight in Loha for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00021","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Vazirabad... um...","expected_min_silence_ms":3000,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00022","scenario":"completed_utterance","transcript":"There is no streetlight in CIDCO for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00023","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Taroda Naka... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00024","scenario":"completed_utterance","transcript":"There is no streetlight in Shivaji Nagar for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00025","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Itwara... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00026","scenario":"completed_utterance","transcript":"There is no streetlight in Degloor Naka for three days.","expected_min_silence_ms":1500,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00027","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Workshop Corner... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00028","scenario":"completed_utterance","transcript":"There is no streetlight in Nanded Gaon for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00029","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Hingoli Gate... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00030","scenario":"completed_utterance","transcript":"There is no streetlight in Maltekdi for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00031","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Kalamandir... um...","expected_min_silence_ms":3000,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00032","scenario":"completed_utterance","transcript":"There is no streetlight in Gokul Nagar for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00033","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Bhagya Nagar... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00034","scenario":"completed_utterance","transcript":"There is no streetlight in Purna Road for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00035","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Mukhed... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00036","scenario":"completed_utterance","transcript":"There is no streetlight in Kandhar for three days.","expected_min_silence_ms":1500,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00037","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Biloli... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00038","scenario":"completed_utterance","transcript":"There is no streetlight in Kinwat for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00039","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Hadgaon... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00040","scenario":"completed_utterance","transcript":"There is no streetlight in Loha for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00041","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Vazirabad... um...","expected_min_silence_ms":3000,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00042","scenario":"completed_utterance","transcript":"There is no streetlight in CIDCO for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00043","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Taroda Naka... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00044","scenario":"completed_utterance","transcript":"There is no streetlight in Shivaji Nagar for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00045","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Itwara... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00046","scenario":"completed_utterance","transcript":"There is no streetlight in Degloor Naka for three days.","expected_min_silence_ms":1500,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00047","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Workshop Corner... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00048","scenario":"completed_utterance","transcript":"There is no streetlight in Nanded Gaon for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00049","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Hingoli Gate... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00050","scenario":"completed_utterance","transcript":"There is no streetlight in Maltekdi for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00051","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Kalamandir... um...","expected_min_silence_ms":3000,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00052","scenario":"completed_utterance","transcript":"There is no streetlight in Gokul Nagar for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00053","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Bhagya Nagar... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00054","scenario":"completed_utterance","transcript":"There is no streetlight in Purna Road for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00055","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Mukhed... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00056","scenario":"completed_utterance","transcript":"There is no streetlight in Kandhar for three days.","expected_min_silence_ms":1500,"barge_in_tested":true}
+{"id":"SHCVB-VAD-00057","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Biloli... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00058","scenario":"completed_utterance","transcript":"There is no streetlight in Kinwat for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00059","scenario":"mid_thought_hesitation_pause","transcript":"Actually near Hadgaon... um...","expected_min_silence_ms":3000,"barge_in_tested":false}
+{"id":"SHCVB-VAD-00060","scenario":"completed_utterance","transcript":"There is no streetlight in Loha for three days.","expected_min_silence_ms":1500,"barge_in_tested":false}

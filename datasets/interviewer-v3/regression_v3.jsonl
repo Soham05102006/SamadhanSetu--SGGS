@@ -1,0 +1,10 @@
+{"id":"reg-1","user_turns":["हो आमचा एरिया मध्ये खड्डे खूप आहे रस्त्यात"],"expected_intent":"road_damage","expected_subtype":"pothole","must_not_next_action":"ask_category"}
+{"id":"reg-2","user_turns":["हो आमचा एरिया मध्ये खड्डे खूप आहे रस्त्यात","रस्त्या ची सुविधा बरोबर नाही"],"expected_intent":"road_damage","expected_subtype":"pothole","must_not_next_action":"ask_category"}
+{"id":"reg-3","user_turns":["हो आमचा एरिया मध्ये खड्डे खूप आहे रस्त्यात","रस्त्या ची सुविधा बरोबर नाही","रस्ते बरोबर नाही आमचे एरियामध्ये"],"expected_intent":"road_damage","expected_subtype":"pothole","must_not_next_action":"ask_category"}
+{"id":"reg-4","user_turns":["आमच्या एरियात रोड खराब आहे पण खड्डे नाहीत."],"expected_intent":"road_damage","expected_subtype":"road_general","must_not_next_action":"ask_category"}
+{"id":"reg-5","user_turns":["भाई, रोड एकदम खराब झालाय."],"expected_intent":"road_damage","expected_subtype":"road_general","must_not_next_action":"ask_category"}
+{"id":"reg-6","user_turns":["हो आमचा एरिया मध्ये खड्डे खूप आहे रस्त्यात","गाडी घेऊन जाताना खूप त्रास होतो."],"expected_intent":"road_damage","expected_subtype":"pothole","must_not_next_action":"ask_category"}
+{"id":"reg-7","user_turns":["हो आमचा एरिया मध्ये खड्डे खूप आहे रस्त्यात","नाही, खड्डे नाहीत. रस्त्यावर पाणी साचतं."],"expected_intent":"road_damage","expected_subtype":"road_waterlogging","must_not_next_action":"ask_category"}
+{"id":"reg-8","user_turns":["आमच्या एरियात पाणी येत नाही."],"expected_intent":"water_supply","expected_subtype":"no_water","must_not_next_action":"ask_category"}
+{"id":"reg-9","user_turns":["Road pe bahut khadde hain."],"expected_intent":"road_damage","expected_subtype":"pothole","must_not_next_action":"ask_category"}
+{"id":"reg-10","user_turns":["आमच्या area मध्ये road चा problem आहे."],"expected_intent":"road_damage","expected_subtype":"road_general","must_not_next_action":"ask_category"}
