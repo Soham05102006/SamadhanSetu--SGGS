@@ -2,6 +2,7 @@ import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
 import { getCachedAsync } from "./server-cache";
+import { buildCategoryOfficerOwnershipClause } from "./category-assignment";
 import type { SessionContext } from "./types";
 
 export type ReportType = "complaints" | "officers" | "departments" | "regional" | "sla";
@@ -62,6 +63,9 @@ export async function generateReportData(session: SessionContext, opts: ReportFi
     } else {
       conds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
       params.push(...catScope);
+      const owner = buildCategoryOfficerOwnershipClause(session.userId, "g");
+      conds.push(owner.clause);
+      params.push(...owner.params);
     }
   } else if (session.role === "DEPT_OFFICER") {
     if (deptScope.length === 0) {

@@ -5,6 +5,7 @@ import { getDb } from "./db";
 import { getEvaluationFixtureMeta, getLastEvaluationReport } from "./eval-runner";
 import { getInterviewTelemetrySummary } from "./interviewer/learning-service";
 import { getCachedAsync, getCachedSWR } from "./server-cache";
+import { buildCategoryOfficerOwnershipClause } from "./category-assignment";
 import type { SessionContext } from "./types";
 
 interface OfficerAggRow {
@@ -201,6 +202,12 @@ async function computeDetailedAnalytics(filters: {
   const catOfficerAgg = await db
     .prepare(
       `SELECT g.category_id as k,
+              COALESCE(
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM users au_cat WHERE au_cat.user_id = g.assigned_to_user_id AND au_cat.role = 'CATEGORY_OFFICER'
+                ) THEN g.assigned_to_user_id ELSE NULL END,
+                '__UNOWNED__'
+              ) as owner_bucket,
               COUNT(*) as assigned,
               SUM(CASE WHEN g.status NOT IN ('Resolved','Closed') THEN 1 ELSE 0 END) as pending,
               SUM(CASE WHEN g.status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
@@ -210,12 +217,18 @@ async function computeDetailedAnalytics(filters: {
               SUM(CASE WHEN (g.status IN ('Resolved','Closed') AND (NULLIF(g.resolution_date, '') IS NULL OR (NULLIF(g.resolution_date, '')::date - NULLIF(g.submission_date, '')::date) <= g.sla_days)) OR (g.status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(g.submission_date, '')::timestamptz)) / 86400.0) <= g.sla_days) THEN 1 ELSE 0 END) as within_sla
        FROM grievances g
        ${where}
-       GROUP BY g.category_id`
+       GROUP BY g.category_id, owner_bucket`
     )
-    .all<OfficerAggRow>(...params);
+    .all<{ owner_bucket: string } & OfficerAggRow>(...params);
 
   const deptMap = new Map(deptOfficerAgg.map((r) => [String(r.k), r]));
-  const catMap = new Map(catOfficerAgg.map((r) => [String(r.k), r]));
+  const catBucketsByCat = new Map<string, Array<{ owner_bucket: string } & OfficerAggRow>>();
+  for (const r of catOfficerAgg) {
+    const k = String(r.k);
+    const arr = catBucketsByCat.get(k) ?? [];
+    arr.push(r);
+    catBucketsByCat.set(k, arr);
+  }
 
   const officerPerformance = officers.map((o) => {
     const oAssigns = assigns.filter((a) => a.user_id === o.user_id);
@@ -223,7 +236,6 @@ async function computeDetailedAnalytics(filters: {
     const catIds = oAssigns.map((a) => a.category_id).filter(Boolean) as string[];
 
     const keys = o.role === "CATEGORY_OFFICER" ? catIds : deptIds;
-    const srcMap = o.role === "CATEGORY_OFFICER" ? catMap : deptMap;
 
     let total = 0;
     let pending = 0;
@@ -233,15 +245,28 @@ async function computeDetailedAnalytics(filters: {
     let resDaysCnt = 0;
     let withinSla = 0;
     for (const k of keys) {
-      const b = srcMap.get(k);
-      if (!b) continue;
-      total += Number(b.assigned ?? 0);
-      pending += Number(b.pending ?? 0);
-      resolved += Number(b.resolved ?? 0);
-      breached += Number(b.breached ?? 0);
-      resDaysSum += Number(b.res_days_sum ?? 0);
-      resDaysCnt += Number(b.res_days_cnt ?? 0);
-      withinSla += Number(b.within_sla ?? 0);
+      if (o.role === "CATEGORY_OFFICER") {
+        for (const b of catBucketsByCat.get(k) ?? []) {
+          if (b.owner_bucket !== o.user_id && b.owner_bucket !== "__UNOWNED__") continue;
+          total += Number(b.assigned ?? 0);
+          pending += Number(b.pending ?? 0);
+          resolved += Number(b.resolved ?? 0);
+          breached += Number(b.breached ?? 0);
+          resDaysSum += Number(b.res_days_sum ?? 0);
+          resDaysCnt += Number(b.res_days_cnt ?? 0);
+          withinSla += Number(b.within_sla ?? 0);
+        }
+      } else {
+        const b = deptMap.get(k);
+        if (!b) continue;
+        total += Number(b.assigned ?? 0);
+        pending += Number(b.pending ?? 0);
+        resolved += Number(b.resolved ?? 0);
+        breached += Number(b.breached ?? 0);
+        resDaysSum += Number(b.res_days_sum ?? 0);
+        resDaysCnt += Number(b.res_days_cnt ?? 0);
+        withinSla += Number(b.within_sla ?? 0);
+      }
     }
 
     return {
@@ -362,7 +387,7 @@ export async function getRoleScopedAnalytics(
     session.role === "ADMIN"
       ? "admin"
       : session.role === "CATEGORY_OFFICER"
-        ? `cat:${catScope.join(",")}`
+        ? `cat:${session.userId ?? "anon"}:${catScope.join(",")}`
         : `dept:${deptScope.join(",")}`;
   const cacheKey = `analytics:${scopeTag}:${JSON.stringify(filters)}`;
 
@@ -377,6 +402,9 @@ export async function getRoleScopedAnalytics(
       } else {
         conds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
         params.push(...catScope);
+        const owner = buildCategoryOfficerOwnershipClause(session.userId, "g");
+        conds.push(owner.clause);
+        params.push(...owner.params);
       }
     } else if (session.role === "DEPT_OFFICER") {
       if (deptScope.length === 0) {

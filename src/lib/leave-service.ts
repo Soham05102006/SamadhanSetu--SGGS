@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
 import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
+import { rebalanceCategoryOfficerComplaints } from "./category-assignment";
 import type {
   ComplaintReassignmentRecord,
   OfficerLeaveRequestRecord,
@@ -567,6 +568,18 @@ export async function reviewLeaveRequest(
     }
   }
 
+  let rebalancedCount = 0;
+  if (input.decision === "Approved" && String(leave.officer_role) === "CATEGORY_OFFICER" && !input.reassignOpenCases) {
+    const officerCatRows = await db
+      .prepare("SELECT category_id FROM staff_assignments WHERE user_id = ? AND category_id IS NOT NULL")
+      .all<{ category_id: string }>(String(leave.officer_user_id));
+    const catIds = officerCatRows.map((r) => r.category_id);
+    if (catIds.length > 0) {
+      const res = await rebalanceCategoryOfficerComplaints(db, catIds);
+      rebalancedCount = res.updatedCount;
+    }
+  }
+
   invalidateAllOperationalCaches();
   await recordSystemAuditEvent({
     module: "LEAVE_MANAGEMENT",
@@ -574,7 +587,7 @@ export async function reviewLeaveRequest(
     session,
     action: `LEAVE_${input.decision.toUpperCase()}`,
     reason: `${input.decision} leave ${input.leaveId}${replacementName ? ` (replacement: ${replacementName})` : ""}`,
-    details: { reassignedCount, adminRemarks: input.adminRemarks ?? null },
+    details: { reassignedCount, rebalancedCount, adminRemarks: input.adminRemarks ?? null },
   });
 
   // Notify the requesting officer in their portal inbox via official_communications (non-E2EE system notice)

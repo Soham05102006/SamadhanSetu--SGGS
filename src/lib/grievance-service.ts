@@ -18,6 +18,11 @@ import {
   type NotificationEventType,
 } from "./notification-service";
 import { getCachedAsync, getCachedSWR, invalidateAllOperationalCaches } from "./server-cache";
+import {
+  buildCategoryOfficerOwnershipClause,
+  pickBalancedCategoryOfficer,
+  rebalanceCategoryOfficerComplaints,
+} from "./category-assignment";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
 import { buildTraceLinks } from "./observability";
@@ -321,6 +326,9 @@ export async function listGrievances(
   if (session.role === "CATEGORY_OFFICER" && catScope.length > 0 && !filters.wrongRoutedOnly) {
     conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     params.push(...catScope);
+    const owner = buildCategoryOfficerOwnershipClause(session.userId, "g");
+    conditions.push(owner.clause);
+    params.push(...owner.params);
   } else if (
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0 &&
@@ -425,10 +433,14 @@ export async function listGrievances(
   const scopeConds: string[] = [];
   const scopeParams: (string | number)[] = [];
   let scopeKey = "all";
+  let catOwnerFilter: { clause: string; params: string[] } | null = null;
   if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
+    catOwnerFilter = buildCategoryOfficerOwnershipClause(session.userId, "g");
     scopeConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     scopeParams.push(...catScope);
-    scopeKey = `cat:${catScope.join(",")}`;
+    scopeConds.push(catOwnerFilter.clause);
+    scopeParams.push(...catOwnerFilter.params);
+    scopeKey = `cat:${session.userId ?? "anon"}:${catScope.join(",")}`;
   } else if (
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
@@ -442,7 +454,10 @@ export async function listGrievances(
   const scopeWhere = scopeConds.length > 0 ? `WHERE ${scopeConds.join(" AND ")}` : "";
   const criticalScopeConds = [
     ...(session.role === "CATEGORY_OFFICER" && catScope.length > 0
-      ? [`g.category_id IN (${catScope.map(() => "?").join(",")})`]
+      ? [
+          `g.category_id IN (${catScope.map(() => "?").join(",")})`,
+          ...(catOwnerFilter ? [catOwnerFilter.clause] : []),
+        ]
       : session.role === "DEPT_OFFICER" && deptScope.length > 0
         ? [`g.department_id IN (${deptScope.map(() => "?").join(",")})`]
         : []),
@@ -548,6 +563,9 @@ export async function getQueueBadgeCounts(session: SessionContext): Promise<{
     if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
       scopeConds.push(`category_id IN (${catScope.map(() => "?").join(",")})`);
       scopeParams.push(...catScope);
+      const owner = buildCategoryOfficerOwnershipClause(session.userId, "");
+      scopeConds.push(owner.clause);
+      scopeParams.push(...owner.params);
     } else if (session.role === "DEPT_OFFICER" && deptScope.length > 0) {
       scopeConds.push(`department_id IN (${deptScope.map(() => "?").join(",")})`);
       scopeParams.push(...deptScope);
@@ -1103,6 +1121,10 @@ export async function createConfirmedGrievance(input: {
     const possibleMatchRef =
       finalMatchStatus === "POSSIBLE_MATCH" ? triage.possibleMatchGrievanceId : null;
 
+    const balancedAssignee = !isQuarantined
+      ? await pickBalancedCategoryOfficer(tx, triage.category.category_id)
+      : null;
+
     await tx
       .prepare(
         `INSERT INTO grievances (
@@ -1113,9 +1135,10 @@ export async function createConfirmedGrievance(input: {
           data_origin, incident_id, incident_match_status, incident_match_evidence_json, possible_incident_id,
           ai_summary, ai_confidence, policy_flags_json,
           completeness_status, missing_fields_json, citizen_name, citizen_contact, citizen_user_id,
+          assigned_to_user_id,
           latitude, longitude, resolved_address, ward_name, location_method, location_selected_at,
           is_quarantined, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         grievanceId,
@@ -1145,6 +1168,7 @@ export async function createConfirmedGrievance(input: {
         triage.category.identity_hiding ? "Protected Citizen" : input.citizenName?.trim() || "Citizen",
         triage.category.identity_hiding ? null : input.citizenContact?.trim() || null,
         input.citizenUserId ?? null,
+        balancedAssignee?.userId ?? null,
         hasCoords ? input.latitude! : null,
         hasCoords ? input.longitude! : null,
         input.resolvedAddress?.trim() || null,
@@ -1176,7 +1200,7 @@ export async function createConfirmedGrievance(input: {
         isQuarantined ? "QUARANTINED_SUSPECTED_SPAM" : "AI_TRIAGED_AND_ROUTED",
         triage.suspectedSpam
           ? triage.spamReason!
-          : `Classified as ${triage.category.category_id} (${triage.category.subcategory}) and routed to ${triage.department.department_name}. ${triage.priorityRationale}`,
+          : `Classified as ${triage.category.category_id} (${triage.category.subcategory}) and routed to ${triage.department.department_name}.${balancedAssignee ? ` Balanced assignment to ${balancedAssignee.fullName} (${balancedAssignee.userId}).` : ""} ${triage.priorityRationale}`,
         JSON.stringify(triage.evidence),
         triage.policyRationale,
         nowIso
@@ -1578,6 +1602,12 @@ export async function performWorkflowAction(
       if (payload.targetDepartmentId && payload.targetDepartmentId !== grievance.department_id) {
         nextDept = payload.targetDepartmentId;
       }
+      if (!nextAssignedUser || !nextAssignedUser.startsWith("USR-CAT-")) {
+        const balancedCat = await pickBalancedCategoryOfficer(db, nextCatId);
+        if (balancedCat) {
+          nextAssignedUser = balancedCat.userId;
+        }
+      }
       nextStatus = "Grievance Officer Review";
       explanation = payload.note.trim();
       break;
@@ -1597,6 +1627,8 @@ export async function performWorkflowAction(
         nextSlaDays = Number(catRow.sla_days);
         nextSensitive = Number(catRow.sensitive);
         nextIdentityHiding = Number(catRow.identity_hiding);
+        const balancedCat = await pickBalancedCategoryOfficer(db, nextCatId);
+        nextAssignedUser = balancedCat?.userId ?? null;
       } else if (payload.targetDepartmentId) {
         nextDept = payload.targetDepartmentId;
       }
@@ -2351,6 +2383,10 @@ export async function updateUserAssignments(
 
   const now = new Date().toISOString();
   await db.transaction(async (tx) => {
+    const prevCats = (await tx
+      .prepare("SELECT category_id FROM staff_assignments WHERE user_id = ? AND category_id IS NOT NULL")
+      .all<{ category_id: string }>(payload.userId))
+      .map((r) => r.category_id);
     if (payload.role) {
       await tx.prepare("UPDATE users SET role = ? WHERE user_id = ?").run(payload.role, payload.userId);
     }
@@ -2377,6 +2413,10 @@ export async function updateUserAssignments(
     }
     for (const c of payload.categoryIds) {
       await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, payload.userId, null, c, now);
+    }
+    const affectedCats = Array.from(new Set([...prevCats, ...payload.categoryIds]));
+    if (affectedCats.length > 0) {
+      await rebalanceCategoryOfficerComplaints(tx, affectedCats);
     }
   });
 
@@ -2437,6 +2477,9 @@ export async function listIncidentClusters(
   if (session.role === "CATEGORY_OFFICER" && catScope.length > 0) {
     baseConds.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
     baseParams.push(...catScope);
+    const owner = buildCategoryOfficerOwnershipClause(session.userId, "g");
+    baseConds.push(owner.clause);
+    baseParams.push(...owner.params);
   } else if (
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
@@ -2694,6 +2737,7 @@ export async function reviewPossibleIncidentMatch(
       department_id: String(candRow.department_id),
       category_id: String(candRow.category_id),
       sensitive: Boolean(candRow.sensitive),
+      assigned_to_user_id: candRow.assigned_to_user_id ? String(candRow.assigned_to_user_id) : null,
     })
   ) {
     return { ok: false as const, error: "Forbidden: outside your department/category scope.", httpStatus: 403 as const };
@@ -2753,6 +2797,7 @@ export async function reviewPossibleIncidentMatch(
       department_id: String(targetRow.department_id),
       category_id: String(targetRow.category_id),
       sensitive: Boolean(targetRow.sensitive),
+      assigned_to_user_id: targetRow.assigned_to_user_id ? String(targetRow.assigned_to_user_id) : null,
     })
   ) {
     return { ok: false as const, error: "Forbidden: target grievance outside your scope.", httpStatus: 403 as const };

@@ -3,6 +3,7 @@ import { getEffectiveDeptScope, getSessionContext } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import { getCachedAsync, invalidateAllOperationalCaches } from "@/lib/server-cache";
+import { rebalanceCategoryOfficerComplaints } from "@/lib/category-assignment";
 
 function getAuthorizedDeptIds(session: Awaited<ReturnType<typeof getSessionContext>>): string[] {
   if (session.role === "ADMIN") return [];
@@ -72,17 +73,24 @@ export async function GET(req: Request) {
       db
         .prepare(
           `SELECT category_id,
+                  COALESCE(
+                    CASE WHEN EXISTS (
+                      SELECT 1 FROM users au_cat WHERE au_cat.user_id = grievances.assigned_to_user_id AND au_cat.role = 'CATEGORY_OFFICER'
+                    ) THEN grievances.assigned_to_user_id ELSE NULL END,
+                    '__UNOWNED__'
+                  ) as owner_bucket,
                   COUNT(*) as total,
                   SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as open_count,
                   SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved_count,
                   SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) > sla_days THEN 1 ELSE 0 END) as overdue_count
            FROM grievances
            ${deptScope.length > 0 ? `WHERE department_id IN (${deptScope.map(() => "?").join(",")})` : ""}
-           GROUP BY category_id`
+           GROUP BY category_id, owner_bucket`
         )
         .all(...deptScope) as Promise<
         Array<{
           category_id: string;
+          owner_bucket: string;
           total: number;
           open_count: number;
           resolved_count: number;
@@ -92,7 +100,15 @@ export async function GET(req: Request) {
     ]);
 
     const allowedCatIds = new Set(catRows.map((c) => c.category_id));
-    const statsByCat = new Map(catStatsRows.map((s) => [s.category_id, s]));
+    const statsByCat = new Map<
+      string,
+      Array<{ owner_bucket: string; total: number; open_count: number; resolved_count: number; overdue_count: number }>
+    >();
+    for (const s of catStatsRows) {
+      const arr = statsByCat.get(s.category_id) ?? [];
+      arr.push(s);
+      statsByCat.set(s.category_id, arr);
+    }
 
     const assignByUser = new Map<string, { deptIds: string[]; catIds: string[] }>();
     for (const a of assignRows) {
@@ -154,12 +170,13 @@ export async function GET(req: Request) {
       let resolved = 0;
       let overdue = 0;
       for (const cid of new Set(cats)) {
-        const st = statsByCat.get(cid);
-        if (!st) continue;
-        total += Number(st.total ?? 0);
-        open += Number(st.open_count ?? 0);
-        resolved += Number(st.resolved_count ?? 0);
-        overdue += Number(st.overdue_count ?? 0);
+        for (const st of statsByCat.get(cid) ?? []) {
+          if (st.owner_bucket !== o.user_id && st.owner_bucket !== "__UNOWNED__") continue;
+          total += Number(st.total ?? 0);
+          open += Number(st.open_count ?? 0);
+          resolved += Number(st.resolved_count ?? 0);
+          overdue += Number(st.overdue_count ?? 0);
+        }
       }
 
       return {
@@ -260,6 +277,16 @@ export async function PATCH(req: Request) {
     reason: body.reason.trim(),
     details: { isActive: Boolean(nextActive), assignedRegion: body.assignedRegion },
   });
+
+  if (nextActive !== target.is_active) {
+    const officerCatRows = (await db
+      .prepare("SELECT category_id FROM staff_assignments WHERE user_id = ? AND category_id IS NOT NULL")
+      .all(body.userId)) as Array<{ category_id: string }>;
+    const catIds = officerCatRows.map((r) => r.category_id);
+    if (catIds.length > 0) {
+      await rebalanceCategoryOfficerComplaints(db, catIds);
+    }
+  }
 
   invalidateAllOperationalCaches();
   return NextResponse.json({ ok: true });

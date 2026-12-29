@@ -5,6 +5,7 @@ import { getEffectiveCatScope, getEffectiveDeptScope } from "./auth";
 import { getDb, UPLOADS_DIR } from "./db";
 import { enqueueCitizenStatusNotification } from "./notification-service";
 import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
+import { buildCategoryOfficerOwnershipClause } from "./category-assignment";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import type {
   PriorityLevel,
@@ -360,6 +361,9 @@ export async function listStaffTasks(
     } else if (session.role === "CATEGORY_OFFICER" && catScopeList.length > 0) {
       conds.push(`g.category_id IN (${catScopeList.map(() => "?").join(",")})`);
       params.push(...catScopeList);
+      const owner = buildCategoryOfficerOwnershipClause(session.userId, "g");
+      conds.push(owner.clause);
+      params.push(...owner.params);
     }
 
     const scopeWhere = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";

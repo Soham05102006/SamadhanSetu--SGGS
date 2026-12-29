@@ -7,6 +7,7 @@ import { recordSystemAuditEvent } from "@/lib/grievance-service";
 import { deliverSingleEmail } from "@/lib/notification-service";
 import { hashPasswordScrypt } from "@/lib/password-utils";
 import { invalidateAllOperationalCaches } from "@/lib/server-cache";
+import { rebalanceCategoryOfficerComplaints } from "@/lib/category-assignment";
 import type { OfficerPermissions, UserRole } from "@/lib/types";
 
 function generateSecureTempPassword(): string {
@@ -181,6 +182,9 @@ export async function POST(req: Request) {
     await db
       .prepare("UPDATE users SET is_active = 1, account_status = 'Active' WHERE user_id = ?")
       .run(userId);
+    if (role === "CATEGORY_OFFICER" && (body.categoryIds ?? []).length > 0) {
+      await rebalanceCategoryOfficerComplaints(db, body.categoryIds);
+    }
   }
 
   await recordSystemAuditEvent({
@@ -299,6 +303,7 @@ export async function PATCH(req: Request) {
     : existingPerms;
 
   const now = new Date().toISOString();
+  const affectedCategoryIds = new Set<string>();
   await db.transaction(async (tx) => {
     await tx.prepare(
       `UPDATE users
@@ -314,6 +319,14 @@ export async function PATCH(req: Request) {
       JSON.stringify(nextPerms),
       body.userId
     );
+
+    if (row.role === "CATEGORY_OFFICER") {
+      const existingCats = (await tx
+        .prepare("SELECT category_id FROM staff_assignments WHERE user_id = ? AND category_id IS NOT NULL")
+        .all(body.userId)) as Array<{ category_id: string }>;
+      for (const item of existingCats) affectedCategoryIds.add(item.category_id);
+      for (const cid of body.categoryIds ?? []) affectedCategoryIds.add(cid);
+    }
 
     if (body.departmentIds !== undefined || body.categoryIds !== undefined) {
       const existingAssigns = (await tx
@@ -334,6 +347,14 @@ export async function PATCH(req: Request) {
       for (const c of nextCats) {
         await ins.run(`ASN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, body.userId, null, c, now);
       }
+    }
+
+    if (
+      row.role === "CATEGORY_OFFICER" &&
+      affectedCategoryIds.size > 0 &&
+      (nextActive !== row.is_active || nextAccountStatus !== prevStatus || body.categoryIds !== undefined)
+    ) {
+      await rebalanceCategoryOfficerComplaints(tx, Array.from(affectedCategoryIds));
     }
   });
 

@@ -3,6 +3,7 @@ import { DEFAULT_SUPPORTED_CITIES } from "@/lib/city-service";
 import type { PriorityLevel, SessionContext } from "@/lib/types";
 import { getEffectiveCatScope, getEffectiveDeptScope, isStaffRole } from "@/lib/auth";
 import { getCachedAsync } from "@/lib/server-cache";
+import { buildCategoryOfficerOwnershipClause } from "@/lib/category-assignment";
 
 export type SlaState = "BREACHED" | "APPROACHING" | "MODERATE" | "ON_TRACK" | "RESOLVED";
 
@@ -260,7 +261,9 @@ export async function getDepartmentMapData(session: SessionContext, filters: Map
   const scopeKey =
     session.role === "ADMIN"
       ? "admin:map"
-      : `dept:map:${session.role}:${getEffectiveDeptScope(session).join(",")}:${getEffectiveCatScope(session).join(",")}`;
+      : session.role === "CATEGORY_OFFICER"
+        ? `cat:map:${session.userId ?? "anon"}:${getEffectiveCatScope(session).join(",")}`
+        : `dept:map:${session.role}:${getEffectiveDeptScope(session).join(",")}:${getEffectiveCatScope(session).join(",")}`;
   const cacheKey = `${scopeKey}:${JSON.stringify(filters)}`;
 
   return getCachedAsync(cacheKey, 30_000, () => computeDepartmentMapData(session, filters));
@@ -285,6 +288,9 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
       whereClauses.push(`g.category_id IN (${cats.map(() => "?").join(",")})`);
       params.push(...cats);
     }
+    const owner = buildCategoryOfficerOwnershipClause(session.userId, "g");
+    whereClauses.push(owner.clause);
+    params.push(...owner.params);
   }
 
   if (filters.departmentId && filters.departmentId !== "ALL") {

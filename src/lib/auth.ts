@@ -610,6 +610,7 @@ export function canAccessGrievance(
     ai_confidence?: number;
     sensitive: boolean;
     citizen_user_id?: string | null;
+    assigned_to_user_id?: string | null;
   }
 ): boolean {
   if (session.role === "ADMIN") return true;
@@ -628,7 +629,17 @@ export function canAccessGrievance(
       (grievance.routing_mode === "HUMAN_REVIEW" && (grievance.ai_confidence ?? 1) < 0.65);
     if (isWrongRouted) return true;
     const cats = getEffectiveCatScope(session);
-    return cats.length === 0 ? true : cats.includes(grievance.category_id);
+    const inCategoryScope = cats.length === 0 ? true : cats.includes(grievance.category_id);
+    if (!inCategoryScope) return false;
+    if (
+      grievance.assigned_to_user_id &&
+      session.userId &&
+      grievance.assigned_to_user_id.startsWith("USR-CAT-") &&
+      grievance.assigned_to_user_id !== session.userId
+    ) {
+      return false;
+    }
+    return true;
   }
   if (session.role === "DEPT_OFFICER") {
     const depts = getEffectiveDeptScope(session);

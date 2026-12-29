@@ -1,6 +1,7 @@
 import { parseOfficerPermissions } from "./auth";
 import { getDb } from "./db";
 import { getCachedAsync } from "./server-cache";
+import { buildCategoryOfficerOwnershipClause } from "./category-assignment";
 import type { OfficerPermissions, PriorityLevel, SessionContext } from "./types";
 
 export interface AdminAnalyticsPayload {
@@ -671,11 +672,12 @@ interface AggBucket {
   within_sla: number;
 }
 
-function getOfficerScopeSql(role: string, departmentIds: string[], categoryIds: string[]) {
+function getOfficerScopeSql(role: string, departmentIds: string[], categoryIds: string[], userId?: string) {
   if (role === "CATEGORY_OFFICER" && categoryIds.length > 0) {
+    const owner = buildCategoryOfficerOwnershipClause(userId, "");
     return {
-      clause: `category_id IN (${categoryIds.map(() => "?").join(",")})`,
-      params: categoryIds,
+      clause: `category_id IN (${categoryIds.map(() => "?").join(",")}) AND ${owner.clause}`,
+      params: [...categoryIds, ...owner.params],
     };
   }
   if (role === "DEPT_OFFICER" && departmentIds.length > 0) {
@@ -735,6 +737,12 @@ export async function listSupervisedOfficers(
   const catAggRows = await db
     .prepare(
       `SELECT category_id as k,
+              COALESCE(
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM users au_cat WHERE au_cat.user_id = grievances.assigned_to_user_id AND au_cat.role = 'CATEGORY_OFFICER'
+                ) THEN grievances.assigned_to_user_id ELSE NULL END,
+                '__UNOWNED__'
+              ) as owner_bucket,
               COUNT(*) as total,
               SUM(CASE WHEN status NOT IN ('Resolved','Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as pending,
               SUM(CASE WHEN status IN ('Resolved','Closed') THEN 1 ELSE 0 END) as resolved,
@@ -743,12 +751,18 @@ export async function listSupervisedOfficers(
               SUM(CASE WHEN status IN ('Resolved','Closed') AND NULLIF(resolution_date, '') IS NOT NULL THEN 1 ELSE 0 END) as res_days_cnt,
               SUM(CASE WHEN (status IN ('Resolved','Closed') AND (NULLIF(resolution_date, '') IS NULL OR (NULLIF(resolution_date, '')::date - NULLIF(submission_date, '')::date) <= sla_days)) OR (status NOT IN ('Resolved','Closed') AND (EXTRACT(EPOCH FROM (NOW() - NULLIF(submission_date, '')::timestamptz)) / 86400.0) <= sla_days) THEN 1 ELSE 0 END) as within_sla
        FROM grievances
-       GROUP BY category_id`
+       GROUP BY category_id, owner_bucket`
     )
-    .all<{ k: string } & AggBucket>();
+    .all<{ k: string; owner_bucket: string } & AggBucket>();
 
   const deptMap = new Map(deptAggRows.map((r) => [String(r.k), r]));
-  const catMap = new Map(catAggRows.map((r) => [String(r.k), r]));
+  const catBucketsByCat = new Map<string, Array<{ owner_bucket: string } & AggBucket>>();
+  for (const r of catAggRows) {
+    const k = String(r.k);
+    const arr = catBucketsByCat.get(k) ?? [];
+    arr.push(r);
+    catBucketsByCat.set(k, arr);
+  }
   const assignsByUser = new Map<string, { deptIds: string[]; catIds: string[] }>();
   for (const a of assignments) {
     const entry = assignsByUser.get(a.user_id) ?? { deptIds: [], catIds: [] };
@@ -762,7 +776,6 @@ export async function listSupervisedOfficers(
     const role = String(u.role);
     const asn = assignsByUser.get(uid) ?? { deptIds: [], catIds: [] };
     const keys = role === "CATEGORY_OFFICER" ? asn.catIds : asn.deptIds;
-    const srcMap = role === "CATEGORY_OFFICER" ? catMap : deptMap;
 
     let total = 0;
     let pending = 0;
@@ -772,15 +785,28 @@ export async function listSupervisedOfficers(
     let resDaysCnt = 0;
     let withinSla = 0;
     for (const k of keys) {
-      const b = srcMap.get(k);
-      if (!b) continue;
-      total += Number(b.total ?? 0);
-      pending += Number(b.pending ?? 0);
-      resolved += Number(b.resolved ?? 0);
-      highSla += Number(b.high_sla ?? 0);
-      resDaysSum += Number(b.res_days_sum ?? 0);
-      resDaysCnt += Number(b.res_days_cnt ?? 0);
-      withinSla += Number(b.within_sla ?? 0);
+      if (role === "CATEGORY_OFFICER") {
+        for (const b of catBucketsByCat.get(k) ?? []) {
+          if (b.owner_bucket !== uid && b.owner_bucket !== "__UNOWNED__") continue;
+          total += Number(b.total ?? 0);
+          pending += Number(b.pending ?? 0);
+          resolved += Number(b.resolved ?? 0);
+          highSla += Number(b.high_sla ?? 0);
+          resDaysSum += Number(b.res_days_sum ?? 0);
+          resDaysCnt += Number(b.res_days_cnt ?? 0);
+          withinSla += Number(b.within_sla ?? 0);
+        }
+      } else {
+        const b = deptMap.get(k);
+        if (!b) continue;
+        total += Number(b.total ?? 0);
+        pending += Number(b.pending ?? 0);
+        resolved += Number(b.resolved ?? 0);
+        highSla += Number(b.high_sla ?? 0);
+        resDaysSum += Number(b.res_days_sum ?? 0);
+        resDaysCnt += Number(b.res_days_cnt ?? 0);
+        withinSla += Number(b.within_sla ?? 0);
+      }
     }
 
     return {
@@ -853,7 +879,7 @@ export async function getSupervisedOfficerDetail(session: SessionContext, office
     .all<{ department_id: string | null; category_id: string | null }>(officerId);
   const departmentIds = userAsns.map((a) => a.department_id).filter(Boolean) as string[];
   const categoryIds = userAsns.map((a) => a.category_id).filter(Boolean) as string[];
-  const scope = getOfficerScopeSql(u.role, departmentIds, categoryIds);
+  const scope = getOfficerScopeSql(u.role, departmentIds, categoryIds, u.user_id);
 
   const stats = await db
     .prepare(
