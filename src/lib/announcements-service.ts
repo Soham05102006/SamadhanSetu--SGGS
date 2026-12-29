@@ -24,6 +24,9 @@ interface AnnouncementRow {
   expires_at: string | null;
   priority: string;
   source_url: string | null;
+  affected_areas?: string | null;
+  additional_info?: string | null;
+  attachment_url?: string | null;
   is_active: boolean | number;
   is_sample: boolean | number;
   created_by: string | null;
@@ -43,6 +46,9 @@ export interface AnnouncementMutationInput {
   expiresAt?: string | null;
   priority?: AnnouncementPriority;
   sourceUrl?: string | null;
+  affectedAreas?: string | null;
+  additionalInfo?: string | null;
+  attachmentUrl?: string | null;
   isActive?: boolean;
   isSample?: boolean;
 }
@@ -58,7 +64,11 @@ function rowToAnnouncement(row: AnnouncementRow): MunicipalAnnouncement {
     : "PUBLIC_ANNOUNCEMENTS";
 
   const priority: AnnouncementPriority =
-    row.priority === "important" ? "important" : "normal";
+    row.priority === "urgent"
+      ? "urgent"
+      : row.priority === "important"
+        ? "important"
+        : "normal";
 
   return {
     id: row.id,
@@ -77,6 +87,9 @@ function rowToAnnouncement(row: AnnouncementRow): MunicipalAnnouncement {
     expiresAt: row.expires_at || null,
     priority,
     sourceUrl: row.source_url || null,
+    affectedAreas: row.affected_areas || null,
+    additionalInfo: row.additional_info || null,
+    attachmentUrl: row.attachment_url || null,
     isActive: Boolean(row.is_active),
     isSample: Boolean(row.is_sample),
   };
@@ -160,11 +173,17 @@ async function ensureAnnouncementsTable(): Promise<void> {
           expires_at TEXT,
           priority TEXT NOT NULL DEFAULT 'normal',
           source_url TEXT,
+          affected_areas TEXT,
+          additional_info TEXT,
+          attachment_url TEXT,
           is_active BOOLEAN NOT NULL DEFAULT TRUE,
           is_sample BOOLEAN NOT NULL DEFAULT FALSE,
           created_by TEXT,
           updated_at TEXT NOT NULL
         );
+        ALTER TABLE municipal_announcements ADD COLUMN IF NOT EXISTS affected_areas TEXT;
+        ALTER TABLE municipal_announcements ADD COLUMN IF NOT EXISTS additional_info TEXT;
+        ALTER TABLE municipal_announcements ADD COLUMN IF NOT EXISTS attachment_url TEXT;
       `);
 
       const countRow = await db.get<{ cnt: number }>(
@@ -331,8 +350,16 @@ export async function createAnnouncement(
     `NMC-${new Date().getUTCFullYear()}-${Date.now().toString().slice(-6)}`;
   const publishedAt = (input.publishedAt ?? "").trim() || now;
   const expiresAt = (input.expiresAt ?? "").trim() || null;
-  const priority: AnnouncementPriority = input.priority === "important" ? "important" : "normal";
+  const priority: AnnouncementPriority =
+    input.priority === "urgent"
+      ? "urgent"
+      : input.priority === "important"
+        ? "important"
+        : "normal";
   const sourceUrl = (input.sourceUrl ?? "").trim() || null;
+  const affectedAreas = (input.affectedAreas ?? "").trim() || null;
+  const additionalInfo = (input.additionalInfo ?? "").trim() || null;
+  const attachmentUrl = (input.attachmentUrl ?? "").trim() || null;
   const isActive = input.isActive !== undefined ? Boolean(input.isActive) : true;
   const isSample = input.isSample !== undefined ? Boolean(input.isSample) : false;
 
@@ -356,8 +383,9 @@ export async function createAnnouncement(
       id, title_en, title_hi, title_mr,
       description_en, description_hi, description_mr,
       category, published_at, expires_at, priority,
-      source_url, is_active, is_sample, created_by, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      source_url, affected_areas, additional_info, attachment_url,
+      is_active, is_sample, created_by, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     titleEn,
     titleHi || titleEn,
@@ -370,6 +398,9 @@ export async function createAnnouncement(
     expiresAt,
     priority,
     sourceUrl,
+    affectedAreas,
+    additionalInfo,
+    attachmentUrl,
     isActive,
     isSample,
     session.userId,
@@ -491,16 +522,32 @@ export async function updateAnnouncement(
       : existing.expires_at;
   const priority: AnnouncementPriority =
     input.priority !== undefined
-      ? input.priority === "important"
-        ? "important"
-        : "normal"
-      : existing.priority === "important"
-        ? "important"
-        : "normal";
+      ? input.priority === "urgent"
+        ? "urgent"
+        : input.priority === "important"
+          ? "important"
+          : "normal"
+      : existing.priority === "urgent"
+        ? "urgent"
+        : existing.priority === "important"
+          ? "important"
+          : "normal";
   const sourceUrl =
     input.sourceUrl !== undefined
       ? (input.sourceUrl ?? "").trim() || null
       : existing.source_url;
+  const affectedAreas =
+    input.affectedAreas !== undefined
+      ? (input.affectedAreas ?? "").trim() || null
+      : existing.affected_areas ?? null;
+  const additionalInfo =
+    input.additionalInfo !== undefined
+      ? (input.additionalInfo ?? "").trim() || null
+      : existing.additional_info ?? null;
+  const attachmentUrl =
+    input.attachmentUrl !== undefined
+      ? (input.attachmentUrl ?? "").trim() || null
+      : existing.attachment_url ?? null;
   const isActive =
     input.isActive !== undefined ? Boolean(input.isActive) : Boolean(existing.is_active);
   const isSample =
@@ -513,7 +560,8 @@ export async function updateAnnouncement(
       title_en = ?, title_hi = ?, title_mr = ?,
       description_en = ?, description_hi = ?, description_mr = ?,
       category = ?, published_at = ?, expires_at = ?, priority = ?,
-      source_url = ?, is_active = ?, is_sample = ?, updated_at = ?
+      source_url = ?, affected_areas = ?, additional_info = ?, attachment_url = ?,
+      is_active = ?, is_sample = ?, updated_at = ?
      WHERE id = ?`,
     titleEn,
     titleHi,
@@ -526,6 +574,9 @@ export async function updateAnnouncement(
     expiresAt,
     priority,
     sourceUrl,
+    affectedAreas,
+    additionalInfo,
+    attachmentUrl,
     isActive,
     isSample,
     now,

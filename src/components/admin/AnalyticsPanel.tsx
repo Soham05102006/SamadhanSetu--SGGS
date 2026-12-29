@@ -1,8 +1,22 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { BarChart3, Download, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Download,
+  MapPin,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { AnimatedBackground } from "@/components/core/animated-background";
+import { AnimatedNumber } from "@/components/core/animated-number";
+import { IntakeResolvedChart } from "@/components/ui/IntakeResolvedChart";
 
 interface DetailedAnalyticsData {
   granularity: "monthly" | "yearly";
@@ -105,15 +119,23 @@ export function AnalyticsPanel() {
 
   if (loading && !data) {
     return (
-      <div className="bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-[#64748B]">
-        Computing live analytics...
+      <div className="space-y-5 animate-pulse">
+        <div className="h-16 rounded-2xl bg-white border border-[#E6D9C9]" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-28 rounded-2xl bg-white border border-[#E6D9C9]" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 h-72 rounded-2xl bg-white border border-[#E6D9C9]" />
+          <div className="lg:col-span-5 h-72 rounded-2xl bg-white border border-[#E6D9C9]" />
+        </div>
       </div>
     );
   }
 
   if (!data) return null;
 
-  const maxTrend = Math.max(1, ...data.trends.map((t) => Math.max(t.intake, t.resolved)));
   const maxBucket = Math.max(
     1,
     data.resolutionTimeAnalysis.buckets.under2d,
@@ -122,45 +144,60 @@ export function AnalyticsPanel() {
     data.resolutionTimeAnalysis.buckets.over14d
   );
 
+  const totalBucketCases =
+    data.resolutionTimeAnalysis.buckets.under2d +
+    data.resolutionTimeAnalysis.buckets.days2to5 +
+    data.resolutionTimeAnalysis.buckets.days6to14 +
+    data.resolutionTimeAnalysis.buckets.over14d;
+
   return (
     <div className="space-y-5">
       {/* Filter Bar */}
-      <div className="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-[#F8FAFC] p-0.5">
-            {(["monthly", "yearly"] as const).map((g) => (
-              <button
-                key={g}
-                type="button"
-                onClick={() => setGranularity(g)}
-                className={`h-7 px-3 rounded-md font-semibold capitalize cursor-pointer ${
-                  granularity === g ? "bg-[#142B4A] text-white" : "text-[#334155]"
-                }`}
-              >
-                {g}
-              </button>
-            ))}
+      <div className="bg-[#FFFCF7] rounded-2xl border border-[#E6D9C9] p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-xl border border-[#E6D9C9] bg-white p-1">
+            <AnimatedBackground
+              value={granularity}
+              onValueChange={(id) => {
+                if (id) setGranularity(id as "monthly" | "yearly");
+              }}
+              className="rounded-lg bg-[#C65325]"
+              transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+            >
+              {(["monthly", "yearly"] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  data-id={g}
+                  className={`h-7 px-3 rounded-lg font-semibold capitalize transition-colors duration-200 cursor-pointer ${
+                    granularity === g ? "text-white" : "text-[#25221F] hover:text-[#C65325]"
+                  }`}
+                >
+                  {g}
+                </button>
+              ))}
+            </AnimatedBackground>
           </div>
           <input
             type="date"
             aria-label="Analytics from date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-[#F8FAFC] px-2"
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-2.5 text-[#25221F] focus:outline-none focus:border-[#C65325]"
           />
-          <span className="text-[#64748B]">to</span>
+          <span className="text-[#6B615A] font-medium">to</span>
           <input
             type="date"
             aria-label="Analytics to date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-[#F8FAFC] px-2"
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-2.5 text-[#25221F] focus:outline-none focus:border-[#C65325]"
           />
           <select
             aria-label="Analytics department filter"
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-[#F8FAFC] px-2 max-w-[180px]"
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 max-w-[190px] text-[#25221F] focus:outline-none focus:border-[#C65325]"
           >
             <option value="ALL">All Departments</option>
             {departments.map((d) => (
@@ -173,7 +210,7 @@ export function AnalyticsPanel() {
             aria-label="Analytics region filter"
             value={talukaFilter}
             onChange={(e) => setTalukaFilter(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-[#F8FAFC] px-2"
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 text-[#25221F] focus:outline-none focus:border-[#C65325]"
           >
             <option value="ALL">All Talukas</option>
             {talukas.map((tk) => (
@@ -188,140 +225,183 @@ export function AnalyticsPanel() {
           <button
             type="button"
             onClick={loadAnalytics}
-            className="h-8 inline-flex items-center gap-1 px-3 rounded-lg border border-slate-200 bg-white font-semibold"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl border border-[#E6D9C9] bg-white hover:bg-[#FDF8F3] text-[#25221F] font-semibold transition-colors cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+            <RefreshCw className={`w-3.5 h-3.5 text-[#C65325] ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
           </button>
           <a
             href={`/api/admin/reports?${exportParams}`}
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold"
+            className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-[#C65325] hover:bg-[#AE451B] text-white font-semibold shadow-2xs transition-colors"
           >
-            <Download className="w-3.5 h-3.5" /> Export Dept CSV
+            <Download className="w-3.5 h-3.5" />
+            <span>Export Dept CSV</span>
           </a>
         </div>
       </div>
 
       {/* SLA & Resolution KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-lg border border-emerald-200 p-4">
-          <div className="text-[11px] font-semibold uppercase text-emerald-800">Overall SLA Compliance</div>
-          <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{data.slaSummary.overallCompliancePct}%</div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="rounded-2xl bg-gradient-to-br from-white to-[#F2FAF6] border border-emerald-200/80 p-4 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                Overall SLA Compliance
+              </div>
+              <div className="text-2xl font-bold text-[#142B4A] mt-1.5 tabular-nums">
+                {data.slaSummary.overallCompliancePct}%
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-[11px] text-[#6B615A] mt-2">
             {data.slaSummary.withinSla} of {data.slaSummary.totalEvaluated} within SLA
           </div>
         </div>
-        <div className="bg-white rounded-lg border border-rose-200 p-4">
-          <div className="text-[11px] font-semibold uppercase text-rose-800">SLA Breached</div>
-          <div className="text-2xl font-bold text-rose-900 mt-1 tabular-nums">{data.slaSummary.breached}</div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">{data.slaSummary.atRisk} high-risk open</div>
+
+        <div className="rounded-2xl bg-gradient-to-br from-white to-[#FFF5F5] border border-rose-200/80 p-4 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-rose-800">
+                SLA Breached
+              </div>
+              <div className="text-2xl font-bold text-rose-900 mt-1.5 tabular-nums">
+                <AnimatedNumber value={data.slaSummary.breached} />
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-rose-100/80 text-rose-700 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-[11px] text-[#6B615A] mt-2">
+            {data.slaSummary.atRisk} high-risk open
+          </div>
         </div>
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
-          <div className="text-[11px] font-semibold uppercase text-[#64748B]">Avg Resolution Time</div>
-          <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{data.resolutionTimeAnalysis.avgDays} days</div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">
+
+        <div className="rounded-2xl bg-gradient-to-br from-white to-[#FDF8F3] border border-[#E6D9C9] p-4 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B615A]">
+                Avg Resolution Time
+              </div>
+              <div className="text-2xl font-bold text-[#25221F] mt-1.5 tabular-nums">
+                {data.resolutionTimeAnalysis.avgDays} days
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-[#FCEEE5] text-[#C65325] flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-[11px] text-[#6B615A] mt-2">
             Min {data.resolutionTimeAnalysis.minDays}d • Max {data.resolutionTimeAnalysis.maxDays}d
           </div>
         </div>
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
-          <div className="text-[11px] font-semibold uppercase text-[#64748B]">Measured Resolved</div>
-          <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{data.resolutionTimeAnalysis.measuredCount}</div>
-          <div className="text-[11px] text-[#64748B] mt-0.5">Cases with resolution timestamp</div>
+
+        <div className="rounded-2xl bg-gradient-to-br from-white to-[#F4F7FA] border border-slate-200 p-4 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B615A]">
+                Measured Resolved
+              </div>
+              <div className="text-2xl font-bold text-[#142B4A] mt-1.5 tabular-nums">
+                <AnimatedNumber value={data.resolutionTimeAnalysis.measuredCount} />
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-[#EAF0F6] text-[#173B5E] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-[11px] text-[#6B615A] mt-2">
+            Cases with resolution timestamp
+          </div>
         </div>
       </div>
 
-      {/* Complaint Trends + Resolution Time Distribution */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#172033] flex items-center gap-1.5">
-              <BarChart3 className="w-4 h-4 text-[#2563EB]" />
-              Complaint Trends ({granularity === "yearly" ? "Yearly" : "Monthly"})
-            </h2>
-            <div className="flex items-center gap-3 text-[11px] text-[#64748B]">
-              <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#142B4A]" /> Intake</span>
-              <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-xs bg-[#0D9488]" /> Resolved</span>
-            </div>
-          </div>
-          {data.trends.length === 0 ? (
-            <div className="p-6 text-center text-xs text-[#64748B]">No trend data matches current filters.</div>
-          ) : (
-            <div className="flex items-end gap-2 h-48 pt-4 overflow-x-auto pb-1">
-              {data.trends.map((t) => (
-                <div key={t.period} className="flex-1 min-w-[44px] flex flex-col items-center gap-1 h-full justify-end">
-                  <div className="w-full flex items-end justify-center gap-1 h-36">
-                    <div
-                      title={`${t.period}: ${t.intake} intake`}
-                      style={{ height: `${Math.max(4, Math.round((t.intake / maxTrend) * 100))}%` }}
-                      className="w-3 rounded-t bg-[#142B4A]"
-                    />
-                    <div
-                      title={`${t.period}: ${t.resolved} resolved`}
-                      style={{ height: `${t.resolved > 0 ? Math.max(4, Math.round((t.resolved / maxTrend) * 100)) : 0}%` }}
-                      className="w-3 rounded-t bg-[#0D9488]"
-                    />
-                  </div>
-                  <span className="text-[10px] text-[#64748B] whitespace-nowrap">{t.period}</span>
-                </div>
-              ))}
-            </div>
-          )}
+      {/* Complaint Trends (Interactive) + Resolution Time Distribution */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 min-w-0">
+          <IntakeResolvedChart trends={data.trends} granularity={granularity} />
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[#172033]">Resolution Time Distribution</h2>
-          <div className="space-y-3 text-xs pt-1">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E6D9C9] p-5 shadow-2xs flex flex-col justify-between space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#25221F] flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 text-[#C65325]" />
+                <span>Resolution Time Distribution</span>
+              </h2>
+              <p className="text-[11px] text-[#6B615A] mt-0.5">
+                Turnaround breakdown across {totalBucketCases} measured cases
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4 text-xs flex-1 flex flex-col justify-center">
             {[
-              { label: "Under 2 days", count: data.resolutionTimeAnalysis.buckets.under2d, color: "bg-[#0D9488]" },
-              { label: "2 – 5 days", count: data.resolutionTimeAnalysis.buckets.days2to5, color: "bg-[#2563EB]" },
-              { label: "6 – 14 days", count: data.resolutionTimeAnalysis.buckets.days6to14, color: "bg-amber-500" },
+              { label: "Under 2 days", count: data.resolutionTimeAnalysis.buckets.under2d, color: "bg-[#287A59]" },
+              { label: "2 – 5 days", count: data.resolutionTimeAnalysis.buckets.days2to5, color: "bg-[#173B5E]" },
+              { label: "6 – 14 days", count: data.resolutionTimeAnalysis.buckets.days6to14, color: "bg-[#D96B2B]" },
               { label: "Over 14 days", count: data.resolutionTimeAnalysis.buckets.over14d, color: "bg-rose-600" },
-            ].map((b) => (
-              <div key={b.label} className="space-y-1">
-                <div className="flex justify-between">
-                  <span className="font-semibold text-[#334155]">{b.label}</span>
-                  <span className="font-bold text-[#172033] tabular-nums">{b.count} cases</span>
+            ].map((b) => {
+              const pct = totalBucketCases > 0 ? Math.round((b.count / totalBucketCases) * 100) : 0;
+              return (
+                <div key={b.label} className="space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-[#25221F]">{b.label}</span>
+                    <span className="font-bold text-[#25221F] tabular-nums">
+                      {b.count} cases{" "}
+                      <span className="font-normal text-[#6B615A]">({pct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-3 rounded-full bg-[#F5EFE8] overflow-hidden">
+                    <div
+                      style={{
+                        width: `${b.count > 0 ? Math.max(4, Math.round((b.count / maxBucket) * 100)) : 0}%`,
+                      }}
+                      className={`h-full rounded-full transition-all duration-500 ${b.color}`}
+                    />
+                  </div>
                 </div>
-                <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    style={{ width: `${Math.max(3, Math.round((b.count / maxBucket) * 100))}%` }}
-                    className={`h-full rounded-full ${b.color}`}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
 
       {/* Department & Officer Performance Tables */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
-        <div className="min-w-0 h-full bg-white rounded-lg border border-slate-200 overflow-hidden flex flex-col">
-          <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-sm font-bold text-[#142B4A]">
-            Department Performance ({data.departmentPerformance.length})
+        <div className="min-w-0 h-full bg-white rounded-2xl border border-[#E6D9C9] shadow-2xs overflow-hidden flex flex-col">
+          <div className="px-4 py-3.5 bg-[#FDF8F3] border-b border-[#E6D9C9] text-sm font-bold text-[#25221F] flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-[#C65325]" />
+            <span>Department Performance ({data.departmentPerformance.length})</span>
           </div>
           <div className="overflow-x-auto max-h-96">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200 sticky top-0">
+              <thead className="bg-[#FDF8F3] text-[#6B615A] border-b border-[#E6D9C9] sticky top-0">
                 <tr>
-                  <th className="px-3 py-2">Department</th>
-                  <th className="px-3 py-2 text-right">Total</th>
-                  <th className="px-3 py-2 text-right">Resolved</th>
-                  <th className="px-3 py-2 text-right">Avg Days</th>
-                  <th className="px-3 py-2 text-right">SLA %</th>
+                  <th className="px-3.5 py-2.5">Department</th>
+                  <th className="px-3 py-2.5 text-right">Total</th>
+                  <th className="px-3 py-2.5 text-right">Resolved</th>
+                  <th className="px-3 py-2.5 text-right">Avg Days</th>
+                  <th className="px-3.5 py-2.5 text-right">SLA %</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#F3ECE3]">
                 {data.departmentPerformance.map((d) => (
-                  <tr key={d.department_id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 font-medium text-[#172033]">
+                  <tr key={d.department_id} className="hover:bg-[#FDF8F3]/70 transition-colors">
+                    <td className="px-3.5 py-2.5 font-medium text-[#25221F]">
                       {d.department_id} • {d.department_name}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{d.total}</td>
-                    <td className="px-3 py-2 text-right text-emerald-800 font-semibold tabular-nums">
+                    <td className="px-3 py-2.5 text-right tabular-nums">{d.total}</td>
+                    <td className="px-3 py-2.5 text-right text-emerald-800 font-semibold tabular-nums">
                       {d.resolvedCount} ({d.resolutionRatePct}%)
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{d.avgResolutionDays}d</td>
-                    <td className="px-3 py-2 text-right font-bold text-[#142B4A] tabular-nums">{d.slaCompliancePct}%</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{d.avgResolutionDays}d</td>
+                    <td className="px-3.5 py-2.5 text-right font-bold text-[#142B4A] tabular-nums">
+                      {d.slaCompliancePct}%
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -329,36 +409,39 @@ export function AnalyticsPanel() {
           </div>
         </div>
 
-        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-sm font-bold text-[#142B4A]">
-            Officer Performance ({data.officerPerformance.length} Active)
+        <div className="min-w-0 h-full bg-white rounded-2xl border border-[#E6D9C9] shadow-2xs overflow-hidden flex flex-col">
+          <div className="px-4 py-3.5 bg-[#FDF8F3] border-b border-[#E6D9C9] text-sm font-bold text-[#25221F] flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#C65325]" />
+            <span>Officer Performance ({data.officerPerformance.length} Active)</span>
           </div>
           <div className="overflow-x-auto max-h-96">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200 sticky top-0">
+              <thead className="bg-[#FDF8F3] text-[#6B615A] border-b border-[#E6D9C9] sticky top-0">
                 <tr>
-                  <th className="px-3 py-2">Officer</th>
-                  <th className="px-3 py-2 text-right">In Scope</th>
-                  <th className="px-3 py-2 text-right">Resolved</th>
-                  <th className="px-3 py-2 text-right">Avg Days</th>
-                  <th className="px-3 py-2 text-right">SLA %</th>
+                  <th className="px-3.5 py-2.5">Officer</th>
+                  <th className="px-3 py-2.5 text-right">In Scope</th>
+                  <th className="px-3 py-2.5 text-right">Resolved</th>
+                  <th className="px-3 py-2.5 text-right">Avg Days</th>
+                  <th className="px-3.5 py-2.5 text-right">SLA %</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#F3ECE3]">
                 {data.officerPerformance.map((o) => (
-                  <tr key={o.user_id} className="hover:bg-slate-50">
-                    <td className="px-3 py-2">
-                      <div className="font-semibold text-[#172033]">{o.full_name}</div>
-                      <div className="text-[11px] text-[#64748B]">
+                  <tr key={o.user_id} className="hover:bg-[#FDF8F3]/70 transition-colors">
+                    <td className="px-3.5 py-2.5">
+                      <div className="font-semibold text-[#25221F]">{o.full_name}</div>
+                      <div className="text-[11px] text-[#6B615A]">
                         {o.role} • {o.scopeLabel}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{o.assignedCount}</td>
-                    <td className="px-3 py-2 text-right text-emerald-800 font-semibold tabular-nums">
+                    <td className="px-3 py-2.5 text-right tabular-nums">{o.assignedCount}</td>
+                    <td className="px-3 py-2.5 text-right text-emerald-800 font-semibold tabular-nums">
                       {o.resolvedCount} ({o.resolutionRatePct}%)
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{o.avgResolutionDays}d</td>
-                    <td className="px-3 py-2 text-right font-bold text-[#142B4A] tabular-nums">{o.slaCompliancePct}%</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{o.avgResolutionDays}d</td>
+                    <td className="px-3.5 py-2.5 text-right font-bold text-[#142B4A] tabular-nums">
+                      {o.slaCompliancePct}%
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -368,13 +451,14 @@ export function AnalyticsPanel() {
       </div>
 
       {/* Regional Statistics Table */}
-      <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-        <div className="px-4 py-3 bg-[#F8FAFC] border-b border-slate-200 text-sm font-bold text-[#142B4A]">
-          Region-Wise Complaint Statistics ({data.regionalStats.length} Talukas)
+      <div className="bg-white rounded-2xl border border-[#E6D9C9] shadow-2xs overflow-hidden">
+        <div className="px-4 py-3.5 bg-[#FDF8F3] border-b border-[#E6D9C9] text-sm font-bold text-[#25221F] flex items-center gap-2">
+          <MapPin className="w-4 h-4 text-[#C65325]" />
+          <span>Region-Wise Complaint Statistics ({data.regionalStats.length} Talukas)</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200">
+            <thead className="bg-[#FDF8F3] text-[#6B615A] border-b border-[#E6D9C9]">
               <tr>
                 <th className="px-4 py-2.5">Taluka / Region</th>
                 <th className="px-4 py-2.5 text-right">Total</th>
@@ -385,16 +469,24 @@ export function AnalyticsPanel() {
                 <th className="px-4 py-2.5 text-right">SLA Compliance</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#F3ECE3]">
               {data.regionalStats.map((r) => (
-                <tr key={r.taluka} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 font-semibold text-[#172033]">{r.taluka}</td>
+                <tr key={r.taluka} className="hover:bg-[#FDF8F3]/70 transition-colors">
+                  <td className="px-4 py-2.5 font-semibold text-[#25221F]">{r.taluka}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{r.total}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{r.openCount}</td>
-                  <td className="px-4 py-2.5 text-right text-emerald-800 font-semibold tabular-nums">{r.resolvedCount}</td>
-                  <td className="px-4 py-2.5 text-right text-rose-800 font-semibold tabular-nums">{r.breachedCount}</td>
-                  <td className="px-4 py-2.5 text-right text-amber-800 font-semibold tabular-nums">{r.highRiskCount}</td>
-                  <td className="px-4 py-2.5 text-right font-bold text-[#142B4A] tabular-nums">{r.slaCompliancePct}%</td>
+                  <td className="px-4 py-2.5 text-right text-emerald-800 font-semibold tabular-nums">
+                    {r.resolvedCount}
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-rose-800 font-semibold tabular-nums">
+                    {r.breachedCount}
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-amber-800 font-semibold tabular-nums">
+                    {r.highRiskCount}
+                  </td>
+                  <td className="px-4 py-2.5 text-right font-bold text-[#142B4A] tabular-nums">
+                    {r.slaCompliancePct}%
+                  </td>
                 </tr>
               ))}
             </tbody>

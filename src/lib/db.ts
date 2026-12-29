@@ -1884,7 +1884,7 @@ async function ensureAllUserCredentialsSeeded(db: DbClient) {
     const valuesSql: string[] = [];
     let p = 1;
     for (const u of usersWithoutPassword) {
-      const demoPw = getSeededDemoPassword(u.user_id) ?? "Samadhan@2026";
+      const demoPw = getSeededDemoPassword(u.user_id) ?? "gravience@2026";
       params.push(u.user_id, hashPasswordScrypt(demoPw), now);
       valuesSql.push(`($${p++}::text, $${p++}::text, $${p++}::text)`);
     }

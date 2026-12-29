@@ -126,6 +126,7 @@ export function NewsDetailModal({
   const additionalInfo = renderedItem.additionalInfo
     ? getLocalizedAnnouncementText(renderedItem.additionalInfo, lang)
     : null;
+  const isUrgent = renderedItem.priority === "urgent";
   const isImportant = renderedItem.priority === "important";
 
   const handleShare = async () => {
@@ -188,7 +189,12 @@ export function NewsDetailModal({
               <span>{CATEGORY_LABELS[renderedItem.category][lang]}</span>
             </span>
 
-            {isImportant ? (
+            {isUrgent ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 border border-rose-200 text-xs font-semibold">
+                <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{copy.urgentBadge}</span>
+              </span>
+            ) : isImportant ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C65325]/10 text-[#C65325] text-xs font-semibold">
                 <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{copy.importantBadge}</span>

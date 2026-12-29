@@ -18,6 +18,7 @@ import {
   type NotificationEventType,
 } from "./notification-service";
 import { getCachedAsync, getCachedSWR, invalidateAllOperationalCaches } from "./server-cache";
+import { triggerLightweightCivicDetection } from "./ai-civic-updates-service";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
 import { buildTraceLinks } from "./observability";
@@ -1256,6 +1257,7 @@ export async function createConfirmedGrievance(input: {
       .get<{ status: string }>(grievanceId)) ?? { status };
 
     invalidateAllOperationalCaches();
+    triggerLightweightCivicDetection();
     return {
       grievanceId,
       status: finalStatusRow.status,
@@ -2028,6 +2030,7 @@ export async function performWorkflowAction(
   });
 
   invalidateAllOperationalCaches();
+  triggerLightweightCivicDetection();
 
   const statusChanged = nextStatus !== grievance.status;
   const meaningfulNonStatusEvents = new Set<WorkflowAction>([

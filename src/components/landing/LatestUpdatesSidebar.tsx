@@ -1,27 +1,33 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
   ChevronRight,
+  Clock,
+  Megaphone,
   Newspaper,
   Search,
+  Send,
   X,
 } from "lucide-react";
 import { AnimatedBackground } from "@/components/core/animated-background";
 import { NewsDetailModal } from "@/components/landing/NewsDetailModal";
+import { SuggestUpdateModal } from "@/components/landing/SuggestUpdateModal";
 import {
   ANNOUNCEMENT_CATEGORIES,
   CATEGORY_BADGE_STYLES,
   CATEGORY_LABELS,
   getLocalizedAnnouncementText,
+  getSuggestionCategoryLabel,
   isAnnouncementActive,
   NEWS_SIDEBAR_COPY,
   SAMPLE_MUNICIPAL_ANNOUNCEMENTS,
   sortAnnouncementsByDate,
   type AnnouncementCategory,
   type MunicipalAnnouncement,
+  type UpdateSuggestionRecord,
 } from "@/lib/announcements";
 import type { LangCode } from "@/lib/i18n";
 
@@ -29,6 +35,7 @@ interface LatestUpdatesSidebarProps {
   lang: LangCode;
   /** Optional external feed from future admin/API integration */
   announcements?: MunicipalAnnouncement[];
+  isAuthenticated?: boolean;
 }
 
 const MONTHS_SHORT: Record<LangCode, string[]> = {
@@ -49,6 +56,7 @@ function formatAnnouncementDate(isoString: string, lang: LangCode): string {
 export function LatestUpdatesSidebar({
   lang,
   announcements = SAMPLE_MUNICIPAL_ANNOUNCEMENTS,
+  isAuthenticated = false,
 }: LatestUpdatesSidebarProps) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -56,7 +64,54 @@ export function LatestUpdatesSidebar({
   const [showAll, setShowAll] = useState(false);
   const [selectedAnnouncement, setSelectedAnnouncement] =
     useState<MunicipalAnnouncement | null>(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [showMySuggestions, setShowMySuggestions] = useState(false);
+  const [mySuggestions, setMySuggestions] = useState<UpdateSuggestionRecord[]>([]);
+  const [loadingMySuggestions, setLoadingMySuggestions] = useState(false);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyBusyId, setReplyBusyId] = useState<string | null>(null);
   const [referenceDate, setReferenceDate] = useState<Date | null>(null);
+
+  const loadMySuggestions = useCallback(async () => {
+    if (!isAuthenticated) return;
+    setLoadingMySuggestions(true);
+    try {
+      const res = await fetch("/api/announcement-suggestions/my", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setMySuggestions(data.suggestions ?? []);
+      }
+    } catch {
+      // Ignore transient errors
+    } finally {
+      setLoadingMySuggestions(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (open && isAuthenticated) {
+      void loadMySuggestions();
+    }
+  }, [open, isAuthenticated, loadMySuggestions]);
+
+  const handleReplySubmit = async (suggestionId: string) => {
+    const text = (replyDrafts[suggestionId] ?? "").trim();
+    if (text.length < 3) return;
+    setReplyBusyId(suggestionId);
+    try {
+      const res = await fetch("/api/announcement-suggestions/my", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ suggestionId, responseText: text }),
+      });
+      if (res.ok) {
+        setReplyDrafts((prev) => ({ ...prev, [suggestionId]: "" }));
+        await loadMySuggestions();
+      }
+    } finally {
+      setReplyBusyId(null);
+    }
+  };
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -211,6 +266,44 @@ export function LatestUpdatesSidebar({
             </button>
           </div>
 
+          {/* Citizen Action Bar: Suggest an Update + My Suggestions */}
+          <div className="mt-3.5 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSuggestOpen(true)}
+              className="flex-1 h-9 px-3 rounded-xl bg-[#FDF0EA] hover:bg-[#FCE2D5] border border-[#E8BFA9] text-[#A63D12] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-200 hover:-translate-y-0.5 shadow-2xs cursor-pointer"
+            >
+              <Megaphone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{copy.suggestUpdateBtn}</span>
+            </button>
+
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={() => setShowMySuggestions((v) => !v)}
+                className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
+                  showMySuggestions
+                    ? "bg-[#C65325] text-white border-[#C65325]"
+                    : "bg-white hover:bg-[#F7ECDF] text-[#25221F] border-[#E6D9C9]"
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{copy.mySuggestionsBtn}</span>
+                {mySuggestions.length > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      showMySuggestions
+                        ? "bg-white/25 text-white"
+                        : "bg-[#FCEEE5] text-[#C65325]"
+                    }`}
+                  >
+                    {mySuggestions.length}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+
           {/* Search by Title */}
           <div className="mt-3 relative">
             <Search
@@ -287,9 +380,92 @@ export function LatestUpdatesSidebar({
           </div>
         </header>
 
-        {/* ANNOUNCEMENT LIST */}
+        {/* ANNOUNCEMENT LIST OR MY SUGGESTIONS */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
-          {visibleAnnouncements.length === 0 ? (
+          {showMySuggestions && isAuthenticated ? (
+            loadingMySuggestions ? (
+              <div className="py-10 text-center text-xs text-[#6B615A]">
+                Loading your submitted suggestions...
+              </div>
+            ) : mySuggestions.length === 0 ? (
+              <div className="py-10 px-4 text-center rounded-xl bg-white border border-[#E6D9C9] space-y-2">
+                <Megaphone className="w-6 h-6 text-[#C65325] mx-auto" />
+                <p className="text-xs font-semibold text-[#25221F]">
+                  No update suggestions submitted yet
+                </p>
+                <p className="text-[11.5px] text-[#6B615A]">
+                  Click &ldquo;{copy.suggestUpdateBtn}&rdquo; above to share a verified district update.
+                </p>
+              </div>
+            ) : (
+              mySuggestions.map((sug) => {
+                const statusColors: Record<string, string> = {
+                  PENDING: "bg-amber-50 text-amber-800 border-amber-200",
+                  MORE_INFO_REQUESTED: "bg-sky-50 text-sky-800 border-sky-200",
+                  APPROVED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                  REJECTED: "bg-rose-50 text-rose-700 border-rose-200",
+                };
+                return (
+                  <div
+                    key={sug.suggestionId}
+                    className="rounded-xl bg-white border border-[#E6D9C9] p-4 space-y-2 shadow-2xs"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[10.5px] font-mono text-[#6B615A]">
+                        {sug.suggestionId}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                          statusColors[sug.status] ?? statusColors.PENDING
+                        }`}
+                      >
+                        {sug.status.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                    <h3 className="text-[13.5px] font-semibold text-[#25221F]">{sug.title}</h3>
+                    <p className="text-[11.5px] text-[#6B615A]">
+                      {getSuggestionCategoryLabel(sug.category, lang)} • {sug.affectedLocation}
+                    </p>
+                    {sug.status === "REJECTED" && sug.rejectionReason && (
+                      <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-[11.5px] text-rose-800">
+                        <strong>Rejection Reason:</strong> {sug.rejectionReason}
+                      </div>
+                    )}
+                    {sug.status === "MORE_INFO_REQUESTED" && sug.adminInfoRequest && (
+                      <div className="rounded-lg bg-sky-50 border border-sky-200 p-2.5 space-y-2">
+                        <p className="text-[11.5px] text-sky-900">
+                          <strong>Admin Requested Info:</strong> {sug.adminInfoRequest}
+                        </p>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={replyDrafts[sug.suggestionId] ?? ""}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({
+                                ...prev,
+                                [sug.suggestionId]: e.target.value,
+                              }))
+                            }
+                            placeholder="Enter additional details..."
+                            className="flex-1 h-8 px-2.5 rounded-lg border border-sky-200 bg-white text-[11.5px]"
+                          />
+                          <button
+                            type="button"
+                            disabled={replyBusyId === sug.suggestionId}
+                            onClick={() => void handleReplySubmit(sug.suggestionId)}
+                            className="h-8 px-2.5 rounded-lg bg-[#C65325] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>Send</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )
+          ) : visibleAnnouncements.length === 0 ? (
             <div className="py-12 px-4 text-center rounded-xl bg-white border border-[#E6D9C9]">
               <div className="w-11 h-11 rounded-full bg-[#FBF4EB] text-[#C65325] flex items-center justify-center mx-auto mb-3">
                 <Newspaper className="w-5 h-5" aria-hidden="true" />
@@ -312,6 +488,7 @@ export function LatestUpdatesSidebar({
             visibleAnnouncements.map((item) => {
               const title = getLocalizedAnnouncementText(item.title, lang);
               const description = getLocalizedAnnouncementText(item.description, lang);
+              const isUrgent = item.priority === "urgent";
               const isImportant = item.priority === "important";
 
               return (
@@ -319,9 +496,11 @@ export function LatestUpdatesSidebar({
                   key={item.id}
                   onClick={() => setSelectedAnnouncement(item)}
                   className={`group rounded-xl bg-white border p-4 shadow-[0_2px_10px_rgba(37,34,31,0.04)] transition-all hover:shadow-[0_6px_20px_rgba(37,34,31,0.09)] hover:-translate-y-0.5 cursor-pointer ${
-                    isImportant
-                      ? "border-[#E3B5A1] border-l-4 border-l-[#C65325]"
-                      : "border-[#E6D9C9]"
+                    isUrgent
+                      ? "border-rose-300 border-l-4 border-l-rose-600"
+                      : isImportant
+                        ? "border-[#E3B5A1] border-l-4 border-l-[#C65325]"
+                        : "border-[#E6D9C9]"
                   }`}
                 >
                   {/* Top Badges Row */}
@@ -333,12 +512,17 @@ export function LatestUpdatesSidebar({
                     </span>
 
                     <div className="flex items-center gap-1.5">
-                      {isImportant && (
+                      {isUrgent ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10.5px] font-semibold">
+                          <AlertCircle className="w-3 h-3" aria-hidden="true" />
+                          {copy.urgentBadge}
+                        </span>
+                      ) : isImportant ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#C65325]/10 text-[#C65325] text-[10.5px] font-semibold">
                           <AlertCircle className="w-3 h-3" aria-hidden="true" />
                           {copy.importantBadge}
                         </span>
-                      )}
+                      ) : null}
                       <span
                         className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                           item.isSample
@@ -423,6 +607,17 @@ export function LatestUpdatesSidebar({
         lang={lang}
         formatDate={formatAnnouncementDate}
         onClose={() => setSelectedAnnouncement(null)}
+      />
+
+      {/* CITIZEN SUGGEST AN UPDATE MODAL */}
+      <SuggestUpdateModal
+        open={suggestOpen}
+        lang={lang}
+        isAuthenticated={isAuthenticated}
+        onClose={() => setSuggestOpen(false)}
+        onSubmitted={() => {
+          void loadMySuggestions();
+        }}
       />
     </>
   );

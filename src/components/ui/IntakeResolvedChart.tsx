@@ -206,15 +206,15 @@ export function IntakeResolvedChart({
   return (
     <div
       ref={wrapperRef}
-      className={`min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-2xs ${
+      className={`min-w-0 h-full bg-white rounded-2xl border border-[#E6D9C9] p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-2xs ${
         isFullscreen ? "overflow-y-auto rounded-none border-0" : ""
       }`}
     >
       {/* Header + Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
-            <TrendingUp className="w-4 h-4 text-[#2563EB] shrink-0" />
+          <h3 className="text-sm font-bold text-[#25221F] flex items-center gap-1.5">
+            <TrendingUp className="w-4 h-4 text-[#C65325] shrink-0" />
             <span>Intake vs Resolved ({granularity})</span>
           </h3>
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#64748B] mt-1">

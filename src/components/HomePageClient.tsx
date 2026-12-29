@@ -138,7 +138,11 @@ export function HomePageClient({ stats, announcements, initialSession }: HomePag
       <LandingFooter lang={lang} />
 
       {/* FLOATING RIGHT-SIDE NEWS & UPDATES SIDEBAR */}
-      <LatestUpdatesSidebar lang={lang} announcements={announcements} />
+      <LatestUpdatesSidebar
+        lang={lang}
+        announcements={announcements}
+        isAuthenticated={Boolean(session?.isAuthenticated && session?.userId)}
+      />
     </div>
   );
 }

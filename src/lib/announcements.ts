@@ -9,7 +9,177 @@ export type AnnouncementCategory =
   | "PUBLIC_ANNOUNCEMENTS"
   | "UPCOMING_EVENTS";
 
-export type AnnouncementPriority = "important" | "normal";
+export type AnnouncementPriority = "urgent" | "important" | "normal";
+
+export type SuggestionCategory =
+  | "WATER_SUPPLY"
+  | "ROAD_MAINTENANCE"
+  | "ELECTRICITY_SUPPLY"
+  | "TRAFFIC_DIVERSION"
+  | "HEALTH_MEDICAL_CAMPS"
+  | "GARBAGE_SANITATION"
+  | "GOVERNMENT_SCHEMES"
+  | "PUBLIC_EVENTS"
+  | "EMERGENCY_ANNOUNCEMENTS"
+  | "INFRASTRUCTURE_DEVELOPMENT"
+  | "OTHER_DISTRICT_UPDATES";
+
+export type SuggestionStatus =
+  | "PENDING"
+  | "MORE_INFO_REQUESTED"
+  | "APPROVED"
+  | "REJECTED";
+
+export interface UpdateSuggestionRecord {
+  suggestionId: string;
+  title: string;
+  category: SuggestionCategory;
+  affectedLocation: string;
+  description: string;
+  expectedDate?: string | null;
+  expectedEndDate?: string | null;
+  informationSource?: string | null;
+  additionalRemarks?: string | null;
+  contactInfo?: string | null;
+  attachmentName?: string | null;
+  attachmentMime?: string | null;
+  attachmentSize?: number | null;
+  hasAttachment: boolean;
+  citizenUserId: string;
+  citizenName: string;
+  status: SuggestionStatus;
+  adminInfoRequest?: string | null;
+  rejectionReason?: string | null;
+  reviewedBy?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  publishedAnnouncementId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const SUGGESTION_CATEGORIES: Array<{
+  id: SuggestionCategory;
+  label: LocalizedAnnouncementText;
+  mappedAnnouncementCategory: AnnouncementCategory;
+}> = [
+  {
+    id: "WATER_SUPPLY",
+    label: {
+      en: "Water Supply Updates",
+      hi: "जल आपूर्ति अपडेट",
+      mr: "पाणीपुरवठा अपडेट्स",
+    },
+    mappedAnnouncementCategory: "WATER_SUPPLY",
+  },
+  {
+    id: "ROAD_MAINTENANCE",
+    label: {
+      en: "Road Construction & Maintenance",
+      hi: "सड़क निर्माण एवं रखरखाव",
+      mr: "रस्ते बांधकाम व देखभाल",
+    },
+    mappedAnnouncementCategory: "ROAD_INFRASTRUCTURE",
+  },
+  {
+    id: "ELECTRICITY_SUPPLY",
+    label: {
+      en: "Electricity Supply & Maintenance",
+      hi: "बिजली आपूर्ति एवं रखरखाव",
+      mr: "वीजपुरवठा व देखभाल",
+    },
+    mappedAnnouncementCategory: "ROAD_INFRASTRUCTURE",
+  },
+  {
+    id: "TRAFFIC_DIVERSION",
+    label: {
+      en: "Traffic Diversions & Road Closures",
+      hi: "यातायात डायवर्जन और सड़क बंद",
+      mr: "वाहतूक वळवणे व रस्ते बंद",
+    },
+    mappedAnnouncementCategory: "ROAD_INFRASTRUCTURE",
+  },
+  {
+    id: "HEALTH_MEDICAL_CAMPS",
+    label: {
+      en: "Health & Medical Camps",
+      hi: "स्वास्थ्य एवं चिकित्सा शिविर",
+      mr: "आरोग्य व वैद्यकीय शिबिरे",
+    },
+    mappedAnnouncementCategory: "HEALTH_SANITATION",
+  },
+  {
+    id: "GARBAGE_SANITATION",
+    label: {
+      en: "Garbage Collection & Sanitation",
+      hi: "कचरा संग्रहण एवं स्वच्छता",
+      mr: "कचरा संकलन व स्वच्छता",
+    },
+    mappedAnnouncementCategory: "HEALTH_SANITATION",
+  },
+  {
+    id: "GOVERNMENT_SCHEMES",
+    label: {
+      en: "Government Schemes & Public Services",
+      hi: "सरकारी योजनाएं एवं जन सेवाएं",
+      mr: "शासकीय योजना व सार्वजनिक सेवा",
+    },
+    mappedAnnouncementCategory: "GOVERNMENT_SCHEMES",
+  },
+  {
+    id: "PUBLIC_EVENTS",
+    label: {
+      en: "Public Events & Meetings",
+      hi: "सार्वजनिक कार्यक्रम एवं बैठकें",
+      mr: "सार्वजनिक कार्यक्रम व बैठका",
+    },
+    mappedAnnouncementCategory: "UPCOMING_EVENTS",
+  },
+  {
+    id: "EMERGENCY_ANNOUNCEMENTS",
+    label: {
+      en: "Emergency Announcements",
+      hi: "आपातकालीन घोषणाएं",
+      mr: "आपत्कालीन घोषणा",
+    },
+    mappedAnnouncementCategory: "IMPORTANT_NOTICES",
+  },
+  {
+    id: "INFRASTRUCTURE_DEVELOPMENT",
+    label: {
+      en: "Infrastructure Development",
+      hi: "बुनियादी ढांचा विकास",
+      mr: "पायाभूत सुविधा विकास",
+    },
+    mappedAnnouncementCategory: "ROAD_INFRASTRUCTURE",
+  },
+  {
+    id: "OTHER_DISTRICT_UPDATES",
+    label: {
+      en: "Other District Updates",
+      hi: "अन्य जिला अपडेट",
+      mr: "इतर जिल्हा अपडेट्स",
+    },
+    mappedAnnouncementCategory: "PUBLIC_ANNOUNCEMENTS",
+  },
+];
+
+export function mapSuggestionToAnnouncementCategory(
+  category: SuggestionCategory
+): AnnouncementCategory {
+  return (
+    SUGGESTION_CATEGORIES.find((c) => c.id === category)?.mappedAnnouncementCategory ??
+    "PUBLIC_ANNOUNCEMENTS"
+  );
+}
+
+export function getSuggestionCategoryLabel(
+  category: SuggestionCategory,
+  lang: LangCode = "en"
+): string {
+  const found = SUGGESTION_CATEGORIES.find((c) => c.id === category);
+  return found ? found.label[lang] || found.label.en : category;
+}
 
 export interface LocalizedAnnouncementText {
   en: string;
@@ -116,7 +286,10 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: string;
     allCategories: string;
     importantBadge: string;
+    urgentBadge: string;
     normalBadge: string;
+    suggestUpdateBtn: string;
+    mySuggestionsBtn: string;
     sampleBadge: string;
     officialBadge: string;
     publishedLabel: string;
@@ -151,7 +324,10 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: "Clear search",
     allCategories: "All",
     importantBadge: "Important",
+    urgentBadge: "Urgent",
     normalBadge: "Normal",
+    suggestUpdateBtn: "Suggest an Update",
+    mySuggestionsBtn: "My Suggestions",
     sampleBadge: "Sample",
     officialBadge: "Official NMC",
     publishedLabel: "Published",
@@ -186,7 +362,10 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: "खोज साफ़ करें",
     allCategories: "सभी",
     importantBadge: "महत्वपूर्ण",
+    urgentBadge: "अत्यावश्यक",
     normalBadge: "सामान्य",
+    suggestUpdateBtn: "अपडेट सुझाएं",
+    mySuggestionsBtn: "मेरे सुझाव",
     sampleBadge: "नमूना",
     officialBadge: "आधिकारिक NMC",
     publishedLabel: "प्रकाशित",
@@ -221,7 +400,10 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: "शोध साफ करा",
     allCategories: "सर्व",
     importantBadge: "महत्त्वाचे",
+    urgentBadge: "तातडीचे",
     normalBadge: "सामान्य",
+    suggestUpdateBtn: "अपडेट सुचवा",
+    mySuggestionsBtn: "माझ्या सूचना",
     sampleBadge: "नमुना",
     officialBadge: "अधिकृत NMC",
     publishedLabel: "प्रकाशित",
