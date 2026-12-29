@@ -2,14 +2,20 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
   CheckCircle2,
   Clock,
+  Layers,
+  MapPin,
   RefreshCw,
   ShieldAlert,
-  TrendingUp,
+  ShieldCheck,
+  Users,
 } from "lucide-react";
+import { AnimatedBackground } from "@/components/core/animated-background";
+import { AnimatedNumber } from "@/components/core/animated-number";
 import { IntakeResolvedChart, StatusDonutChart } from "@/components/ui/IntakeResolvedChart";
 import { DEFAULT_SUPPORTED_CITIES } from "@/lib/locations";
 import type { CategoryRecord, DepartmentRecord, SessionContext } from "@/lib/types";
@@ -184,21 +190,23 @@ export function StaffAnalyticsPanel({
   return (
     <div className="space-y-5">
       {/* Header & Filters */}
-      <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 shadow-2xs space-y-4">
+      <div className="bg-[#FFFCF7] rounded-2xl border border-[#E6D9C9] p-4 sm:p-5 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-[#142B4A] flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-[#2563EB]" />
-              {scopeTitle}
+            <h2 className="text-base sm:text-lg font-bold text-[#25221F] flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-[#FCEEE5] border border-[#F0C8B6] text-[#C65325] flex items-center justify-center shrink-0">
+                <BarChart3 className="w-4 h-4" />
+              </span>
+              <span>{scopeTitle}</span>
             </h2>
-            <p className="text-xs text-[#64748B] mt-0.5">{scopeSubtitle}</p>
+            <p className="text-xs text-[#6B615A] mt-0.5 pl-10">{scopeSubtitle}</p>
           </div>
           <div className="flex items-center gap-2">
             <select
               aria-label="Trend granularity"
               value={granularity}
               onChange={(e) => setGranularity(e.target.value as "daily" | "weekly" | "monthly" | "yearly")}
-              className="h-9 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#142B4A]"
+              className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 text-xs font-semibold text-[#25221F] focus:outline-none focus:border-[#C65325]"
             >
               <option value="daily">Daily Trends</option>
               <option value="weekly">Weekly Trends</option>
@@ -208,9 +216,9 @@ export function StaffAnalyticsPanel({
             <button
               type="button"
               onClick={() => void loadAnalytics()}
-              className="h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#142B4A] inline-flex items-center gap-1.5"
+              className="h-9 px-3.5 rounded-xl border border-[#E6D9C9] bg-white hover:bg-[#FDF8F3] text-xs font-semibold text-[#25221F] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#C65325] ${loading ? "animate-spin" : ""}`} />
               Refresh
             </button>
           </div>
@@ -332,56 +340,96 @@ export function StaffAnalyticsPanel({
       )}
 
       {loading && !data ? (
-        <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-20 rounded-lg bg-white border border-slate-200 animate-pulse" />
-          ))}
+        <div className="space-y-4 animate-pulse">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-24 rounded-2xl bg-white border border-[#E6D9C9]" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div className="xl:col-span-8 h-72 rounded-2xl bg-white border border-[#E6D9C9]" />
+            <div className="xl:col-span-4 h-72 rounded-2xl bg-white border border-[#E6D9C9]" />
+          </div>
         </div>
       ) : data && (
         <>
           {/* Overview KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-            <div className="h-full bg-white rounded-lg border border-slate-200 p-3.5 flex flex-col justify-between">
-              <div className="text-[11px] font-semibold text-[#64748B]">Total Scoped</div>
-              <div className="text-2xl font-bold text-[#142B4A] mt-1 tabular-nums">{data.overview.total}</div>
-            </div>
-            <div className="h-full bg-white rounded-lg border border-amber-200 p-3.5 flex flex-col justify-between">
-              <div className="text-[11px] font-semibold text-amber-800">Pending / Review</div>
-              <div className="text-2xl font-bold text-amber-900 mt-1 tabular-nums">{data.overview.pending}</div>
-            </div>
-            <div className="h-full bg-white rounded-lg border border-blue-200 p-3.5 flex flex-col justify-between">
-              <div className="text-[11px] font-semibold text-blue-800">In Progress</div>
-              <div className="text-2xl font-bold text-blue-900 mt-1 tabular-nums">{data.overview.inProgress}</div>
-            </div>
-            <div className="h-full bg-white rounded-lg border border-emerald-200 p-3.5 flex flex-col justify-between">
-              <div className="text-[11px] font-semibold text-emerald-800 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Resolved / Closed
+            <div className="h-full rounded-2xl bg-gradient-to-br from-white to-[#F4F7FA] border border-slate-200 p-3.5 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#64748B]">
+                <span>Total Scoped</span>
+                <Layers className="w-3.5 h-3.5 text-[#142B4A]" />
               </div>
-              <div className="text-2xl font-bold text-emerald-800 mt-1 tabular-nums">
-                {data.overview.resolved + data.overview.closed}
+              <div className="text-2xl font-bold text-[#142B4A] mt-2 tabular-nums">
+                <AnimatedNumber value={data.overview.total} />
               </div>
             </div>
-            <div className="h-full bg-white rounded-lg border border-rose-200 p-3.5 flex flex-col justify-between">
-              <div className="text-[11px] font-semibold text-rose-800 flex items-center gap-1">
-                <AlertTriangle className="w-3.5 h-3.5" /> Overdue / Critical
+
+            <div className="h-full rounded-2xl bg-gradient-to-br from-white to-[#FFFBEB] border border-amber-200/80 p-3.5 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-amber-800">
+                <span>Pending / Review</span>
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
               </div>
-              <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">
-                {data.overview.overdue} / {data.overview.critical}
+              <div className="text-2xl font-bold text-amber-900 mt-2 tabular-nums">
+                <AnimatedNumber value={data.overview.pending} />
               </div>
             </div>
-            <div className="h-full bg-white rounded-lg border border-teal-200 p-3.5 flex flex-col justify-between">
-              <div className="text-[11px] font-semibold text-teal-800 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" /> SLA Compliance
+
+            <div className="h-full rounded-2xl bg-gradient-to-br from-white to-[#EFF6FF] border border-blue-200/80 p-3.5 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-blue-800">
+                <span>In Progress</span>
+                <Activity className="w-3.5 h-3.5 text-blue-600" />
               </div>
-              <div className="text-2xl font-bold text-teal-900 mt-1 tabular-nums">
+              <div className="text-2xl font-bold text-blue-900 mt-2 tabular-nums">
+                <AnimatedNumber value={data.overview.inProgress} />
+              </div>
+            </div>
+
+            <div className="h-full rounded-2xl bg-gradient-to-br from-white to-[#F2FAF6] border border-emerald-200/80 p-3.5 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-emerald-800">
+                <span>Resolved / Closed</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+              </div>
+              <div className="text-2xl font-bold text-emerald-800 mt-2 tabular-nums">
+                <AnimatedNumber value={data.overview.resolved + data.overview.closed} />
+              </div>
+            </div>
+
+            <div className="h-full rounded-2xl bg-gradient-to-br from-white to-[#FFF5F5] border border-rose-200/80 p-3.5 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-rose-800">
+                <span>Overdue / Critical</span>
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+              </div>
+              <div className="text-2xl font-bold text-rose-800 mt-2 tabular-nums">
+                <AnimatedNumber value={data.overview.overdue} /> /{" "}
+                <AnimatedNumber value={data.overview.critical} />
+              </div>
+            </div>
+
+            <div className="h-full rounded-2xl bg-gradient-to-br from-white to-[#FDF8F3] border border-[#E6D9C9] p-3.5 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#A63D12]">
+                <span>SLA Compliance</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-[#C65325]" />
+              </div>
+              <div className="text-2xl font-bold text-[#25221F] mt-2 tabular-nums">
                 {data.slaSummary.overallCompliancePct}%
               </div>
-              <div className="text-[10px] text-[#64748B]">Avg {data.slaSummary.avgResolutionDays}d</div>
+              <div className="text-[10px] text-[#6B615A]">
+                Avg {data.slaSummary.avgResolutionDays}d
+              </div>
             </div>
           </div>
 
           {/* Quick Date Range Preset Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <AnimatedBackground
+            value={datePreset}
+            onValueChange={(id) => {
+              if (id) applyDatePreset(id as typeof datePreset);
+            }}
+            className="rounded-xl bg-[#C65325] shadow-2xs"
+            transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+            wrapperClassName="relative flex flex-wrap items-center gap-1.5 text-xs"
+          >
             {(
               [
                 { id: "today", label: "Today" },
@@ -396,17 +444,17 @@ export function StaffAnalyticsPanel({
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => applyDatePreset(opt.id)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition cursor-pointer ${
+                data-id={opt.id}
+                className={`px-3 py-1.5 rounded-xl font-semibold transition-colors duration-200 cursor-pointer ${
                   datePreset === opt.id
-                    ? "bg-[#2563EB] text-white"
-                    : "bg-white text-[#334155] border border-[#E2E8F0] hover:bg-[#F1F5F9]"
+                    ? "text-white"
+                    : "text-[#25221F] border border-[#E6D9C9] hover:text-[#C65325]"
                 }`}
               >
                 {opt.label}
               </button>
             ))}
-          </div>
+          </AnimatedBackground>
 
           {/* Time Trends + Donut Status Distribution + SLA Summary */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
@@ -414,9 +462,9 @@ export function StaffAnalyticsPanel({
               <IntakeResolvedChart trends={data.trends} granularity={granularity} />
             </div>
 
-            <div className="xl:col-span-4 min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col justify-between space-y-4 text-xs shadow-2xs">
-              <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-[#2563EB]" />
+            <div className="xl:col-span-4 min-w-0 h-full bg-white rounded-2xl border border-[#E6D9C9] p-5 flex flex-col justify-between space-y-4 text-xs shadow-2xs">
+              <h3 className="text-sm font-bold text-[#25221F] flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-[#C65325]" />
                 Status Distribution &amp; SLA
               </h3>
               <StatusDonutChart
@@ -452,31 +500,32 @@ export function StaffAnalyticsPanel({
 
           {/* Category Breakdown + Taluka / Officer Tables */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
-            <div className="min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] overflow-hidden flex flex-col">
-              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] text-sm font-bold text-[#142B4A]">
-                Category Breakdown ({data.categoryBreakdown.length})
+            <div className="min-w-0 h-full bg-white rounded-2xl border border-[#E6D9C9] shadow-2xs overflow-hidden flex flex-col">
+              <div className="px-4 py-3.5 bg-[#FDF8F3] border-b border-[#E6D9C9] text-sm font-bold text-[#25221F] flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#C65325]" />
+                <span>Category Breakdown ({data.categoryBreakdown.length})</span>
               </div>
               <div className="overflow-x-auto flex-1 max-h-80">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0] sticky top-0">
+                  <thead className="bg-[#FDF8F3] text-[#6B615A] border-b border-[#E6D9C9] sticky top-0">
                     <tr>
-                      <th className="px-3 py-2">Category</th>
-                      <th className="px-3 py-2 text-right">Total</th>
-                      <th className="px-3 py-2 text-right">Share</th>
-                      <th className="px-3 py-2 text-right">Pending</th>
-                      <th className="px-3 py-2 text-right">Resolved</th>
+                      <th className="px-3.5 py-2.5">Category</th>
+                      <th className="px-3 py-2.5 text-right">Total</th>
+                      <th className="px-3 py-2.5 text-right">Share</th>
+                      <th className="px-3 py-2.5 text-right">Pending</th>
+                      <th className="px-3.5 py-2.5 text-right">Resolved</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#F3ECE3]">
                     {data.categoryBreakdown.map((c) => (
-                      <tr key={c.category_id} className="hover:bg-slate-50">
-                        <td className="px-3 py-2 font-medium text-[#172B4D]">
+                      <tr key={c.category_id} className="hover:bg-[#FDF8F3]/70 transition-colors">
+                        <td className="px-3.5 py-2.5 font-medium text-[#25221F]">
                           {c.category_id} • {c.subcategory}
                         </td>
-                        <td className="px-3 py-2 text-right font-bold tabular-nums">{c.total}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-[#64748B]">{c.pct}%</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-amber-700">{c.pending}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-emerald-700">{c.resolved}</td>
+                        <td className="px-3 py-2.5 text-right font-bold tabular-nums">{c.total}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-[#6B615A]">{c.pct}%</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums text-amber-700">{c.pending}</td>
+                        <td className="px-3.5 py-2.5 text-right tabular-nums text-emerald-700">{c.resolved}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -484,55 +533,62 @@ export function StaffAnalyticsPanel({
               </div>
             </div>
 
-            <div className="min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] overflow-hidden flex flex-col">
-              <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] text-sm font-bold text-[#142B4A]">
-                {isDeptOfficer && data.officerWorkload.length > 0
-                  ? `Departmental Officer Workload (${data.officerWorkload.length})`
-                  : `Taluka Distribution (${data.regionalStats.length})`}
+            <div className="min-w-0 h-full bg-white rounded-2xl border border-[#E6D9C9] shadow-2xs overflow-hidden flex flex-col">
+              <div className="px-4 py-3.5 bg-[#FDF8F3] border-b border-[#E6D9C9] text-sm font-bold text-[#25221F] flex items-center gap-2">
+                {isDeptOfficer && data.officerWorkload.length > 0 ? (
+                  <Users className="w-4 h-4 text-[#C65325]" />
+                ) : (
+                  <MapPin className="w-4 h-4 text-[#C65325]" />
+                )}
+                <span>
+                  {isDeptOfficer && data.officerWorkload.length > 0
+                    ? `Departmental Officer Workload (${data.officerWorkload.length})`
+                    : `Taluka Distribution (${data.regionalStats.length})`}
+                </span>
               </div>
               <div className="overflow-x-auto flex-1 max-h-80">
                 {isDeptOfficer && data.officerWorkload.length > 0 ? (
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0] sticky top-0">
+                    <thead className="bg-[#FDF8F3] text-[#6B615A] border-b border-[#E6D9C9] sticky top-0">
                       <tr>
-                        <th className="px-3 py-2">Officer / Team</th>
-                        <th className="px-3 py-2 text-right">Assigned</th>
-                        <th className="px-3 py-2 text-right">Pending</th>
-                        <th className="px-3 py-2 text-right">Resolved</th>
-                        <th className="px-3 py-2 text-right">Avg Days</th>
+                        <th className="px-3.5 py-2.5">Officer / Team</th>
+                        <th className="px-3 py-2.5 text-right">Assigned</th>
+                        <th className="px-3 py-2.5 text-right">Pending</th>
+                        <th className="px-3 py-2.5 text-right">Resolved</th>
+                        <th className="px-3.5 py-2.5 text-right">Avg Days</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#F3ECE3]">
                       {data.officerWorkload.map((o) => (
-                        <tr key={o.officerName} className="hover:bg-slate-50">
-                          <td className="px-3 py-2 font-medium text-[#172B4D]">{o.officerName}</td>
-                          <td className="px-3 py-2 text-right font-bold tabular-nums">{o.assigned}</td>
-                          <td className="px-3 py-2 text-right text-amber-700 tabular-nums">{o.pending}</td>
-                          <td className="px-3 py-2 text-right text-emerald-700 tabular-nums">{o.resolved}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{o.avgDays}d</td>
+                        <tr key={o.officerName} className="hover:bg-[#FDF8F3]/70 transition-colors">
+                          <td className="px-3.5 py-2.5 font-medium text-[#25221F]">{o.officerName}</td>
+                          <td className="px-3 py-2.5 text-right font-bold tabular-nums">{o.assigned}</td>
+                          <td className="px-3 py-2.5 text-right text-amber-700 tabular-nums">{o.pending}</td>
+                          <td className="px-3 py-2.5 text-right text-emerald-700 tabular-nums">{o.resolved}</td>
+                          <td className="px-3.5 py-2.5 text-right tabular-nums">{o.avgDays}d</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 ) : (
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-[#E2E8F0] sticky top-0">
+                    <thead className="bg-[#FDF8F3] text-[#6B615A] border-b border-[#E6D9C9] sticky top-0">
                       <tr>
-                        <th className="px-3 py-2">Taluka</th>
-                        <th className="px-3 py-2 text-right">Total</th>
-                        <th className="px-3 py-2 text-right">Open</th>
-                        <th className="px-3 py-2 text-right">Resolved</th>
-                        <th className="px-3 py-2 text-right">Breached</th>
+                        <th className="px-3.5 py-2.5">Taluka</th>
+                        <th className="px-3 py-2.5 text-right">Total</th>
+                        <th className="px-3 py-2.5 text-right">Open</th>
+                        <th className="px-3 py-2.5 text-right">Resolved</th>
+                        <th className="px-3.5 py-2.5 text-right">Breached</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-[#F3ECE3]">
                       {data.regionalStats.map((r) => (
-                        <tr key={r.taluka} className="hover:bg-slate-50">
-                          <td className="px-3 py-2 font-medium text-[#172B4D]">{r.taluka}</td>
-                          <td className="px-3 py-2 text-right font-bold tabular-nums">{r.total}</td>
-                          <td className="px-3 py-2 text-right text-amber-700 tabular-nums">{r.openCount}</td>
-                          <td className="px-3 py-2 text-right text-emerald-700 tabular-nums">{r.resolvedCount}</td>
-                          <td className="px-3 py-2 text-right text-rose-700 tabular-nums">{r.breachedCount}</td>
+                        <tr key={r.taluka} className="hover:bg-[#FDF8F3]/70 transition-colors">
+                          <td className="px-3.5 py-2.5 font-medium text-[#25221F]">{r.taluka}</td>
+                          <td className="px-3 py-2.5 text-right font-bold tabular-nums">{r.total}</td>
+                          <td className="px-3 py-2.5 text-right text-amber-700 tabular-nums">{r.openCount}</td>
+                          <td className="px-3 py-2.5 text-right text-emerald-700 tabular-nums">{r.resolvedCount}</td>
+                          <td className="px-3.5 py-2.5 text-right text-rose-700 tabular-nums">{r.breachedCount}</td>
                         </tr>
                       ))}
                     </tbody>

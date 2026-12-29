@@ -12,21 +12,17 @@ export function isDemoCredentialsDisabled(): boolean {
 }
 
 export function getSeededDemoPassword(userId: string): string | null {
-  if (userId === "USR-ADMIN-01") return "Admin@Nanded2026";
-  if (userId === "USR-CAT-INFRA") return "Infra@2026";
-  if (userId === "USR-CAT-SAFETY") return "Safety@2026";
-  if (userId === "USR-CAT-CIVIC") return "Civic@2026";
-  if (/^USR-OFF-(D\d{3})$/i.test(userId)) {
-    const match = userId.toUpperCase().match(/^USR-OFF-(D\d{3})$/);
-    if (match) return `Officer@${match[1]}!`;
-  }
-  if (/^USR-STAFF-(D\d{3})$/i.test(userId)) {
-    const match = userId.toUpperCase().match(/^USR-STAFF-(D\d{3})$/);
-    if (match) return `Staff@${match[1]}!`;
-  }
-  if (/^USR-CITIZEN-\d+$/i.test(userId)) {
-    return "Citizen@2026";
-  }
+  const id = userId.toUpperCase();
+  if (id === "USR-ADMIN-01") return "Admin#Nanded2026!";
+  if (id === "USR-CAT-INFRA") return "CatInfra#2026!";
+  if (id === "USR-CAT-SAFETY") return "CatSafety#2026!";
+  if (id === "USR-CAT-CIVIC") return "CatCivic#2026!";
+  const offMatch = id.match(/^USR-OFF-(D\d{3})$/);
+  if (offMatch) return `Officer#${offMatch[1]}#2026`;
+  const staffMatch = id.match(/^USR-STAFF-(D\d{3})$/);
+  if (staffMatch) return `Staff#${staffMatch[1]}#2026`;
+  const citizenMatch = id.match(/^USR-CITIZEN-(\d+)$/);
+  if (citizenMatch) return `Citizen#${citizenMatch[1]}#2026`;
   return null;
 }
 
