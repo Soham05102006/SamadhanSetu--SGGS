@@ -26,6 +26,7 @@ import {
 import { triggerLightweightCivicDetection } from "./ai-civic-updates-service";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
+import { refreshHotspotsForGrievance } from "./hotspots/hotspot-engine";
 import { buildTraceLinks } from "./observability";
 import { previewTriage, SAMPLE_TALUKAS } from "./triage";
 import { recordWorkflowDecisionForLearning } from "./ai-decision-service";
@@ -1293,6 +1294,9 @@ export async function createConfirmedGrievance(input: {
       attachments: savedAttachments,
     };
   });
+
+  // Trigger non-blocking E6 recurring hotspot refresh
+  void refreshHotspotsForGrievance(createdResult.grievanceId);
 
   // Trigger non-blocking citizen registration confirmation email
   void enqueueCitizenStatusNotification({

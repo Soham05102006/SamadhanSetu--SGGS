@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  generateDecisionSupportRecommendation,
+  getDecisionSupportBundle,
   recordRecommendationFeedback,
 } from "@/lib/ai-decision-service";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
@@ -18,11 +18,11 @@ export async function GET(
   const { searchParams } = new URL(req.url);
   const refresh = searchParams.get("refresh") === "true";
 
-  const rec = await generateDecisionSupportRecommendation(id.toUpperCase(), refresh);
-  if (!rec) {
+  const bundle = await getDecisionSupportBundle(id.toUpperCase(), refresh);
+  if (!bundle) {
     return NextResponse.json({ error: "Grievance not found." }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, recommendation: rec });
+  return NextResponse.json({ ok: true, ...bundle });
 }
 
 export async function POST(
@@ -34,11 +34,11 @@ export async function POST(
     return NextResponse.json({ error: "Staff or Admin role required." }, { status: 403 });
   }
   const { id } = await context.params;
-  const rec = await generateDecisionSupportRecommendation(id.toUpperCase(), true);
-  if (!rec) {
+  const bundle = await getDecisionSupportBundle(id.toUpperCase(), true);
+  if (!bundle) {
     return NextResponse.json({ error: "Grievance not found." }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, recommendation: rec });
+  return NextResponse.json({ ok: true, ...bundle });
 }
 
 export async function PATCH(

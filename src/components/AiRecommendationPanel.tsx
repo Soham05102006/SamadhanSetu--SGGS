@@ -4,33 +4,47 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   Bot,
+  Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Database,
   Edit3,
   FileCheck2,
+  History,
   Info,
   RefreshCw,
   ShieldAlert,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  UserCheck,
 } from "lucide-react";
-import type { AiRecommendationRecord } from "@/lib/ai-decision-service";
+import type {
+  ActualGrievanceSnapshot,
+  AiRecommendationRecord,
+} from "@/lib/ai-decision-service";
 import type { PriorityLevel } from "@/lib/types";
 
 interface AiRecommendationPanelProps {
   grievanceId: string;
+  /** Changes whenever the underlying grievance updates so the panel stays in sync */
+  grievanceVersionKey?: string;
   readOnly?: boolean;
-  onApplyRecommendation?: (rec: AiRecommendationRecord) => void;
+  onApplyRecommendation?: (rec: AiRecommendationRecord) => Promise<void> | void;
 }
 
 export function AiRecommendationPanel({
   grievanceId,
+  grievanceVersionKey = "",
   readOnly = false,
   onApplyRecommendation,
 }: AiRecommendationPanelProps) {
   const [rec, setRec] = useState<AiRecommendationRecord | null>(null);
+  const [actualState, setActualState] = useState<ActualGrievanceSnapshot | null>(null);
+  const [history, setHistory] = useState<AiRecommendationRecord[]>([]);
+  const [showOriginalAdvisory, setShowOriginalAdvisory] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showReasonBox, setShowReasonBox] = useState<"MODIFY" | "REJECT" | null>(null);
@@ -43,11 +57,14 @@ export function AiRecommendationPanel({
       setFeedbackMsg(null);
       try {
         const res = await fetch(
-          `/api/grievances/${encodeURIComponent(grievanceId)}/ai-recommendation${refresh ? "?refresh=true" : ""}`
+          `/api/grievances/${encodeURIComponent(grievanceId)}/ai-recommendation${refresh ? "?refresh=true" : ""}`,
+          { cache: "no-store" }
         );
         if (res.ok) {
           const data = await res.json();
           setRec(data.recommendation ?? null);
+          setActualState(data.actualGrievanceState ?? null);
+          setHistory(Array.isArray(data.history) ? data.history : []);
         }
       } catch {
         setFeedbackMsg({ type: "err", text: "Unable to reach AI decision support endpoint." });
@@ -61,8 +78,9 @@ export function AiRecommendationPanel({
   useEffect(() => {
     setShowReasonBox(null);
     setReason("");
+    setShowOriginalAdvisory(false);
     void loadRecommendation(false);
-  }, [grievanceId, loadRecommendation]);
+  }, [grievanceId, grievanceVersionKey, loadRecommendation]);
 
   async function submitDecision(decision: "ACCEPT" | "MODIFY" | "REJECT") {
     if (!rec) return;
@@ -88,14 +106,19 @@ export function AiRecommendationPanel({
         setFeedbackMsg({ type: "err", text: json.error || "Unable to record AI decision feedback." });
       } else {
         setRec(json.recommendation);
+        if (json.actualGrievanceState) setActualState(json.actualGrievanceState);
+        if (Array.isArray(json.history)) setHistory(json.history);
         setShowReasonBox(null);
         setReason("");
         setFeedbackMsg({
           type: "ok",
-          text: `Decision (${decision}) saved to database and recorded in audit timeline.`,
+          text:
+            decision === "ACCEPT"
+              ? "Recommendation accepted, applied to grievance record, and logged in audit history."
+              : `Decision (${decision}) saved to database and recorded in audit timeline.`,
         });
         if (decision === "ACCEPT" && onApplyRecommendation) {
-          onApplyRecommendation(json.recommendation);
+          await onApplyRecommendation(json.recommendation);
         }
       }
     } catch {
@@ -135,14 +158,21 @@ export function AiRecommendationPanel({
   }
 
   const sa = rec.structured_analysis;
+  const isImplemented = rec.status === "ACCEPTED";
+  const implementedActions = sa.implemented_actions ?? [];
+  const implementedAt = sa.implemented_at || rec.reviewed_at || rec.updated_at;
 
   return (
     <div className="space-y-4">
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#142B4A] text-white flex items-center justify-center shrink-0">
-            <Bot className="w-4 h-4" />
+          <div
+            className={`w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0 ${
+              isImplemented ? "bg-emerald-700" : "bg-[#142B4A]"
+            }`}
+          >
+            {isImplemented ? <UserCheck className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
           </div>
           <div>
             <div className="text-sm font-bold text-[#142B4A] flex flex-wrap items-center gap-2">
@@ -150,22 +180,32 @@ export function AiRecommendationPanel({
               <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-800 border border-blue-200">
                 Reliability: {Math.round(rec.confidence_score * 100)}%
               </span>
-              {rec.status !== "PENDING" && (
+              {rec.status === "PENDING" ? (
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  AI Suggested • Awaiting Human Review
+                </span>
+              ) : (
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                     rec.status === "ACCEPTED"
                       ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                       : rec.status === "MODIFIED"
                         ? "bg-amber-50 text-amber-800 border-amber-200"
-                        : "bg-rose-50 text-rose-800 border-rose-200"
+                        : rec.status === "SUPERSEDED"
+                          ? "bg-slate-100 text-slate-700 border-slate-200"
+                          : "bg-rose-50 text-rose-800 border-rose-200"
                   }`}
                 >
-                  Officer Decision: {rec.status}
+                  {rec.status === "ACCEPTED"
+                    ? "ACCEPTED AND IMPLEMENTED"
+                    : `Officer Decision: ${rec.status}`}
                 </span>
               )}
             </div>
             <div className="text-[11px] text-[#64748B]">
-              Advisory analysis only • Human Grievance Officer retains complete final decision authority
+              {isImplemented
+                ? `Implemented by ${rec.reviewed_by_name || "Authorized Officer"} • Last updated ${new Date(rec.updated_at).toLocaleString()}`
+                : "Advisory analysis only • Human Grievance Officer retains complete final decision authority"}
             </div>
           </div>
         </div>
@@ -173,12 +213,136 @@ export function AiRecommendationPanel({
           type="button"
           disabled={loading}
           onClick={() => void loadRecommendation(true)}
-          className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#142B4A] hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-50"
+          className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#142B4A] hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           Re-Analyze
         </button>
       </div>
+
+      {/* ACCEPTED & IMPLEMENTED SUMMARY VIEW */}
+      {isImplemented && actualState && (
+        <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 to-white p-4 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+              <span>Recommendation Status: ACCEPTED AND IMPLEMENTED</span>
+            </div>
+            <span className="text-[11px] text-emerald-800 font-medium">
+              Implemented: {new Date(implementedAt).toLocaleString()}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+            <div className="rounded-lg bg-white border border-emerald-200/80 p-3">
+              <div className="text-[10.5px] font-semibold uppercase text-[#64748B]">
+                Actual Assigned Dept
+              </div>
+              <div className="font-bold text-[#142B4A] mt-1">
+                {actualState.department_id} • {actualState.department_name}
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-white border border-emerald-200/80 p-3">
+              <div className="text-[10.5px] font-semibold uppercase text-[#64748B]">
+                Actual Assigned Officer
+              </div>
+              <div className="font-bold text-[#142B4A] mt-1">
+                {actualState.assigned_officer_name || "Department Queue"}
+              </div>
+              <div className="text-[10.5px] text-[#64748B] mt-0.5">
+                Status: <strong>{actualState.status}</strong>
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-white border border-emerald-200/80 p-3">
+              <div className="text-[10.5px] font-semibold uppercase text-[#64748B]">
+                Applied Priority
+              </div>
+              <div className="mt-1.5">
+                <span
+                  className={`px-2 py-0.5 rounded text-[10.5px] font-bold border ${priorityColors[actualState.priority]}`}
+                >
+                  {actualState.priority}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-white border border-emerald-200/80 p-3">
+              <div className="text-[10.5px] font-semibold uppercase text-[#64748B]">
+                Applied SLA &amp; Deadline
+              </div>
+              <div className="font-bold text-[#142B4A] mt-1 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-emerald-700" />
+                <span>{actualState.sla_days} day(s)</span>
+              </div>
+              {actualState.deadline_iso && (
+                <div className="text-[10.5px] text-[#64748B] mt-0.5 flex items-center gap-1">
+                  <Calendar className="w-3 h-3" />
+                  Due: {actualState.deadline_iso}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {implementedActions.length > 0 && (
+            <div className="rounded-lg bg-white border border-emerald-200/80 p-3 space-y-1.5 text-xs">
+              <div className="text-[11px] font-bold text-[#142B4A] uppercase tracking-wide">
+                Implemented Actions &amp; Timeline
+              </div>
+              <ul className="list-disc pl-5 text-[11.5px] text-[#334155] space-y-0.5">
+                {implementedActions.map((act, i) => (
+                  <li key={i}>{act}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowOriginalAdvisory((v) => !v)}
+            className="text-xs font-semibold text-[#142B4A] hover:underline inline-flex items-center gap-1 cursor-pointer"
+          >
+            {showOriginalAdvisory ? (
+              <>
+                <ChevronUp className="w-3.5 h-3.5" /> Hide Original AI Advisory Details
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3.5 h-3.5" /> View Original AI Advisory Details
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* LIVE ACTUAL STATE BAR (when PENDING / REJECTED / MODIFIED) */}
+      {!isImplemented && actualState && (
+        <div className="rounded-lg border border-slate-200 bg-[#FDF8F3] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="font-semibold text-[#25221F]">
+            Current Actual Grievance State:
+          </span>
+          <div className="flex flex-wrap items-center gap-3 text-[#45515C]">
+            <span>
+              <strong>Dept:</strong> {actualState.department_id} ({actualState.department_name})
+            </span>
+            <span>
+              <strong>Priority:</strong> {actualState.priority}
+            </span>
+            <span>
+              <strong>SLA:</strong> {actualState.sla_days}d
+              {actualState.deadline_iso ? ` (Due ${actualState.deadline_iso})` : ""}
+            </span>
+            <span>
+              <strong>Status:</strong> {actualState.status}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* ADVISORY RECOMMENDATION SECTIONS (Shown when not implemented, or toggled open after implementation) */}
+      {(!isImplemented || showOriginalAdvisory) && (
+        <>
 
       {/* 1. AI Complaint Analysis & Problem Assessment */}
       <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5 text-xs">
@@ -408,8 +572,8 @@ export function AiRecommendationPanel({
         )}
       </div>
 
-      {/* 5. Officer Decision Controls */}
-      {!readOnly && (
+      {/* 5. Officer Decision Controls (only when PENDING / MODIFIED / REJECTED) */}
+      {!readOnly && !isImplemented && (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
           <div className="text-xs font-bold text-[#142B4A]">Officer Review of AI Suggestion</div>
           <div className="flex flex-wrap items-center gap-2">
@@ -417,16 +581,16 @@ export function AiRecommendationPanel({
               type="button"
               disabled={submitting}
               onClick={() => void submitDecision("ACCEPT")}
-              className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="h-8 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <ThumbsUp className="w-3.5 h-3.5" />
-              Accept AI Suggestion
+              Accept &amp; Implement Recommendation
             </button>
             <button
               type="button"
               disabled={submitting}
               onClick={() => setShowReasonBox(showReasonBox === "MODIFY" ? null : "MODIFY")}
-              className="h-8 px-3 rounded-lg bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="h-8 px-3 rounded-lg bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
               Modify Suggestion
@@ -435,7 +599,7 @@ export function AiRecommendationPanel({
               type="button"
               disabled={submitting}
               onClick={() => setShowReasonBox(showReasonBox === "REJECT" ? null : "REJECT")}
-              className="h-8 px-3 rounded-lg bg-rose-50 border border-rose-300 hover:bg-rose-100 text-rose-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="h-8 px-3 rounded-lg bg-rose-50 border border-rose-300 hover:bg-rose-100 text-rose-900 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <ThumbsDown className="w-3.5 h-3.5" />
               Reject Suggestion
@@ -506,6 +670,30 @@ export function AiRecommendationPanel({
           <strong>Confidence Basis:</strong> {sa.confidence_basis}
         </div>
       </div>
+        </>
+      )}
+
+      {/* 7. Recommendation History */}
+      {history.length > 1 && (
+        <div className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2 text-[11px]">
+          <div className="font-bold text-[#142B4A] flex items-center gap-1.5">
+            <History className="w-3.5 h-3.5 text-[#C65325]" />
+            Previous Recommendation History ({history.length})
+          </div>
+          <div className="divide-y divide-slate-100">
+            {history.map((h) => (
+              <div key={h.recommendation_id} className="py-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[#334155]">
+                  {h.recommendation_id} • {h.recommended_department_id || "—"} ({h.recommended_priority})
+                </span>
+                <span className="text-[#64748B]">
+                  <strong>{h.status}</strong> • {new Date(h.updated_at).toLocaleString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

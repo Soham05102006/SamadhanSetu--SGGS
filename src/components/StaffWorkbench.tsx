@@ -1922,7 +1922,11 @@ export function StaffWorkbench({
                   <div className="p-5">
                     <AiRecommendationPanel
                       grievanceId={detail.grievance.grievance_id}
+                      grievanceVersionKey={`${detail.grievance.department_id}|${detail.grievance.priority}|${detail.grievance.sla_days}|${detail.grievance.status}|${detail.grievance.assigned_officer_name ?? ""}|${detail.grievance.updated_at}`}
                       readOnly={Boolean(session.isSupervisory && session.readOnly)}
+                      onApplyRecommendation={async () => {
+                        await onRefreshCase?.();
+                      }}
                     />
                   </div>
                 )}

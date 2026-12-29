@@ -14,6 +14,7 @@ import {
   ClipboardList,
   ExternalLink,
   FileText,
+  Flame,
   FolderCog,
   Inbox,
   LayoutDashboard,
@@ -62,6 +63,8 @@ function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
       return <MapIcon className={cls} aria-hidden="true" />;
     case "BarChart3":
       return <BarChart3 className={cls} aria-hidden="true" />;
+    case "Flame":
+      return <Flame className={cls} aria-hidden="true" />;
     case "MessageSquare":
       return <MessageSquare className={cls} aria-hidden="true" />;
     case "Newspaper":
@@ -74,6 +77,8 @@ function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
       return <Bot className={cls} aria-hidden="true" />;
     case "Settings":
       return <Settings className={cls} aria-hidden="true" />;
+    case "ShieldAlert":
+      return <ShieldAlert className={cls} aria-hidden="true" />;
     case "UserCircle":
       return <UserCircle className={cls} aria-hidden="true" />;
     case "Monitor":

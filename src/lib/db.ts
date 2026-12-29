@@ -315,6 +315,11 @@ const ALL_TABLES = [
   "interviewer_background_jobs",
   "staff_tasks",
   "staff_task_evidence",
+  "hotspot_records",
+  "hotspot_complaint_links",
+  "hotspot_metrics",
+  "hotspot_insights",
+  "hotspot_config",
 ];
 
 async function createSchema(db: DbClient) {
@@ -1213,6 +1218,100 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_grievances_quar_sub_id ON grievances(is_quarantined, submission_date DESC, grievance_id DESC);
     CREATE INDEX IF NOT EXISTS idx_grievances_quar_inc_sub ON grievances(is_quarantined, incident_id, submission_date DESC);
     CREATE INDEX IF NOT EXISTS idx_info_req_grv_created ON info_requests(grievance_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS hotspot_records (
+      hotspot_id TEXT PRIMARY KEY,
+      location_identifier TEXT NOT NULL,
+      location_name TEXT NOT NULL,
+      taluka TEXT NOT NULL DEFAULT '',
+      locality TEXT NOT NULL DEFAULT '',
+      ward_name TEXT,
+      latitude DOUBLE PRECISION,
+      longitude DOUBLE PRECISION,
+      location_precision TEXT NOT NULL DEFAULT 'LOCALITY',
+      primary_category TEXT NOT NULL,
+      related_categories_json TEXT NOT NULL DEFAULT '[]',
+      department_id TEXT,
+      department_name TEXT,
+      pattern_types_json TEXT NOT NULL DEFAULT '[]',
+      hotspot_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      confidence_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      data_coverage DOUBLE PRECISION NOT NULL DEFAULT 0,
+      severity_level TEXT NOT NULL DEFAULT 'LOW',
+      trend_direction TEXT NOT NULL DEFAULT 'STABLE',
+      complaint_count INTEGER NOT NULL DEFAULT 0,
+      distinct_citizen_count INTEGER NOT NULL DEFAULT 0,
+      duplicate_suppressed_count INTEGER NOT NULL DEFAULT 0,
+      recurrence_count INTEGER NOT NULL DEFAULT 0,
+      first_detected_at TEXT NOT NULL,
+      last_reported_at TEXT NOT NULL,
+      last_updated_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      is_insufficient_data INTEGER NOT NULL DEFAULT 0,
+      is_bulk_flagged INTEGER NOT NULL DEFAULT 0,
+      explanation_text TEXT NOT NULL DEFAULT '',
+      suggested_action TEXT NOT NULL DEFAULT '',
+      score_breakdown_json TEXT NOT NULL DEFAULT '{}'
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_complaint_links (
+      id TEXT PRIMARY KEY,
+      hotspot_id TEXT NOT NULL REFERENCES hotspot_records(hotspot_id) ON DELETE CASCADE,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      relationship_type TEXT NOT NULL DEFAULT 'PRIMARY',
+      matching_confidence DOUBLE PRECISION NOT NULL DEFAULT 0.8,
+      is_duplicate_of TEXT,
+      citizen_hash TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE(hotspot_id, grievance_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_metrics (
+      id TEXT PRIMARY KEY,
+      hotspot_id TEXT NOT NULL REFERENCES hotspot_records(hotspot_id) ON DELETE CASCADE,
+      period_key TEXT NOT NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      complaint_count INTEGER NOT NULL DEFAULT 0,
+      distinct_citizen_count INTEGER NOT NULL DEFAULT 0,
+      severity_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      recurrence_count INTEGER NOT NULL DEFAULT 0,
+      trend_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      growth_rate DOUBLE PRECISION NOT NULL DEFAULT 0,
+      data_coverage DOUBLE PRECISION NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_insights (
+      id TEXT PRIMARY KEY,
+      hotspot_id TEXT NOT NULL REFERENCES hotspot_records(hotspot_id) ON DELETE CASCADE,
+      insight_type TEXT NOT NULL,
+      explanation TEXT NOT NULL,
+      suggested_action TEXT NOT NULL,
+      evidence_reference TEXT NOT NULL DEFAULT '',
+      suggested_department_id TEXT,
+      suggested_priority TEXT NOT NULL DEFAULT 'MEDIUM',
+      human_verification_required INTEGER NOT NULL DEFAULT 1,
+      is_hypothesis INTEGER NOT NULL DEFAULT 1,
+      confidence DOUBLE PRECISION NOT NULL DEFAULT 0.7,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_config (
+      config_id TEXT PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      last_analysis_at TEXT,
+      last_analysis_duration_ms INTEGER,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_hotspot_records_score ON hotspot_records(hotspot_score DESC, severity_level);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_records_loc ON hotspot_records(location_identifier, primary_category);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_links_grv ON hotspot_complaint_links(grievance_id);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_links_hs ON hotspot_complaint_links(hotspot_id, relationship_type);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_metrics_hs ON hotspot_metrics(hotspot_id, period_key);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_insights_hs ON hotspot_insights(hotspot_id, insight_type);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated

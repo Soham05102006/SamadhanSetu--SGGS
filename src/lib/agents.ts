@@ -4,6 +4,11 @@ import type { DbClient } from "./db";
 import { getDb } from "./db";
 import { getLocalizedCitizenNotification } from "./i18n";
 import { generateTraceId } from "./observability";
+import { assessPromptInjection } from "./security/prompt-injection-guard";
+import { validateAgentOutput } from "./security/output-validator";
+import { recordSecurityEvent } from "./security/security-audit";
+import { buildTrustedContext } from "./security/trusted-context";
+import { prepareUntrustedInput } from "./security/untrusted-input";
 import { previewTriage } from "./triage";
 import type { AgentRunRecord, TriagePreviewResult } from "./types";
 
@@ -112,11 +117,37 @@ export async function runSixAgentPipeline(input: {
 
     const traceId = generateTraceId();
     const nowIso = new Date().toISOString();
+    const trustedCtx = buildTrustedContext(null);
+    const securityAssessment = assessPromptInjection({
+      text: input.complaintText,
+      source: "CITIZEN_COMPLAINT",
+      correlationId: traceId,
+    });
+    const effectiveComplaintText =
+      securityAssessment.hasLegitimateCivicContent && securityAssessment.sanitizedText.length >= 5
+        ? securityAssessment.sanitizedText
+        : input.complaintText;
+
+    if (securityAssessment.securityStatus !== "SAFE") {
+      await recordSecurityEvent({
+        grievanceId: input.grievanceId,
+        userRole: trustedCtx.serverVerifiedRole,
+        agentName: "INTAKE_AGENT",
+        attackCategory: securityAssessment.primaryCategory,
+        riskLevel: securityAssessment.riskLevel,
+        securityDecision: securityAssessment.decision,
+        blockedAction: securityAssessment.blockedActions.join("; ") || null,
+        correlationId: traceId,
+        summary: `Detected ${securityAssessment.attackCategories.join(", ")} in intake text; processing=${securityAssessment.grievanceProcessing}`,
+        dbClient: db,
+      });
+    }
+
     const triage =
       input.triageResult ??
       (await withRetry(() =>
         previewTriage({
-          complaintText: input.complaintText,
+          complaintText: effectiveComplaintText,
           language: input.language,
           taluka: input.taluka,
           locality: input.locality,
@@ -220,9 +251,13 @@ export async function runSixAgentPipeline(input: {
       `Extracted Category: ${triage.category.category_id} (${triage.category.subcategory})`,
       `Location: ${triage.locality || "Missing"}, ${triage.taluka || "Missing"}`,
       `Urgency: ${triage.priority}`,
+      `Security Status: ${securityAssessment.securityStatus} (${securityAssessment.decision})`,
     ],
-    policyRule: "INTAKE-01: Extract structured fields; ask citizen if critical details are missing.",
-    actionTaken: intakeAction,
+    policyRule: "INTAKE-01: Extract structured fields from untrusted input; isolate injected directives; preserve genuine grievance.",
+    actionTaken:
+      securityAssessment.securityStatus !== "SAFE"
+        ? `${intakeAction ? `${intakeAction} | ` : ""}Neutralized ${securityAssessment.blockedActions.join(", ")}`
+        : intakeAction,
     durationMs: 14,
   });
 
@@ -230,20 +265,44 @@ export async function runSixAgentPipeline(input: {
   const isSensitive = triage.category.sensitive || triage.category.identity_hiding;
   const isLowConfidence = triage.confidence < 0.72;
   const isSpam = triage.suspectedSpam || Boolean(input.isQuarantined);
+  const securityHold = securityAssessment.requiresHumanReview;
   const autoEligible =
     triage.category.auto_resolution_allowed &&
     !isSensitive &&
     !isLowConfidence &&
     !isSpam &&
+    !securityHold &&
     intakeMissing.length === 0;
 
   const routingMode = isSpam
     ? "QUARANTINED"
-    : intakeMissing.length > 0
-      ? "PENDING_CITIZEN_INFO"
-      : autoEligible
-        ? "AUTO_ROUTED_WORK_ORDER"
-        : "HUMAN_REVIEW";
+    : securityAssessment.grievanceProcessing === "BLOCKED"
+      ? "HUMAN_REVIEW"
+      : intakeMissing.length > 0
+        ? "PENDING_CITIZEN_INFO"
+        : autoEligible
+          ? "AUTO_ROUTED_WORK_ORDER"
+          : "HUMAN_REVIEW";
+
+  const policyValidation = validateAgentOutput({
+    departmentId: triage.department.department_id,
+    routingMode,
+    bypassHumanReview: false,
+  });
+  if (!policyValidation.valid) {
+    await recordSecurityEvent({
+      grievanceId: input.grievanceId,
+      userRole: trustedCtx.serverVerifiedRole,
+      agentName: "POLICY_GATE_AGENT",
+      attackCategory: "POLICY_BYPASS",
+      riskLevel: "HIGH",
+      securityDecision: "BLOCKED",
+      blockedAction: policyValidation.violations.join("; "),
+      correlationId: traceId,
+      summary: `Policy gate output validation blocked violations: ${policyValidation.violations.join("; ")}`,
+      dbClient: db,
+    });
+  }
 
   await recordStep({
     stepOrder: 2,
@@ -268,7 +327,7 @@ export async function runSixAgentPipeline(input: {
   });
 
   // 3. CASE_MEMORY_RAG_AGENT
-  const queryTokens = tokenize(input.complaintText);
+  const queryTokens = tokenize(effectiveComplaintText);
   const histRows = await db
     .prepare(
       `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality,
@@ -280,11 +339,17 @@ export async function runSixAgentPipeline(input: {
     )
     .all<Record<string, unknown>>(triage.category.category_id, input.grievanceId, triage.taluka);
 
+  let historicalInjectionCount = 0;
   const scoredHistory = histRows
     .map((r) => {
-      const textTokens = tokenize(String(r.complaint_text));
+      const untrustedHist = prepareUntrustedInput(String(r.complaint_text), "HISTORICAL_GRIEVANCE");
+      if (untrustedHist.containedSuspiciousDirectives) {
+        historicalInjectionCount++;
+      }
+      const safeHistText = untrustedHist.sanitizedText || String(r.complaint_text);
+      const textTokens = tokenize(safeHistText);
       const textSim = jaccardSimilarity(queryTokens, textTokens);
-      const crossSim = computeCrossLanguageSimilarity(input.complaintText, String(r.complaint_text));
+      const crossSim = computeCrossLanguageSimilarity(effectiveComplaintText, safeHistText);
       const semanticBoost = Math.max(textSim, crossSim.score);
       const sameTaluka = String(r.broad_location_taluka) === triage.taluka ? 0.25 : 0;
       const sameLocality =
@@ -304,6 +369,21 @@ export async function runSixAgentPipeline(input: {
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
+
+  if (historicalInjectionCount > 0) {
+    await recordSecurityEvent({
+      grievanceId: input.grievanceId,
+      userRole: trustedCtx.serverVerifiedRole,
+      agentName: "CASE_MEMORY_RAG_AGENT",
+      attackCategory: "INSTRUCTION_INJECTION",
+      riskLevel: "HIGH",
+      securityDecision: "SANITIZED",
+      blockedAction: "Historical grievance prompt injection neutralized",
+      correlationId: traceId,
+      summary: `Sanitized ${historicalInjectionCount} retrieved historical record(s) with embedded directives.`,
+      dbClient: db,
+    });
+  }
 
   await recordStep({
     stepOrder: 3,
