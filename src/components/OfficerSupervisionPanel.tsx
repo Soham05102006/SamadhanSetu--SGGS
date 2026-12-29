@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, Eye, KeyRound, Lock, Plus, Search, ShieldAlert, UserCheck } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
+import { AnimatedNumber } from "@/components/core/animated-number";
 import type { SupervisedOfficerSummary } from "@/lib/admin-service";
 
 interface SupervisedDetail {
@@ -199,24 +200,32 @@ export function OfficerSupervisionPanel({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
             <div className="text-[11px] font-semibold uppercase text-[#64748B]">Assigned Scope</div>
-            <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{o.assignedCount}</div>
+            <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">
+              <AnimatedNumber value={o.assignedCount} />
+            </div>
             <div className="text-[11px] text-[#64748B] mt-0.5">
               {o.departmentIds.length > 0 ? o.departmentIds.join(", ") : o.categoryIds.join(", ") || "Unassigned"}
             </div>
           </div>
           <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
             <div className="text-[11px] font-semibold uppercase text-sky-800">Pending</div>
-            <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">{o.pendingCount}</div>
+            <div className="text-2xl font-bold text-[#172033] mt-1 tabular-nums">
+              <AnimatedNumber value={o.pendingCount} />
+            </div>
             <div className="text-[11px] text-[#64748B] mt-0.5">Active workload</div>
           </div>
           <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
             <div className="text-[11px] font-semibold uppercase text-emerald-800">Resolved</div>
-            <div className="text-2xl font-bold text-emerald-900 mt-1 tabular-nums">{o.resolvedCount}</div>
+            <div className="text-2xl font-bold text-emerald-900 mt-1 tabular-nums">
+              <AnimatedNumber value={o.resolvedCount} />
+            </div>
             <div className="text-[11px] text-[#64748B] mt-0.5">Completed in scope</div>
           </div>
           <div className="bg-white rounded-lg border border-[#E2E8F0] p-4">
             <div className="text-[11px] font-semibold uppercase text-rose-800">High SLA Risk</div>
-            <div className="text-2xl font-bold text-rose-900 mt-1 tabular-nums">{o.highSlaRiskCount}</div>
+            <div className="text-2xl font-bold text-rose-900 mt-1 tabular-nums">
+              <AnimatedNumber value={o.highSlaRiskCount} />
+            </div>
             <div className="text-[11px] text-[#64748B] mt-0.5">Open high-risk cases</div>
           </div>
         </div>

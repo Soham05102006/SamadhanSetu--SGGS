@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatedNumber } from "@/components/core/animated-number";
 import {
   AlertTriangle,
   Bot,
@@ -434,7 +435,9 @@ export function StaffWorkbench({
                 <span>Total</span>
                 <ClipboardList className="w-3.5 h-3.5 text-[#142B49]" />
               </div>
-              <div className="mt-1 text-xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.total}</div>
+              <div className="mt-1 text-xl font-bold text-[#172B4D] tabular-nums">
+                <AnimatedNumber value={queueData.kpi.total} />
+              </div>
             </button>
 
             <button
@@ -446,7 +449,9 @@ export function StaffWorkbench({
                 <span>Pending / Open</span>
                 <Clock className="w-3.5 h-3.5 text-sky-700" />
               </div>
-              <div className="mt-1 text-xl font-bold text-[#172B4D] tabular-nums">{queueData.kpi.open}</div>
+              <div className="mt-1 text-xl font-bold text-[#172B4D] tabular-nums">
+                <AnimatedNumber value={queueData.kpi.open} />
+              </div>
             </button>
 
             {!isIncidentView && (
@@ -468,7 +473,9 @@ export function StaffWorkbench({
                 <span>In Progress</span>
                 <Sparkles className="w-3.5 h-3.5 text-teal-700" />
               </div>
-              <div className="mt-1 text-xl font-bold text-teal-950 tabular-nums">{queueData.kpi.inProgress ?? 0}</div>
+              <div className="mt-1 text-xl font-bold text-teal-950 tabular-nums">
+                <AnimatedNumber value={queueData.kpi.inProgress ?? 0} />
+              </div>
           </button>
           )}
 
@@ -489,7 +496,9 @@ export function StaffWorkbench({
                 <span>Critical</span>
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-700" />
               </div>
-              <div className="mt-1 text-xl font-bold text-rose-900 tabular-nums">{queueData.kpi.criticalSensitive}</div>
+              <div className="mt-1 text-xl font-bold text-rose-900 tabular-nums">
+                <AnimatedNumber value={queueData.kpi.criticalSensitive} />
+              </div>
             </button>
 
             <button
@@ -509,7 +518,9 @@ export function StaffWorkbench({
                 <span>High SLA Risk</span>
                 <ShieldAlert className="w-3.5 h-3.5 text-amber-700" />
               </div>
-              <div className="mt-1 text-xl font-bold text-amber-900 tabular-nums">{queueData.kpi.urgentSla}</div>
+              <div className="mt-1 text-xl font-bold text-amber-900 tabular-nums">
+                <AnimatedNumber value={queueData.kpi.urgentSla} />
+              </div>
             </button>
 
           {!isIncidentView && (
@@ -531,7 +542,9 @@ export function StaffWorkbench({
                 <span>Overdue</span>
                 <Clock className="w-3.5 h-3.5 text-orange-700" />
               </div>
-              <div className="mt-1 text-xl font-bold text-orange-950 tabular-nums">{queueData.kpi.overdue ?? 0}</div>
+              <div className="mt-1 text-xl font-bold text-orange-950 tabular-nums">
+                <AnimatedNumber value={queueData.kpi.overdue ?? 0} />
+              </div>
             </button>
 
             <button
@@ -552,7 +565,9 @@ export function StaffWorkbench({
                 <span>Disputed</span>
                 <History className="w-3.5 h-3.5 text-purple-700" />
               </div>
-              <div className="mt-1 text-xl font-bold text-purple-950 tabular-nums">{queueData.kpi.disputed ?? 0}</div>
+              <div className="mt-1 text-xl font-bold text-purple-950 tabular-nums">
+                <AnimatedNumber value={queueData.kpi.disputed ?? 0} />
+              </div>
           </button>
           </>
           )}
@@ -574,7 +589,9 @@ export function StaffWorkbench({
                 <span>Resolved</span>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
               </div>
-              <div className="mt-1 text-xl font-bold text-emerald-900 tabular-nums">{queueData.kpi.resolved}</div>
+              <div className="mt-1 text-xl font-bold text-emerald-900 tabular-nums">
+                <AnimatedNumber value={queueData.kpi.resolved} />
+              </div>
             </button>
           </div>
       )}

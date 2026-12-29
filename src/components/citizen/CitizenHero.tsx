@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   Bot,
   CheckCircle2,
   Clock,
@@ -15,6 +16,8 @@ import {
   Sparkles,
   UserPlus,
 } from "lucide-react";
+import { AnimatedBackground } from "@/components/core/animated-background";
+import { AnimatedNumber } from "@/components/core/animated-number";
 import type { UI_COPY } from "@/lib/i18n";
 
 type CopyType = (typeof UI_COPY)["en"];
@@ -42,6 +45,17 @@ export function CitizenHero({
   actorName = "Guest User",
   citizenStats = { total: 0, pending: 0, resolved: 0 },
 }: CitizenHeroProps) {
+  const [aiRipple, setAiRipple] = useState<{ x: number; y: number; key: number } | null>(null);
+
+  const handleAiButtonClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setAiRipple({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      key: Date.now(),
+    });
+    onSelectTab("interview");
+  };
   const stages = [
     { step: 1, label: "1. Category, Details & Docs" },
     { step: 2, label: `2. ${t.stageReview.replace(/^\d+\.\s*/, "")}` },
@@ -92,14 +106,22 @@ export function CitizenHero({
               {t.heroSubtitle}
             </p>
 
-            <div className="pt-1 flex flex-col xs:flex-row xs:flex-wrap items-stretch xs:items-center gap-2 sm:gap-2.5">
+            <AnimatedBackground
+              value={activeTab}
+              onValueChange={(id) => {
+                if (id) onSelectTab(id as CitizenHeroProps["activeTab"]);
+              }}
+              className="rounded-[10px] bg-[#C24A18] shadow-[0_6px_16px_rgba(217,86,31,0.28)]"
+              transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+              wrapperClassName="pt-1 relative flex flex-col xs:flex-row xs:flex-wrap items-stretch xs:items-center gap-2 sm:gap-2.5"
+            >
               <button
                 type="button"
-                onClick={() => onSelectTab("submit")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                data-id="submit"
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === "submit"
-                    ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
-                    : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
+                    ? "text-white"
+                    : "bg-[#FBF4EC]/70 text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
               >
                 <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -108,24 +130,46 @@ export function CitizenHero({
 
               <button
                 type="button"
-                onClick={() => onSelectTab("interview")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer text-center ${
-                  activeTab === "interview"
-                    ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
-                    : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
-                }`}
+                data-id="interview"
+                onClick={handleAiButtonClick}
+                className="group relative inline-flex rounded-[11px] p-[1.5px] bg-gradient-to-r from-[#F6C878] via-[#C65325] to-[#F6C878] ss-ai-border-shimmer ss-ai-glow-breathe transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] focus-visible:ring-offset-2"
               >
-                <Bot className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>AI Virtual Interviewer</span>
+                <span className="relative overflow-hidden w-full px-4 py-2.5 rounded-[9.5px] bg-gradient-to-r from-[#C65325] via-[#D96B2B] to-[#E59A33] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2">
+                  {/* Hover Shine Sweep */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent -translate-x-full group-hover:translate-x-[320%] transition-transform duration-700 ease-out motion-reduce:hidden"
+                  />
+
+                  {/* Click Ripple */}
+                  {aiRipple && (
+                    <span
+                      key={aiRipple.key}
+                      aria-hidden="true"
+                      style={{ left: aiRipple.x, top: aiRipple.y }}
+                      className="pointer-events-none absolute w-12 h-12 rounded-full bg-white/40 ss-ai-ripple"
+                    />
+                  )}
+
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#FFF3D6] shrink-0" aria-hidden="true" />
+                    <Bot className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </span>
+                  <span className="relative z-10">AI Virtual Interviewer</span>
+                  <ArrowRight
+                    className="relative z-10 w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => onSelectTab("track")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                data-id="track"
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === "track"
-                    ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
-                    : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
+                    ? "text-white"
+                    : "bg-[#FBF4EC]/70 text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
               >
                 <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -134,17 +178,17 @@ export function CitizenHero({
 
               <button
                 type="button"
-                onClick={() => onSelectTab("guide")}
-                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                data-id="guide"
+                className={`px-4 py-2.5 rounded-[10px] text-xs sm:text-sm font-semibold transition-colors duration-300 flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === "guide"
-                    ? "bg-[#C24A18] text-white shadow-[0_6px_16px_rgba(217,86,31,0.28)] hover:bg-[#A63D12]"
-                    : "bg-[#FBF4EC] text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
+                    ? "text-white"
+                    : "bg-[#FBF4EC]/70 text-[#2B2420] border border-[#E5D6C6] hover:border-[#C24A18]"
                 }`}
               >
                 <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {t.helpCta}
               </button>
-            </div>
+            </AnimatedBackground>
           </div>
 
           {/* Right Summary Card: Own Stats (Authenticated) or Login/Signup Access (Guest) */}
@@ -167,7 +211,10 @@ export function CitizenHero({
                     >
                       <Icon className={`w-3.5 h-3.5 mx-auto ${st.tone}`} aria-hidden="true" />
                       <div className={`text-lg font-bold mt-0.5 tabular-nums ${st.tone}`}>
-                        {st.value}
+                        <AnimatedNumber
+                          value={st.value}
+                          springOptions={{ bounce: 0, duration: 1400 }}
+                        />
                       </div>
                       <div className="text-[10px] font-medium text-[#6B615A] truncate">
                         {st.label}

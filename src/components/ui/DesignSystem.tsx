@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { AnimatedNumber } from "@/components/core/animated-number";
 
 export function UiCard({
   children,
@@ -146,7 +147,7 @@ export function MetricTile({
           {label}
         </div>
         <div className={`text-2xl font-bold tabular-nums tracking-tight ${s.valColor}`}>
-          {value}
+          {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
         </div>
         {sublabel && <div className="text-[11px] text-[#64748B] truncate">{sublabel}</div>}
       </div>

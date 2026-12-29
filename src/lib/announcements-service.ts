@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { getCachedSWR, invalidateCache } from "@/lib/server-cache";
 import {
   ANNOUNCEMENT_CATEGORIES,
   isAnnouncementActive,
@@ -79,6 +80,65 @@ function rowToAnnouncement(row: AnnouncementRow): MunicipalAnnouncement {
     isActive: Boolean(row.is_active),
     isSample: Boolean(row.is_sample),
   };
+}
+
+async function autoTranslateAnnouncement(
+  titleEn: string,
+  descriptionEn: string
+): Promise<{
+  titleHi: string;
+  titleMr: string;
+  descriptionHi: string;
+  descriptionMr: string;
+} | null> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const prompt = [
+      "Translate this Nanded Municipal Corporation public notice from English into formal, natural Hindi and Marathi.",
+      "Respond ONLY with valid JSON containing keys: titleHi, titleMr, descriptionHi, descriptionMr.",
+      JSON.stringify({ titleEn, descriptionEn }),
+    ].join("\n");
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+          },
+        }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return null;
+    const parsed = JSON.parse(text) as Record<string, unknown>;
+    const titleHi = typeof parsed.titleHi === "string" ? parsed.titleHi.trim() : "";
+    const titleMr = typeof parsed.titleMr === "string" ? parsed.titleMr.trim() : "";
+    const descriptionHi =
+      typeof parsed.descriptionHi === "string" ? parsed.descriptionHi.trim() : "";
+    const descriptionMr =
+      typeof parsed.descriptionMr === "string" ? parsed.descriptionMr.trim() : "";
+    if (!titleHi || !titleMr || !descriptionHi || !descriptionMr) return null;
+    return { titleHi, titleMr, descriptionHi, descriptionMr };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function ensureAnnouncementsTable(): Promise<void> {
@@ -173,21 +233,59 @@ function assertAdmin(session: SessionContext): { ok: true } | { ok: false; error
  * Falls back gracefully to SAMPLE_MUNICIPAL_ANNOUNCEMENTS if DB is not configured.
  */
 export async function listPublicAnnouncements(): Promise<MunicipalAnnouncement[]> {
-  try {
-    await ensureAnnouncementsTable();
-    const db = await getDb();
-    const rows = await db.all<AnnouncementRow>(
-      "SELECT * FROM municipal_announcements WHERE is_active = TRUE ORDER BY published_at DESC"
-    );
-    const mapped = rows.map(rowToAnnouncement);
-    const now = new Date();
-    return sortAnnouncementsByDate(mapped.filter((item) => isAnnouncementActive(item, now)));
-  } catch {
-    const now = new Date();
-    return sortAnnouncementsByDate(
-      SAMPLE_MUNICIPAL_ANNOUNCEMENTS.filter((item) => isAnnouncementActive(item, now))
-    );
-  }
+  return getCachedSWR("meta:public_announcements", 120_000, 600_000, async () => {
+    try {
+      await ensureAnnouncementsTable();
+      const db = await getDb();
+      const rows = await db.all<AnnouncementRow>(
+        "SELECT * FROM municipal_announcements WHERE is_active = TRUE ORDER BY published_at DESC"
+      );
+
+      // Backfill Hindi/Marathi translations for any admin-posted notice where they match English
+      for (const row of rows) {
+        const needsTranslation =
+          !row.is_sample &&
+          (row.title_hi === row.title_en ||
+            row.title_mr === row.title_en ||
+            row.description_hi === row.description_en ||
+            row.description_mr === row.description_en);
+        if (needsTranslation) {
+          const translated = await autoTranslateAnnouncement(row.title_en, row.description_en);
+          if (translated) {
+            if (row.title_hi === row.title_en) row.title_hi = translated.titleHi;
+            if (row.title_mr === row.title_en) row.title_mr = translated.titleMr;
+            if (row.description_hi === row.description_en) {
+              row.description_hi = translated.descriptionHi;
+            }
+            if (row.description_mr === row.description_en) {
+              row.description_mr = translated.descriptionMr;
+            }
+            await db
+              .run(
+                `UPDATE municipal_announcements
+                 SET title_hi = ?, title_mr = ?, description_hi = ?, description_mr = ?
+                 WHERE id = ?`,
+                row.title_hi,
+                row.title_mr,
+                row.description_hi,
+                row.description_mr,
+                row.id
+              )
+              .catch(() => {});
+          }
+        }
+      }
+
+      const mapped = rows.map(rowToAnnouncement);
+      const now = new Date();
+      return sortAnnouncementsByDate(mapped.filter((item) => isAnnouncementActive(item, now)));
+    } catch {
+      const now = new Date();
+      return sortAnnouncementsByDate(
+        SAMPLE_MUNICIPAL_ANNOUNCEMENTS.filter((item) => isAnnouncementActive(item, now))
+      );
+    }
+  });
 }
 
 export async function listAdminAnnouncements(session: SessionContext) {
@@ -238,6 +336,21 @@ export async function createAnnouncement(
   const isActive = input.isActive !== undefined ? Boolean(input.isActive) : true;
   const isSample = input.isSample !== undefined ? Boolean(input.isSample) : false;
 
+  let titleHi = (input.titleHi ?? "").trim();
+  let titleMr = (input.titleMr ?? "").trim();
+  let descriptionHi = (input.descriptionHi ?? "").trim();
+  let descriptionMr = (input.descriptionMr ?? "").trim();
+
+  if (!titleHi || !titleMr || !descriptionHi || !descriptionMr) {
+    const translated = await autoTranslateAnnouncement(titleEn, descriptionEn);
+    if (translated) {
+      if (!titleHi) titleHi = translated.titleHi;
+      if (!titleMr) titleMr = translated.titleMr;
+      if (!descriptionHi) descriptionHi = translated.descriptionHi;
+      if (!descriptionMr) descriptionMr = translated.descriptionMr;
+    }
+  }
+
   await db.run(
     `INSERT INTO municipal_announcements (
       id, title_en, title_hi, title_mr,
@@ -247,11 +360,11 @@ export async function createAnnouncement(
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     titleEn,
-    (input.titleHi ?? "").trim() || titleEn,
-    (input.titleMr ?? "").trim() || titleEn,
+    titleHi || titleEn,
+    titleMr || titleEn,
     descriptionEn,
-    (input.descriptionHi ?? "").trim() || descriptionEn,
-    (input.descriptionMr ?? "").trim() || descriptionEn,
+    descriptionHi || descriptionEn,
+    descriptionMr || descriptionEn,
     input.category,
     publishedAt,
     expiresAt,
@@ -267,6 +380,7 @@ export async function createAnnouncement(
     "SELECT * FROM municipal_announcements WHERE id = ?",
     id
   );
+  invalidateCache(["meta:public_announcements"]);
 
   return {
     ok: true as const,
@@ -313,18 +427,59 @@ export async function updateAnnouncement(
       ? input.category
       : existing.category;
 
-  const titleHi =
-    input.titleHi !== undefined ? input.titleHi.trim() || titleEn : existing.title_hi;
-  const titleMr =
-    input.titleMr !== undefined ? input.titleMr.trim() || titleEn : existing.title_mr;
-  const descriptionHi =
+  let titleHi =
+    input.titleHi !== undefined ? input.titleHi.trim() : existing.title_hi;
+  let titleMr =
+    input.titleMr !== undefined ? input.titleMr.trim() : existing.title_mr;
+  let descriptionHi =
     input.descriptionHi !== undefined
-      ? input.descriptionHi.trim() || descriptionEn
+      ? input.descriptionHi.trim()
       : existing.description_hi;
-  const descriptionMr =
+  let descriptionMr =
     input.descriptionMr !== undefined
-      ? input.descriptionMr.trim() || descriptionEn
+      ? input.descriptionMr.trim()
       : existing.description_mr;
+
+  const englishChanged =
+    (input.titleEn !== undefined && titleEn !== existing.title_en) ||
+    (input.descriptionEn !== undefined && descriptionEn !== existing.description_en);
+
+  if (
+    englishChanged ||
+    !titleHi ||
+    !titleMr ||
+    !descriptionHi ||
+    !descriptionMr ||
+    titleHi === existing.title_en ||
+    titleMr === existing.title_en
+  ) {
+    const translated = await autoTranslateAnnouncement(titleEn, descriptionEn);
+    if (translated) {
+      if (!input.titleHi?.trim() && (!titleHi || titleHi === existing.title_en || englishChanged)) {
+        titleHi = translated.titleHi;
+      }
+      if (!input.titleMr?.trim() && (!titleMr || titleMr === existing.title_en || englishChanged)) {
+        titleMr = translated.titleMr;
+      }
+      if (
+        !input.descriptionHi?.trim() &&
+        (!descriptionHi || descriptionHi === existing.description_en || englishChanged)
+      ) {
+        descriptionHi = translated.descriptionHi;
+      }
+      if (
+        !input.descriptionMr?.trim() &&
+        (!descriptionMr || descriptionMr === existing.description_en || englishChanged)
+      ) {
+        descriptionMr = translated.descriptionMr;
+      }
+    }
+  }
+
+  titleHi = titleHi || titleEn;
+  titleMr = titleMr || titleEn;
+  descriptionHi = descriptionHi || descriptionEn;
+  descriptionMr = descriptionMr || descriptionEn;
 
   const publishedAt =
     input.publishedAt !== undefined
@@ -381,6 +536,7 @@ export async function updateAnnouncement(
     "SELECT * FROM municipal_announcements WHERE id = ?",
     id
   );
+  invalidateCache(["meta:public_announcements"]);
 
   return {
     ok: true as const,
@@ -403,5 +559,6 @@ export async function deleteAnnouncement(session: SessionContext, id: string) {
   if (res.changes === 0) {
     return { ok: false as const, error: "Announcement not found.", httpStatus: 404 };
   }
+  invalidateCache(["meta:public_announcements"]);
   return { ok: true as const, deletedId: cleanId };
 }

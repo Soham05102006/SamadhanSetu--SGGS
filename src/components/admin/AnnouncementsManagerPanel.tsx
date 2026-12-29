@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { AnimatedNumber } from "@/components/core/animated-number";
 import {
   ANNOUNCEMENT_CATEGORIES,
   CATEGORY_BADGE_STYLES,
@@ -324,25 +325,33 @@ export function AnnouncementsManagerPanel() {
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Total Updates
           </p>
-          <p className="text-2xl font-bold text-[#172033] mt-1">{counts.total}</p>
+          <p className="text-2xl font-bold text-[#172033] mt-1">
+            <AnimatedNumber value={counts.total} />
+          </p>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
             Active on Site
           </p>
-          <p className="text-2xl font-bold text-emerald-700 mt-1">{counts.active}</p>
+          <p className="text-2xl font-bold text-emerald-700 mt-1">
+            <AnimatedNumber value={counts.active} />
+          </p>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C65325]">
             Important (Active)
           </p>
-          <p className="text-2xl font-bold text-[#C65325] mt-1">{counts.important}</p>
+          <p className="text-2xl font-bold text-[#C65325] mt-1">
+            <AnimatedNumber value={counts.important} />
+          </p>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Hidden / Expired
           </p>
-          <p className="text-2xl font-bold text-slate-600 mt-1">{counts.inactiveOrExpired}</p>
+          <p className="text-2xl font-bold text-slate-600 mt-1">
+            <AnimatedNumber value={counts.inactiveOrExpired} />
+          </p>
         </div>
       </div>
 
@@ -529,14 +538,20 @@ export function AnnouncementsManagerPanel() {
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
           <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#172033]">
-                {form.id ? `Edit Update (${form.id})` : "Add New Latest Update"}
-              </h2>
+            <div className="px-5 py-4 bg-[#FDF8F3] border-b border-[#E6D9C9] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-[#FCEEE5] border border-[#F0C8B6] text-[#C65325] flex items-center justify-center shrink-0">
+                  <Newspaper className="w-4 h-4" />
+                </div>
+                <h2 className="font-serif text-base font-bold text-[#25221F] truncate">
+                  {form.id ? `Edit Update (${form.id})` : "Add New Latest Update"}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500"
+                aria-label="Close modal"
+                className="w-8 h-8 rounded-lg border border-[#E6D9C9] bg-white hover:bg-[#F7ECDF] flex items-center justify-center text-[#25221F] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -616,7 +631,7 @@ export function AnnouncementsManagerPanel() {
                 >
                   {showTranslations
                     ? "− Hide Hindi / Marathi Translations"
-                    : "+ Add Hindi / Marathi Translations (Optional — defaults to English if empty)"}
+                    : "+ Add / Edit Hindi & Marathi Translations (Optional — auto-translated from English if left blank)"}
                 </button>
               </div>
 

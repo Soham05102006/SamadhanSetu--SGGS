@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { DepartmentIcon, getDepartmentTheme } from "@/components/DepartmentIcon";
+import { AnimatedBackground } from "@/components/core/animated-background";
 import type { CategorySummary, DepartmentSummary } from "@/lib/grievance-service";
 
 type DeptSort = "ID" | "OPEN_DESC" | "RESOLVED_DESC" | "AVG_ASC" | "CLUSTERS_DESC";
@@ -261,14 +262,22 @@ export function DepartmentCategoryRegistryPanel() {
     <div className="space-y-4">
       {/* Segmented Registry Navigation */}
       <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2">
+        <AnimatedBackground
+          value={activeTab}
+          onValueChange={(id) => {
+            if (id) setActiveTab(id as "departments" | "categories");
+          }}
+          className="rounded-lg bg-[#142B4A] shadow-xs"
+          transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+          wrapperClassName="relative flex flex-wrap items-center gap-2"
+        >
           <button
             type="button"
-            onClick={() => setActiveTab("departments")}
-            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-xs font-semibold transition cursor-pointer ${
+            data-id="departments"
+            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer ${
               activeTab === "departments"
-                ? "bg-[#142B4A] text-white shadow-xs"
-                : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0] hover:bg-slate-100"
+                ? "text-white"
+                : "text-[#142B4A] border border-[#E2E8F0] hover:bg-slate-100/60"
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
@@ -276,17 +285,17 @@ export function DepartmentCategoryRegistryPanel() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("categories")}
-            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-xs font-semibold transition cursor-pointer ${
+            data-id="categories"
+            className={`h-9 inline-flex items-center gap-2 px-4 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer ${
               activeTab === "categories"
-                ? "bg-[#142B4A] text-white shadow-xs"
-                : "bg-[#F8FAFC] text-[#142B4A] border border-[#E2E8F0] hover:bg-slate-100"
+                ? "text-white"
+                : "text-[#142B4A] border border-[#E2E8F0] hover:bg-slate-100/60"
             }`}
           >
             <FolderTree className="w-3.5 h-3.5" />
             Grievance Categories ({categories.length})
           </button>
-        </div>
+        </AnimatedBackground>
 
         <button
           type="button"

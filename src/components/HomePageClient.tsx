@@ -3,6 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { Clock, FileText, Search } from "lucide-react";
+import { BrandedLoadingScreen } from "@/components/landing/BrandedLoadingScreen";
+import { AnimatedNumber } from "@/components/core/animated-number";
 import { GovernanceHubCard } from "@/components/landing/GovernanceHubCard";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
@@ -43,6 +45,7 @@ export function HomePageClient({ stats, announcements, initialSession }: HomePag
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
+      <BrandedLoadingScreen mode="overlay" />
       {/* SECTION 1: TOP ACCENT BAR + STICKY NAVBAR */}
       <LandingNavbar lang={lang} onChangeLang={setLang} initialSession={session} />
 
@@ -107,7 +110,10 @@ export function HomePageClient({ stats, announcements, initialSession }: HomePag
               </span>
               <div className="min-w-0">
                 <p className="text-[13px] font-semibold text-[#15110E]">
-                  {stats.totalDepartments} {copy.statTotalDepts} • {stats.totalCategories} {extra.categoriesWord}
+                  <AnimatedNumber value={stats.totalDepartments} springOptions={{ bounce: 0, duration: 1200 }} />{" "}
+                  {copy.statTotalDepts} •{" "}
+                  <AnimatedNumber value={stats.totalCategories} springOptions={{ bounce: 0, duration: 1200 }} />{" "}
+                  {extra.categoriesWord}
                 </p>
                 <p className="text-[11px] text-[#6B615A]">{copy.illusCare}</p>
               </div>

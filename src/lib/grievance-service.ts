@@ -17,7 +17,7 @@ import {
   enqueueCitizenStatusNotification,
   type NotificationEventType,
 } from "./notification-service";
-import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
+import { getCachedAsync, getCachedSWR, invalidateAllOperationalCaches } from "./server-cache";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
 import { buildTraceLinks } from "./observability";
@@ -206,26 +206,32 @@ export async function getPublicPortalStats(): Promise<{
   resolvedComplaints: number;
   processingComplaints: number;
 }> {
-  return getCachedAsync("meta:public_stats", 120_000, async () => {
+  return getCachedSWR("meta:public_stats", 120_000, 600_000, async () => {
     const db = await getDb();
-    const deptRow = await db.prepare("SELECT COUNT(*) as cnt FROM departments").get<{ cnt: number }>();
-    const catRow = await db.prepare("SELECT COUNT(*) as cnt FROM categories").get<{ cnt: number }>();
-    const grvRow = await db
+    const row = await db
       .prepare(
         `SELECT
+           (SELECT COUNT(*) FROM departments) as dept_cnt,
+           (SELECT COUNT(*) FROM categories) as cat_cnt,
            COUNT(*) as total,
            SUM(CASE WHEN status IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as resolved,
            SUM(CASE WHEN status NOT IN ('Resolved', 'Closed') AND is_quarantined = 0 THEN 1 ELSE 0 END) as processing
          FROM grievances`
       )
-      .get<{ total: number; resolved: number | null; processing: number | null }>();
+      .get<{
+        dept_cnt: number;
+        cat_cnt: number;
+        total: number;
+        resolved: number | null;
+        processing: number | null;
+      }>();
 
     return {
-      totalDepartments: Number(deptRow?.cnt ?? 0),
-      totalCategories: Number(catRow?.cnt ?? 0),
-      totalComplaints: Number(grvRow?.total ?? 0),
-      resolvedComplaints: Number(grvRow?.resolved ?? 0),
-      processingComplaints: Number(grvRow?.processing ?? 0),
+      totalDepartments: Number(row?.dept_cnt ?? 0),
+      totalCategories: Number(row?.cat_cnt ?? 0),
+      totalComplaints: Number(row?.total ?? 0),
+      resolvedComplaints: Number(row?.resolved ?? 0),
+      processingComplaints: Number(row?.processing ?? 0),
     };
   });
 }

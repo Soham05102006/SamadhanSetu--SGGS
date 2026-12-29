@@ -473,10 +473,11 @@ export async function touchSessionActivity(
         .run(new Date(nowMs).toISOString(), sessionId);
       return { ok: false, reason: "inactivity" };
     }
-    if (!Number.isFinite(lastActiveMs) || nowMs - lastActiveMs >= 30_000) {
-      await db
+    if (!Number.isFinite(lastActiveMs) || nowMs - lastActiveMs >= 60_000) {
+      void db
         .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
-        .run(new Date(nowMs).toISOString(), sessionId);
+        .run(new Date(nowMs).toISOString(), sessionId)
+        .catch(() => {});
     }
     return {
       ok: true,

@@ -5,11 +5,12 @@ import {
   AlertCircle,
   Calendar,
   ChevronRight,
-  ExternalLink,
   Newspaper,
   Search,
   X,
 } from "lucide-react";
+import { AnimatedBackground } from "@/components/core/animated-background";
+import { NewsDetailModal } from "@/components/landing/NewsDetailModal";
 import {
   ANNOUNCEMENT_CATEGORIES,
   CATEGORY_BADGE_STYLES,
@@ -53,7 +54,8 @@ export function LatestUpdatesSidebar({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<AnnouncementCategory | "ALL">("ALL");
   const [showAll, setShowAll] = useState(false);
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [selectedAnnouncement, setSelectedAnnouncement] =
+    useState<MunicipalAnnouncement | null>(null);
   const [referenceDate, setReferenceDate] = useState<Date | null>(null);
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -114,10 +116,6 @@ export function LatestUpdatesSidebar({
     ? filteredAnnouncements
     : filteredAnnouncements.slice(0, INITIAL_VISIBLE_COUNT);
   const hasMoreToShow = filteredAnnouncements.length > INITIAL_VISIBLE_COUNT;
-
-  const toggleExpand = (id: string) => {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   const handleResetFilters = () => {
     setSearchQuery("");
@@ -243,40 +241,49 @@ export function LatestUpdatesSidebar({
           <div
             role="tablist"
             aria-label="Announcement categories"
-            className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+            className="mt-3 flex items-center overflow-x-auto pb-1 no-scrollbar"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedCategory === "ALL"}
-              onClick={() => setSelectedCategory("ALL")}
-              className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] ${
-                selectedCategory === "ALL"
-                  ? "bg-[#C65325] text-white border-[#C65325]"
-                  : "bg-white text-[#4A423B] border-[#E6D9C9] hover:bg-[#F7ECDF]"
-              }`}
+            <AnimatedBackground
+              value={selectedCategory}
+              onValueChange={(id) => {
+                if (id) setSelectedCategory(id as AnnouncementCategory | "ALL");
+              }}
+              className="rounded-full bg-[#C65325] shadow-sm"
+              transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
             >
-              {copy.allCategories}
-            </button>
-            {ANNOUNCEMENT_CATEGORIES.map((category) => {
-              const active = selectedCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedCategory(category)}
-                  className={`px-2.5 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] ${
-                    active
-                      ? "bg-[#C65325] text-white border-[#C65325]"
-                      : "bg-white text-[#4A423B] border-[#E6D9C9] hover:bg-[#F7ECDF]"
-                  }`}
-                >
-                  {CATEGORY_LABELS[category][lang]}
-                </button>
-              );
-            })}
+              <button
+                type="button"
+                role="tab"
+                data-id="ALL"
+                aria-selected={selectedCategory === "ALL"}
+                className={`px-3 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] ${
+                  selectedCategory === "ALL"
+                    ? "text-white"
+                    : "text-[#4A423B] hover:text-[#C65325]"
+                }`}
+              >
+                {copy.allCategories}
+              </button>
+              {ANNOUNCEMENT_CATEGORIES.map((category) => {
+                const active = selectedCategory === category;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    role="tab"
+                    data-id={category}
+                    aria-selected={active}
+                    className={`px-3 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] ${
+                      active
+                        ? "text-white"
+                        : "text-[#4A423B] hover:text-[#C65325]"
+                    }`}
+                  >
+                    {CATEGORY_LABELS[category][lang]}
+                  </button>
+                );
+              })}
+            </AnimatedBackground>
           </div>
         </header>
 
@@ -306,12 +313,12 @@ export function LatestUpdatesSidebar({
               const title = getLocalizedAnnouncementText(item.title, lang);
               const description = getLocalizedAnnouncementText(item.description, lang);
               const isImportant = item.priority === "important";
-              const isExpanded = Boolean(expandedIds[item.id]);
 
               return (
                 <article
                   key={item.id}
-                  className={`rounded-xl bg-white border p-4 shadow-[0_2px_10px_rgba(37,34,31,0.04)] transition-shadow hover:shadow-[0_4px_16px_rgba(37,34,31,0.08)] ${
+                  onClick={() => setSelectedAnnouncement(item)}
+                  className={`group rounded-xl bg-white border p-4 shadow-[0_2px_10px_rgba(37,34,31,0.04)] transition-all hover:shadow-[0_6px_20px_rgba(37,34,31,0.09)] hover:-translate-y-0.5 cursor-pointer ${
                     isImportant
                       ? "border-[#E3B5A1] border-l-4 border-l-[#C65325]"
                       : "border-[#E6D9C9]"
@@ -345,16 +352,12 @@ export function LatestUpdatesSidebar({
                   </div>
 
                   {/* Title */}
-                  <h3 className="mt-2.5 text-[14.5px] font-semibold leading-[1.38] text-[#25221F]">
+                  <h3 className="mt-2.5 text-[14.5px] font-semibold leading-[1.38] text-[#25221F] group-hover:text-[#C65325] transition-colors">
                     {title}
                   </h3>
 
                   {/* Description */}
-                  <p
-                    className={`mt-1.5 text-[12.5px] leading-[1.55] text-[#5D5650] ${
-                      isExpanded ? "" : "line-clamp-3"
-                    }`}
-                  >
+                  <p className="mt-1.5 text-[12.5px] leading-[1.55] text-[#5D5650] line-clamp-3">
                     {description}
                   </p>
 
@@ -374,33 +377,20 @@ export function LatestUpdatesSidebar({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {isExpanded && item.sourceUrl && (
-                        <a
-                          href={item.sourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#173B5E] hover:underline"
-                        >
-                          <span>{copy.officialSourceLink}</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(item.id)}
-                        aria-expanded={isExpanded}
-                        className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#C65325] hover:text-[#A63D12] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] rounded px-1 py-0.5"
-                      >
-                        <span>{isExpanded ? copy.showLess : copy.readMore}</span>
-                        <ChevronRight
-                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                            isExpanded ? "rotate-90" : ""
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedAnnouncement(item);
+                      }}
+                      className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#C65325] hover:text-[#A63D12] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] rounded px-1.5 py-0.5 cursor-pointer"
+                    >
+                      <span>{copy.readMore}</span>
+                      <ChevronRight
+                        className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
                 </article>
               );
@@ -426,6 +416,14 @@ export function LatestUpdatesSidebar({
           </footer>
         )}
       </aside>
+
+      {/* CENTERED NEWS DETAIL POPUP MODAL (PORTALED TO VIEWPORT) */}
+      <NewsDetailModal
+        announcement={selectedAnnouncement}
+        lang={lang}
+        formatDate={formatAnnouncementDate}
+        onClose={() => setSelectedAnnouncement(null)}
+      />
     </>
   );
 }

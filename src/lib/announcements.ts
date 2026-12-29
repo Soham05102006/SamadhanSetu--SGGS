@@ -26,6 +26,9 @@ export interface MunicipalAnnouncement {
   expiresAt?: string | null;
   priority: AnnouncementPriority;
   sourceUrl?: string | null;
+  affectedAreas?: LocalizedAnnouncementText | string | null;
+  additionalInfo?: LocalizedAnnouncementText | string | null;
+  attachmentUrl?: string | null;
   isActive: boolean;
   /** Distinguishes development sample data from verified official NMC feed entries */
   isSample?: boolean;
@@ -113,6 +116,7 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: string;
     allCategories: string;
     importantBadge: string;
+    normalBadge: string;
     sampleBadge: string;
     officialBadge: string;
     publishedLabel: string;
@@ -120,6 +124,13 @@ export const NEWS_SIDEBAR_COPY: Record<
     readMore: string;
     showLess: string;
     officialSourceLink: string;
+    visitOfficialSource: string;
+    shareNotice: string;
+    copiedNotice: string;
+    closeModal: string;
+    affectedAreasLabel: string;
+    additionalInfoLabel: string;
+    attachmentLabel: string;
     viewAllUpdates: string;
     showRecentOnly: string;
     emptyTitle: string;
@@ -140,6 +151,7 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: "Clear search",
     allCategories: "All",
     importantBadge: "Important",
+    normalBadge: "Normal",
     sampleBadge: "Sample",
     officialBadge: "Official NMC",
     publishedLabel: "Published",
@@ -147,6 +159,13 @@ export const NEWS_SIDEBAR_COPY: Record<
     readMore: "Read More",
     showLess: "Show Less",
     officialSourceLink: "View Official Circular",
+    visitOfficialSource: "Visit Official Source",
+    shareNotice: "Share Notice",
+    copiedNotice: "Copied!",
+    closeModal: "Close",
+    affectedAreasLabel: "Affected Areas / Location",
+    additionalInfoLabel: "Additional Instructions",
+    attachmentLabel: "Attached Document",
     viewAllUpdates: "View All Updates",
     showRecentOnly: "Show Recent Only",
     emptyTitle: "No matching announcements",
@@ -167,6 +186,7 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: "खोज साफ़ करें",
     allCategories: "सभी",
     importantBadge: "महत्वपूर्ण",
+    normalBadge: "सामान्य",
     sampleBadge: "नमूना",
     officialBadge: "आधिकारिक NMC",
     publishedLabel: "प्रकाशित",
@@ -174,6 +194,13 @@ export const NEWS_SIDEBAR_COPY: Record<
     readMore: "और पढ़ें",
     showLess: "कम दिखाएं",
     officialSourceLink: "आधिकारिक परिपत्र देखें",
+    visitOfficialSource: "आधिकारिक स्रोत देखें",
+    shareNotice: "सूचना साझा करें",
+    copiedNotice: "कॉपी हो गया!",
+    closeModal: "बंद करें",
+    affectedAreasLabel: "प्रभावित क्षेत्र / स्थान",
+    additionalInfoLabel: "अतिरिक्त निर्देश",
+    attachmentLabel: "संलग्न दस्तावेज़",
     viewAllUpdates: "सभी अपडेट देखें",
     showRecentOnly: "केवल हाल के दिखाएं",
     emptyTitle: "कोई मेल खाती सूचना नहीं मिली",
@@ -194,6 +221,7 @@ export const NEWS_SIDEBAR_COPY: Record<
     clearSearch: "शोध साफ करा",
     allCategories: "सर्व",
     importantBadge: "महत्त्वाचे",
+    normalBadge: "सामान्य",
     sampleBadge: "नमुना",
     officialBadge: "अधिकृत NMC",
     publishedLabel: "प्रकाशित",
@@ -201,6 +229,13 @@ export const NEWS_SIDEBAR_COPY: Record<
     readMore: "अधिक वाचा",
     showLess: "कमी दाखवा",
     officialSourceLink: "अधिकृत परिपत्रक पहा",
+    visitOfficialSource: "अधिकृत स्रोत पहा",
+    shareNotice: "सूचना शेअर करा",
+    copiedNotice: "कॉपी केले!",
+    closeModal: "बंद करा",
+    affectedAreasLabel: "प्रभावित क्षेत्र / ठिकाण",
+    additionalInfoLabel: "अतिरिक्त सूचना",
+    attachmentLabel: "जोडलेले दस्तऐवज",
     viewAllUpdates: "सर्व अपडेट्स पहा",
     showRecentOnly: "फक्त अलीकडील पहा",
     emptyTitle: "जुळणाऱ्या सूचना आढळल्या नाहीत",

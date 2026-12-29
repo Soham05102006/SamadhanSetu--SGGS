@@ -826,3 +826,132 @@ body::-webkit-scrollbar,
   width: 0;
   height: 0;
 }
+
+/* ============================================================================
+   Branded Loading Animation (Warm Ivory & Terracotta GovTech Identity)
+   ============================================================================ */
+@keyframes ssLoaderLogoEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ssLoaderFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ssLoaderNodeActivate {
+  0%,
+  100% {
+    fill: #f5e9da;
+    stroke: #dfc9b0;
+    transform: scale(1);
+  }
+  20%,
+  38% {
+    fill: #c65325;
+    stroke: #c65325;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes ssLoaderProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.ss-loader-logo-enter {
+  animation: ssLoaderLogoEnter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ss-loader-float {
+  animation: ssLoaderFloat 3.6s ease-in-out infinite;
+}
+
+.ss-loader-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ssLoaderNodeActivate 2.4s ease-in-out infinite;
+}
+
+.ss-loader-progress {
+  animation: ssLoaderProgressSlide 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-loader-logo-enter,
+  .ss-loader-float,
+  .ss-loader-node,
+  .ss-loader-progress,
+  .ss-ai-glow-breathe,
+  .ss-ai-border-shimmer,
+  .ss-ai-ripple {
+    animation: none !important;
+  }
+}
+
+/* Signature AI Feature Button Animations */
+@keyframes ssAiGlowBreathe {
+  0%,
+  100% {
+    box-shadow: 0 6px 20px rgba(217, 107, 43, 0.34), 0 0 12px rgba(229, 154, 51, 0.22);
+  }
+  50% {
+    box-shadow: 0 10px 28px rgba(217, 107, 43, 0.52), 0 0 22px rgba(229, 154, 51, 0.42);
+  }
+}
+
+@keyframes ssAiBorderShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes ssAiRipple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(4);
+    opacity: 0;
+  }
+}
+
+.ss-ai-glow-breathe {
+  animation: ssAiGlowBreathe 2.8s ease-in-out infinite;
+}
+
+.ss-ai-glow-breathe:hover {
+  box-shadow: 0 12px 32px rgba(217, 107, 43, 0.58), 0 0 26px rgba(229, 154, 51, 0.48);
+}
+
+.ss-ai-border-shimmer {
+  background-size: 200% 200%;
+  animation: ssAiBorderShimmer 4s ease infinite;
+}
+
+.ss-ai-ripple {
+  animation: ssAiRipple 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

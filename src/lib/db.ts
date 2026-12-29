@@ -133,9 +133,9 @@ function getPool(): Pool {
     const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
-      min: Number(process.env.PG_POOL_MIN || (process.env.NODE_ENV === "production" ? 5 : 2)),
+      min: Number(process.env.PG_POOL_MIN || (process.env.NODE_ENV === "production" ? 2 : 0)),
       max: Number(process.env.PG_POOL_MAX || 15),
-      idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 120_000),
+      idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 25_000),
       connectionTimeoutMillis: Number(process.env.PG_CONN_TIMEOUT_MS || 15_000),
       query_timeout: Number(process.env.PG_QUERY_TIMEOUT_MS || 15_000),
       statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS || 15_000),

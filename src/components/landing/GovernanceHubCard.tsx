@@ -1,7 +1,10 @@
+"use client";
+
 import React from "react";
 import Image from "next/image";
 import { CheckCircle2, FileText, Settings } from "lucide-react";
-import { formatApproxPlus, HOME_COPY, type LangCode } from "@/lib/i18n";
+import { AnimatedNumber } from "@/components/core/animated-number";
+import { HOME_COPY, type LangCode } from "@/lib/i18n";
 
 const HUB_STAT_LABELS: Record<
   LangCode,
@@ -32,8 +35,8 @@ export function GovernanceHubCard({
 }) {
   const copy = HOME_COPY[lang];
   const labels = HUB_STAT_LABELS[lang];
-  const totalDisplay = formatApproxPlus(totalComplaints, 800);
-  const solvedDisplay = formatApproxPlus(resolvedComplaints, 450);
+  const totalTarget = Math.max(800, Math.floor(totalComplaints / 50) * 50);
+  const solvedTarget = Math.max(450, Math.floor(resolvedComplaints / 50) * 50);
 
   return (
     <div className="w-full max-w-[425px] rounded-[20px] bg-[#FFFDFB]/95 backdrop-blur-sm border border-[#E9DDD0] p-4 sm:p-5 shadow-[0_12px_32px_rgba(120,80,40,0.12)] flex flex-col gap-3.5 sm:gap-4">
@@ -65,7 +68,11 @@ export function GovernanceHubCard({
               {labels.totalTitle}
             </p>
             <p className="text-xl font-bold text-[#15110E] tabular-nums mt-1">
-              {totalDisplay}
+              <AnimatedNumber
+                value={totalTarget}
+                suffix="+"
+                springOptions={{ bounce: 0, duration: 1600 }}
+              />
             </p>
           </div>
           <span className="w-8 h-8 rounded-lg bg-[#FCEEE5] text-[#C24A18] flex items-center justify-center shrink-0">
@@ -79,7 +86,11 @@ export function GovernanceHubCard({
               {labels.solvedTitle}
             </p>
             <p className="text-xl font-bold text-[#2F6B4F] tabular-nums mt-1">
-              {solvedDisplay}
+              <AnimatedNumber
+                value={solvedTarget}
+                suffix="+"
+                springOptions={{ bounce: 0, duration: 1600 }}
+              />
             </p>
           </div>
           <span className="w-8 h-8 rounded-lg bg-[#E3EFE6] text-[#2F6B4F] flex items-center justify-center shrink-0">

@@ -16,6 +16,7 @@ import {
 import { CommsPortalPanel } from "@/components/CommsPortalPanel";
 import { EmailThreadsPanel } from "@/components/admin/EmailThreadsPanel";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { AnimatedBackground } from "@/components/core/animated-background";
 import { EmptyStateCard } from "@/components/ui/DesignSystem";
 import type { CommunicationDispatchRecord } from "@/lib/types";
 
@@ -391,7 +392,15 @@ export function CommunicationCenterPanel() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <AnimatedBackground
+        value={tab}
+        onValueChange={(id) => {
+          if (id) setTab(id as typeof tab);
+        }}
+        className="rounded-lg bg-[#142B4A]"
+        transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+        wrapperClassName="relative flex flex-wrap gap-2"
+      >
         {(
           [
             ["compose", "Send Notification / Announcement", Megaphone],
@@ -405,18 +414,18 @@ export function CommunicationCenterPanel() {
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
-            className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            data-id={id}
+            className={`h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer ${
               tab === id
-                ? "bg-[#142B4A] text-white"
-                : "bg-white text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                ? "text-white"
+                : "text-[#142B4A] border border-[#E2E8F0] hover:bg-[#F8FAFC]/60"
             }`}
           >
             <Icon className="w-3.5 h-3.5" />
             {label}
           </button>
         ))}
-      </div>
+      </AnimatedBackground>
 
       {tab === "compose" && (
         <form

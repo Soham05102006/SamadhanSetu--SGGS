@@ -17,6 +17,7 @@ import { PolicyFlagBadge, PriorityBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SlaMonitoringPanel } from "@/components/SlaMonitoringPanel";
 import { useAdminContext } from "@/components/admin/AdminContext";
+import { AnimatedBackground } from "@/components/core/animated-background";
 import { PillToggle } from "@/components/ui/PillToggle";
 import type { PriorityLevel, SlaEscalationRuleRecord } from "@/lib/types";
 
@@ -223,35 +224,43 @@ export function DepartmentsSlaPanel() {
 
       {/* Tabs + Search + Add */}
       <div className="bg-white rounded-lg border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
+        <AnimatedBackground
+          value={tab}
+          onValueChange={(id) => {
+            if (id) setTab(id as "departments" | "categories" | "sla");
+          }}
+          className="rounded-lg bg-[#142B4A]"
+          transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+          wrapperClassName="relative flex flex-wrap gap-1.5"
+        >
           <button
             type="button"
-            onClick={() => setTab("departments")}
-            className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              tab === "departments" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+            data-id="departments"
+            className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer ${
+              tab === "departments" ? "text-white" : "text-[#334155] hover:text-[#142B4A]"
             }`}
           >
             <Building2 className="w-3.5 h-3.5" /> Departments ({departments.length})
           </button>
           <button
             type="button"
-            onClick={() => setTab("categories")}
-            className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              tab === "categories" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+            data-id="categories"
+            className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer ${
+              tab === "categories" ? "text-white" : "text-[#334155] hover:text-[#142B4A]"
             }`}
           >
             <FolderCog className="w-3.5 h-3.5" /> Categories &amp; SLA ({categories.length})
           </button>
           <button
             type="button"
-            onClick={() => setTab("sla")}
-            className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold cursor-pointer ${
-              tab === "sla" ? "bg-[#142B4A] text-white" : "text-[#334155] hover:bg-slate-100"
+            data-id="sla"
+            className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer ${
+              tab === "sla" ? "text-white" : "text-[#334155] hover:text-[#142B4A]"
             }`}
           >
             <Clock className="w-3.5 h-3.5" /> Escalation Rules &amp; Breaches
           </button>
-        </div>
+        </AnimatedBackground>
 
         <div className="flex flex-wrap items-center gap-2">
           {tab !== "sla" && (

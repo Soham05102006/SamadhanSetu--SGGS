@@ -22,6 +22,7 @@ import {
   type NavActivePath,
 } from "@/components/landing/MobileNavDrawer";
 import { AdaptiveMenu } from "@/components/ui/AdaptiveMenu";
+import { AnimatedBackground } from "@/components/core/animated-background";
 import { NAV_COPY, type LangCode } from "@/lib/i18n";
 import { usePortalSession } from "@/lib/use-portal-session";
 import type { SessionContext } from "@/lib/types";
@@ -145,62 +146,73 @@ export function LandingNavbar({
           {/* Center Navigation (Desktop >= xl) */}
           <nav
             aria-label="Main navigation"
-            className="hidden xl:flex items-center gap-6 text-[13.5px] font-medium text-[#3B322C]"
+            className="hidden xl:flex items-center text-[13.5px] font-medium text-[#3B322C]"
           >
-            <Link
-              href="/"
-              prefetch={false}
-              aria-current={activePath === "home" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                activePath === "home"
-                  ? "text-[#C24A18] font-semibold"
-                  : "hover:text-[#C24A18]"
-              }`}
+            <AnimatedBackground
+              value={activePath}
+              className="rounded-lg bg-[#F3DFCD] border border-[#E4C5AA]/70 shadow-2xs"
+              transition={{ type: "spring", bounce: 0.2, duration: 0.3 }}
+              enableHover
             >
-              <Home className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{navT.home}</span>
-            </Link>
-            <Link
-              href="/citizen?tab=help"
-              prefetch={false}
-              aria-current={activePath === "help" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                activePath === "help"
-                  ? "text-[#C24A18] font-semibold"
-                  : "hover:text-[#C24A18]"
-              }`}
-            >
-              <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{navT.howItWorks}</span>
-            </Link>
-            {isCitizen && (
               <Link
-                href="/citizen?tab=track"
+                href="/"
                 prefetch={false}
-                aria-current={activePath === "track" ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  activePath === "track"
+                data-id="home"
+                aria-current={activePath === "home" ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors duration-300 whitespace-nowrap ${
+                  activePath === "home"
                     ? "text-[#C24A18] font-semibold"
                     : "hover:text-[#C24A18]"
                 }`}
               >
-                <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{navT.track}</span>
+                <Home className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{navT.home}</span>
               </Link>
-            )}
-            <Link
-              href="/about"
-              prefetch={false}
-              aria-current={activePath === "about" ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                activePath === "about"
-                  ? "text-[#C24A18] font-semibold"
-                  : "hover:text-[#C24A18]"
-              }`}
-            >
-              <Info className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{navT.aboutUs}</span>
-            </Link>
+              <Link
+                href="/citizen?tab=help"
+                prefetch={false}
+                data-id="help"
+                aria-current={activePath === "help" ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors duration-300 whitespace-nowrap ${
+                  activePath === "help"
+                    ? "text-[#C24A18] font-semibold"
+                    : "hover:text-[#C24A18]"
+                }`}
+              >
+                <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{navT.howItWorks}</span>
+              </Link>
+              {isCitizen && (
+                <Link
+                  href="/citizen?tab=track"
+                  prefetch={false}
+                  data-id="track"
+                  aria-current={activePath === "track" ? "page" : undefined}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors duration-300 whitespace-nowrap ${
+                    activePath === "track"
+                      ? "text-[#C24A18] font-semibold"
+                      : "hover:text-[#C24A18]"
+                  }`}
+                >
+                  <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{navT.track}</span>
+                </Link>
+              )}
+              <Link
+                href="/about"
+                prefetch={false}
+                data-id="about"
+                aria-current={activePath === "about" ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors duration-300 whitespace-nowrap ${
+                  activePath === "about"
+                    ? "text-[#C24A18] font-semibold"
+                    : "hover:text-[#C24A18]"
+                }`}
+              >
+                <Info className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{navT.aboutUs}</span>
+              </Link>
+            </AnimatedBackground>
           </nav>
 
           {/* Right Controls */}
