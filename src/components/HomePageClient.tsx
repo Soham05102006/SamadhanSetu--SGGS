@@ -6,10 +6,12 @@ import { Clock, FileText, Search } from "lucide-react";
 import { GovernanceHubCard } from "@/components/landing/GovernanceHubCard";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
+import { LatestUpdatesSidebar } from "@/components/landing/LatestUpdatesSidebar";
 import { SkylineSection } from "@/components/landing/SkylineSection";
 import { HOME_COPY, type LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
+import type { MunicipalAnnouncement } from "@/lib/announcements";
 import type { PublicLatestUpdateItem } from "@/lib/grievance-service";
 import type { DepartmentRecord, SessionContext } from "@/lib/types";
 
@@ -23,10 +25,11 @@ interface HomePageClientProps {
     processingComplaints: number;
   };
   latestUpdates?: PublicLatestUpdateItem[];
+  announcements?: MunicipalAnnouncement[];
   initialSession?: SessionContext | null;
 }
 
-export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
+export function HomePageClient({ stats, announcements, initialSession }: HomePageClientProps) {
   const [lang, setLang] = usePortalLang();
   const { session } = usePortalSession(initialSession);
   const copy = HOME_COPY[lang];
@@ -127,6 +130,9 @@ export function HomePageClient({ stats, initialSession }: HomePageClientProps) {
 
       {/* SECTION 4: DARK FOOTER (#1B1612) */}
       <LandingFooter lang={lang} />
+
+      {/* FLOATING RIGHT-SIDE NEWS & UPDATES SIDEBAR */}
+      <LatestUpdatesSidebar lang={lang} announcements={announcements} />
     </div>
   );
 }

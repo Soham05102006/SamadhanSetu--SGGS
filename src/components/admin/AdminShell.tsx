@@ -23,6 +23,7 @@ import {
   Menu,
   MessageSquare,
   Monitor,
+  Newspaper,
   Settings,
   ShieldAlert,
   UserCheck,
@@ -63,6 +64,8 @@ function renderNavIcon(icon: AdminNavItem["icon"], active: boolean) {
       return <BarChart3 className={cls} aria-hidden="true" />;
     case "MessageSquare":
       return <MessageSquare className={cls} aria-hidden="true" />;
+    case "Newspaper":
+      return <Newspaper className={cls} aria-hidden="true" />;
     case "Inbox":
       return <Inbox className={cls} aria-hidden="true" />;
     case "FileText":

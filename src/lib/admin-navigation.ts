@@ -11,6 +11,7 @@ export type AdminNavId =
   | "regional-map"
   | "analytics"
   | "communication"
+  | "announcements"
   | "requests"
   | "reports"
   | "ai-monitoring"
@@ -39,6 +40,7 @@ export interface AdminNavItem {
     | "Map"
     | "BarChart3"
     | "MessageSquare"
+    | "Newspaper"
     | "Inbox"
     | "FileText"
     | "Bot"
@@ -150,6 +152,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     description: "Centralized notifications to citizens and officers, official announcements, delivery logs, and channel policies.",
     icon: "MessageSquare",
     roles: ["ADMIN", "DEPT_OFFICER", "CATEGORY_OFFICER"],
+  },
+  {
+    id: "announcements",
+    section: "OPERATIONS",
+    href: "/admin/announcements",
+    label: "Latest Updates",
+    shortLabel: "Latest Updates",
+    description: "Create, edit, publish, and manage Nanded Municipal Corporation news & updates shown on the public landing sidebar.",
+    icon: "Newspaper",
+    roles: ["ADMIN"],
   },
   {
     id: "requests",

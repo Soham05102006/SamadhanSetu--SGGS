@@ -1,0 +1,407 @@
+import { getDb } from "@/lib/db";
+import {
+  ANNOUNCEMENT_CATEGORIES,
+  isAnnouncementActive,
+  SAMPLE_MUNICIPAL_ANNOUNCEMENTS,
+  sortAnnouncementsByDate,
+  type AnnouncementCategory,
+  type AnnouncementPriority,
+  type MunicipalAnnouncement,
+} from "@/lib/announcements";
+import type { SessionContext } from "@/lib/types";
+
+interface AnnouncementRow {
+  id: string;
+  title_en: string;
+  title_hi: string;
+  title_mr: string;
+  description_en: string;
+  description_hi: string;
+  description_mr: string;
+  category: string;
+  published_at: string;
+  expires_at: string | null;
+  priority: string;
+  source_url: string | null;
+  is_active: boolean | number;
+  is_sample: boolean | number;
+  created_by: string | null;
+  updated_at: string;
+}
+
+export interface AnnouncementMutationInput {
+  id?: string;
+  titleEn: string;
+  titleHi?: string;
+  titleMr?: string;
+  descriptionEn: string;
+  descriptionHi?: string;
+  descriptionMr?: string;
+  category: AnnouncementCategory;
+  publishedAt?: string;
+  expiresAt?: string | null;
+  priority?: AnnouncementPriority;
+  sourceUrl?: string | null;
+  isActive?: boolean;
+  isSample?: boolean;
+}
+
+const globalForAnnouncements = globalThis as typeof globalThis & {
+  __samadhanAnnouncementsTableReady?: boolean;
+  __samadhanAnnouncementsInitPromise?: Promise<void>;
+};
+
+function rowToAnnouncement(row: AnnouncementRow): MunicipalAnnouncement {
+  const category = ANNOUNCEMENT_CATEGORIES.includes(row.category as AnnouncementCategory)
+    ? (row.category as AnnouncementCategory)
+    : "PUBLIC_ANNOUNCEMENTS";
+
+  const priority: AnnouncementPriority =
+    row.priority === "important" ? "important" : "normal";
+
+  return {
+    id: row.id,
+    title: {
+      en: row.title_en,
+      hi: row.title_hi || row.title_en,
+      mr: row.title_mr || row.title_en,
+    },
+    description: {
+      en: row.description_en,
+      hi: row.description_hi || row.description_en,
+      mr: row.description_mr || row.description_en,
+    },
+    category,
+    publishedAt: row.published_at,
+    expiresAt: row.expires_at || null,
+    priority,
+    sourceUrl: row.source_url || null,
+    isActive: Boolean(row.is_active),
+    isSample: Boolean(row.is_sample),
+  };
+}
+
+async function ensureAnnouncementsTable(): Promise<void> {
+  if (globalForAnnouncements.__samadhanAnnouncementsTableReady) return;
+  if (!globalForAnnouncements.__samadhanAnnouncementsInitPromise) {
+    globalForAnnouncements.__samadhanAnnouncementsInitPromise = (async () => {
+      const db = await getDb();
+      await db.exec(`
+        CREATE TABLE IF NOT EXISTS municipal_announcements (
+          id TEXT PRIMARY KEY,
+          title_en TEXT NOT NULL,
+          title_hi TEXT NOT NULL,
+          title_mr TEXT NOT NULL,
+          description_en TEXT NOT NULL,
+          description_hi TEXT NOT NULL,
+          description_mr TEXT NOT NULL,
+          category TEXT NOT NULL,
+          published_at TEXT NOT NULL,
+          expires_at TEXT,
+          priority TEXT NOT NULL DEFAULT 'normal',
+          source_url TEXT,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          is_sample BOOLEAN NOT NULL DEFAULT FALSE,
+          created_by TEXT,
+          updated_at TEXT NOT NULL
+        );
+      `);
+
+      const countRow = await db.get<{ cnt: number }>(
+        "SELECT COUNT(*) as cnt FROM municipal_announcements"
+      );
+      if ((countRow?.cnt ?? 0) === 0) {
+        const now = new Date().toISOString();
+        for (const item of SAMPLE_MUNICIPAL_ANNOUNCEMENTS) {
+          const titleObj =
+            typeof item.title === "string"
+              ? { en: item.title, hi: item.title, mr: item.title }
+              : item.title;
+          const descObj =
+            typeof item.description === "string"
+              ? { en: item.description, hi: item.description, mr: item.description }
+              : item.description;
+
+          await db.run(
+            `INSERT INTO municipal_announcements (
+              id, title_en, title_hi, title_mr,
+              description_en, description_hi, description_mr,
+              category, published_at, expires_at, priority,
+              source_url, is_active, is_sample, created_by, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (id) DO NOTHING`,
+            item.id,
+            titleObj.en,
+            titleObj.hi,
+            titleObj.mr,
+            descObj.en,
+            descObj.hi,
+            descObj.mr,
+            item.category,
+            item.publishedAt,
+            item.expiresAt ?? null,
+            item.priority,
+            item.sourceUrl ?? null,
+            item.isActive,
+            Boolean(item.isSample),
+            "SYSTEM_SEED",
+            now
+          );
+        }
+      }
+      globalForAnnouncements.__samadhanAnnouncementsTableReady = true;
+    })().catch((err) => {
+      globalForAnnouncements.__samadhanAnnouncementsInitPromise = undefined;
+      throw err;
+    });
+  }
+  await globalForAnnouncements.__samadhanAnnouncementsInitPromise;
+}
+
+function assertAdmin(session: SessionContext): { ok: true } | { ok: false; error: string; httpStatus: number } {
+  if (!session.isAuthenticated || !session.userId) {
+    return { ok: false, error: "Authentication required.", httpStatus: 401 };
+  }
+  if (session.role !== "ADMIN") {
+    return { ok: false, error: "Only ADMIN users can manage municipal updates.", httpStatus: 403 };
+  }
+  return { ok: true };
+}
+
+/**
+ * Public landing page reader: returns active, non-expired announcements sorted newest-first.
+ * Falls back gracefully to SAMPLE_MUNICIPAL_ANNOUNCEMENTS if DB is not configured.
+ */
+export async function listPublicAnnouncements(): Promise<MunicipalAnnouncement[]> {
+  try {
+    await ensureAnnouncementsTable();
+    const db = await getDb();
+    const rows = await db.all<AnnouncementRow>(
+      "SELECT * FROM municipal_announcements WHERE is_active = TRUE ORDER BY published_at DESC"
+    );
+    const mapped = rows.map(rowToAnnouncement);
+    const now = new Date();
+    return sortAnnouncementsByDate(mapped.filter((item) => isAnnouncementActive(item, now)));
+  } catch {
+    const now = new Date();
+    return sortAnnouncementsByDate(
+      SAMPLE_MUNICIPAL_ANNOUNCEMENTS.filter((item) => isAnnouncementActive(item, now))
+    );
+  }
+}
+
+export async function listAdminAnnouncements(session: SessionContext) {
+  const auth = assertAdmin(session);
+  if (!auth.ok) return auth;
+
+  await ensureAnnouncementsTable();
+  const db = await getDb();
+  const rows = await db.all<AnnouncementRow>(
+    "SELECT * FROM municipal_announcements ORDER BY published_at DESC, updated_at DESC"
+  );
+  return {
+    ok: true as const,
+    announcements: sortAnnouncementsByDate(rows.map(rowToAnnouncement)),
+  };
+}
+
+export async function createAnnouncement(
+  session: SessionContext,
+  input: AnnouncementMutationInput
+) {
+  const auth = assertAdmin(session);
+  if (!auth.ok) return auth;
+
+  const titleEn = (input.titleEn ?? "").trim();
+  const descriptionEn = (input.descriptionEn ?? "").trim();
+  if (!titleEn || !descriptionEn) {
+    return {
+      ok: false as const,
+      error: "English title and description are required.",
+      httpStatus: 400,
+    };
+  }
+  if (!ANNOUNCEMENT_CATEGORIES.includes(input.category)) {
+    return { ok: false as const, error: "Invalid announcement category.", httpStatus: 400 };
+  }
+
+  await ensureAnnouncementsTable();
+  const db = await getDb();
+  const now = new Date().toISOString();
+  const id =
+    (input.id ?? "").trim() ||
+    `NMC-${new Date().getUTCFullYear()}-${Date.now().toString().slice(-6)}`;
+  const publishedAt = (input.publishedAt ?? "").trim() || now;
+  const expiresAt = (input.expiresAt ?? "").trim() || null;
+  const priority: AnnouncementPriority = input.priority === "important" ? "important" : "normal";
+  const sourceUrl = (input.sourceUrl ?? "").trim() || null;
+  const isActive = input.isActive !== undefined ? Boolean(input.isActive) : true;
+  const isSample = input.isSample !== undefined ? Boolean(input.isSample) : false;
+
+  await db.run(
+    `INSERT INTO municipal_announcements (
+      id, title_en, title_hi, title_mr,
+      description_en, description_hi, description_mr,
+      category, published_at, expires_at, priority,
+      source_url, is_active, is_sample, created_by, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    titleEn,
+    (input.titleHi ?? "").trim() || titleEn,
+    (input.titleMr ?? "").trim() || titleEn,
+    descriptionEn,
+    (input.descriptionHi ?? "").trim() || descriptionEn,
+    (input.descriptionMr ?? "").trim() || descriptionEn,
+    input.category,
+    publishedAt,
+    expiresAt,
+    priority,
+    sourceUrl,
+    isActive,
+    isSample,
+    session.userId,
+    now
+  );
+
+  const created = await db.get<AnnouncementRow>(
+    "SELECT * FROM municipal_announcements WHERE id = ?",
+    id
+  );
+
+  return {
+    ok: true as const,
+    announcement: created ? rowToAnnouncement(created) : null,
+  };
+}
+
+export async function updateAnnouncement(
+  session: SessionContext,
+  input: Partial<AnnouncementMutationInput> & { id: string }
+) {
+  const auth = assertAdmin(session);
+  if (!auth.ok) return auth;
+
+  const id = (input.id ?? "").trim();
+  if (!id) {
+    return { ok: false as const, error: "Announcement id is required.", httpStatus: 400 };
+  }
+
+  await ensureAnnouncementsTable();
+  const db = await getDb();
+  const existing = await db.get<AnnouncementRow>(
+    "SELECT * FROM municipal_announcements WHERE id = ?",
+    id
+  );
+  if (!existing) {
+    return { ok: false as const, error: "Announcement not found.", httpStatus: 404 };
+  }
+
+  const titleEn = input.titleEn !== undefined ? input.titleEn.trim() : existing.title_en;
+  const descriptionEn =
+    input.descriptionEn !== undefined ? input.descriptionEn.trim() : existing.description_en;
+
+  if (!titleEn || !descriptionEn) {
+    return {
+      ok: false as const,
+      error: "English title and description cannot be empty.",
+      httpStatus: 400,
+    };
+  }
+
+  const category =
+    input.category && ANNOUNCEMENT_CATEGORIES.includes(input.category)
+      ? input.category
+      : existing.category;
+
+  const titleHi =
+    input.titleHi !== undefined ? input.titleHi.trim() || titleEn : existing.title_hi;
+  const titleMr =
+    input.titleMr !== undefined ? input.titleMr.trim() || titleEn : existing.title_mr;
+  const descriptionHi =
+    input.descriptionHi !== undefined
+      ? input.descriptionHi.trim() || descriptionEn
+      : existing.description_hi;
+  const descriptionMr =
+    input.descriptionMr !== undefined
+      ? input.descriptionMr.trim() || descriptionEn
+      : existing.description_mr;
+
+  const publishedAt =
+    input.publishedAt !== undefined
+      ? input.publishedAt.trim() || existing.published_at
+      : existing.published_at;
+  const expiresAt =
+    input.expiresAt !== undefined
+      ? (input.expiresAt ?? "").trim() || null
+      : existing.expires_at;
+  const priority: AnnouncementPriority =
+    input.priority !== undefined
+      ? input.priority === "important"
+        ? "important"
+        : "normal"
+      : existing.priority === "important"
+        ? "important"
+        : "normal";
+  const sourceUrl =
+    input.sourceUrl !== undefined
+      ? (input.sourceUrl ?? "").trim() || null
+      : existing.source_url;
+  const isActive =
+    input.isActive !== undefined ? Boolean(input.isActive) : Boolean(existing.is_active);
+  const isSample =
+    input.isSample !== undefined ? Boolean(input.isSample) : Boolean(existing.is_sample);
+
+  const now = new Date().toISOString();
+
+  await db.run(
+    `UPDATE municipal_announcements SET
+      title_en = ?, title_hi = ?, title_mr = ?,
+      description_en = ?, description_hi = ?, description_mr = ?,
+      category = ?, published_at = ?, expires_at = ?, priority = ?,
+      source_url = ?, is_active = ?, is_sample = ?, updated_at = ?
+     WHERE id = ?`,
+    titleEn,
+    titleHi,
+    titleMr,
+    descriptionEn,
+    descriptionHi,
+    descriptionMr,
+    category,
+    publishedAt,
+    expiresAt,
+    priority,
+    sourceUrl,
+    isActive,
+    isSample,
+    now,
+    id
+  );
+
+  const updated = await db.get<AnnouncementRow>(
+    "SELECT * FROM municipal_announcements WHERE id = ?",
+    id
+  );
+
+  return {
+    ok: true as const,
+    announcement: updated ? rowToAnnouncement(updated) : null,
+  };
+}
+
+export async function deleteAnnouncement(session: SessionContext, id: string) {
+  const auth = assertAdmin(session);
+  if (!auth.ok) return auth;
+
+  const cleanId = id.trim();
+  if (!cleanId) {
+    return { ok: false as const, error: "Announcement id is required.", httpStatus: 400 };
+  }
+
+  await ensureAnnouncementsTable();
+  const db = await getDb();
+  const res = await db.run("DELETE FROM municipal_announcements WHERE id = ?", cleanId);
+  if (res.changes === 0) {
+    return { ok: false as const, error: "Announcement not found.", httpStatus: 404 };
+  }
+  return { ok: true as const, deletedId: cleanId };
+}

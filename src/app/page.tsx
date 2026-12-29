@@ -1,5 +1,6 @@
 import React from "react";
 import { HomePageClient } from "@/components/HomePageClient";
+import { listPublicAnnouncements } from "@/lib/announcements-service";
 import { getSessionContext } from "@/lib/auth";
 import { getPublicPortalStats } from "@/lib/grievance-service";
 
@@ -17,7 +18,7 @@ const GUEST_FALLBACK_SESSION = {
 };
 
 export default async function PublicLandingPage() {
-  const [stats, session] = await Promise.all([
+  const [stats, session, announcements] = await Promise.all([
     Promise.resolve(getPublicPortalStats()).catch(() => ({
       totalDepartments: 20,
       totalCategories: 30,
@@ -26,12 +27,14 @@ export default async function PublicLandingPage() {
       processingComplaints: 0,
     })),
     getSessionContext().catch(() => GUEST_FALLBACK_SESSION),
+    listPublicAnnouncements(),
   ]);
 
   return (
     <HomePageClient
       departments={[]}
       stats={stats}
+      announcements={announcements}
       initialSession={session}
     />
   );
