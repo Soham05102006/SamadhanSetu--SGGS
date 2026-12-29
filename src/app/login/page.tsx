@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -25,7 +24,6 @@ import { usePortalLang } from "@/lib/use-portal-lang";
 import type { UserRole } from "@/lib/types";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [lang, setLang] = usePortalLang();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,13 +31,9 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    router.prefetch("/staff");
-  }, [router]);
-
   function redirectAfterLogin(role: UserRole, mustChangePassword?: boolean) {
     if (mustChangePassword) {
-      router.replace("/change-password");
+      window.location.assign("/change-password");
       return;
     }
     const rawNext =
@@ -50,13 +44,13 @@ export default function LoginPage() {
       rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
 
     if (role === "CITIZEN") {
-      router.replace(safeNext && safeNext.startsWith("/citizen") ? safeNext : "/citizen/profile");
+      window.location.assign(safeNext && safeNext.startsWith("/citizen") ? safeNext : "/citizen/profile");
     } else if (role === "ADMIN") {
-      router.replace("/admin");
+      window.location.assign("/admin");
     } else if (role === "DEPT_STAFF") {
-      router.replace("/field-staff");
+      window.location.assign("/field-staff");
     } else {
-      router.replace("/staff");
+      window.location.assign("/staff");
     }
   }
 

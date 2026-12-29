@@ -8,18 +8,16 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const cleanId = decodeURIComponent(id).trim().toUpperCase();
-  const { searchParams } = new URL(req.url);
-  const publicTrack = searchParams.get("publicTrack") === "1";
   const session = await getSessionContext();
 
-  if (!publicTrack && (!session.isAuthenticated || !session.userId)) {
+  if (!session.isAuthenticated || !session.userId) {
     return NextResponse.json(
       { error: "Please sign in to track your submitted complaints." },
       { status: 401 }
     );
   }
 
-  const detail = await getGrievanceDetail(session, cleanId, { publicTrack });
+  const detail = await getGrievanceDetail(session, cleanId);
   if (!detail) {
     return NextResponse.json({ error: "Grievance not found" }, { status: 404 });
   }

@@ -79,6 +79,8 @@ export function CitizenPortal({
   const idParam = searchParams.get("id");
   const deptParam = searchParams.get("dept")?.toUpperCase() ?? "";
   const categoryParam = searchParams.get("category")?.toUpperCase() ?? "";
+  const textParam = searchParams.get("text") ?? "";
+  const talukaParam = searchParams.get("taluka") ?? "";
   const { session } = usePortalSession(initialSession);
   const isAuthenticated = Boolean(session.isAuthenticated && session.userId);
   const isCitizenAuthenticated = isAuthenticated && session.role === "CITIZEN";
@@ -200,12 +202,20 @@ export function CitizenPortal({
     if (categoryParam) {
       setOverrideCategoryId(categoryParam);
     }
+    if (textParam) {
+      setComplaintText((prev) => prev || textParam);
+    }
+    if (talukaParam) {
+      setTaluka((prev) => prev || talukaParam);
+    }
     if (idParam) {
       setActiveTab("track");
-      lookupCase(idParam);
+      if (isAuthenticated) {
+        lookupCase(idParam);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabParam, idParam, deptParam, categoryParam, isAuthenticated]);
+  }, [tabParam, idParam, deptParam, categoryParam, textParam, talukaParam, isAuthenticated]);
 
   useEffect(() => {
     if (!isCitizenAuthenticated) return;
@@ -551,8 +561,7 @@ export function CitizenPortal({
       setTracking(true);
     }
     try {
-      const qs = isAuthenticated ? "" : "?publicTrack=1";
-      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}${qs}`, {
+      const res = await fetch(`/api/grievances/${encodeURIComponent(cleanId)}`, {
         cache: "no-store",
       });
       const data = await res.json();
@@ -712,7 +721,7 @@ export function CitizenPortal({
   }
 
   const submitStage: 1 | 2 | 3 = submittedReceipt ? 3 : preview ? 2 : 1;
-  const isGuestGate = !isAuthenticated && activeTab === "submit";
+  const isGuestGate = !isAuthenticated && (activeTab === "submit" || activeTab === "track");
 
   const guestGateCopy = {
     en: {
@@ -883,7 +892,11 @@ export function CitizenPortal({
               <button
                 type="button"
                 onClick={() => setActiveTab("submit")}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer bg-[#C24A18] text-white shadow-2xs"
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  activeTab === "submit"
+                    ? "bg-[#C24A18] text-white shadow-2xs"
+                    : "text-[#4A423B] hover:text-[#15110E] hover:bg-[#F7ECDF]"
+                }`}
               >
                 <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t.submitCta}</span>
@@ -891,7 +904,11 @@ export function CitizenPortal({
               <button
                 type="button"
                 onClick={() => setActiveTab("track")}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer text-[#4A423B] hover:text-[#15110E] hover:bg-[#F7ECDF]"
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  activeTab === "track"
+                    ? "bg-[#C24A18] text-white shadow-2xs"
+                    : "text-[#4A423B] hover:text-[#15110E] hover:bg-[#F7ECDF]"
+                }`}
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t.trackCta}</span>
@@ -909,10 +926,10 @@ export function CitizenPortal({
 
             <div className="space-y-2">
               <h1 className="font-serif text-2xl sm:text-[28px] font-bold text-[#15110E] leading-tight">
-                {guestGateCopy.titleSubmit}
+                {activeTab === "track" ? guestGateCopy.titleTrack : guestGateCopy.titleSubmit}
               </h1>
               <p className="text-xs sm:text-sm text-[#6B615A] leading-relaxed max-w-md mx-auto">
-                {guestGateCopy.descSubmit}
+                {activeTab === "track" ? guestGateCopy.descTrack : guestGateCopy.descSubmit}
               </p>
             </div>
 
@@ -930,14 +947,22 @@ export function CitizenPortal({
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Link
-                href="/login?next=%2Fcitizen%3Ftab%3Dsubmit"
+                href={
+                  activeTab === "track"
+                    ? "/login?next=%2Fcitizen%3Ftab%3Dtrack"
+                    : "/login?next=%2Fcitizen%3Ftab%3Dsubmit"
+                }
                 className="h-11 inline-flex items-center justify-center gap-2 px-5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold shadow-[0_6px_16px_rgba(217,86,31,0.24)] transition-colors"
               >
                 <LogIn className="w-4 h-4" aria-hidden="true" />
                 <span>{guestGateCopy.loginBtn} →</span>
               </Link>
               <Link
-                href="/signup?next=%2Fcitizen%3Ftab%3Dsubmit"
+                href={
+                  activeTab === "track"
+                    ? "/signup?next=%2Fcitizen%3Ftab%3Dtrack"
+                    : "/signup?next=%2Fcitizen%3Ftab%3Dsubmit"
+                }
                 className="h-11 inline-flex items-center justify-center gap-2 px-5 rounded-[10px] border border-[#E5D6C6] bg-[#FFFDFB] hover:bg-[#FBF4EC] hover:border-[#C24A18] text-[#2B2420] text-xs sm:text-sm font-semibold transition-colors"
               >
                 <UserPlus className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />

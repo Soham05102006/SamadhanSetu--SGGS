@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionLifecycleGuard } from "@/components/SessionLifecycleGuard";
+import { SamadhanChatWidget } from "@/components/chat/SamadhanChatWidget";
 import "./globals.css";
 
 const GOOGLE_FONTS_URL =
@@ -30,6 +31,7 @@ export default function RootLayout({
         <ThemeProvider>
           <SessionLifecycleGuard />
           {children}
+          <SamadhanChatWidget />
         </ThemeProvider>
       </body>
     </html>

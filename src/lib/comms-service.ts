@@ -300,9 +300,10 @@ export async function listOfficialCommunications(
   const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
   const items = await db
     .prepare(
-      `SELECT c.*, COALESCE(ru.full_name, c.recipient_user_id) AS recipient_name
+      `SELECT c.*, COALESCE(ru.full_name, dsm.full_name, c.recipient_user_id) AS recipient_name
        FROM official_communications c
        LEFT JOIN users ru ON ru.user_id = c.recipient_user_id
+       LEFT JOIN department_staff_members dsm ON dsm.staff_id = c.recipient_user_id
        ${where}
        ORDER BY c.created_at DESC
        LIMIT 100`
@@ -374,14 +375,32 @@ export async function sendOfficialCommunication(
     const rec = await db
       .prepare("SELECT user_id, role, is_active FROM users WHERE user_id = ?")
       .get<{ user_id: string; role: string; is_active: number }>(input.recipientUserId);
-    if (!rec || !rec.is_active) {
-      return { ok: false as const, error: "Active recipient not found.", httpStatus: 404 as const };
+    if (rec && rec.is_active) {
+      if (rec.role === "CITIZEN") {
+        return { ok: false as const, error: "Internal communications are for staff/admin only.", httpStatus: 400 as const };
+      }
+      recipientUserId = rec.user_id;
+      recipientRole = rec.role;
+    } else {
+      const staffMember = await db
+        .prepare("SELECT staff_id, department_id, email_demo FROM department_staff_members WHERE staff_id = ? LIMIT 1")
+        .get<{ staff_id: string; department_id: string; email_demo: string | null }>(input.recipientUserId);
+      if (!staffMember) {
+        return { ok: false as const, error: "Active recipient not found.", httpStatus: 404 as const };
+      }
+      const allowedDept =
+        session.role === "ADMIN" || (session.departmentIds ?? []).includes(staffMember.department_id);
+      if (!allowedDept) {
+        return { ok: false as const, error: "Recipient is outside your department scope.", httpStatus: 403 as const };
+      }
+      const linkedUser = staffMember.email_demo
+        ? await db
+            .prepare("SELECT user_id, role, is_active FROM users WHERE LOWER(email_demo) = LOWER(?) AND is_active = 1 AND role != 'CITIZEN' LIMIT 1")
+            .get<{ user_id: string; role: string; is_active: number }>(staffMember.email_demo)
+        : undefined;
+      recipientUserId = linkedUser ? linkedUser.user_id : staffMember.staff_id;
+      recipientRole = linkedUser ? linkedUser.role : "DEPT_STAFF";
     }
-    if (rec.role === "CITIZEN") {
-      return { ok: false as const, error: "Internal communications are for staff/admin only.", httpStatus: 400 as const };
-    }
-    recipientUserId = rec.user_id;
-    recipientRole = rec.role;
   }
 
   const commId = `COM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
