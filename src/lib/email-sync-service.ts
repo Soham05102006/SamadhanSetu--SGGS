@@ -4,7 +4,7 @@ import { simpleParser, type AddressObject } from "mailparser";
 import sanitizeHtml from "sanitize-html";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
-import { createBoundedSmtpTransporter } from "./mail-transport";
+import { sendEmailSmart } from "./mail-transport";
 import { EMAIL_ATTACHMENTS_BUCKET, uploadStorageObject } from "./supabase";
 import type { SessionContext } from "./types";
 
@@ -937,9 +937,17 @@ export async function sendOrReplyEmail(
     return { ok: false as const, error: "Recipient email and message body are required.", httpStatus: 400 as const };
   }
 
-  const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
-  if (!smtpConfigured) {
-    return { ok: false as const, error: "SMTP credentials are not configured.", httpStatus: 400 as const };
+  const emailConfigured = Boolean(
+    process.env.BREVO_API_KEY?.trim() ||
+      process.env.RESEND_API_KEY?.trim() ||
+      (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
+  );
+  if (!emailConfigured) {
+    return {
+      ok: false as const,
+      error: "Email provider is not configured (set BREVO_API_KEY, RESEND_API_KEY, or SMTP credentials).",
+      httpStatus: 400 as const,
+    };
   }
 
   const db = await getDb();
@@ -947,8 +955,6 @@ export async function sendOrReplyEmail(
   const lastMsg = await db
     .prepare("SELECT message_id_header, references_header FROM email_messages WHERE thread_id = ? ORDER BY received_at DESC LIMIT 1")
     .get<{ message_id_header: string | null; references_header: string | null }>(threadId);
-
-  const transporter = createBoundedSmtpTransporter();
 
   const msgId = `<samadhansetu-${crypto.randomUUID().slice(0, 10)}@samadhansetu.local>`;
   let finalSubject = input.subject.trim();
@@ -966,18 +972,35 @@ export async function sendOrReplyEmail(
     .replace(/\n/g, "<br/>")}</div>`;
 
   const refs = [lastMsg?.references_header, lastMsg?.message_id_header].filter(Boolean).join(" ") || undefined;
+  const headers: Record<string, string> = { "Message-ID": msgId };
+  if (input.mode !== "FORWARD" && lastMsg?.message_id_header) {
+    headers["In-Reply-To"] = lastMsg.message_id_header;
+  }
+  if (input.mode !== "FORWARD" && refs) {
+    headers["References"] = refs;
+  }
 
-  const info = await transporter.sendMail({
-    from: `"Samadhan Setu" <${process.env.SMTP_USER}>`,
-    to: input.toEmail.trim(),
-    cc: input.ccEmails?.trim() || undefined,
+  const recipients = [
+    input.toEmail.trim(),
+    ...(input.ccEmails
+      ? input.ccEmails
+          .split(",")
+          .map((e) => e.trim())
+          .filter(Boolean)
+      : []),
+  ];
+
+  const sendRes = await sendEmailSmart({
+    to: recipients.length === 1 ? recipients[0] : recipients,
     subject: finalSubject,
     text: input.body.trim(),
     html: htmlVersion,
-    inReplyTo: input.mode !== "FORWARD" ? (lastMsg?.message_id_header ?? undefined) : undefined,
-    references: input.mode !== "FORWARD" ? refs : undefined,
-    headers: { "Message-ID": msgId },
+    headers,
   });
+  if (!sendRes.ok) {
+    return { ok: false as const, error: sendRes.error || "Email delivery failed.", httpStatus: 502 as const };
+  }
+  const info = { messageId: sendRes.messageId || msgId };
 
   const nowIso = new Date().toISOString();
   await db
@@ -998,7 +1021,7 @@ export async function sendOrReplyEmail(
       info.messageId || msgId,
       lastMsg?.message_id_header ?? null,
       refs ?? null,
-      String(process.env.SMTP_USER || "admin@samadhansetu.local"),
+      String(process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || "admin@samadhansetu.local"),
       session.actorName,
       input.toEmail.trim(),
       input.toName || input.toEmail.trim(),

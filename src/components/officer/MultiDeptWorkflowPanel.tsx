@@ -67,6 +67,8 @@ export function MultiDeptWorkflowPanel({
 
   const [demoOpen, setDemoOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [manualExpanded, setManualExpanded] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [newDeptId, setNewDeptId] = useState(departments[0]?.department_id || "D001");
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
@@ -288,6 +290,8 @@ export function MultiDeptWorkflowPanel({
   const alerts = data?.alerts ?? [];
   const summary = data?.summary;
   const openAlerts = alerts.filter((a) => a.status === "OPEN");
+  const isExpanded =
+    manualExpanded || tasks.length > 0 || openAlerts.length > 0 || addOpen || demoOpen || Boolean(feedback);
 
   return (
     <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
@@ -296,9 +300,9 @@ export function MultiDeptWorkflowPanel({
         <div className="flex items-center gap-2">
           <GitBranch className="w-4 h-4 text-[#2563EB]" />
           <span className="text-sm font-bold text-[#142B49]">
-            Multi-Department Dependencies &amp; Hand-offs
+            Other Departments Needed
           </span>
-          {summary && summary.requiredTotal > 0 && (
+          {summary && summary.requiredTotal > 0 ? (
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
                 summary.canCloseGrievance
@@ -307,42 +311,70 @@ export function MultiDeptWorkflowPanel({
               }`}
             >
               {summary.canCloseGrievance
-                ? `All ${summary.requiredTotal} required tasks completed`
-                : `Grievance stays open until all tasks complete (${summary.requiredCompleted}/${summary.requiredTotal} done)`}
+                ? `All ${summary.requiredTotal} tasks done`
+                : `${summary.requiredCompleted}/${summary.requiredTotal} tasks done`}
+            </span>
+          ) : (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
+              Single department
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setDemoOpen((v) => !v)}
-            className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[11px] font-semibold text-[#1E293B] inline-flex items-center gap-1 cursor-pointer"
-          >
-            <FlaskConical className="w-3 h-3 text-[#C24A18]" />
-            E3 Demo Check
-            {demoOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={() => setDemoOpen((v) => !v)}
+              className="h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[11px] font-medium text-[#475569] inline-flex items-center gap-1 cursor-pointer"
+              title="Demo & test presets"
+            >
+              <FlaskConical className="w-3 h-3 text-[#C24A18]" />
+              Test Demo
+              {demoOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          )}
           {session.role !== "DEPT_STAFF" && (
             <button
               type="button"
-              onClick={() => setAddOpen((v) => !v)}
+              onClick={() => {
+                setAddOpen((v) => !v);
+                setManualExpanded(true);
+              }}
               className="h-7 px-2.5 rounded-lg bg-[#142B49] hover:bg-[#1E3A5F] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3 h-3" />
-              Add Linked Task
+              Add Department Task
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void loadWorkflow()}
-            aria-label="Refresh linked tasks"
-            className="h-7 w-7 rounded-lg border border-[#E2E8F0] text-[#64748B] hover:text-[#142B49] inline-flex items-center justify-center cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
+          {tasks.length === 0 && openAlerts.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setManualExpanded((v) => !v)}
+              className="h-7 px-2 rounded-lg border border-[#E2E8F0] text-[11px] font-medium text-[#475569] hover:bg-[#F8FAFC] inline-flex items-center gap-1 cursor-pointer"
+            >
+              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          )}
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={() => void loadWorkflow()}
+              aria-label="Refresh linked tasks"
+              className="h-7 w-7 rounded-lg border border-[#E2E8F0] text-[#64748B] hover:text-[#142B49] inline-flex items-center justify-center cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          )}
         </div>
       </div>
+
+      {!isExpanded ? (
+        <p className="text-xs text-[#64748B]">
+          Only your department is handling this complaint right now. Click <strong className="text-[#142B49]">+ Add Department Task</strong> only if work from another department (like Water, Electricity, or Roads) is also needed.
+        </p>
+      ) : (
+        <>
 
       {/* Feedback Banner */}
       {feedback && (
@@ -554,7 +586,7 @@ export function MultiDeptWorkflowPanel({
           No multi-department sub-tasks linked to {grievanceId} yet. Use <strong>Add Linked Task</strong> or <strong>E3 Demo Check</strong> above to coordinate multiple departments.
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {tasks.map((task) => {
             const allowed = canActOnDeptTask(task);
             const isBlocked = task.status === "BLOCKED";
@@ -564,19 +596,19 @@ export function MultiDeptWorkflowPanel({
             return (
               <div
                 key={task.task_id}
-                className="rounded-xl border border-[#E2E8F0] bg-[#FCFDFE] p-3 space-y-2"
+                className="rounded-lg border border-[#E2E8F0] bg-[#FCFDFE] p-2.5 space-y-1.5 flex flex-col justify-between"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-1">
                   <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded bg-[#142B49] text-white text-[10px] font-bold font-mono">
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="px-1.5 py-0.5 rounded bg-[#142B49] text-white text-[10px] font-bold font-mono">
                         {task.task_code}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-[#EEF2FF] text-[#1E3A8A] border border-[#C7D2FE] text-[10px] font-semibold">
+                      <span className="px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#1E3A8A] border border-[#C7D2FE] text-[10px] font-semibold truncate max-w-[175px]">
                         {task.department_id} • {task.department_name}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full border text-[10px] font-bold inline-flex items-center gap-1 ${
+                        className={`px-1.5 py-0.5 rounded-full border text-[10px] font-bold inline-flex items-center gap-1 ${
                           STATUS_STYLE[task.status] || STATUS_STYLE.READY
                         }`}
                       >
@@ -584,27 +616,29 @@ export function MultiDeptWorkflowPanel({
                         {task.status === "READY" && <Unlock className="w-2.5 h-2.5" />}
                         {task.status}
                       </span>
+                    </div>
+                    <p className="text-xs font-bold text-[#0F172A] leading-snug">{task.title}</p>
+                    {task.description && (
+                      <p className="text-[11px] text-[#475569] line-clamp-1" title={task.description}>
+                        {task.description}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] text-[#64748B]">
+                      <span className="truncate">{task.assigned_owner_name || task.department_id}</span>
                       {task.due_date && (
-                        <span className="text-[11px] text-[#64748B] inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> Due {task.due_date}
+                        <span className="inline-flex items-center gap-0.5">
+                          <Clock className="w-2.5 h-2.5" /> {task.due_date}
                         </span>
                       )}
-                    </div>
-                    <p className="text-xs font-bold text-[#0F172A]">{task.title}</p>
-                    {task.description && (
-                      <p className="text-[11.5px] text-[#475569]">{task.description}</p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#64748B]">
-                      <span>Owner: {task.assigned_owner_name || task.department_id}</span>
                       {task.senior_owner_name && (
                         <span className="text-rose-700 font-semibold">
-                          Senior Authority: {task.senior_owner_name}
+                          Senior: {task.senior_owner_name}
                         </span>
                       )}
                       {task.blockedBy.length > 0 && (
                         <span className="text-amber-800 font-medium">
-                          {isBlocked ? "Blocked — waiting for: " : "Prerequisite: "}
-                          {task.blockedBy.map((b) => `${b.task_code} (${b.status})`).join(", ")}
+                          {isBlocked ? "Needs: " : "After: "}
+                          {task.blockedBy.map((b) => `${b.task_code}`).join(", ")}
                         </span>
                       )}
                       {task.unlocks.length > 0 && (
@@ -705,13 +739,25 @@ export function MultiDeptWorkflowPanel({
         </div>
       )}
 
-      {/* Complete Transfer History Timeline */}
+      {/* Complete Transfer History Timeline (collapsible unless loop alert is open) */}
       {transfers.length > 0 && (
         <div className="pt-2 border-t border-[#E2E8F0] space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#334155]">
-            <History className="w-3.5 h-3.5 text-[#64748B]" />
-            <span>Department Transfer History ({transfers.length})</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((v) => !v)}
+            className="flex items-center justify-between w-full text-xs font-bold text-[#334155] hover:text-[#142B49] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5 text-[#64748B]" />
+              Department Transfer History ({transfers.length})
+            </span>
+            {historyOpen || openAlerts.length > 0 ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
+          {(historyOpen || openAlerts.length > 0) && (
           <div className="space-y-1">
             {transfers.map((tr) => (
               <div
@@ -747,7 +793,10 @@ export function MultiDeptWorkflowPanel({
               </div>
             ))}
           </div>
+          )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

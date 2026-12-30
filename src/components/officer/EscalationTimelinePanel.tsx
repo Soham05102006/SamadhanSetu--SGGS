@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FileCheck2,
   FlaskConical,
@@ -67,7 +69,7 @@ function formatTriggerBadge(type: GrievanceEscalationRecord["trigger_type"]): {
   if (type === "REOPEN") {
     return { label: "Citizen Reopen", cls: "bg-amber-50 text-amber-800 border-amber-200" };
   }
-  return { label: "Missed SLA Deadline", cls: "bg-indigo-50 text-indigo-800 border-indigo-200" };
+  return { label: "Overdue Escalation", cls: "bg-indigo-50 text-indigo-800 border-indigo-200" };
 }
 
 export function EscalationTimelinePanel({
@@ -83,6 +85,8 @@ export function EscalationTimelinePanel({
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [manualExpanded, setManualExpanded] = useState(false);
+  const [showDemoClock, setShowDemoClock] = useState(false);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -124,13 +128,13 @@ export function EscalationTimelinePanel({
       });
       const json = await res.json();
       if (!res.ok) {
-        setFeedback({ type: "err", text: json.error || "Clock action failed." });
+        setFeedback({ type: "err", text: json.error || "Action failed." });
         return;
       }
 
       await loadOverview();
       if (action === "RESET") {
-        setFeedback({ type: "ok", text: "Simulated clock reset to real server time." });
+        setFeedback({ type: "ok", text: "Test clock reset back to normal time." });
       } else {
         const ev = action === "EVALUATE" ? json : json.evaluation;
         const escCount = Number(ev?.escalatedCount ?? 0);
@@ -139,8 +143,8 @@ export function EscalationTimelinePanel({
           type: "ok",
           text:
             escCount > 0 || flagCount > 0
-              ? `Clock updated & SLA evaluated: ${escCount} escalation(s), ${flagCount} human intervention flag(s).`
-              : "Clock updated & SLA evaluated (no missed deadline triggers needed).",
+              ? `Updated: moved ${escCount} level(s), ${flagCount} admin alert(s).`
+              : "Checked due date — no new escalation needed right now.",
         });
       }
       onEscalationChanged?.();
@@ -149,150 +153,204 @@ export function EscalationTimelinePanel({
     }
   }
 
+  const hasEscalations = (data?.escalations.length ?? 0) > 0;
+  const needsAttention = Boolean(
+    data?.current.humanInterventionRequired ||
+      data?.current.isDeadlineMissed ||
+      (data?.current.level ?? 1) > 1 ||
+      hasEscalations ||
+      data?.clock.isSimulated
+  );
+  const isExpanded = manualExpanded || needsAttention || Boolean(feedback);
+
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-4">
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <TrendingUp className="w-4 h-4 text-[#C24A18]" />
           <h4 className="text-sm font-bold text-slate-900">
-            SLA Escalation &amp; Reopening Ladder
+            Deadline &amp; Escalation Status
           </h4>
           {data?.current && (
-            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-              {data.current.levelLabel}
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                data.current.humanInterventionRequired || data.current.isDeadlineMissed
+                  ? "border-rose-200 bg-rose-50 text-rose-800"
+                  : data.current.level > 1
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : "border-slate-200 bg-slate-100 text-slate-700"
+              }`}
+            >
+              Level {data.current.level} ({LADDER_STEPS[data.current.level - 1]?.title ?? "Officer"})
+              {data.current.isDeadlineMissed && !data.current.humanInterventionRequired ? " • Overdue" : ""}
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {!isReadOnly && (
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 pr-1">
-                <FlaskConical className="w-3 h-3 text-[#C24A18]" />
-                Demo Clock:
-              </span>
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => runClockAction("ADVANCE", 24)}
-                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-              >
-                {busyAction === "ADVANCE_24" ? "..." : "+1d"}
-              </button>
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => runClockAction("ADVANCE", 72)}
-                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-              >
-                {busyAction === "ADVANCE_72" ? "..." : "+3d"}
-              </button>
-              <button
-                type="button"
-                disabled={busyAction !== null}
-                onClick={() => runClockAction("EVALUATE")}
-                className="rounded border border-[#E9DDD0] bg-[#FCEEE5] px-2 py-0.5 text-[11px] font-semibold text-[#C24A18] hover:bg-[#F9DFCF] disabled:opacity-50 cursor-pointer"
-              >
-                {busyAction === "EVALUATE" ? "Checking..." : "Evaluate SLA"}
-              </button>
-              {data?.clock?.isSimulated && (
-                <button
-                  type="button"
-                  disabled={busyAction !== null}
-                  onClick={() => runClockAction("RESET")}
-                  className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  Reset
-                </button>
+          {!isReadOnly && data?.current.isDeadlineMissed && !data.current.humanInterventionRequired && (
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => runClockAction("EVALUATE")}
+              className="h-7 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] px-2.5 text-[11px] font-semibold text-white disabled:opacity-50 cursor-pointer"
+            >
+              {busyAction === "EVALUATE" ? "Escalating..." : "Escalate Overdue Case"}
+            </button>
+          )}
+
+          {!isReadOnly && isExpanded && (
+            <button
+              type="button"
+              onClick={() => setShowDemoClock((v) => !v)}
+              className="h-7 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+              title="Simulate missed deadlines for demo testing"
+            >
+              <FlaskConical className="w-3 h-3 text-[#C24A18]" />
+              Demo Clock
+              {showDemoClock || data?.clock?.isSimulated ? (
+                <ChevronUp className="w-3 h-3" />
+              ) : (
+                <ChevronDown className="w-3 h-3" />
               )}
-            </div>
+            </button>
           )}
 
           <button
             type="button"
-            disabled={loading}
-            onClick={() => loadOverview()}
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 cursor-pointer"
-            title="Refresh escalation timeline"
+            onClick={() => setManualExpanded((v) => !v)}
+            className="h-7 px-2 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1 cursor-pointer"
+            title={isExpanded ? "Hide details" : "Show details"}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
+
+          {isExpanded && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => loadOverview()}
+              className="h-7 w-7 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
+              title="Refresh escalation status"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          )}
         </div>
       </div>
 
-      {data?.clock?.isSimulated && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
-          <div className="inline-flex items-center gap-1.5 font-medium">
-            <Clock className="w-3.5 h-3.5 text-indigo-700" />
-            <span>
-              Simulated Clock Active (+{Math.round(data.clock.offsetHours)}h /{" "}
-              {(data.clock.offsetHours / 24).toFixed(1)}d ahead)
-            </span>
-          </div>
-          <span className="font-mono text-[11px] font-semibold">
-            Effective Date: {formatShortDate(data.clock.effectiveNowIso)}
-          </span>
-        </div>
-      )}
-
-      {feedback && (
-        <div
-          className={`rounded-lg border px-3 py-2 text-xs font-medium ${
-            feedback.type === "ok"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-800"
-          }`}
-        >
-          {feedback.text}
-        </div>
-      )}
-
       {loading && !data ? (
-        <div className="flex items-center gap-2 py-4 text-xs text-slate-500">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          <span>Loading escalation ladder &amp; deadline tracking...</span>
+        <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <span>Checking deadline &amp; escalation status...</span>
+        </div>
+      ) : data && !isExpanded ? (
+        <div className="text-xs text-slate-600">
+          Assigned to <strong className="text-slate-800">{data.current.ownerName || "Department Desk"}</strong> • Due{" "}
+          <strong className="text-slate-800">{formatShortDate(data.current.currentDeadlineAt)}</strong> • On schedule (0 escalations).
         </div>
       ) : data ? (
         <>
+          {!isReadOnly && (showDemoClock || data.clock.isSimulated) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                  <Clock className="w-3.5 h-3.5 text-indigo-700" />
+                  {data.clock.isSimulated
+                    ? `Test Clock (+${Math.round(data.clock.offsetHours)}h • ${formatShortDate(data.clock.effectiveNowIso)})`
+                    : "Test Clock (simulate missed deadline):"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => runClockAction("ADVANCE", 24)}
+                  className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                >
+                  {busyAction === "ADVANCE_24" ? "..." : "+1d"}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => runClockAction("ADVANCE", 72)}
+                  className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                >
+                  {busyAction === "ADVANCE_72" ? "..." : "+3d"}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyAction !== null}
+                  onClick={() => runClockAction("EVALUATE")}
+                  className="rounded border border-[#E9DDD0] bg-[#FCEEE5] px-2 py-0.5 text-[11px] font-semibold text-[#C24A18] hover:bg-[#F9DFCF] disabled:opacity-50 cursor-pointer"
+                >
+                  {busyAction === "EVALUATE" ? "Checking..." : "Check Now"}
+                </button>
+                {data.clock.isSimulated && (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={() => runClockAction("RESET")}
+                    className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {feedback && (
+            <div
+              className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                feedback.type === "ok"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
+              }`}
+            >
+              {feedback.text}
+            </div>
+          )}
+
           {data.current.humanInterventionRequired && (
             <div className="flex items-start gap-2.5 rounded-lg border border-rose-300 bg-rose-50 p-3 text-rose-900">
               <AlertOctagon className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
               <div className="text-xs space-y-0.5">
                 <div className="font-bold">
-                  Human Intervention Required — Senior Officer Deadline Missed
+                  Admin Attention Needed — Senior Officer Deadline Missed
                 </div>
                 <p className="text-rose-800">
                   {data.current.humanInterventionReason ||
-                    "Level 3 Senior Officer SLA deadline passed without resolution. Flagged for immediate Super Admin review."}
+                    "Level 3 Senior Officer deadline passed without resolution."}
                 </p>
               </div>
             </div>
           )}
 
-          {/* Preserved Case Metrics & Current Owner */}
+          {/* Officer-friendly Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Original Age Preserved
+                Complaint Age
               </div>
               <div className="text-xs font-bold text-slate-900 mt-0.5">
                 {data.current.originalAgeDays} day(s)
               </div>
               <div className="text-[10px] text-slate-500">
-                Since {formatShortDate(data.current.originalSubmissionDate)}
+                Filed {formatShortDate(data.current.originalSubmissionDate)}
               </div>
             </div>
 
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Current Owner
+                Assigned To
               </div>
               <div className="text-xs font-bold text-slate-900 mt-0.5 truncate">
                 {data.current.ownerName || "Department Desk"}
               </div>
               <div className="text-[10px] text-slate-500">
-                Reopens: {data.current.reopenCount}
+                Reopened: {data.current.reopenCount} time(s)
               </div>
             </div>
 
@@ -304,7 +362,7 @@ export function EscalationTimelinePanel({
               }`}
             >
               <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Current SLA Deadline
+                Due Date
               </div>
               <div
                 className={`text-xs font-bold mt-0.5 inline-flex items-center gap-1 ${
@@ -315,20 +373,20 @@ export function EscalationTimelinePanel({
                 {formatShortDate(data.current.currentDeadlineAt)}
               </div>
               <div className="text-[10px] text-slate-500">
-                Baseline: {formatShortDate(data.current.baselineDeadlineAt)}
+                {data.current.isDeadlineMissed ? "Past due date" : "Active deadline"}
               </div>
             </div>
 
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
               <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Preserved Evidence
+                Attachments
               </div>
               <div className="text-xs font-bold text-slate-900 mt-0.5 inline-flex items-center gap-1">
                 <FileCheck2 className="w-3.5 h-3.5 text-emerald-700" />
-                {data.current.evidenceCount} attachment(s)
+                {data.current.evidenceCount} file(s)
               </div>
               <div className="text-[10px] text-slate-500">
-                Same ID: {data.grievanceId}
+                ID: {data.grievanceId}
               </div>
             </div>
           </div>
@@ -363,18 +421,12 @@ export function EscalationTimelinePanel({
             })}
           </div>
 
-          {/* Escalation & Reopen History Timeline */}
-          <div className="space-y-2">
-            <div className="text-xs font-bold text-slate-700">
-              Escalation &amp; Reopen History ({data.escalations.length})
-            </div>
-            {data.escalations.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-500">
-                No escalations triggered yet. Case is currently on baseline{" "}
-                <span className="font-semibold text-slate-700">{data.current.levelLabel}</span>{" "}
-                with deadline {formatShortDate(data.current.currentDeadlineAt)}.
+          {/* Escalation History (only displayed when escalations exist) */}
+          {data.escalations.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <div className="text-xs font-bold text-slate-700">
+                Escalation History ({data.escalations.length})
               </div>
-            ) : (
               <div className="space-y-2">
                 {data.escalations.map((esc) => {
                   const badge = formatTriggerBadge(esc.trigger_type);
@@ -397,7 +449,7 @@ export function EscalationTimelinePanel({
                           </span>
                           {esc.flagged_human_intervention && (
                             <span className="inline-flex items-center rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                              HUMAN INTERVENTION
+                              ADMIN ALERT
                             </span>
                           )}
                         </div>
@@ -408,29 +460,28 @@ export function EscalationTimelinePanel({
                       <p className="text-slate-700">{esc.reason}</p>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
                         <span>
-                          Owner:{" "}
+                          Moved:{" "}
                           <strong className="text-slate-700">
                             {esc.from_owner_name || "Previous Desk"}
                           </strong>{" "}
                           →{" "}
                           <strong className="text-slate-900">
-                            {esc.to_owner_name || "Escalation Authority"}
+                            {esc.to_owner_name || "Escalation Officer"}
                           </strong>
                         </span>
                         <span>
-                          Deadline: {formatShortDate(esc.previous_deadline_at)} →{" "}
+                          New due date:{" "}
                           <strong className="text-slate-800">
                             {formatShortDate(esc.next_deadline_at)}
                           </strong>
                         </span>
-                        <span>Preserved age: {esc.original_age_days}d</span>
                       </div>
                     </div>
                   );
                 })}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </>
       ) : null}
     </div>

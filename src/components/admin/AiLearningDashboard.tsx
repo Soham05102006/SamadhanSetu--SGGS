@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { InterviewerAvatarConfigCard } from "@/components/admin/InterviewerAvatarConfigCard";
 import {
   Bot,
   CheckCircle2,
@@ -200,6 +201,7 @@ export function AiLearningDashboard() {
 
   return (
     <div className="space-y-4">
+      <InterviewerAvatarConfigCard />
       {/* Learning Overview KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-lg border border-slate-200 p-4">
