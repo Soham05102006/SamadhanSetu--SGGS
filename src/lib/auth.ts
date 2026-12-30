@@ -611,6 +611,7 @@ export function canAccessGrievance(
     sensitive: boolean;
     citizen_user_id?: string | null;
     assigned_to_user_id?: string | null;
+    escalation_owner_user_id?: string | null;
   }
 ): boolean {
   if (session.role === "ADMIN") return true;
@@ -623,6 +624,13 @@ export function canAccessGrievance(
     );
   }
   if (session.role === "CATEGORY_OFFICER") {
+    if (
+      session.userId &&
+      (grievance.escalation_owner_user_id === session.userId ||
+        grievance.assigned_to_user_id === session.userId)
+    ) {
+      return true;
+    }
     const isWrongRouted =
       grievance.category_id === "C028" ||
       Boolean(grievance.subcategory?.toLowerCase().includes("wrong department")) ||
@@ -642,6 +650,13 @@ export function canAccessGrievance(
     return true;
   }
   if (session.role === "DEPT_OFFICER") {
+    if (
+      session.userId &&
+      (grievance.escalation_owner_user_id === session.userId ||
+        grievance.assigned_to_user_id === session.userId)
+    ) {
+      return true;
+    }
     const depts = getEffectiveDeptScope(session);
     return depts.length === 0 ? true : depts.includes(grievance.department_id);
   }
