@@ -21,6 +21,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { Avatar2DCanvas } from "@/components/citizen/interviewer/Avatar2DCanvas";
 import { InterviewerAvatarDisplay } from "@/components/citizen/interviewer/InterviewerAvatarDisplay";
 import { AvatarController } from "@/lib/interviewer/avatar-controller";
 import { ModularSpeechProvider } from "@/lib/interviewer/speech-provider";
@@ -236,12 +237,6 @@ export function VirtualInterviewerWorkspace({
   }, [sessionState]);
 
   async function handleStartInterview() {
-    if (!avatarValid || !avatarUrl || !avatarImageLoaded) {
-      setConnectionError(
-        avatarError || "AI Interviewer Avatar Image Required — Please Upload the Girl Avatar Image."
-      );
-      return;
-    }
     setBusyTurn(true);
     setConnectionError(null);
     syncAvatarState("THINKING");
@@ -684,19 +679,24 @@ export function VirtualInterviewerWorkspace({
         /* PRE-INTERVIEW LAUNCH CARD */
         <div className="bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-6 h-[340px] rounded-2xl bg-gradient-to-b from-[#FDF8F3] to-[#F7ECDF] border border-[#E9DDD0] overflow-hidden">
-            <InterviewerAvatarDisplay
-              avatarUrl={avatarUrl}
-              avatarValid={avatarValid}
-              avatarError={avatarError}
-              avatarState={avatarState}
-              loading={avatarConfigLoading}
-              onImageLoaded={() => setAvatarImageLoaded(true)}
-              onImageError={() => {
-                setAvatarValid(false);
-                setAvatarImageLoaded(false);
-                setAvatarError("Avatar image URL is inaccessible. Please upload a valid female avatar image.");
-              }}
-            />
+            {avatarValid && avatarUrl ? (
+              <InterviewerAvatarDisplay
+                avatarUrl={avatarUrl}
+                avatarValid={avatarValid}
+                avatarError={avatarError}
+                avatarState={avatarState}
+                loading={avatarConfigLoading}
+                onImageLoaded={() => setAvatarImageLoaded(true)}
+                onImageError={() => {
+                  setAvatarValid(false);
+                  setAvatarImageLoaded(false);
+                  setAvatarUrl(null);
+                  setAvatarError(null);
+                }}
+              />
+            ) : (
+              <Avatar2DCanvas controller={controllerRef.current} />
+            )}
           </div>
           <div className="lg:col-span-6 space-y-4">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E3EFE6] text-[#2F6B4F] text-xs font-semibold">
@@ -712,15 +712,10 @@ export function VirtualInterviewerWorkspace({
               <strong>मराठी</strong>, identify the right department using Samadhan Setu AI,
               and prepare a structured complaint for your confirmation.
             </p>
-            {(!avatarValid || !avatarImageLoaded) && !avatarConfigLoading && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
-                AI Interviewer Avatar Image Required — Please Upload the Girl Avatar Image.
-              </div>
-            )}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                disabled={busyTurn || avatarConfigLoading || !avatarValid || !avatarImageLoaded}
+                disabled={busyTurn}
                 onClick={() => void handleStartInterview()}
                 className="px-5 py-3 rounded-[10px] bg-[#D9561F] hover:bg-[#C24A18] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 cursor-pointer"
               >
@@ -1028,19 +1023,24 @@ export function VirtualInterviewerWorkspace({
           {/* CENTER 2D CHARACTER + CURRENT QUESTION */}
           <div className="lg:col-span-7 min-w-0 w-full bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm overflow-hidden">
             <div className="relative h-[320px] sm:h-[380px] rounded-xl bg-gradient-to-b from-[#FDF8F3] to-[#F7ECDF] border border-[#E9DDD0] overflow-hidden">
-              <InterviewerAvatarDisplay
-                avatarUrl={avatarUrl}
-                avatarValid={avatarValid}
-                avatarError={avatarError}
-                avatarState={avatarState}
-                loading={avatarConfigLoading}
-                onImageLoaded={() => setAvatarImageLoaded(true)}
-                onImageError={() => {
-                  setAvatarValid(false);
-                  setAvatarImageLoaded(false);
-                  setAvatarError("Avatar image URL is inaccessible.");
-                }}
-              />
+              {avatarValid && avatarUrl ? (
+                <InterviewerAvatarDisplay
+                  avatarUrl={avatarUrl}
+                  avatarValid={avatarValid}
+                  avatarError={avatarError}
+                  avatarState={avatarState}
+                  loading={avatarConfigLoading}
+                  onImageLoaded={() => setAvatarImageLoaded(true)}
+                  onImageError={() => {
+                    setAvatarValid(false);
+                    setAvatarImageLoaded(false);
+                    setAvatarUrl(null);
+                    setAvatarError(null);
+                  }}
+                />
+              ) : (
+                <Avatar2DCanvas controller={controllerRef.current} />
+              )}
               <div className="absolute top-3 left-3 flex items-center gap-2">
                 <span
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${

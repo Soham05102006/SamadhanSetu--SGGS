@@ -3,40 +3,29 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  Bell,
-  Bot,
   Calendar,
   CheckCircle2,
   Edit3,
   Eye,
   EyeOff,
+  History,
   Loader2,
-  MapPin,
   Newspaper,
-  Paperclip,
   Plus,
-  RefreshCw,
   Search,
-  Sparkles,
   Trash2,
-  User,
   X,
 } from "lucide-react";
 import { AnimatedBackground } from "@/components/core/animated-background";
 import { AnimatedNumber } from "@/components/core/animated-number";
-import { AiUpdateDetailsModal } from "@/components/admin/AiUpdateDetailsModal";
-import { SuggestionReviewModal } from "@/components/admin/SuggestionReviewModal";
-import type { AiDetectedUpdateRecord } from "@/lib/ai-civic-updates-service";
 import {
   ANNOUNCEMENT_CATEGORIES,
   CATEGORY_BADGE_STYLES,
   CATEGORY_LABELS,
-  getSuggestionCategoryLabel,
   isAnnouncementActive,
   type AnnouncementCategory,
   type AnnouncementPriority,
   type MunicipalAnnouncement,
-  type UpdateSuggestionRecord,
 } from "@/lib/announcements";
 
 interface FormState {
@@ -110,18 +99,8 @@ function announcementToForm(item: MunicipalAnnouncement): FormState {
 }
 
 export function AnnouncementsManagerPanel() {
-  const [adminTab, setAdminTab] = useState<
-    "published" | "citizen" | "ai" | "pending" | "rejected"
-  >("published");
+  const [adminTab, setAdminTab] = useState<"published" | "history">("published");
   const [announcements, setAnnouncements] = useState<MunicipalAnnouncement[]>([]);
-  const [suggestions, setSuggestions] = useState<UpdateSuggestionRecord[]>([]);
-  const [aiUpdates, setAiUpdates] = useState<AiDetectedUpdateRecord[]>([]);
-  const [selectedSuggestion, setSelectedSuggestion] =
-    useState<UpdateSuggestionRecord | null>(null);
-  const [selectedAiUpdate, setSelectedAiUpdate] =
-    useState<AiDetectedUpdateRecord | null>(null);
-  const [aiModalMode, setAiModalMode] = useState<"DETAILS" | "APPROVE">("APPROVE");
-  const [runningAiScan, setRunningAiScan] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -153,91 +132,9 @@ export function AnnouncementsManagerPanel() {
     }
   }, []);
 
-  const loadSuggestions = useCallback(async () => {
-    try {
-      const res = await fetch("/api/admin/announcement-suggestions", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setSuggestions(data.suggestions ?? []);
-      }
-    } catch {
-      // Non-fatal background poll failure
-    }
-  }, []);
-
-  const loadAiUpdates = useCallback(async () => {
-    try {
-      const res = await fetch("/api/admin/ai-civic-updates", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setAiUpdates(data.updates ?? []);
-      }
-    } catch {
-      // Non-fatal background poll failure
-    }
-  }, []);
-
-  const handleRunAiScan = async () => {
-    setRunningAiScan(true);
-    setError(null);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/admin/ai-civic-updates", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "AI scan failed.");
-      setAiUpdates(data.updates ?? []);
-      setFeedback(
-        `AI analysis complete: scanned ${data.summary?.analyzedComplaints ?? 0} complaints, detected ${data.summary?.clustersDetected ?? 0} recurring civic issue(s).`
-      );
-      setAdminTab("ai");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "AI scan failed.");
-    } finally {
-      setRunningAiScan(false);
-    }
-  };
-
   useEffect(() => {
     void loadAnnouncements();
-    void loadSuggestions();
-    void loadAiUpdates();
-    const timer = window.setInterval(() => {
-      void loadSuggestions();
-      void loadAiUpdates();
-    }, 25_000);
-    return () => window.clearInterval(timer);
-  }, [loadAnnouncements, loadSuggestions, loadAiUpdates]);
-
-  const pendingSuggestions = useMemo(
-    () =>
-      suggestions.filter(
-        (s) => s.status === "PENDING" || s.status === "MORE_INFO_REQUESTED"
-      ),
-    [suggestions]
-  );
-
-  const rejectedSuggestions = useMemo(
-    () => suggestions.filter((s) => s.status === "REJECTED"),
-    [suggestions]
-  );
-
-  const pendingAiUpdates = useMemo(
-    () =>
-      aiUpdates.filter(
-        (u) =>
-          u.reviewStatus === "PENDING_REVIEW" ||
-          u.reviewStatus === "VERIFICATION_REQUESTED" ||
-          u.reviewStatus === "DRAFT"
-      ),
-    [aiUpdates]
-  );
-
-  const rejectedAiUpdates = useMemo(
-    () => aiUpdates.filter((u) => u.reviewStatus === "REJECTED"),
-    [aiUpdates]
-  );
-
-  const topAiAlert = pendingAiUpdates[0] ?? null;
+  }, [loadAnnouncements]);
 
   const counts = useMemo(() => {
     const now = new Date();
@@ -272,6 +169,7 @@ export function AnnouncementsManagerPanel() {
         new Date(item.expiresAt!).getTime() <= now.getTime();
       const live = isAnnouncementActive(item, now);
 
+      if (adminTab === "published" && !live) return false;
       if (statusFilter === "ACTIVE" && !live) return false;
       if (statusFilter === "INACTIVE" && item.isActive) return false;
       if (statusFilter === "EXPIRED" && !isExpired) return false;
@@ -286,7 +184,7 @@ export function AnnouncementsManagerPanel() {
         item.id.toLowerCase().includes(q)
       );
     });
-  }, [announcements, searchQuery, categoryFilter, statusFilter]);
+  }, [announcements, adminTab, searchQuery, categoryFilter, statusFilter]);
 
   const openCreateModal = () => {
     setForm(createEmptyForm());
@@ -418,16 +316,6 @@ export function AnnouncementsManagerPanel() {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            disabled={runningAiScan}
-            onClick={() => void handleRunAiScan()}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg border border-[#E6D9C9] bg-[#FDF8F3] hover:bg-[#F7ECDF] text-[#25221F] text-xs font-semibold transition cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#C65325] ${runningAiScan ? "animate-spin" : ""}`} />
-            <span>{runningAiScan ? "Analyzing..." : "Run AI Analysis"}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={openCreateModal}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#C65325] hover:bg-[#AE451B] text-white text-xs font-semibold shadow-sm transition cursor-pointer"
           >
@@ -473,51 +361,7 @@ export function AnnouncementsManagerPanel() {
         </div>
       </div>
 
-      {/* Real-Time Admin Notifications: AI-Detected Issue + Citizen Suggestions */}
-      {topAiAlert && adminTab !== "ai" && (
-        <div className="rounded-xl bg-[#FDF8F3] border border-[#E8BFA9] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs text-[#25221F]">
-            <Bot className="w-4 h-4 text-[#C65325] shrink-0 mt-0.5" />
-            <div>
-              <div className="font-bold text-[#A63D12] uppercase tracking-wide text-[10.5px]">
-                NEW AI-DETECTED CIVIC ISSUE ({pendingAiUpdates.length} Pending)
-              </div>
-              <div className="mt-0.5">
-                <strong>{topAiAlert.complaintCount}</strong> related complaints detected in{" "}
-                <strong>{topAiAlert.affectedLocations}</strong> — {topAiAlert.title}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAdminTab("ai")}
-            className="h-8 px-3.5 rounded-lg bg-[#C65325] hover:bg-[#AE451B] text-white text-xs font-semibold cursor-pointer shrink-0"
-          >
-            Review Suggested Update →
-          </button>
-        </div>
-      )}
-
-      {pendingSuggestions.length > 0 && adminTab !== "citizen" && adminTab !== "pending" && (
-        <div className="rounded-xl bg-[#FDF0EA] border border-[#F0C8B6] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs font-medium text-[#A63D12]">
-            <Bell className="w-4 h-4 text-[#C65325] shrink-0 animate-pulse" />
-            <span>
-              <strong>{pendingSuggestions.length}</strong> citizen update suggestion
-              {pendingSuggestions.length > 1 ? "s" : ""} awaiting administrative review.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAdminTab("citizen")}
-            className="h-8 px-3 rounded-lg bg-[#C65325] hover:bg-[#AE451B] text-white text-xs font-semibold cursor-pointer"
-          >
-            Review Citizen Suggestions
-          </button>
-        </div>
-      )}
-
-      {/* 5-Tab Switcher */}
+      {/* 2-Tab Switcher: Published Updates & Updates History */}
       <div className="bg-white rounded-xl border border-slate-200 p-2.5 shadow-2xs">
         <AnimatedBackground
           value={adminTab}
@@ -541,84 +385,25 @@ export function AnnouncementsManagerPanel() {
                 adminTab === "published" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
               }`}
             >
+              {counts.active}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-id="history"
+            className={`h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer inline-flex items-center gap-1.5 ${
+              adminTab === "history" ? "text-white" : "text-[#172033] hover:text-[#C65325]"
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Updates History</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
+                adminTab === "history" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+              }`}
+            >
               {announcements.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-id="citizen"
-            className={`h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer inline-flex items-center gap-1.5 ${
-              adminTab === "citizen" ? "text-white" : "text-[#172033] hover:text-[#C65325]"
-            }`}
-          >
-            <span>Citizen Suggestions</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                adminTab === "citizen"
-                  ? "bg-white/20 text-white"
-                  : pendingSuggestions.length > 0
-                    ? "bg-[#C65325] text-white"
-                    : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {pendingSuggestions.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-id="ai"
-            className={`h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer inline-flex items-center gap-1.5 ${
-              adminTab === "ai" ? "text-white" : "text-[#172033] hover:text-[#C65325]"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Update Suggestions</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                adminTab === "ai"
-                  ? "bg-white/20 text-white"
-                  : pendingAiUpdates.length > 0
-                    ? "bg-[#C65325] text-white"
-                    : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {pendingAiUpdates.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-id="pending"
-            className={`h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer inline-flex items-center gap-1.5 ${
-              adminTab === "pending" ? "text-white" : "text-[#172033] hover:text-[#C65325]"
-            }`}
-          >
-            <span>Pending Review</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                adminTab === "pending" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
-              }`}
-            >
-              {pendingSuggestions.length + pendingAiUpdates.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-id="rejected"
-            className={`h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors duration-300 cursor-pointer inline-flex items-center gap-1.5 ${
-              adminTab === "rejected" ? "text-white" : "text-[#172033] hover:text-[#C65325]"
-            }`}
-          >
-            <span>Rejected Updates</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                adminTab === "rejected" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
-              }`}
-            >
-              {rejectedSuggestions.length + rejectedAiUpdates.length}
             </span>
           </button>
         </AnimatedBackground>
@@ -638,263 +423,8 @@ export function AnnouncementsManagerPanel() {
         </div>
       )}
 
-      {/* Tab Content */}
-      {adminTab === "ai" ? (
-        <div className="space-y-3">
-          {pendingAiUpdates.length === 0 ? (
-            <div className="bg-white rounded-xl border border-[#E6D9C9] p-10 text-center space-y-2">
-              <Sparkles className="w-8 h-8 text-[#C65325]/60 mx-auto" />
-              <p className="text-sm font-semibold text-[#25221F]">
-                No new publishable update suggestions available.
-              </p>
-              <p className="text-xs text-[#6B615A] max-w-md mx-auto">
-                AI only suggests announcements when confirmed administrative remarks, scheduled maintenance, or verified work updates are detected.
-              </p>
-            </div>
-          ) : (
-            pendingAiUpdates.map((u) => (
-              <div
-                key={u.aiUpdateId}
-                className="bg-[#FFFCF7] rounded-xl border border-[#E6D9C9] p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-[#C65325]/45 transition"
-              >
-                <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10.5px] font-semibold border ${CATEGORY_BADGE_STYLES[u.category]}`}
-                    >
-                      {CATEGORY_LABELS[u.category].en}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B615A]">
-                      <MapPin className="w-3 h-3 text-[#C65325]" />
-                      {u.affectedLocations}
-                    </span>
-                  </div>
-
-                  <h3 className="text-sm font-semibold text-[#25221F]">{u.title}</h3>
-                  <p className="text-xs text-[#45515C] line-clamp-2">
-                    {u.suggestedAnnouncement}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#6B615A] pt-0.5">
-                    <span>
-                      <strong>Source:</strong> {u.generationReason}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-[#C65325]" />
-                      Development Date: {toDateInputValue(u.dateRangeEnd || u.detectedAt)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAiModalMode("APPROVE");
-                      setSelectedAiUpdate(u);
-                    }}
-                    className="h-9 px-3.5 rounded-lg bg-[#C65325] hover:bg-[#AE451B] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Review &amp; Publish</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAiModalMode("DETAILS");
-                      setSelectedAiUpdate(u);
-                    }}
-                    className="h-9 px-3 rounded-lg border border-[#E6D9C9] bg-white hover:bg-[#F7ECDF] text-[#25221F] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await fetch("/api/admin/ai-civic-updates", {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          aiUpdateId: u.aiUpdateId,
-                          action: "REJECT",
-                          rejectionReason: "Dismissed by administrator",
-                        }),
-                      });
-                      if (res.ok) {
-                        setFeedback(`Dismissed suggestion "${u.title}".`);
-                        await loadAiUpdates();
-                      }
-                    }}
-                    className="h-9 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      ) : adminTab !== "published" ? (
-        <div className="space-y-3">
-          {adminTab === "pending" &&
-            pendingAiUpdates.map((u) => (
-              <div
-                key={u.aiUpdateId}
-                className="bg-white rounded-xl border border-[#F0C8B6] p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-              >
-                <div className="space-y-1 min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded bg-[#FDF0EA] text-[#C65325] text-[10.5px] font-semibold inline-flex items-center gap-1">
-                      <Bot className="w-3 h-3" /> AI-Detected
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500">{u.aiUpdateId}</span>
-                    <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                      {u.complaintCount} complaints • {u.affectedLocations}
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-[#172033]">{u.title}</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedAiUpdate(u)}
-                  className="h-9 px-4 rounded-lg bg-[#C65325] hover:bg-[#AE451B] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>View Details</span>
-                </button>
-              </div>
-            ))}
-
-          {adminTab === "rejected" &&
-            rejectedAiUpdates.map((u) => (
-              <div
-                key={u.aiUpdateId}
-                className="bg-white rounded-xl border border-rose-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-              >
-                <div className="space-y-1 min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[10.5px] font-semibold">
-                      AI-Detected • REJECTED
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500">{u.aiUpdateId}</span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-[#172033]">{u.title}</h3>
-                  {u.rejectionReason && (
-                    <p className="text-xs text-rose-700">
-                      <strong>Reason:</strong> {u.rejectionReason}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedAiUpdate(u)}
-                  className="h-9 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>View Details</span>
-                </button>
-              </div>
-            ))}
-
-          {(adminTab === "citizen" || adminTab === "pending"
-            ? pendingSuggestions
-            : rejectedSuggestions
-          ).length === 0 &&
-          (adminTab === "citizen" ||
-            (adminTab === "pending" && pendingAiUpdates.length === 0) ||
-            (adminTab === "rejected" && rejectedAiUpdates.length === 0)) ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-2">
-              <Newspaper className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-sm font-semibold text-[#172033]">
-                {adminTab === "rejected"
-                  ? "No rejected updates"
-                  : "No pending citizen suggestions"}
-              </p>
-              <p className="text-xs text-slate-500">
-                {adminTab === "rejected"
-                  ? "Rejected citizen and AI suggestions are archived here."
-                  : "New citizen-submitted district update suggestions will appear here automatically."}
-              </p>
-            </div>
-          ) : (
-            (adminTab === "citizen" || adminTab === "pending"
-              ? pendingSuggestions
-              : rejectedSuggestions
-            ).map((sug) => (
-              <div
-                key={sug.suggestionId}
-                className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-[#C65325]/40 transition"
-              >
-                <div className="space-y-1.5 min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[11px] font-mono text-slate-500">
-                      {sug.suggestionId}
-                    </span>
-                    <span className="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-[#FDF0EA] text-[#A63D12] border border-[#F0C8B6]">
-                      {getSuggestionCategoryLabel(sug.category, "en")}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10.5px] font-semibold border ${
-                        sug.status === "MORE_INFO_REQUESTED"
-                          ? "bg-sky-50 text-sky-800 border-sky-200"
-                          : sug.status === "REJECTED"
-                            ? "bg-rose-50 text-rose-700 border-rose-200"
-                            : "bg-amber-50 text-amber-800 border-amber-200"
-                      }`}
-                    >
-                      {sug.status.replace(/_/g, " ")}
-                    </span>
-                    {sug.hasAttachment && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10.5px] font-medium">
-                        <Paperclip className="w-3 h-3" /> Attachment
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="text-sm font-semibold text-[#172033]">{sug.title}</h3>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-[#C65325]" />
-                      {sug.affectedLocation}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <User className="w-3 h-3 text-slate-400" />
-                      {sug.citizenName}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-slate-400" />
-                      Submitted: {toDateInputValue(sug.createdAt)}
-                    </span>
-                    {sug.expectedDate && (
-                      <span>Activity Date: {sug.expectedDate}</span>
-                    )}
-                  </div>
-
-                  {sug.status === "REJECTED" && sug.rejectionReason && (
-                    <p className="text-[11.5px] text-rose-700 pt-0.5">
-                      <strong>Reason:</strong> {sug.rejectionReason}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSuggestion(sug)}
-                    className="h-9 px-4 rounded-lg bg-[#C65325] hover:bg-[#AE451B] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>View Details</span>
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      ) : (
-        <>
+      {/* Tab Content: Published Updates / Updates History */}
+      <>
           {/* Filters */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
@@ -919,18 +449,20 @@ export function AnnouncementsManagerPanel() {
             </option>
           ))}
         </select>
-        <select
-          value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE" | "EXPIRED")
-          }
-          className="h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:border-[#C65325]"
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="ACTIVE">Active (Visible)</option>
-          <option value="INACTIVE">Hidden (Inactive)</option>
-          <option value="EXPIRED">Expired</option>
-        </select>
+        {adminTab === "history" && (
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE" | "EXPIRED")
+            }
+            className="h-9 px-3 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="ACTIVE">Active (Visible)</option>
+            <option value="INACTIVE">Hidden (Inactive)</option>
+            <option value="EXPIRED">Expired</option>
+          </select>
+        )}
       </div>
 
       {/* List */}
@@ -1059,29 +591,7 @@ export function AnnouncementsManagerPanel() {
           })}
         </div>
       )}
-        </>
-      )}
-
-      {/* Suggestion Review Modal */}
-      <SuggestionReviewModal
-        suggestion={selectedSuggestion}
-        onClose={() => setSelectedSuggestion(null)}
-        onActionSuccess={async (msg) => {
-          setFeedback(msg);
-          await Promise.all([loadSuggestions(), loadAnnouncements()]);
-        }}
-      />
-
-      {/* AI-Detected Update Details Modal */}
-      <AiUpdateDetailsModal
-        update={selectedAiUpdate}
-        initialMode={aiModalMode}
-        onClose={() => setSelectedAiUpdate(null)}
-        onActionSuccess={async (msg) => {
-          setFeedback(msg);
-          await Promise.all([loadAiUpdates(), loadAnnouncements()]);
-        }}
-      />
+      </>
 
       {/* Add / Edit Modal */}
       {modalOpen && (

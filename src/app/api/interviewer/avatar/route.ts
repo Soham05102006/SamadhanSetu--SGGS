@@ -3,6 +3,7 @@ import { getSessionContext } from "@/lib/auth";
 import {
   getInterviewerAvatarStatus,
   readInterviewerAvatarFile,
+  resetInterviewerAvatar,
   saveInterviewerAvatar,
 } from "@/lib/interviewer/avatar-config";
 
@@ -61,4 +62,20 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ ok: true, ...res.status }, { status: 201 });
+}
+
+export async function DELETE() {
+  const session = await getSessionContext();
+  if (!session.isAuthenticated) {
+    return NextResponse.json({ error: "Unauthorized: authentication required." }, { status: 401 });
+  }
+  if (session.role !== "ADMIN") {
+    return NextResponse.json(
+      { error: "Forbidden: ADMIN role required to reset Virtual Interviewer avatar." },
+      { status: 403 }
+    );
+  }
+
+  await resetInterviewerAvatar(session);
+  return NextResponse.json({ ok: true, mode: "ANIMATED_2D" }, { status: 200 });
 }
