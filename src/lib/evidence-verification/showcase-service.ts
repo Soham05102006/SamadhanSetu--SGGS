@@ -44,33 +44,41 @@ interface RawShowcaseRow {
   updated_at: string;
 }
 
-let ensured = false;
+let ensurePromise: Promise<void> | null = null;
 
 export async function ensureShowcaseTable(): Promise<void> {
-  if (ensured) return;
-  const db = await getDb();
-  await db.exec(`
-    CREATE TABLE IF NOT EXISTS repair_showcases (
-      showcase_id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL,
-      department_name TEXT NOT NULL,
-      category_name TEXT NOT NULL,
-      locality TEXT NOT NULL,
-      before_storage_path TEXT NOT NULL,
-      before_mime TEXT NOT NULL,
-      after_storage_path TEXT NOT NULL,
-      after_mime TEXT NOT NULL,
-      gemini_json TEXT,
-      is_published INTEGER NOT NULL DEFAULT 0,
-      permission_confirmed INTEGER NOT NULL DEFAULT 0,
-      created_by_user_id TEXT NOT NULL,
-      published_at TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-  ensured = true;
+  if (!ensurePromise) {
+    ensurePromise = (async () => {
+      const db = await getDb();
+      await db.exec(`
+        CREATE TABLE IF NOT EXISTS repair_showcases (
+          showcase_id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          description TEXT NOT NULL,
+          department_name TEXT NOT NULL,
+          category_name TEXT NOT NULL,
+          locality TEXT NOT NULL,
+          before_storage_path TEXT NOT NULL,
+          before_mime TEXT NOT NULL,
+          after_storage_path TEXT NOT NULL,
+          after_mime TEXT NOT NULL,
+          gemini_json TEXT,
+          is_published INTEGER NOT NULL DEFAULT 0,
+          permission_confirmed INTEGER NOT NULL DEFAULT 0,
+          created_by_user_id TEXT NOT NULL,
+          published_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_repair_showcases_pub
+          ON repair_showcases (is_published, published_at DESC, created_at DESC);
+      `);
+    })().catch((err) => {
+      ensurePromise = null;
+      throw err;
+    });
+  }
+  return ensurePromise;
 }
 
 function mapRow(row: RawShowcaseRow): RepairShowcaseRecord {
@@ -147,18 +155,20 @@ export async function createRepairShowcase(params: {
   const beforeExt = params.beforeMime === "image/png" ? "png" : params.beforeMime === "image/webp" ? "webp" : "jpg";
   const afterExt = params.afterMime === "image/png" ? "png" : params.afterMime === "image/webp" ? "webp" : "jpg";
 
-  const beforeSaved = await saveEvidenceImage({
-    objectKey: `showcases/${id}/before.${beforeExt}`,
-    buffer: params.beforeBuffer,
-    mimeType: params.beforeMime,
-    bucket: GRIEVANCE_UPLOADS_BUCKET,
-  });
-  const afterSaved = await saveEvidenceImage({
-    objectKey: `showcases/${id}/after.${afterExt}`,
-    buffer: params.afterBuffer,
-    mimeType: params.afterMime,
-    bucket: GRIEVANCE_UPLOADS_BUCKET,
-  });
+  const [beforeSaved, afterSaved] = await Promise.all([
+    saveEvidenceImage({
+      objectKey: `showcases/${id}/before.${beforeExt}`,
+      buffer: params.beforeBuffer,
+      mimeType: params.beforeMime,
+      bucket: GRIEVANCE_UPLOADS_BUCKET,
+    }),
+    saveEvidenceImage({
+      objectKey: `showcases/${id}/after.${afterExt}`,
+      buffer: params.afterBuffer,
+      mimeType: params.afterMime,
+      bucket: GRIEVANCE_UPLOADS_BUCKET,
+    }),
+  ]);
 
   await db.run(
     `INSERT INTO repair_showcases (

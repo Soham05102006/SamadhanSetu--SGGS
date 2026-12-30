@@ -31,11 +31,17 @@ export function RepairShowcaseSection() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    fetch("/api/repair-showcases", { cache: "no-store" })
+    const controller = new AbortController();
+    fetch("/api/repair-showcases", { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .then((d) => setItems(Array.isArray(d?.items) ? d.items : []))
-      .catch(() => setItems([]))
-      .finally(() => setLoaded(true));
+      .catch((err) => {
+        if (err?.name !== "AbortError") setItems([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoaded(true);
+      });
+    return () => controller.abort();
   }, []);
 
   if (!loaded) return null;
