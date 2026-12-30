@@ -154,6 +154,8 @@ export async function consumeDistributedRateLimit(opts: {
       backend: "postgres",
     };
   } catch {
+    rateTableReady = false;
+    rateTablePromise = null;
     return {
       allowed: !failClosed,
       count: failClosed ? limit + 1 : 0,
@@ -208,6 +210,8 @@ export async function checkDistributedCounter(opts: {
       backend: "postgres",
     };
   } catch {
+    rateTableReady = false;
+    rateTablePromise = null;
     return { allowed: !failClosed, count: 0, retryAfterSec: 60, backend: "fail-closed" };
   }
 }

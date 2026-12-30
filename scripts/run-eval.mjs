@@ -43,14 +43,35 @@ async function snapshotTableCounts() {
   }
 }
 
+async function loginAdminCookie() {
+  const email = process.env.EVAL_ADMIN_EMAIL || "admin@nanded.samadhansetu.in";
+  const password = process.env.EVAL_ADMIN_PASSWORD || "Admin#Nanded2026!";
+  const res = await fetch(`${BASE_URL}/api/session`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password, portalRole: "ADMIN" }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Admin login failed (${res.status}): ${err}`);
+  }
+  const setCookie = res.headers.get("set-cookie") || "";
+  const match = /samadhan_session=([^;]+)/.exec(setCookie);
+  if (!match) {
+    throw new Error("Admin login succeeded but did not return samadhan_session cookie.");
+  }
+  return `samadhan_session=${match[1]}`;
+}
+
 async function run() {
   const before = await snapshotTableCounts();
+  const adminCookie = await loginAdminCookie();
 
   const res = await fetch(`${BASE_URL}/api/admin/eval`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-samadhan-session": JSON.stringify({ userId: "USR-ADMIN-01" }),
+      cookie: adminCookie,
     },
   });
 

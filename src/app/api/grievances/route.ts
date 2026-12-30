@@ -237,6 +237,14 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    const msg = err instanceof Error ? err.message : "";
+    if (
+      /Unsupported attachment format|Attachment .* exceeds|Maximum \d+ attachments|Invalid .* attachment|Complaint text is required/i.test(
+        msg
+      )
+    ) {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
     throw err;
   }
 }

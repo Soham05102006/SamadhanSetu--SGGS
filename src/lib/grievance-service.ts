@@ -29,6 +29,7 @@ import { triggerLightweightCivicDetection } from "./ai-civic-updates-service";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
 import { refreshHotspotsForGrievance } from "./hotspots/hotspot-engine";
+import { ensureWorkPhotosTable } from "./work-photo-service";
 import { buildTraceLinks } from "./observability";
 import { previewTriage, SAMPLE_TALUKAS } from "./triage";
 import { recordWorkflowDecisionForLearning } from "./ai-decision-service";
@@ -1240,8 +1241,8 @@ export async function createConfirmedGrievance(input: {
     if (input.files.length > 5) {
       throw new Error("A maximum of 5 attachments is allowed per complaint.");
     }
-    const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".pdf"]);
-    const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "application/pdf"]);
+    const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]);
+    const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
     for (const file of input.files) {
       if (!file || file.size === 0) continue;
       if (file.size > 5 * 1024 * 1024) {
@@ -1250,13 +1251,22 @@ export async function createConfirmedGrievance(input: {
       const ext = path.extname(file.name).toLowerCase();
       const mimeType = (file.type || "").toLowerCase();
       if (!ALLOWED_EXT.has(ext) || (mimeType && !ALLOWED_MIME.has(mimeType))) {
-        throw new Error(`Unsupported attachment format for "${file.name}". Only JPG, PNG, and PDF are allowed.`);
+        throw new Error(`Unsupported attachment format for "${file.name}". Only JPG, JPEG, PNG, WEBP, and PDF are allowed.`);
       }
       const buffer = Buffer.from(await file.arrayBuffer());
       const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
       const isPng = buffer.length >= 4 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+      const isWebp =
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+        buffer.subarray(8, 12).toString("ascii") === "WEBP";
       const isPdf = buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
-      if ((ext === ".pdf" && !isPdf) || ((ext === ".jpg" || ext === ".jpeg") && !isJpeg) || (ext === ".png" && !isPng)) {
+      if (
+        (ext === ".pdf" && !isPdf) ||
+        ((ext === ".jpg" || ext === ".jpeg") && !isJpeg) ||
+        (ext === ".png" && !isPng) ||
+        (ext === ".webp" && !isWebp)
+      ) {
         throw new Error(`Attachment "${file.name}" content does not match its declared file type.`);
       }
       const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -1272,6 +1282,10 @@ export async function createConfirmedGrievance(input: {
         storagePath: storageKey,
       });
     }
+  }
+
+  if (uploadedFiles.some((uf) => uf.mimeType.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(uf.storedName))) {
+    await ensureWorkPhotosTable();
   }
 
   const createdResult = await db.transaction(async (tx) => {
@@ -1524,6 +1538,26 @@ export async function createConfirmedGrievance(input: {
           uf.storagePath,
           nowIso
         );
+      if (uf.mimeType.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(uf.storedName)) {
+        await tx
+          .prepare(
+            `INSERT INTO work_photos (
+              photo_id, grievance_id, category, storage_key, original_name, mime_type, size_bytes,
+              description, uploaded_by_user_id, uploaded_by_role, uploaded_at, verification_status
+            ) VALUES (?, ?, 'BEFORE', ?, ?, ?, ?, ?, ?, 'CITIZEN', ?, 'APPROVED')`
+          )
+          .run(
+            `WPH-${uf.attId.replace(/^ATT-/, "")}`,
+            grievanceId,
+            uf.storagePath,
+            uf.originalName,
+            uf.mimeType,
+            uf.sizeBytes,
+            "Citizen-submitted before-work complaint photograph",
+            input.citizenUserId ?? "CITIZEN",
+            nowIso
+          );
+      }
 
       savedAttachments.push({
         attachment_id: uf.attId,
@@ -2054,6 +2088,24 @@ export async function performWorkflowAction(
           httpStatus: 403 as const,
         };
       }
+      // If work documentation photos exist for this grievance, enforce approved AFTER-work photo before completion
+      await ensureWorkPhotosTable();
+      const wpStats = await db
+        .prepare(
+          `SELECT COUNT(*) AS total_photos,
+                  SUM(CASE WHEN category = 'AFTER' AND verification_status = 'APPROVED' THEN 1 ELSE 0 END) AS approved_after
+           FROM work_photos WHERE grievance_id = ?`
+        )
+        .get<{ total_photos: number; approved_after: number }>(grievanceId);
+      if (Number(wpStats?.total_photos ?? 0) > 0 && Number(wpStats?.approved_after ?? 0) === 0) {
+        return {
+          ok: false as const,
+          error:
+            "After-work photo evidence must be uploaded and approved by an authorized officer before marking this grievance Resolved/Closed.",
+          httpStatus: 400 as const,
+        };
+      }
+
       nextStatus = payload.action === "CLOSE" ? "Closed" : "Resolved";
       nextResolution =
         payload.resolutionText?.trim() ||

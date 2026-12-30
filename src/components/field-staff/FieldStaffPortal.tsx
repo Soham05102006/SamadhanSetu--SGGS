@@ -44,6 +44,7 @@ import {
   TableSkeleton,
 } from "@/components/shared/LoadingSkeletons";
 import { TaskEvidenceGallery } from "@/components/shared/TaskEvidenceGallery";
+import { WorkPhotoDocumentation } from "@/components/shared/WorkPhotoDocumentation";
 import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsSearchUrl,
@@ -1516,6 +1517,20 @@ export function FieldStaffPortal({
                           </p>
                           <TaskEvidenceGallery evidence={taskDetail.evidence} />
                         </div>
+
+                        {taskDetail.task.grievance_id && (
+                          <div className="pt-2">
+                            <WorkPhotoDocumentation
+                              grievanceId={taskDetail.task.grievance_id}
+                              mode="STAFF"
+                              onUpdated={async () => {
+                                if (selectedTaskId) {
+                                  await Promise.all([loadTasks(true), loadTaskDetail(selectedTaskId, true)]);
+                                }
+                              }}
+                            />
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
