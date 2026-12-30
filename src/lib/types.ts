@@ -496,6 +496,19 @@ export type StaffTaskStatus =
   | "Completed"
   | "Cancelled";
 
+export type GoogleCalendarConnectionStatus =
+  | "CONNECTED"
+  | "REVOKED"
+  | "EXPIRED"
+  | "DISCONNECTED";
+
+export type GoogleCalendarSyncStatus =
+  | "SYNCED"
+  | "PENDING"
+  | "FAILED"
+  | "NOT_CONNECTED"
+  | "CANCELLED";
+
 export interface StaffTaskRecord {
   task_id: string;
   grievance_id: string;
@@ -512,7 +525,11 @@ export interface StaffTaskRecord {
   location_text: string;
   taluka: string;
   locality: string;
+  task_date?: string | null;
   due_date: string | null;
+  due_time?: string | null;
+  submission_date?: string | null;
+  completed_at?: string | null;
   status: StaffTaskStatus;
   progress_note: string | null;
   incomplete_reason: string | null;
@@ -520,6 +537,12 @@ export interface StaffTaskRecord {
   reviewer_user_id: string | null;
   reviewer_comment: string | null;
   reviewed_at: string | null;
+  google_event_id?: string | null;
+  google_calendar_id?: string | null;
+  google_event_link?: string | null;
+  google_sync_status?: GoogleCalendarSyncStatus;
+  google_sync_error?: string | null;
+  google_last_synced_at?: string | null;
   created_at: string;
   updated_at: string;
   evidence?: StaffTaskEvidenceRecord[];

@@ -6,6 +6,7 @@ import {
   Calendar,
   CheckCircle2,
   ClipboardCheck,
+  ExternalLink,
   Loader2,
   Send,
   UserCheck,
@@ -25,6 +26,8 @@ interface AssignableStaffItem {
   assigned_taluka: string;
   activeTasks?: number;
   onApprovedLeave: string | null;
+  googleCalendarConnected?: boolean;
+  googleAccountEmail?: string | null;
 }
 
 function addDaysIso(days: number): string {
@@ -59,6 +62,7 @@ export function OfficerFieldTaskPanel({
   const [title, setTitle] = useState(defaultTitle);
   const [instructions, setInstructions] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [returnTaskId, setReturnTaskId] = useState<string | null>(null);
@@ -120,6 +124,7 @@ export function OfficerFieldTaskPanel({
           instructions,
           priority: defaultPriority,
           dueDate: dueDate || undefined,
+          dueTime: dueTime || undefined,
         }),
       });
       const data = await res.json();
@@ -127,11 +132,19 @@ export function OfficerFieldTaskPanel({
         setMsg({ type: "err", text: data.error || "Unable to assign field task." });
       } else {
         const assignedObj = staffList.find((s) => s.user_id === selectedStaff);
+        const syncNote = data.calendarSync?.ok
+          ? " Synced to Google Calendar."
+          : data.calendarSync?.syncStatus === "NOT_CONNECTED"
+            ? " Note: Staff member has not connected Google Calendar yet (portal notification sent)."
+            : data.calendarSync?.error
+              ? ` Google Calendar sync warning: ${data.calendarSync.error}`
+              : "";
         setMsg({
           type: "ok",
-          text: `Task ${data.taskId} sent to ${assignedObj?.full_name ?? "Department Staff"}! They can now see it in their Field Staff Portal.`,
+          text: `Task ${data.taskId} sent to ${assignedObj?.full_name ?? "Department Staff"}!${syncNote}`,
         });
         setInstructions("");
+        setDueTime("");
         await loadData(true);
         await onTaskChanged?.();
       }
@@ -231,11 +244,37 @@ export function OfficerFieldTaskPanel({
                 <span className="font-mono font-bold text-[#142B49]">
                   {t.task_id} • {t.assigned_staff_name || t.assigned_staff_id}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {t.due_date && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
-                      Due {t.due_date}
+                      Due {t.due_date}{t.due_time ? ` ${t.due_time}` : ""}
                     </span>
+                  )}
+                  {t.submission_date && t.due_date && t.submission_date.slice(0, 10) > t.due_date.slice(0, 10) && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">
+                      Late Submission
+                    </span>
+                  )}
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      t.google_sync_status === "SYNCED"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : t.google_sync_status === "FAILED"
+                          ? "bg-rose-50 text-rose-800 border-rose-200"
+                          : "bg-slate-50 text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    GCal: {t.google_sync_status || "NOT_CONNECTED"}
+                  </span>
+                  {t.google_event_link && (
+                    <a
+                      href={t.google_event_link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[10px] font-semibold text-[#C24A18] inline-flex items-center gap-0.5 hover:underline"
+                    >
+                      Open Event <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
                   )}
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-800">
                     {t.status}
@@ -367,6 +406,15 @@ export function OfficerFieldTaskPanel({
                         >
                           {s.onApprovedLeave ? "On Leave" : "Available"}
                         </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${
+                            s.googleCalendarConnected
+                              ? "bg-sky-50 text-sky-800 border border-sky-200"
+                              : "bg-slate-100 text-slate-600 border border-slate-200"
+                          }`}
+                        >
+                          {s.googleCalendarConnected ? "GCal Connected" : "GCal Not Connected"}
+                        </span>
                         <span className="text-[10px] text-[#64748B] tabular-nums">
                           {alreadyActiveOnThis ? "Already on case" : `${s.activeTasks ?? 0} active`}
                         </span>
@@ -437,13 +485,22 @@ export function OfficerFieldTaskPanel({
                   ))}
                 </div>
               </div>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#172B4D]"
-                aria-label="Task due date"
-              />
+              <div className="flex gap-1.5">
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="flex-1 h-9 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#172B4D]"
+                  aria-label="Task due date"
+                />
+                <input
+                  type="time"
+                  value={dueTime}
+                  onChange={(e) => setDueTime(e.target.value)}
+                  className="w-28 h-9 px-2 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#172B4D]"
+                  aria-label="Task due time"
+                />
+              </div>
             </div>
           </div>
 

@@ -8,7 +8,14 @@ import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
 import { buildCategoryOfficerOwnershipClause } from "./category-assignment";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { syncLinkedGrievanceTaskFromStaffTask } from "./task-dependency-service";
+import {
+  recordGoogleCalendarAudit,
+  removeTaskFromGoogleCalendar,
+  syncTaskToGoogleCalendar,
+  type GoogleSyncResult,
+} from "./google-calendar/google-calendar-service";
 import type {
+  GoogleCalendarSyncStatus,
   PriorityLevel,
   SessionContext,
   StaffTaskEvidenceRecord,
@@ -41,7 +48,11 @@ function mapTaskRow(r: Record<string, unknown>): StaffTaskRecord {
     location_text: String(r.location_text ?? ""),
     taluka: String(r.taluka ?? ""),
     locality: String(r.locality ?? ""),
+    task_date: r.task_date ? String(r.task_date) : null,
     due_date: r.due_date ? String(r.due_date) : null,
+    due_time: r.due_time ? String(r.due_time) : null,
+    submission_date: r.submission_date ? String(r.submission_date) : null,
+    completed_at: r.completed_at ? String(r.completed_at) : null,
     status: String(r.status) as StaffTaskStatus,
     progress_note: r.progress_note ? String(r.progress_note) : null,
     incomplete_reason: r.incomplete_reason ? String(r.incomplete_reason) : null,
@@ -49,6 +60,14 @@ function mapTaskRow(r: Record<string, unknown>): StaffTaskRecord {
     reviewer_user_id: r.reviewer_user_id ? String(r.reviewer_user_id) : null,
     reviewer_comment: r.reviewer_comment ? String(r.reviewer_comment) : null,
     reviewed_at: r.reviewed_at ? String(r.reviewed_at) : null,
+    google_event_id: r.google_event_id ? String(r.google_event_id) : null,
+    google_calendar_id: r.google_calendar_id ? String(r.google_calendar_id) : null,
+    google_event_link: r.google_event_link ? String(r.google_event_link) : null,
+    google_sync_status: (r.google_sync_status
+      ? String(r.google_sync_status)
+      : "NOT_CONNECTED") as GoogleCalendarSyncStatus,
+    google_sync_error: r.google_sync_error ? String(r.google_sync_error) : null,
+    google_last_synced_at: r.google_last_synced_at ? String(r.google_last_synced_at) : null,
     created_at: String(r.created_at),
     updated_at: String(r.updated_at),
   };
@@ -92,7 +111,7 @@ export async function listAssignableDepartmentStaff(
   const checkDate = dueDate?.trim() || new Date().toISOString().slice(0, 10);
   return getCachedAsync(`dept:assignable:${departmentId}:${checkDate}`, 30_000, async () => {
     const db = await getDb();
-    const [userStaff, leaveRows, taskLoadRows] = await Promise.all([
+    const [userStaff, leaveRows, taskLoadRows, gcalRows] = await Promise.all([
       db
         .prepare(
           `SELECT u.user_id AS staff_id, u.user_id AS user_id, u.full_name,
@@ -120,21 +139,35 @@ export async function listAssignableDepartmentStaff(
            GROUP BY assigned_user_id`
         )
         .all(departmentId) as Promise<Array<{ assigned_user_id: string; active_tasks: number }>>,
+      db
+        .prepare(
+          `SELECT user_id, google_account_email, connection_status
+           FROM google_calendar_connections`
+        )
+        .all() as Promise<Array<{ user_id: string; google_account_email: string; connection_status: string }>>,
     ]);
     const leaveMap = new Map(leaveRows.map((l) => [l.officer_user_id, `${l.start_date} to ${l.end_date}`]));
     const loadMap = new Map(taskLoadRows.map((r) => [r.assigned_user_id, Number(r.active_tasks ?? 0)]));
+    const gcalMap = new Map(gcalRows.map((g) => [g.user_id, g]));
 
     const staff = userStaff
-      .map((s) => ({
-        staff_id: String(s.staff_id),
-        user_id: String(s.user_id),
-        full_name: String(s.full_name),
-        designation: String(s.designation),
-        department_id: String(s.department_id),
-        assigned_taluka: String(s.assigned_taluka),
-        activeTasks: loadMap.get(String(s.user_id)) ?? 0,
-        onApprovedLeave: leaveMap.get(String(s.user_id)) ?? null,
-      }))
+      .map((s) => {
+        const uid = String(s.user_id);
+        const gcal = gcalMap.get(uid);
+        return {
+          staff_id: String(s.staff_id),
+          user_id: uid,
+          full_name: String(s.full_name),
+          designation: String(s.designation),
+          department_id: String(s.department_id),
+          assigned_taluka: String(s.assigned_taluka),
+          activeTasks: loadMap.get(uid) ?? 0,
+          onApprovedLeave: leaveMap.get(uid) ?? null,
+          googleCalendarConnected: gcal?.connection_status === "CONNECTED",
+          googleCalendarStatus: gcal?.connection_status ?? "NOT_CONNECTED",
+          googleAccountEmail: gcal?.connection_status === "CONNECTED" ? gcal.google_account_email : null,
+        };
+      })
       .sort((a, b) => (a.onApprovedLeave ? 1 : 0) - (b.onApprovedLeave ? 1 : 0) || a.activeTasks - b.activeTasks);
 
     return { ok: true as const, staff };
@@ -149,7 +182,10 @@ export async function assignTaskToDepartmentStaff(
     title?: string;
     instructions?: string;
     priority?: PriorityLevel;
+    taskDate?: string;
     dueDate?: string;
+    dueTime?: string;
+    requestOrigin?: string;
   }
 ) {
   if (session.role !== "DEPT_OFFICER" && session.role !== "ADMIN") {
@@ -243,14 +279,17 @@ export async function assignTaskToDepartmentStaff(
   const locality = String(grievance.broad_location_locality || "");
   const locationText = [locality, taluka].filter(Boolean).join(", ");
   const priority = (input.priority || String(grievance.priority || "MEDIUM")) as PriorityLevel;
+  const taskDate = input.taskDate?.trim() || now.slice(0, 10);
+  const dueDate = input.dueDate?.trim() || null;
+  const dueTime = input.dueTime?.trim() || null;
 
   await db
     .prepare(
       `INSERT INTO staff_tasks (
         task_id, grievance_id, department_id, assigned_staff_id, assigned_user_id,
         assigned_by_user_id, title, instructions, priority, location_text, taluka, locality,
-        due_date, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Assigned', ?, ?)`
+        task_date, due_date, due_time, status, google_sync_status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Assigned', 'PENDING', ?, ?)`
     )
     .run(
       taskId,
@@ -265,7 +304,9 @@ export async function assignTaskToDepartmentStaff(
       locationText,
       taluka,
       locality,
-      input.dueDate?.trim() || null,
+      taskDate,
+      dueDate,
+      dueTime,
       now,
       now
     );
@@ -312,6 +353,30 @@ export async function assignTaskToDepartmentStaff(
       now
     );
 
+  await recordGoogleCalendarAudit(db, {
+    taskId,
+    grievanceId: input.grievanceId,
+    userId: staffUser.user_id,
+    actorUserId: session.userId,
+    eventType: "TASK_ASSIGNED",
+    status: "SUCCESS",
+    details: `Assigned task ${taskId} to ${staffUser.full_name}`,
+  });
+
+  let calendarSync: GoogleSyncResult = { ok: false, syncStatus: "NOT_CONNECTED" };
+  try {
+    calendarSync = await syncTaskToGoogleCalendar(taskId, session.userId, {
+      requestOrigin: input.requestOrigin,
+      dbClient: db,
+    });
+  } catch (err) {
+    calendarSync = {
+      ok: false,
+      syncStatus: "FAILED",
+      error: err instanceof Error ? err.message : "Google Calendar sync failed.",
+    };
+  }
+
   invalidateAllOperationalCaches();
   void enqueueCitizenStatusNotification({
     grievanceId: input.grievanceId,
@@ -324,7 +389,7 @@ export async function assignTaskToDepartmentStaff(
     nextExpectedStep: "Field team will visit the site and submit inspection evidence.",
     idempotencyBucket: `field-task-assign:${taskId}`,
   });
-  return { ok: true as const, taskId };
+  return { ok: true as const, taskId, status: "Assigned" as const, calendarSync };
 }
 
 export async function listStaffTasks(
@@ -556,8 +621,21 @@ export async function performStaffTaskAction(
     | "REPORT_INCOMPLETE"
     | "APPROVE_COMPLETION"
     | "RETURN_FOR_CORRECTION"
-    | "CANCEL_TASK",
-  payload: { note?: string; reason?: string }
+    | "CANCEL_TASK"
+    | "RESCHEDULE_TASK"
+    | "REASSIGN_TASK",
+  payload: {
+    note?: string;
+    reason?: string;
+    taskDate?: string;
+    dueDate?: string;
+    dueTime?: string;
+    priority?: PriorityLevel;
+    title?: string;
+    instructions?: string;
+    assignedStaffUserId?: string;
+    requestOrigin?: string;
+  }
 ) {
   const detail = await getStaffTaskDetail(session, taskId);
   if (!detail.ok) return detail;
@@ -568,13 +646,17 @@ export async function performStaffTaskAction(
   const isStaffAction =
     action === "START_WORK" || action === "UPDATE_PROGRESS" || action === "REPORT_INCOMPLETE";
   const isOfficerAction =
-    action === "APPROVE_COMPLETION" || action === "RETURN_FOR_CORRECTION" || action === "CANCEL_TASK";
+    action === "APPROVE_COMPLETION" ||
+    action === "RETURN_FOR_CORRECTION" ||
+    action === "CANCEL_TASK" ||
+    action === "RESCHEDULE_TASK" ||
+    action === "REASSIGN_TASK";
 
   if (isStaffAction && session.role !== "DEPT_STAFF") {
     return { ok: false as const, error: "Only assigned Department Staff can perform this action.", httpStatus: 403 as const };
   }
   if (isOfficerAction && session.role !== "DEPT_OFFICER" && session.role !== "ADMIN") {
-    return { ok: false as const, error: "Only Departmental Officers or Admin can review/verify tasks.", httpStatus: 403 as const };
+    return { ok: false as const, error: "Only Departmental Officers or Admin can review/modify tasks.", httpStatus: 403 as const };
   }
   if (task.status === "Completed" || task.status === "Cancelled") {
     return { ok: false as const, error: `Task is already ${task.status} and cannot be modified.`, httpStatus: 400 as const };
@@ -587,6 +669,18 @@ export async function performStaffTaskAction(
   let reviewerComment = task.reviewer_comment;
   let reviewedAt = task.reviewed_at;
   let reviewerId = task.reviewer_user_id;
+  let completedAt = task.completed_at ?? null;
+  let nextTaskDate = task.task_date ?? null;
+  let nextDueDate = task.due_date ?? null;
+  let nextDueTime = task.due_time ?? null;
+  let nextPriority = task.priority;
+  let nextTitle = task.title;
+  let nextInstructions = task.instructions;
+  let nextAssignedUserId = task.assigned_user_id;
+  let nextAssignedStaffId = task.assigned_staff_id;
+  const prevAssignedUserId = task.assigned_user_id;
+  const prevGoogleEventId = task.google_event_id ?? null;
+  const prevGoogleCalendarId = task.google_calendar_id ?? "primary";
 
   if (action === "START_WORK") {
     nextStatus = "In Progress";
@@ -607,12 +701,22 @@ export async function performStaffTaskAction(
     isIncomplete = 1;
   } else if (action === "APPROVE_COMPLETION") {
     nextStatus = "Completed";
+    completedAt = now;
     reviewerComment = payload.note?.trim() || "Completion verified and approved by Departmental Officer.";
     reviewedAt = now;
     reviewerId = session.userId ?? null;
     await db
       .prepare("UPDATE staff_task_evidence SET review_status = 'APPROVED', reviewer_comment = ? WHERE task_id = ? AND review_status = 'PENDING'")
       .run(reviewerComment, taskId);
+    await recordGoogleCalendarAudit(db, {
+      taskId,
+      grievanceId: task.grievance_id,
+      userId: task.assigned_user_id,
+      actorUserId: session.userId,
+      eventType: "TASK_APPROVED",
+      status: "SUCCESS",
+      details: reviewerComment,
+    });
   } else if (action === "RETURN_FOR_CORRECTION") {
     if (!payload.reason?.trim()) {
       return { ok: false as const, error: "A clear reason is required when returning work for correction.", httpStatus: 400 as const };
@@ -624,18 +728,65 @@ export async function performStaffTaskAction(
     await db
       .prepare("UPDATE staff_task_evidence SET review_status = 'RETURNED', reviewer_comment = ? WHERE task_id = ? AND review_status = 'PENDING'")
       .run(reviewerComment, taskId);
+    await recordGoogleCalendarAudit(db, {
+      taskId,
+      grievanceId: task.grievance_id,
+      userId: task.assigned_user_id,
+      actorUserId: session.userId,
+      eventType: "TASK_REJECTED",
+      status: "SUCCESS",
+      details: reviewerComment,
+    });
   } else if (action === "CANCEL_TASK") {
     nextStatus = "Cancelled";
     reviewerComment = payload.reason?.trim() || "Task cancelled by officer.";
     reviewedAt = now;
     reviewerId = session.userId ?? null;
+  } else if (action === "RESCHEDULE_TASK") {
+    if (payload.dueDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.dueDate.trim())) {
+        return { ok: false as const, error: "Invalid due date format (YYYY-MM-DD).", httpStatus: 400 as const };
+      }
+      nextDueDate = payload.dueDate.trim();
+    }
+    if (payload.taskDate !== undefined) nextTaskDate = payload.taskDate?.trim() || null;
+    if (payload.dueTime !== undefined) nextDueTime = payload.dueTime?.trim() || null;
+    if (payload.priority) nextPriority = payload.priority;
+    if (payload.title?.trim()) nextTitle = payload.title.trim().slice(0, 200);
+    if (payload.instructions !== undefined) nextInstructions = payload.instructions.trim().slice(0, 1500);
+  } else if (action === "REASSIGN_TASK") {
+    if (!payload.assignedStaffUserId?.trim()) {
+      return { ok: false as const, error: "assignedStaffUserId is required for reassignment.", httpStatus: 400 as const };
+    }
+    const newStaff = (await db
+      .prepare(
+        `SELECT u.user_id, u.full_name, u.is_active
+         FROM users u
+         JOIN staff_assignments sa ON sa.user_id = u.user_id
+         WHERE u.user_id = ? AND sa.department_id = ? AND u.role = 'DEPT_STAFF'
+         LIMIT 1`
+      )
+      .get(payload.assignedStaffUserId.trim(), task.department_id)) as
+      | { user_id: string; full_name: string; is_active: number }
+      | undefined;
+    if (!newStaff || !newStaff.is_active) {
+      return { ok: false as const, error: "Selected staff member is not active in this department.", httpStatus: 400 as const };
+    }
+    nextAssignedUserId = newStaff.user_id;
+    nextAssignedStaffId = newStaff.user_id;
+    reviewerComment = payload.reason?.trim() || `Reassigned to ${newStaff.full_name}`;
   }
 
   await db
     .prepare(
       `UPDATE staff_tasks
        SET status = ?, progress_note = ?, incomplete_reason = ?, is_incomplete_report = ?,
-           reviewer_user_id = ?, reviewer_comment = ?, reviewed_at = ?, updated_at = ?
+           reviewer_user_id = ?, reviewer_comment = ?, reviewed_at = ?, completed_at = ?,
+           task_date = ?, due_date = ?, due_time = ?, priority = ?, title = ?, instructions = ?,
+           assigned_user_id = ?, assigned_staff_id = ?,
+           google_event_id = CASE WHEN ? = 'REASSIGN_TASK' THEN NULL ELSE google_event_id END,
+           google_event_link = CASE WHEN ? = 'REASSIGN_TASK' THEN NULL ELSE google_event_link END,
+           updated_at = ?
        WHERE task_id = ?`
     )
     .run(
@@ -646,6 +797,17 @@ export async function performStaffTaskAction(
       reviewerId,
       reviewerComment,
       reviewedAt,
+      completedAt,
+      nextTaskDate,
+      nextDueDate,
+      nextDueTime,
+      nextPriority,
+      nextTitle,
+      nextInstructions,
+      nextAssignedUserId,
+      nextAssignedStaffId,
+      action,
+      action,
       now,
       taskId
     );
@@ -711,6 +873,48 @@ export async function performStaffTaskAction(
     }
   }
 
+  // Sync Google Calendar after task changes
+  let calendarSync: GoogleSyncResult | null = null;
+  try {
+    if (
+      action === "REASSIGN_TASK" &&
+      prevAssignedUserId &&
+      prevAssignedUserId !== nextAssignedUserId &&
+      prevGoogleEventId
+    ) {
+      await removeTaskFromGoogleCalendar(
+        taskId,
+        prevAssignedUserId,
+        prevGoogleEventId,
+        prevGoogleCalendarId,
+        session.userId,
+        { dbClient: db, markCancelled: false, grievanceId: task.grievance_id }
+      );
+      calendarSync = await syncTaskToGoogleCalendar(taskId, session.userId, {
+        requestOrigin: payload.requestOrigin,
+        dbClient: db,
+      });
+    } else if (
+      action === "CANCEL_TASK" ||
+      action === "APPROVE_COMPLETION" ||
+      action === "RETURN_FOR_CORRECTION" ||
+      action === "RESCHEDULE_TASK" ||
+      action === "REASSIGN_TASK" ||
+      action === "START_WORK"
+    ) {
+      calendarSync = await syncTaskToGoogleCalendar(taskId, session.userId, {
+        requestOrigin: payload.requestOrigin,
+        dbClient: db,
+      });
+    }
+  } catch (err) {
+    calendarSync = {
+      ok: false,
+      syncStatus: "FAILED",
+      error: err instanceof Error ? err.message : "Google Calendar sync error.",
+    };
+  }
+
   invalidateAllOperationalCaches();
   if (nextStatus === "Completed" || nextStatus === "Evidence Submitted") {
     void enqueueCitizenStatusNotification({
@@ -727,7 +931,7 @@ export async function performStaffTaskAction(
       idempotencyBucket: `field-task-${action}:${taskId}:${now.slice(0, 16)}`,
     });
   }
-  return { ok: true as const, status: nextStatus, unlockedTasks };
+  return { ok: true as const, status: nextStatus, unlockedTasks, calendarSync };
 }
 
 export async function submitStaffTaskEvidence(
@@ -740,6 +944,7 @@ export async function submitStaffTaskEvidence(
     incompleteReason?: string;
     workCompletedDate?: string;
     files: File[];
+    requestOrigin?: string;
   }
 ) {
   if (session.role !== "DEPT_STAFF" || !session.userId) {
@@ -829,6 +1034,7 @@ export async function submitStaffTaskEvidence(
     .prepare(
       `UPDATE staff_tasks
        SET status = 'Evidence Submitted',
+           submission_date = ?,
            progress_note = ?,
            incomplete_reason = ?,
            is_incomplete_report = ?,
@@ -836,6 +1042,7 @@ export async function submitStaffTaskEvidence(
        WHERE task_id = ?`
     )
     .run(
+      now,
       input.completionNotes.trim() || input.workPerformed.trim(),
       input.incompleteReason?.trim() || null,
       input.completionStatus === "INCOMPLETE" ? 1 : 0,
@@ -843,21 +1050,33 @@ export async function submitStaffTaskEvidence(
       taskId
     );
 
-  await db
-    .prepare(
-      `INSERT INTO audit_events (
-        event_id, grievance_id, actor_type, actor_role, actor_name,
-        action, explanation, created_at
-      ) VALUES (?, ?, 'STAFF', ?, ?, 'STAFF_EVIDENCE_SUBMITTED', ?, ?)`
-    )
-    .run(
-      `AUD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      task.grievance_id,
-      session.role,
-      session.actorName,
-      `Submitted ${input.completionStatus.toLowerCase()} report for ${taskId}: ${input.workPerformed.trim().slice(0, 200)}`,
-      now
-    );
+  // Notify assigning officer
+  if (task.assigned_by_user_id) {
+    await db
+      .prepare(
+        `INSERT INTO mock_notifications (
+          notification_id, grievance_id, channel, recipient_demo, message, idempotency_key, created_at
+        ) VALUES (?, ?, 'STAFF_PORTAL', ?, ?, ?, ?)`
+      )
+      .run(
+        `NTF-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        task.grievance_id,
+        task.assigned_by_user_id,
+        `Task ${taskId} submitted for review by ${session.actorName}: ${input.workPerformed.trim().slice(0, 120)}`,
+        `staff-task-submit:${taskId}:${now}`,
+        now
+      );
+  }
+
+  await recordGoogleCalendarAudit(db, {
+    taskId,
+    grievanceId: task.grievance_id,
+    userId: session.userId,
+    actorUserId: session.userId,
+    eventType: "TASK_SUBMITTED",
+    status: "SUCCESS",
+    details: `Submitted at ${now} (${input.completionStatus})`,
+  });
 
   await db.transaction((tx) =>
     syncLinkedGrievanceTaskFromStaffTask(tx, taskId, "EVIDENCE_SUBMITTED", session, {
@@ -865,8 +1084,22 @@ export async function submitStaffTaskEvidence(
     })
   );
 
+  let calendarSync: GoogleSyncResult | null = null;
+  try {
+    calendarSync = await syncTaskToGoogleCalendar(taskId, session.userId, {
+      requestOrigin: input.requestOrigin,
+      dbClient: db,
+    });
+  } catch (err) {
+    calendarSync = {
+      ok: false,
+      syncStatus: "FAILED",
+      error: err instanceof Error ? err.message : "Calendar sync failed after submission.",
+    };
+  }
+
   invalidateAllOperationalCaches();
-  return { ok: true as const, evidenceIds: savedIds };
+  return { ok: true as const, evidenceIds: savedIds, submissionDate: now, calendarSync };
 }
 
 export async function exportStaffTasksCsv(
