@@ -257,7 +257,7 @@ export default function CitizenSignupPage() {
       const safeNext =
         rawNext && rawNext.startsWith("/citizen") && !rawNext.startsWith("//")
           ? rawNext
-          : "/citizen/profile";
+          : "/";
       router.replace(safeNext);
     } catch {
       setError("Network error while creating your account. Please try again.");

@@ -333,6 +333,11 @@ const ALL_TABLES = [
   "sla_holidays",
   "policy_digital_twin_scenarios",
   "push_subscriptions",
+  "grievance_tasks",
+  "task_dependencies",
+  "task_transfer_history",
+  "task_handoff_alerts",
+  "grievance_escalations",
 ];
 
 async function createSchema(db: DbClient) {
@@ -1522,6 +1527,100 @@ async function createSchema(db: DbClient) {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id);
+
+    CREATE TABLE IF NOT EXISTS grievance_tasks (
+      task_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_code TEXT NOT NULL,
+      department_id TEXT NOT NULL REFERENCES departments(department_id),
+      assigned_owner_user_id TEXT,
+      assigned_owner_name TEXT,
+      linked_staff_task_id TEXT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'READY',
+      is_required INTEGER NOT NULL DEFAULT 1,
+      due_date TEXT,
+      progress_note TEXT NOT NULL DEFAULT '',
+      evidence_count INTEGER NOT NULL DEFAULT 0,
+      state_fingerprint TEXT NOT NULL,
+      loop_frozen INTEGER NOT NULL DEFAULT 0,
+      senior_owner_user_id TEXT,
+      senior_owner_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_grv_tasks_grv ON grievance_tasks(grievance_id, task_code ASC);
+    CREATE INDEX IF NOT EXISTS idx_grv_tasks_dept ON grievance_tasks(department_id, status);
+
+    CREATE TABLE IF NOT EXISTS task_dependencies (
+      dependency_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      depends_on_task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      UNIQUE(task_id, depends_on_task_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_task_deps_upstream ON task_dependencies(depends_on_task_id);
+    CREATE INDEX IF NOT EXISTS idx_task_deps_grv ON task_dependencies(grievance_id);
+
+    CREATE TABLE IF NOT EXISTS task_transfer_history (
+      transfer_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      from_department_id TEXT NOT NULL,
+      to_department_id TEXT NOT NULL,
+      from_user_id TEXT,
+      to_user_id TEXT,
+      reason TEXT NOT NULL,
+      state_fingerprint TEXT NOT NULL,
+      progress_detected INTEGER NOT NULL DEFAULT 0,
+      blocked_as_loop INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_task_transfers_task ON task_transfer_history(task_id, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS task_handoff_alerts (
+      alert_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      cycle_path TEXT NOT NULL,
+      involved_departments_json TEXT NOT NULL DEFAULT '[]',
+      assigned_senior_user_id TEXT NOT NULL,
+      assigned_senior_name TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      created_at TEXT NOT NULL,
+      resolved_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_task_alerts_grv ON task_handoff_alerts(grievance_id, status);
+
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS escalation_level INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS escalation_owner_user_id TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS current_deadline_at TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS human_intervention_required INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS human_intervention_reason TEXT;
+
+    CREATE TABLE IF NOT EXISTS grievance_escalations (
+      escalation_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      trigger_key TEXT UNIQUE NOT NULL,
+      trigger_type TEXT NOT NULL,
+      from_level INTEGER NOT NULL,
+      to_level INTEGER NOT NULL,
+      from_owner_user_id TEXT,
+      to_owner_user_id TEXT,
+      from_owner_name TEXT,
+      to_owner_name TEXT,
+      previous_deadline_at TEXT,
+      next_deadline_at TEXT,
+      original_submission_date TEXT NOT NULL,
+      original_age_days DOUBLE PRECISION NOT NULL DEFAULT 0,
+      reason TEXT NOT NULL,
+      flagged_human_intervention INTEGER NOT NULL DEFAULT 0,
+      triggered_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_grv_esc_grv ON grievance_escalations(grievance_id, triggered_at ASC);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated
@@ -2587,6 +2686,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           has_otp: string | null;
           has_int: string | null;
           has_staff_tasks: string | null;
+          has_e3_tasks: string | null;
+          has_e7_escalations: string | null;
           has_scope: boolean;
           has_grv_coords: boolean;
           has_email_queue: string | null;
@@ -2602,6 +2703,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
             to_regclass('public.signup_otps')::text as has_otp,
             to_regclass('public.interviewer_background_jobs')::text as has_int,
             to_regclass('public.staff_tasks')::text as has_staff_tasks,
+            to_regclass('public.grievance_tasks')::text as has_e3_tasks,
+            to_regclass('public.grievance_escalations')::text as has_e7_escalations,
             EXISTS (
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'ai_model_versions' AND column_name = 'model_scope'
@@ -2628,6 +2731,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_otp &&
           probe?.has_int &&
           probe?.has_staff_tasks &&
+          probe?.has_e3_tasks &&
+          probe?.has_e7_escalations &&
           probe?.has_scope &&
           probe?.has_grv_coords &&
           probe?.has_email_queue &&

@@ -71,8 +71,11 @@ export async function generateReportData(session: SessionContext, opts: ReportFi
     if (deptScope.length === 0) {
       conds.push("1 = 0");
     } else {
-      conds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
-      params.push(...deptScope);
+      const ph = deptScope.map(() => "?").join(",");
+      conds.push(
+        `(g.department_id IN (${ph}) OR EXISTS (SELECT 1 FROM grievance_tasks gt_rep WHERE gt_rep.grievance_id = g.grievance_id AND gt_rep.department_id IN (${ph})))`
+      );
+      params.push(...deptScope, ...deptScope);
     }
   }
 

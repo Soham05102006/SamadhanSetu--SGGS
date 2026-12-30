@@ -44,7 +44,7 @@ export default function LoginPage() {
       rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
 
     if (role === "CITIZEN") {
-      window.location.assign(safeNext && safeNext.startsWith("/citizen") ? safeNext : "/citizen/profile");
+      window.location.assign(safeNext && safeNext.startsWith("/citizen") ? safeNext : "/");
     } else if (role === "ADMIN") {
       window.location.assign("/admin");
     } else if (role === "DEPT_STAFF") {

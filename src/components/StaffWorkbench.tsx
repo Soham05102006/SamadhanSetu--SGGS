@@ -38,6 +38,8 @@ import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges
 import { AiRecommendationPanel } from "@/components/AiRecommendationPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { OfficerFieldTaskPanel } from "@/components/officer/OfficerFieldTaskPanel";
+import { MultiDeptWorkflowPanel } from "@/components/officer/MultiDeptWorkflowPanel";
+import { EscalationTimelinePanel } from "@/components/officer/EscalationTimelinePanel";
 const IncidentClusterPanel = dynamic(
   () => import("@/components/IncidentClusterPanel").then((m) => m.IncidentClusterPanel),
   { ssr: false, loading: () => <div className="h-44 rounded-xl bg-slate-100 animate-pulse" /> }
@@ -2246,6 +2248,21 @@ export function StaffWorkbench({
                       complaintStatus={detail.grievance.status}
                       canAssign={session.role === "DEPT_OFFICER" || session.role === "ADMIN"}
                       onTaskChanged={onRefreshCase}
+                    />
+
+                    {/* Extension E3: Multi-Department Dependencies & Hand-off Loop Panel */}
+                    <MultiDeptWorkflowPanel
+                      grievanceId={gid}
+                      departments={departments}
+                      session={session}
+                      onWorkflowChanged={onRefreshCase}
+                    />
+
+                    {/* Extension E7: SLA Escalation Ladder & Reopening Timeline */}
+                    <EscalationTimelinePanel
+                      grievanceId={gid}
+                      session={session}
+                      onEscalationChanged={onRefreshCase}
                     />
 
                     {/* Step 2: Case Status & Resolution Panel */}
