@@ -32,6 +32,29 @@ import dynamic from "next/dynamic";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 import { DEFAULT_SUPPORTED_CITIES, type SupportedCityConfig } from "@/lib/locations";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
+import { PillToggle } from "@/components/ui/PillToggle";
+import type {
+  PolicyCategoryInput,
+  PolicyFieldInput,
+  PolicyLocalRuleInput,
+} from "@/lib/policy-engine/policy-types";
+
+export interface ActivePolicyClientPayload {
+  version: {
+    version_id: string;
+    version_name: string;
+    activated_at: string | null;
+    checksum: string;
+  };
+  departments: Array<{
+    department_id: string;
+    department_name: string;
+    service_scope: string;
+  }>;
+  categories: PolicyCategoryInput[];
+  fields: PolicyFieldInput[];
+  localRules: PolicyLocalRuleInput[];
+}
 
 const NandedLocationPicker = dynamic(
   () => import("@/components/citizen/NandedLocationPicker").then((m) => m.NandedLocationPicker),
@@ -99,6 +122,13 @@ interface SubmitComplaintFormProps {
   analyzingLive: boolean;
   analyzing: boolean;
   submitError: string | null;
+  activePolicy?: ActivePolicyClientPayload | null;
+  policyAnswers?: Record<string, unknown>;
+  onChangePolicyAnswers?: (next: Record<string, unknown>) => void;
+  policyConflictNotice?: {
+    message: string;
+    highlightedFields: string[];
+  } | null;
   onSubmitAnalyze: (e: React.FormEvent) => void;
 }
 
@@ -132,6 +162,10 @@ export function SubmitComplaintForm({
   analyzingLive,
   analyzing,
   submitError,
+  activePolicy,
+  policyAnswers = {},
+  onChangePolicyAnswers,
+  policyConflictNotice,
   onSubmitAnalyze,
 }: SubmitComplaintFormProps) {
   const [selectedCity, setSelectedCity] = useState<string>(() => {
@@ -886,6 +920,206 @@ export function SubmitComplaintForm({
           )}
         </div>
       </div>
+
+      {/* Dynamic Policy Intake Fields (E1) */}
+      {(() => {
+        if (!activePolicy) return null;
+        const activeCatId = overrideCategoryId || livePreview?.category.category_id || "";
+        const catDef = activePolicy.categories.find((c) => c.category_id === activeCatId);
+        const requiredIds = catDef?.required_fields ?? [];
+        const fieldDefs = requiredIds
+          .map((fid) => activePolicy.fields.find((f) => f.field_id === fid))
+          .filter((f): f is PolicyFieldInput => Boolean(f));
+        const localMatch =
+          activeCatId && taluka
+            ? activePolicy.localRules.find(
+                (r) =>
+                  r.category_id === activeCatId &&
+                  r.taluka.trim().toLowerCase() === taluka.trim().toLowerCase()
+              )
+            : undefined;
+        const effectiveSla = localMatch?.sla_days ?? catDef?.sla_days;
+        const effectiveDeptId = localMatch?.department_id ?? catDef?.responsible_department_id;
+        const effectiveDeptName =
+          activePolicy.departments.find((d) => d.department_id === effectiveDeptId)?.department_name ??
+          catDef?.responsible_department;
+
+        if (fieldDefs.length === 0 && !policyConflictNotice && !catDef) return null;
+
+        return (
+          <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="inline-flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-[#F7ECDF] border border-[#E8D7C3] text-[10px] font-bold font-mono text-[#6B4A35]">
+                    Policy {activePolicy.version.version_id}
+                  </span>
+                  {catDef?.evidence_mode && catDef.evidence_mode !== "standard" && (
+                    <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[10px] font-semibold text-blue-800">
+                      Evidence: {catDef.evidence_mode}
+                    </span>
+                  )}
+                </div>
+                <h3 className="font-serif text-base font-bold text-[#15110E] mt-1">
+                  Policy-Required Intake Details
+                </h3>
+                {catDef && effectiveDeptName && effectiveSla && (
+                  <p className="text-xs text-[#6B615A] mt-0.5">
+                    Route: <strong>{effectiveDeptName}</strong> • Target SLA:{" "}
+                    <strong>{effectiveSla} day(s)</strong>
+                    {localMatch ? ` (Local rule for ${taluka})` : ""}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {policyConflictNotice && (
+              <div
+                role="alert"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <div className="font-semibold">{policyConflictNotice.message}</div>
+                  {policyConflictNotice.highlightedFields.length > 0 && (
+                    <div className="mt-1">
+                      Review fields: {policyConflictNotice.highlightedFields.join(", ")}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {fieldDefs.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {fieldDefs.map((field) => {
+                  const isHighlighted = policyConflictNotice?.highlightedFields.includes(field.field_id);
+                  const val = policyAnswers[field.field_id];
+                  const updateField = (nextVal: unknown) => {
+                    onChangePolicyAnswers?.({
+                      ...policyAnswers,
+                      [field.field_id]: nextVal,
+                    });
+                  };
+
+                  if (field.type === "boolean") {
+                    return (
+                      <div
+                        key={field.field_id}
+                        className={`rounded-lg border p-3 flex items-center justify-between gap-3 ${
+                          isHighlighted
+                            ? "border-amber-400 bg-amber-50/60"
+                            : "border-[#E9DDD0] bg-[#FDF8F3]"
+                        }`}
+                      >
+                        <span className="text-xs font-semibold text-[#2B2420]">{field.prompt}</span>
+                        <PillToggle
+                          ariaLabel={field.prompt}
+                          checked={Boolean(val === true || val === "true")}
+                          onChange={(next) => updateField(next)}
+                        />
+                      </div>
+                    );
+                  }
+
+                  if (field.type === "enum") {
+                    const choices = field.constraint
+                      .split("|")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    return (
+                      <div key={field.field_id}>
+                        <label
+                          htmlFor={`policy-field-${field.field_id}`}
+                          className="block text-xs font-semibold text-[#2B2420] mb-1.5"
+                        >
+                          {field.prompt} <span className="text-[#C24A18]">*</span>
+                        </label>
+                        <select
+                          id={`policy-field-${field.field_id}`}
+                          value={typeof val === "string" ? val : ""}
+                          onChange={(e) => updateField(e.target.value)}
+                          className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#15110E] focus:outline-none focus:ring-2 ${
+                            isHighlighted
+                              ? "border-amber-400 bg-amber-50/50 focus:ring-amber-300"
+                              : "border-[#E9DDD0] bg-[#FDF8F3] focus:border-[#C24A18] focus:ring-[#C24A18]/15"
+                          }`}
+                        >
+                          <option value="">Select option...</option>
+                          {choices.map((ch) => (
+                            <option key={ch} value={ch}>
+                              {ch}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  }
+
+                  if (field.type === "integer") {
+                    const m = field.constraint.match(/^(-?\d+)\.\.(-?\d+)$/);
+                    const min = m ? Number(m[1]) : undefined;
+                    const max = m ? Number(m[2]) : undefined;
+                    return (
+                      <div key={field.field_id}>
+                        <label
+                          htmlFor={`policy-field-${field.field_id}`}
+                          className="block text-xs font-semibold text-[#2B2420] mb-1.5"
+                        >
+                          {field.prompt} <span className="text-[#C24A18]">*</span>
+                          {m ? (
+                            <span className="ml-1.5 text-[11px] font-normal text-[#6B615A]">
+                              ({min}–{max})
+                            </span>
+                          ) : null}
+                        </label>
+                        <input
+                          id={`policy-field-${field.field_id}`}
+                          type="number"
+                          min={min}
+                          max={max}
+                          step={1}
+                          value={val === undefined || val === null ? "" : String(val)}
+                          onChange={(e) =>
+                            updateField(e.target.value === "" ? "" : Number(e.target.value))
+                          }
+                          className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#15110E] focus:outline-none focus:ring-2 ${
+                            isHighlighted
+                              ? "border-amber-400 bg-amber-50/50 focus:ring-amber-300"
+                              : "border-[#E9DDD0] bg-[#FDF8F3] focus:border-[#C24A18] focus:ring-[#C24A18]/15"
+                          }`}
+                        />
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={field.field_id}>
+                      <label
+                        htmlFor={`policy-field-${field.field_id}`}
+                        className="block text-xs font-semibold text-[#2B2420] mb-1.5"
+                      >
+                        {field.prompt} <span className="text-[#C24A18]">*</span>
+                      </label>
+                      <input
+                        id={`policy-field-${field.field_id}`}
+                        type="text"
+                        value={typeof val === "string" ? val : ""}
+                        onChange={(e) => updateField(e.target.value)}
+                        className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#15110E] focus:outline-none focus:ring-2 ${
+                          isHighlighted
+                            ? "border-amber-400 bg-amber-50/50 focus:ring-amber-300"
+                            : "border-[#E9DDD0] bg-[#FDF8F3] focus:border-[#C24A18] focus:ring-[#C24A18]/15"
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {submitError && (
         <div

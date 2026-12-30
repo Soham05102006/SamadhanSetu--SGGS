@@ -2,6 +2,8 @@ import { computeCrossLanguageSimilarity } from "./concepts";
 import type { DbClient } from "./db";
 import { getDb } from "./db";
 import { getLocalizedFollowUp } from "./i18n";
+import { resolveEffectivePolicyRule } from "./policy-engine/policy-evaluation";
+import { getActivePolicySnapshot } from "./policy-engine/policy-version-service";
 import type {
   CategoryRecord,
   DepartmentRecord,
@@ -110,6 +112,29 @@ function rowToDepartment(r: Record<string, unknown>): DepartmentRecord {
     mock_webhook_id: String(r.mock_webhook_id),
     is_real_contact: Boolean(r.is_real_contact),
     notes: String(r.notes),
+  };
+}
+
+export function inferCategoryFromText(text: string): {
+  categoryId: string;
+  confidence: number;
+} {
+  const lower = text.toLowerCase();
+  let bestId = "C001";
+  let bestScore = 0;
+  for (const [catId, kws] of Object.entries(CATEGORY_KEYWORDS)) {
+    let score = 0;
+    for (const kw of kws) {
+      if (lower.includes(kw.toLowerCase())) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = catId;
+    }
+  }
+  return {
+    categoryId: bestId,
+    confidence: bestScore > 0 ? Math.min(0.95, 0.65 + bestScore * 0.1) : 0.55,
   };
 }
 
@@ -282,12 +307,27 @@ export async function previewTriage(input: {
     }
   }
 
+  const loc = extractLocation(input.complaintText, input.taluka, input.locality);
+  const activePolicy = await getActivePolicySnapshot().catch(() => null);
+  const policyRule = activePolicy
+    ? resolveEffectivePolicyRule(activePolicy, matchedCategory.category_id, loc.taluka)
+    : null;
+
+  if (policyRule) {
+    matchedCategory = {
+      ...matchedCategory,
+      responsible_department_id: policyRule.departmentId,
+      responsible_department: policyRule.departmentName,
+      sla_days: policyRule.slaDays,
+      auto_resolution_allowed: policyRule.requireReview ? false : matchedCategory.auto_resolution_allowed,
+    };
+  }
+
   const deptRow = await db
     .prepare("SELECT * FROM departments WHERE department_id = ?")
     .get<Record<string, unknown>>(matchedCategory.responsible_department_id);
   const department = rowToDepartment(deptRow!);
 
-  const loc = extractLocation(input.complaintText, input.taluka, input.locality);
   const spam = detectSpam(input.complaintText);
   const { priority, rationale: priorityRationale } = computePriority(input.complaintText, matchedCategory);
 
