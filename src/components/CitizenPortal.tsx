@@ -389,6 +389,8 @@ export function CitizenPortal({
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trackedResultRef = useRef<HTMLDivElement | null>(null);
   const pendingScrollToDetailRef = useRef(false);
+  const lookupSeqRef = useRef(0);
+  const lastHandledIdParamRef = useRef<string | null>(null);
 
   const t = UI_COPY[lang];
 
@@ -424,7 +426,8 @@ export function CitizenPortal({
     }
     if (idParam) {
       setActiveTab("track");
-      if (isAuthenticated) {
+      if (isAuthenticated && idParam !== lastHandledIdParamRef.current) {
+        lastHandledIdParamRef.current = idParam;
         lookupCase(idParam);
       }
     }
@@ -860,7 +863,9 @@ export function CitizenPortal({
       cleanId = `GRV-${cleanId.slice(3).padStart(5, "0")}`;
     }
     if (!cleanId) return;
+    const reqSeq = silent ? lookupSeqRef.current : ++lookupSeqRef.current;
     if (!silent) {
+      lastHandledIdParamRef.current = cleanId;
       setTrackId(cleanId);
       setTrackError(null);
       setDisputeMsg(null);
@@ -871,6 +876,7 @@ export function CitizenPortal({
         cache: "no-store",
       });
       const data = await res.json();
+      if (!silent && reqSeq !== lookupSeqRef.current) return;
       if (!res.ok) {
         if (!silent) {
           setTrackedCase(null);
@@ -882,9 +888,11 @@ export function CitizenPortal({
         setTrackedCase(data);
         setLastSyncedAt(new Date().toISOString());
         if (!silent) {
+          const resolvedId = String(data.grievance.grievance_id || cleanId);
+          lastHandledIdParamRef.current = resolvedId;
           saveRecentSearch(cleanId);
           if (typeof window !== "undefined") {
-            const url = `/citizen?tab=track&id=${encodeURIComponent(data.grievance.grievance_id)}`;
+            const url = `/citizen?tab=track&id=${encodeURIComponent(resolvedId)}`;
             window.history.replaceState(null, "", url);
           }
           notify(
@@ -893,18 +901,16 @@ export function CitizenPortal({
               : "info",
             `${data.grievance.grievance_id} loaded — Status: ${data.grievance.status}`
           );
-          if (!silent) {
-            pendingScrollToDetailRef.current = true;
-          }
+          pendingScrollToDetailRef.current = true;
         }
       }
     } catch {
-      if (!silent) {
+      if (!silent && reqSeq === lookupSeqRef.current) {
         setTrackError("Network error while fetching case.");
         notify("error", "Network error while fetching case details.");
       }
     } finally {
-      if (!silent) setTracking(false);
+      if (!silent && reqSeq === lookupSeqRef.current) setTracking(false);
     }
   }
 

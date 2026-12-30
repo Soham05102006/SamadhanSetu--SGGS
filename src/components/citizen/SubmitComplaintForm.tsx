@@ -434,10 +434,51 @@ export function SubmitComplaintForm({
     onChangeFiles(files.filter((_, i) => i !== index));
   }
 
+  const blockingImageIssue = useMemo(() => {
+    for (const file of files) {
+      if (!isImageFile(file)) continue;
+      const analysis = imageAnalyses[getFileKey(file)];
+      if (!analysis || analysis.status === "analyzing") {
+        return lang === "mr"
+          ? "कृपया जोडलेल्या फोटोची AI तपासणी पूर्ण होईपर्यंत प्रतीक्षा करा."
+          : lang === "hi"
+            ? "कृपया अपलोड की गई फ़ोटो की AI जांच पूरी होने तक प्रतीक्षा करें।"
+            : "Please wait until AI verification finishes for your uploaded photo(s).";
+      }
+      if (analysis.status === "done" && analysis.payload) {
+        const match = evaluateImageComplaintMatch(
+          analysis.payload,
+          complaintText,
+          activeCategoryId,
+          activeDepartmentId
+        );
+        if (match.status === "no_issue") {
+          return lang === "mr"
+            ? `"${file.name}" मध्ये कोणतीही नागरी समस्या आढळली नाही. कृपया संबंधित फोटो जोडा किंवा हा फोटो काढा.`
+            : lang === "hi"
+              ? `"${file.name}" में कोई नागरिक समस्या नहीं मिली। कृपया समस्या से जुड़ी फ़ोटो लगाएं या इस फ़ोटो को हटाएं।`
+              : `No civic issue detected in "${file.name}". Please upload a valid issue photo or remove this unrelated image to submit.`;
+        }
+        if (match.status === "mismatch") {
+          return lang === "mr"
+            ? `"${file.name}" तक्रारीशी जुळत नाही. कृपया जुळणारा फोटो जोडा, फोटो काढा किंवा फोटोनुसार श्रेणी निवडा.`
+            : lang === "hi"
+              ? `"${file.name}" आपकी शिकायत से मेल नहीं खाती। कृपया सही फ़ोटो लगाएं, इसे हटाएं या पहचानी गई श्रेणी चुनें।`
+              : `"${file.name}" does not match your complaint. Please remove/replace it or switch to the detected category to submit.`;
+        }
+      }
+    }
+    return null;
+  }, [files, imageAnalyses, complaintText, activeCategoryId, activeDepartmentId, lang]);
+
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     setContactTouched(true);
     if (!contactValidation.valid) return;
+    if (blockingImageIssue) {
+      setFileError(blockingImageIssue);
+      return;
+    }
     onSubmitAnalyze(e);
   }
 
@@ -1568,6 +1609,16 @@ export function SubmitComplaintForm({
           </div>
         );
       })()}
+
+      {blockingImageIssue && (
+        <div
+          role="alert"
+          className="rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm px-4 py-3 flex items-start gap-2.5"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+          <span>{blockingImageIssue}</span>
+        </div>
+      )}
 
       {submitError && (
         <div
