@@ -8,8 +8,8 @@ export interface TurnTakingConfig {
 }
 
 export const DEFAULT_TURN_TAKING_CONFIG: TurnTakingConfig = {
-  baseSilenceMs: 1800,
-  extendedSilenceMs: 3400,
+  baseSilenceMs: 1100,
+  extendedSilenceMs: 2200,
   lowConfidenceThreshold: 0.48,
   maxConsecutiveAsrFailures: 2,
 };

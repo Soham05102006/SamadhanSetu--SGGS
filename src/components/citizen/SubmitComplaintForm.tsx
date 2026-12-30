@@ -28,11 +28,34 @@ import {
 } from "lucide-react";
 import { PriorityBadge } from "@/components/Badges";
 import { AiImageDetectionCard } from "@/components/citizen/AiImageDetectionCard";
-import type { LangCode, UI_COPY } from "@/lib/i18n";
+import { formatLocalizedNumber, toLocalizedDigits, type LangCode, type UI_COPY } from "@/lib/i18n";
 import dynamic from "next/dynamic";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 import { DEFAULT_SUPPORTED_CITIES, type SupportedCityConfig } from "@/lib/locations";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
+import { PillToggle } from "@/components/ui/PillToggle";
+import type {
+  PolicyCategoryInput,
+  PolicyFieldInput,
+  PolicyLocalRuleInput,
+} from "@/lib/policy-engine/policy-types";
+
+export interface ActivePolicyClientPayload {
+  version: {
+    version_id: string;
+    version_name: string;
+    activated_at: string | null;
+    checksum: string;
+  };
+  departments: Array<{
+    department_id: string;
+    department_name: string;
+    service_scope: string;
+  }>;
+  categories: PolicyCategoryInput[];
+  fields: PolicyFieldInput[];
+  localRules: PolicyLocalRuleInput[];
+}
 
 const NandedLocationPicker = dynamic(
   () => import("@/components/citizen/NandedLocationPicker").then((m) => m.NandedLocationPicker),
@@ -43,9 +66,9 @@ import type { CategoryRecord, TriagePreviewResult } from "@/lib/types";
 type CopyType = (typeof UI_COPY)["en"];
 
 const MAX_FILES = 5;
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "application/pdf"]);
-const ALLOWED_EXTENSIONS = /\.(jpe?g|png|pdf)$/i;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
+const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf)$/i;
 
 export function validateCitizenContact(raw: string): {
   valid: boolean;
@@ -100,11 +123,19 @@ interface SubmitComplaintFormProps {
   analyzingLive: boolean;
   analyzing: boolean;
   submitError: string | null;
+  activePolicy?: ActivePolicyClientPayload | null;
+  policyAnswers?: Record<string, unknown>;
+  onChangePolicyAnswers?: (next: Record<string, unknown>) => void;
+  policyConflictNotice?: {
+    message: string;
+    highlightedFields: string[];
+  } | null;
   onSubmitAnalyze: (e: React.FormEvent) => void;
 }
 
 export function SubmitComplaintForm({
   t,
+  lang,
   onChangeLang,
   talukas,
   supportedCities = DEFAULT_SUPPORTED_CITIES,
@@ -133,6 +164,10 @@ export function SubmitComplaintForm({
   analyzingLive,
   analyzing,
   submitError,
+  activePolicy,
+  policyAnswers = {},
+  onChangePolicyAnswers,
+  policyConflictNotice,
   onSubmitAnalyze,
 }: SubmitComplaintFormProps) {
   const [selectedCity, setSelectedCity] = useState<string>(() => {
@@ -193,15 +228,33 @@ export function SubmitComplaintForm({
       const mimeOk = ALLOWED_MIME_TYPES.has(file.type);
       const extOk = ALLOWED_EXTENSIONS.test(file.name);
       if (!mimeOk && !extOk) {
-        errors.push(`"${file.name}" is not a supported JPG, PNG, or PDF file.`);
+        errors.push(
+          lang === "mr"
+            ? `"${file.name}" समर्थित JPG, JPEG, PNG, WEBP किंवा PDF फाइल नाही.`
+            : lang === "hi"
+              ? `"${file.name}" समर्थित JPG, JPEG, PNG, WEBP या PDF फ़ाइल नहीं है।`
+              : `"${file.name}" is not a supported JPG, JPEG, PNG, WEBP, or PDF file.`
+        );
         continue;
       }
       if (file.size > MAX_FILE_BYTES) {
-        errors.push(`"${file.name}" exceeds the 5 MB file size limit.`);
+        errors.push(
+          lang === "mr"
+            ? `"${file.name}" ही ${toLocalizedDigits(8, lang)} MB फाइल मर्यादेपेक्षा मोठी आहे.`
+            : lang === "hi"
+              ? `"${file.name}" ${toLocalizedDigits(8, lang)} MB फ़ाइल आकार सीमा से अधिक है।`
+              : `"${file.name}" exceeds the 8 MB file size limit.`
+        );
         continue;
       }
       if (nextFiles.length >= MAX_FILES) {
-        errors.push(`Maximum ${MAX_FILES} attachments allowed per complaint.`);
+        errors.push(
+          lang === "mr"
+            ? `एका तक्रारीसाठी कमाल ${formatLocalizedNumber(MAX_FILES, lang)} कागदपत्रे/फोटो जोडता येतात.`
+            : lang === "hi"
+              ? `एक शिकायत में अधिकतम ${formatLocalizedNumber(MAX_FILES, lang)} फ़ाइलें संलग्न की जा सकती हैं।`
+              : `Maximum ${MAX_FILES} attachments allowed per complaint.`
+        );
         break;
       }
       const duplicate = nextFiles.some(
@@ -299,17 +352,25 @@ export function SubmitComplaintForm({
       <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-3">
         <div className="flex items-start gap-3">
           <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#C24A18] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
-            {t.stepBadgePrefix} 1
+            {t.stepBadgePrefix} {toLocalizedDigits(1, lang)}
           </span>
           <div>
             <label
               htmlFor="citizen-category-select"
               className="text-base font-bold text-[#15110E] block"
             >
-              Select Grievance Category
+              {lang === "mr"
+                ? "तक्रार श्रेणी निवडा"
+                : lang === "hi"
+                  ? "शिकायत श्रेणी चुनें"
+                  : "Select Grievance Category"}
             </label>
             <p className="text-xs text-[#6B615A] mt-0.5">
-              Leave on AI Auto-Detect or select a specific category directly from the 30 official Category Master rules.
+              {lang === "mr"
+                ? "AI स्वयंचलित ओळखीवर ठेवा किंवा ३० अधिकृत श्रेणी मास्टर नियमांमधून थेट श्रेणी निवडा."
+                : lang === "hi"
+                  ? "AI स्वतः पहचान पर रखें या 30 आधिकारिक श्रेणी मास्टर नियमों में से कोई श्रेणी चुनें।"
+                  : "Leave on AI Auto-Detect or select a specific category directly from the 30 official Category Master rules."}
             </p>
           </div>
         </div>
@@ -325,10 +386,22 @@ export function SubmitComplaintForm({
             onChange={(e) => onChangeOverrideCategoryId(e.target.value)}
             className="w-full rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] pl-10 pr-3.5 py-2.5 text-sm text-[#15110E] transition-all focus:bg-[#FFFDFB] focus:border-[#C24A18] focus:ring-4 focus:ring-[#C24A18]/10 focus:outline-none"
           >
-            <option value="">Auto-detect category using SamadhanSetu AI (Recommended)</option>
+            <option value="">
+              {lang === "mr"
+                ? "समाधानसेतू AI द्वारे स्वयंचलित श्रेणी ओळखा (शिफारस केलेले)"
+                : lang === "hi"
+                  ? "समाधानसेतु AI द्वारा श्रेणी स्वतः पहचानें (अनुशंसित)"
+                  : "Auto-detect category using SamadhanSetu AI (Recommended)"}
+            </option>
             {categories.map((c) => (
               <option key={c.category_id} value={c.category_id}>
-                {c.category_id}: {c.category} — {c.subcategory} ({c.sla_days}d SLA)
+                {c.category_id}: {c.category} — {c.subcategory} (
+                {lang === "mr"
+                  ? `${toLocalizedDigits(c.sla_days, lang)} दिवस SLA`
+                  : lang === "hi"
+                    ? `${toLocalizedDigits(c.sla_days, lang)} दिन SLA`
+                    : `${c.sla_days}d SLA`}
+                )
               </option>
             ))}
           </select>
@@ -340,7 +413,7 @@ export function SubmitComplaintForm({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#C24A18] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
-              {t.stepBadgePrefix} 2
+              {t.stepBadgePrefix} {toLocalizedDigits(2, lang)}
             </span>
             <div>
               <label
@@ -420,7 +493,11 @@ export function SubmitComplaintForm({
               ) : trimmedLen >= 15 ? (
                 <span className="inline-flex items-center gap-1 text-[#2F6B4F] font-medium">
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  Detailed description ready
+                  {lang === "mr"
+                    ? "सविस्तर वर्णन तयार आहे"
+                    : lang === "hi"
+                      ? "विस्तृत विवरण तैयार है"
+                      : "Detailed description ready"}
                 </span>
               ) : (
                 <span className="text-[#6B615A]">{t.minCharsHint}</span>
@@ -443,7 +520,7 @@ export function SubmitComplaintForm({
                   charCount > 1800 ? "text-amber-700 font-semibold" : "text-[#6B615A]"
                 }`}
               >
-                {charCount} / 2000 {t.charCountSuffix}
+                {formatLocalizedNumber(charCount, lang)} / {formatLocalizedNumber(2000, lang)} {t.charCountSuffix}
               </span>
             </div>
           </div>
@@ -464,7 +541,7 @@ export function SubmitComplaintForm({
                 <div className="flex items-center gap-2">
                   <PriorityBadge priority={livePreview.priority} />
                   <span className="text-[11px] font-semibold text-[#C24A18] bg-[#FFFDFB] px-2 py-0.5 rounded border border-[#E8D7C3]">
-                    {Math.round(livePreview.confidence * 100)}%
+                    {formatLocalizedNumber(Math.round(livePreview.confidence * 100), lang)}%
                   </span>
                 </div>
               )}
@@ -562,11 +639,15 @@ export function SubmitComplaintForm({
       <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex items-start gap-3">
           <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#C24A18] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
-            {t.stepBadgePrefix} 3
+            {t.stepBadgePrefix} {toLocalizedDigits(3, lang)}
           </span>
           <div>
             <h2 className="font-serif text-base font-bold text-[#15110E]">
-              Select District, Taluka &amp; Locality
+              {lang === "mr"
+                ? "जिल्हा, तालुका आणि परिसर निवडा"
+                : lang === "hi"
+                  ? "जिला, तालुका और क्षेत्र चुनें"
+                  : "Select District, Taluka & Locality"}
             </h2>
             <p className="text-xs text-[#6B615A] mt-0.5">{t.step2Subtitle}</p>
           </div>
@@ -578,7 +659,11 @@ export function SubmitComplaintForm({
               htmlFor="citizen-district"
               className="block text-xs font-semibold text-[#2B2420] mb-1.5"
             >
-              City / District
+              {lang === "mr"
+                ? "शहर / जिल्हा"
+                : lang === "hi"
+                  ? "शहर / जिला"
+                  : "City / District"}
             </label>
             <div className="relative">
               <Building2
@@ -663,13 +748,23 @@ export function SubmitComplaintForm({
           <div className="flex items-center gap-1.5 text-xs font-medium text-[#2F6B4F]">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
-              Location ready: {locality.trim()}, {taluka} Taluka, {selectedCity}
+              {lang === "mr"
+                ? `ठिकाण निश्चित झाले: ${locality.trim()}, तालुका ${taluka}, ${selectedCity}`
+                : lang === "hi"
+                  ? `स्थान तैयार: ${locality.trim()}, ${taluka} तालुका, ${selectedCity}`
+                  : `Location ready: ${locality.trim()}, ${taluka} Taluka, ${selectedCity}`}
             </span>
           </div>
         ) : locality.trim() && !taluka ? (
           <div className="flex items-center gap-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Select a Taluka or leave blank for AI detection from your description.</span>
+            <span>
+              {lang === "mr"
+                ? "तालुका निवडा किंवा तुमच्या वर्णनातून AI ओळखण्यासाठी रिकामा ठेवा."
+                : lang === "hi"
+                  ? "तालुका चुनें या अपने विवरण से AI पहचान के लिए खाली छोड़ें।"
+                  : "Select a Taluka or leave blank for AI detection from your description."}
+            </span>
           </div>
         ) : (
           <p className="text-[11px] text-[#6B615A]">{t.locationTip}</p>
@@ -693,7 +788,7 @@ export function SubmitComplaintForm({
       <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-5">
         <div className="flex items-start gap-3">
           <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-[#C24A18] text-white text-[11px] font-bold tracking-wide shrink-0 mt-0.5">
-            {t.stepBadgePrefix} 4
+            {t.stepBadgePrefix} {toLocalizedDigits(4, lang)}
           </span>
           <div>
             <h2 className="font-serif text-base font-bold text-[#15110E]">
@@ -819,7 +914,7 @@ export function SubmitComplaintForm({
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/jpg,image/png,application/pdf"
+              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/jpg,image/png,image/webp,application/pdf"
               className="sr-only"
               onChange={(e) => {
                 if (e.target.files) {
@@ -904,6 +999,224 @@ export function SubmitComplaintForm({
         </div>
       </div>
 
+      {/* Dynamic Policy Intake Fields (E1) */}
+      {(() => {
+        if (!activePolicy) return null;
+        const activeCatId = overrideCategoryId || livePreview?.category.category_id || "";
+        const catDef = activePolicy.categories.find((c) => c.category_id === activeCatId);
+        const requiredIds = catDef?.required_fields ?? [];
+        const fieldDefs = requiredIds
+          .map((fid) => activePolicy.fields.find((f) => f.field_id === fid))
+          .filter((f): f is PolicyFieldInput => Boolean(f));
+        const localMatch =
+          activeCatId && taluka
+            ? activePolicy.localRules.find(
+                (r) =>
+                  r.category_id === activeCatId &&
+                  r.taluka.trim().toLowerCase() === taluka.trim().toLowerCase()
+              )
+            : undefined;
+        const effectiveSla = localMatch?.sla_days ?? catDef?.sla_days;
+        const effectiveDeptId = localMatch?.department_id ?? catDef?.responsible_department_id;
+        const effectiveDeptName =
+          activePolicy.departments.find((d) => d.department_id === effectiveDeptId)?.department_name ??
+          catDef?.responsible_department;
+
+        if (fieldDefs.length === 0 && !policyConflictNotice && !catDef) return null;
+
+        return (
+          <div className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 sm:p-6 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="inline-flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-[#F7ECDF] border border-[#E8D7C3] text-[10px] font-bold font-mono text-[#6B4A35]">
+                    {lang === "mr" ? "धोरण" : lang === "hi" ? "नीति" : "Policy"} {activePolicy.version.version_id}
+                  </span>
+                  {catDef?.evidence_mode && catDef.evidence_mode !== "standard" && (
+                    <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[10px] font-semibold text-blue-800">
+                      {lang === "mr" ? "पुरावा:" : lang === "hi" ? "साक्ष्य:" : "Evidence:"} {catDef.evidence_mode}
+                    </span>
+                  )}
+                </div>
+                <h3 className="font-serif text-base font-bold text-[#15110E] mt-1">
+                  {lang === "mr"
+                    ? "धोरणानुसार आवश्यक माहिती"
+                    : lang === "hi"
+                      ? "नीति के अनुसार आवश्यक विवरण"
+                      : "Policy-Required Intake Details"}
+                </h3>
+                {catDef && effectiveDeptName && effectiveSla && (
+                  <p className="text-xs text-[#6B615A] mt-0.5">
+                    {lang === "mr" ? "मार्ग:" : lang === "hi" ? "विभाग:" : "Route:"}{" "}
+                    <strong>{effectiveDeptName}</strong> •{" "}
+                    {lang === "mr" ? "लक्ष्य SLA:" : lang === "hi" ? "लक्ष्य SLA:" : "Target SLA:"}{" "}
+                    <strong>
+                      {lang === "mr"
+                        ? `${toLocalizedDigits(effectiveSla, lang)} दिवस`
+                        : lang === "hi"
+                          ? `${toLocalizedDigits(effectiveSla, lang)} दिन`
+                          : `${effectiveSla} day(s)`}
+                    </strong>
+                    {localMatch
+                      ? lang === "mr"
+                        ? ` (${taluka} साठी स्थानिक नियम)`
+                        : lang === "hi"
+                          ? ` (${taluka} हेतु स्थानीय नियम)`
+                          : ` (Local rule for ${taluka})`
+                      : ""}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {policyConflictNotice && (
+              <div
+                role="alert"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <div className="font-semibold">{policyConflictNotice.message}</div>
+                  {policyConflictNotice.highlightedFields.length > 0 && (
+                    <div className="mt-1">
+                      Review fields: {policyConflictNotice.highlightedFields.join(", ")}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {fieldDefs.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {fieldDefs.map((field) => {
+                  const isHighlighted = policyConflictNotice?.highlightedFields.includes(field.field_id);
+                  const val = policyAnswers[field.field_id];
+                  const updateField = (nextVal: unknown) => {
+                    onChangePolicyAnswers?.({
+                      ...policyAnswers,
+                      [field.field_id]: nextVal,
+                    });
+                  };
+
+                  if (field.type === "boolean") {
+                    return (
+                      <div
+                        key={field.field_id}
+                        className={`rounded-lg border p-3 flex items-center justify-between gap-3 ${
+                          isHighlighted
+                            ? "border-amber-400 bg-amber-50/60"
+                            : "border-[#E9DDD0] bg-[#FDF8F3]"
+                        }`}
+                      >
+                        <span className="text-xs font-semibold text-[#2B2420]">{field.prompt}</span>
+                        <PillToggle
+                          ariaLabel={field.prompt}
+                          checked={Boolean(val === true || val === "true")}
+                          onChange={(next) => updateField(next)}
+                        />
+                      </div>
+                    );
+                  }
+
+                  if (field.type === "enum") {
+                    const choices = field.constraint
+                      .split("|")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    return (
+                      <div key={field.field_id}>
+                        <label
+                          htmlFor={`policy-field-${field.field_id}`}
+                          className="block text-xs font-semibold text-[#2B2420] mb-1.5"
+                        >
+                          {field.prompt} <span className="text-[#C24A18]">*</span>
+                        </label>
+                        <select
+                          id={`policy-field-${field.field_id}`}
+                          value={typeof val === "string" ? val : ""}
+                          onChange={(e) => updateField(e.target.value)}
+                          className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#15110E] focus:outline-none focus:ring-2 ${
+                            isHighlighted
+                              ? "border-amber-400 bg-amber-50/50 focus:ring-amber-300"
+                              : "border-[#E9DDD0] bg-[#FDF8F3] focus:border-[#C24A18] focus:ring-[#C24A18]/15"
+                          }`}
+                        >
+                          <option value="">Select option...</option>
+                          {choices.map((ch) => (
+                            <option key={ch} value={ch}>
+                              {ch}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  }
+
+                  if (field.type === "integer") {
+                    const m = field.constraint.match(/^(-?\d+)\.\.(-?\d+)$/);
+                    const min = m ? Number(m[1]) : undefined;
+                    const max = m ? Number(m[2]) : undefined;
+                    return (
+                      <div key={field.field_id}>
+                        <label
+                          htmlFor={`policy-field-${field.field_id}`}
+                          className="block text-xs font-semibold text-[#2B2420] mb-1.5"
+                        >
+                          {field.prompt} <span className="text-[#C24A18]">*</span>
+                          {m ? (
+                            <span className="ml-1.5 text-[11px] font-normal text-[#6B615A]">
+                              ({min}–{max})
+                            </span>
+                          ) : null}
+                        </label>
+                        <input
+                          id={`policy-field-${field.field_id}`}
+                          type="number"
+                          min={min}
+                          max={max}
+                          step={1}
+                          value={val === undefined || val === null ? "" : String(val)}
+                          onChange={(e) =>
+                            updateField(e.target.value === "" ? "" : Number(e.target.value))
+                          }
+                          className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#15110E] focus:outline-none focus:ring-2 ${
+                            isHighlighted
+                              ? "border-amber-400 bg-amber-50/50 focus:ring-amber-300"
+                              : "border-[#E9DDD0] bg-[#FDF8F3] focus:border-[#C24A18] focus:ring-[#C24A18]/15"
+                          }`}
+                        />
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={field.field_id}>
+                      <label
+                        htmlFor={`policy-field-${field.field_id}`}
+                        className="block text-xs font-semibold text-[#2B2420] mb-1.5"
+                      >
+                        {field.prompt} <span className="text-[#C24A18]">*</span>
+                      </label>
+                      <input
+                        id={`policy-field-${field.field_id}`}
+                        type="text"
+                        value={typeof val === "string" ? val : ""}
+                        onChange={(e) => updateField(e.target.value)}
+                        className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#15110E] focus:outline-none focus:ring-2 ${
+                          isHighlighted
+                            ? "border-amber-400 bg-amber-50/50 focus:ring-amber-300"
+                            : "border-[#E9DDD0] bg-[#FDF8F3] focus:border-[#C24A18] focus:ring-[#C24A18]/15"
+                        }`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {submitError && (
         <div
           role="alert"
@@ -949,7 +1262,11 @@ export function SubmitComplaintForm({
         </button>
 
         <span className="text-xs text-[#6B615A]">
-          Step 5 lets you review &amp; edit everything before final submission.
+          {lang === "mr"
+            ? "टप्पा ५ मध्ये अंतिम सबमिशनपूर्वी तुम्ही सर्व माहिती तपासू व बदलू शकता."
+            : lang === "hi"
+              ? "चरण 5 में अंतिम सबमिशन से पहले आप सभी विवरण देख और बदल सकते हैं।"
+              : "Step 5 lets you review & edit everything before final submission."}
         </span>
       </div>
     </form>

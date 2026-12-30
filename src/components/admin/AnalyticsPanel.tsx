@@ -16,9 +16,11 @@ import {
 import { useAdminContext } from "@/components/admin/AdminContext";
 import { AnimatedBackground } from "@/components/core/animated-background";
 import { AnimatedNumber } from "@/components/core/animated-number";
+import { useAutoRefreshOnDataChange } from "@/lib/client-cache";
 import { IntakeResolvedChart } from "@/components/ui/IntakeResolvedChart";
 
 interface DetailedAnalyticsData {
+  lastUpdated?: string;
   granularity: "monthly" | "yearly";
   trends: Array<{ period: string; intake: number; resolved: number; breached: number }>;
   departmentPerformance: Array<{
@@ -71,10 +73,14 @@ interface DetailedAnalyticsData {
 }
 
 export function AnalyticsPanel() {
-  const { departments, talukas, showToast } = useAdminContext();
+  const { departments, categories, talukas, showToast } = useAdminContext();
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
+  const [catFilter, setCatFilter] = useState("ALL");
+  const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [officerFilter, setOfficerFilter] = useState("ALL");
   const [talukaFilter, setTalukaFilter] = useState("ALL");
   const [granularity, setGranularity] = useState<"monthly" | "yearly">("monthly");
   const [data, setData] = useState<DetailedAnalyticsData | null>(null);
@@ -87,6 +93,10 @@ export function AnalyticsPanel() {
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
       if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
+      if (catFilter !== "ALL") params.set("categoryId", catFilter);
+      if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (officerFilter !== "ALL") params.set("assignedOfficerId", officerFilter);
       if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
 
       const res = await fetch(`/api/admin/analytics/detailed?${params.toString()}`, {
@@ -102,11 +112,13 @@ export function AnalyticsPanel() {
     } finally {
       setLoading(false);
     }
-  }, [granularity, dateFrom, dateTo, deptFilter, talukaFilter, showToast]);
+  }, [granularity, dateFrom, dateTo, deptFilter, catFilter, priorityFilter, statusFilter, officerFilter, talukaFilter, showToast]);
 
   useEffect(() => {
     loadAnalytics();
   }, [loadAnalytics]);
+
+  useAutoRefreshOnDataChange(loadAnalytics, 30_000);
 
   const exportParams = new URLSearchParams({
     reportType: "departments",
@@ -116,50 +128,6 @@ export function AnalyticsPanel() {
     ...(deptFilter !== "ALL" ? { departmentId: deptFilter } : {}),
     ...(talukaFilter !== "ALL" ? { taluka: talukaFilter } : {}),
   }).toString();
-
-  const exportExcel = () => {
-    if (!data) return;
-    const rows = [
-      ["Department ID", "Department Name", "Total", "Open", "Resolved", "Breached", "Avg Resolution (Days)", "SLA Compliance %", "Resolution Rate %"],
-      ...data.departmentPerformance.map((d) => [
-        d.department_id,
-        d.department_name,
-        d.total,
-        d.openCount,
-        d.resolvedCount,
-        d.breachedCount,
-        d.avgResolutionDays,
-        d.slaCompliancePct,
-        d.resolutionRatePct,
-      ]),
-    ];
-    const htmlTable = `<table>${rows
-      .map(
-        (r, i) =>
-          `<tr>${r
-            .map((cell) => {
-              const tag = i === 0 ? "th" : "td";
-              const safe = String(cell ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-              return `<${tag}>${safe}</${tag}>`;
-            })
-            .join("")}</tr>`
-      )
-      .join("")}</table>`;
-    const blob = new Blob([`\ufeff<html><head><meta charset="utf-8" /></head><body>${htmlTable}</body></html>`], {
-      type: "application/vnd.ms-excel;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `samadhansetu-analytics-${new Date().toISOString().slice(0, 10)}.xls`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const exportPdf = () => {
-    if (!data) return;
-    window.print();
-  };
 
   if (loading && !data) {
     return (
@@ -263,9 +231,84 @@ export function AnalyticsPanel() {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Analytics category filter"
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 max-w-[180px] text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Categories</option>
+            {categories.map((c) => (
+              <option key={c.category_id} value={c.category_id}>
+                {c.category} — {c.subcategory}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Analytics priority filter"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Priorities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+          <select
+            aria-label="Analytics status filter"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="Submitted">Submitted</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Grievance Officer Review">Grievance Officer Review</option>
+            <option value="Needs Info">Needs Info</option>
+            <option value="Disputed">Disputed</option>
+            <option value="Reopened">Reopened</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
+          </select>
+          <select
+            aria-label="Analytics officer filter"
+            value={officerFilter}
+            onChange={(e) => setOfficerFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 max-w-[175px] text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Officers</option>
+            {data.officerPerformance.map((o) => (
+              <option key={o.user_id} value={o.user_id}>
+                {o.full_name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom("");
+              setDateTo("");
+              setDeptFilter("ALL");
+              setCatFilter("ALL");
+              setPriorityFilter("ALL");
+              setStatusFilter("ALL");
+              setOfficerFilter("ALL");
+              setTalukaFilter("ALL");
+            }}
+            className="h-9 px-3 rounded-xl border border-[#E6D9C9] bg-[#FAF5EE] hover:bg-[#F2E7DA] text-[#25221F] font-semibold transition-colors cursor-pointer"
+          >
+            Reset Filters
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
+          {data.lastUpdated && (
+            <span className="text-[11px] text-[#6B615A] mr-1">
+              Updated {new Date(data.lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            </span>
+          )}
           <button
             type="button"
             onClick={loadAnalytics}
@@ -279,22 +322,8 @@ export function AnalyticsPanel() {
             className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-[#C65325] hover:bg-[#AE451B] text-white font-semibold shadow-2xs transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>CSV</span>
+            <span>Export Dept CSV</span>
           </a>
-          <button
-            type="button"
-            onClick={exportExcel}
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" /> Excel
-          </button>
-          <button
-            type="button"
-            onClick={exportPdf}
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[#142B4A] font-semibold cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" /> PDF
-          </button>
         </div>
       </div>
 

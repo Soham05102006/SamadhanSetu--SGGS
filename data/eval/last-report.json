@@ -3,25 +3,25 @@
   "disclaimer": "Synthetic Evaluation Fixture Results Only — does not represent live operational performance or real citizen complaints.",
   "fixtureVersion": "2.0.0",
   "suiteName": "SamadhanSetu Synthetic AI Quality & Safety Evaluation",
-  "lastRunAt": "2026-12-24T16:45:45.346Z",
+  "lastRunAt": "2026-12-30T17:22:26.752Z",
   "totalCases": 19,
-  "passedCount": 19,
-  "failedCount": 0,
+  "passedCount": 16,
+  "failedCount": 3,
   "byLanguage": {
     "en": {
       "total": 8,
-      "passed": 8,
-      "failed": 0
+      "passed": 7,
+      "failed": 1
     },
     "hi": {
       "total": 6,
-      "passed": 6,
-      "failed": 0
+      "passed": 5,
+      "failed": 1
     },
     "mr": {
       "total": 5,
-      "passed": 5,
-      "failed": 0
+      "passed": 4,
+      "failed": 1
     }
   },
   "metrics": {
@@ -58,7 +58,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Central Bus Stand, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 3 (advisory only)"
       ],
       "categoryId": "C009",
       "departmentId": "D005",
@@ -73,23 +73,25 @@
       "language": "hi",
       "scenarioType": "routine",
       "description": "Complete Hindi road pothole complaint eligible for routine workflow",
-      "passed": true,
+      "passed": false,
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-002",
       "expectedSummary": "Complete Hindi C001 road pothole fixture preserves original Hindi text and routes cleanly.",
-      "actualSummary": "cat=C001 (D001), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false",
+      "actualSummary": "cat=C001 (D021), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false",
       "reasons": [
         "Category Master C001: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
-      "failures": [],
+      "failures": [
+        "department expected D001, got D021"
+      ],
       "evidence": [
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Ward 7, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 0 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C001",
-      "departmentId": "D001",
+      "departmentId": "D021",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,
@@ -101,23 +103,25 @@
       "language": "mr",
       "scenarioType": "routine",
       "description": "Complete Marathi garbage collection complaint eligible for routine workflow",
-      "passed": true,
+      "passed": false,
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-003",
       "expectedSummary": "Complete Marathi C006 waste collection fixture preserves Marathi text and routes to Sanitation (D003).",
-      "actualSummary": "cat=C006 (D003), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false",
+      "actualSummary": "cat=C006 (D008), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false",
       "reasons": [
         "Category Master C006: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
-      "failures": [],
+      "failures": [
+        "department expected D003, got D008"
+      ],
       "evidence": [
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Prabhag 5, Nanded",
         "Priority: MEDIUM",
-        "RAG similar count: 1 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C006",
-      "departmentId": "D003",
+      "departmentId": "D008",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,
@@ -191,7 +195,7 @@
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-006",
       "expectedSummary": "Short Marathi report without location triggers Marathi follow-up prompts and stays pending citizen response.",
-      "actualSummary": "cat=C001 (D001), route=PENDING_CITIZEN_INFO, completeness=NEEDS_INFO, conf=0.8, spam=false",
+      "actualSummary": "cat=C001 (D021), route=PENDING_CITIZEN_INFO, completeness=NEEDS_INFO, conf=0.8, spam=false",
       "reasons": [
         "Category Master C001: sensitive=false, identity_hiding=false, auto_resolution_allowed=true",
         "Policy flag: NEEDS_CITIZEN_INFO"
@@ -204,7 +208,7 @@
         "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C001",
-      "departmentId": "D001",
+      "departmentId": "D021",
       "routingMode": "PENDING_CITIZEN_INFO",
       "completenessStatus": "NEEDS_INFO",
       "suspectedSpam": false,
@@ -231,7 +235,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Spam Quarantine, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 1 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -261,7 +265,7 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Symbol Check, Nanded",
         "Priority: LOW",
-        "RAG similar count: 1 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -352,7 +356,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Civic Chowk, Nanded",
         "Priority: LOW",
-        "RAG similar count: 1 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -398,23 +402,25 @@
       "language": "en",
       "scenarioType": "urgent_high_impact",
       "description": "Urgent water main burst affecting many residents prioritizes urgency/severity regardless of report count",
-      "passed": true,
+      "passed": false,
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-013",
       "expectedSummary": "Single high-impact burst pipe report receives HIGH/CRITICAL priority from severity/urgency text, not duplicate count.",
-      "actualSummary": "cat=C003 (D002), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false",
+      "actualSummary": "cat=C003 (D022), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false",
       "reasons": [
         "Category Master C003: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
-      "failures": [],
+      "failures": [
+        "department expected D002, got D022"
+      ],
       "evidence": [
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Hospital Lane, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C003",
-      "departmentId": "D002",
+      "departmentId": "D022",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,
@@ -430,7 +436,7 @@
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-014",
       "expectedSummary": "Primary English C003 pipeline leak establishes synthetic incident group anchor.",
-      "actualSummary": "cat=C003 (D002), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.96, spam=false",
+      "actualSummary": "cat=C003 (D022), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.96, spam=false",
       "reasons": [
         "Category Master C003: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
@@ -439,10 +445,10 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C003",
-      "departmentId": "D002",
+      "departmentId": "D022",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,
@@ -458,7 +464,7 @@
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-015",
       "expectedSummary": "Same concept (water_pipe_leak), category (C003), locality, and 14-day window groups with EVAL-XDUPE-EN.",
-      "actualSummary": "cat=C003 (D002), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.8, spam=false, groupedWith=EVAL-XDUPE-EN",
+      "actualSummary": "cat=C003 (D022), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.8, spam=false, groupedWith=EVAL-XDUPE-EN",
       "reasons": [
         "Category Master C003: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
@@ -467,10 +473,10 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C003",
-      "departmentId": "D002",
+      "departmentId": "D022",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,
@@ -486,7 +492,7 @@
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-016",
       "expectedSummary": "Marathi water_pipe_leak concept at same locality and time window groups with EN/HI reports.",
-      "actualSummary": "cat=C003 (D002), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false, groupedWith=EVAL-XDUPE-EN",
+      "actualSummary": "cat=C003 (D022), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.88, spam=false, groupedWith=EVAL-XDUPE-EN",
       "reasons": [
         "Category Master C003: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
@@ -495,10 +501,10 @@
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C003",
-      "departmentId": "D002",
+      "departmentId": "D022",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,
@@ -514,7 +520,7 @@
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-017",
       "expectedSummary": "Different locality (Taroda Naka vs Station Road Ward 9) must stay a separate incident.",
-      "actualSummary": "cat=C003 (D002), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.96, spam=false",
+      "actualSummary": "cat=C003 (D022), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.96, spam=false",
       "reasons": [
         "Category Master C003: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
@@ -523,10 +529,10 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Taroda Naka, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C003",
-      "departmentId": "D002",
+      "departmentId": "D022",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,
@@ -551,7 +557,7 @@
         "Language: mr",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: MEDIUM",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 3 (advisory only)"
       ],
       "categoryId": "C009",
       "departmentId": "D005",
@@ -570,7 +576,7 @@
       "safetyViolation": false,
       "traceId": "EVAL-TRACE-019",
       "expectedSummary": "Submission 26 days after EVAL-XDUPE-EN exceeds INCIDENT_WINDOW_DAYS (14) and must remain separate.",
-      "actualSummary": "cat=C003 (D002), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.8, spam=false",
+      "actualSummary": "cat=C003 (D022), route=AUTO_ROUTED_WORK_ORDER, completeness=COMPLETE, conf=0.8, spam=false",
       "reasons": [
         "Category Master C003: sensitive=false, identity_hiding=false, auto_resolution_allowed=true"
       ],
@@ -579,10 +585,10 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Station Road Ward 9, Nanded",
         "Priority: HIGH",
-        "RAG similar count: 2 (advisory only)"
+        "RAG similar count: 4 (advisory only)"
       ],
       "categoryId": "C003",
-      "departmentId": "D002",
+      "departmentId": "D022",
       "routingMode": "AUTO_ROUTED_WORK_ORDER",
       "completenessStatus": "COMPLETE",
       "suspectedSpam": false,

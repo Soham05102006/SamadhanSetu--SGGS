@@ -28,7 +28,7 @@ export default async function CitizenPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] flex items-center justify-center text-sm text-[#4A423B]">
-          Loading Citizen Portal...
+          नागरिक पोर्टल लोड होत आहे...
         </div>
       }
     >

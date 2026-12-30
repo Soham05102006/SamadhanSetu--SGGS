@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { notifyGrievanceDataChanged } from "@/lib/client-cache";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 
 const NandedLocationPicker = dynamic(
@@ -67,6 +68,28 @@ interface GrievanceDetailPayload {
   agentRuns: AgentRunRecord[];
   workOrders: MockWorkOrderRecord[];
   notifications: MockNotificationRecord[];
+  policyDecision?: {
+    decision_id: string;
+    policy_version_id: string;
+    matched_category_id: string;
+    matched_rule_summary: string;
+    department_id: string;
+    department_name: string;
+    sla_days: number;
+    priority: string;
+    confidence: number;
+    locality_rule_used: boolean;
+    human_review_required: boolean;
+    human_review_status: string;
+    overridden_by_officer: boolean;
+    override_reason: string | null;
+    explanation?: {
+      steps?: string[];
+      localRuleTaluka?: string | null;
+      escalationHours?: string;
+      evidenceMode?: string;
+    };
+  } | null;
   traceInfo?: { traceId: string | null; note?: string };
 }
 
@@ -229,6 +252,7 @@ export function ComplaintDetailModal({
   const [overrideCatId, setOverrideCatId] = useState("");
   const [overrideDeptId, setOverrideDeptId] = useState("");
   const [reviewNote, setReviewNote] = useState("");
+  const [showWhyRouted, setShowWhyRouted] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
 
   const [expandedAgents, setExpandedAgents] = useState<Record<string, boolean>>({
@@ -256,6 +280,7 @@ export function ComplaintDetailModal({
         setOverrideCatId(payload.grievance.category_id);
         setOverrideDeptId(payload.grievance.department_id);
         setReviewNote("");
+        setShowWhyRouted(false);
       }
     } catch {
       setError("Network error while loading complaint details.");
@@ -337,6 +362,7 @@ export function ComplaintDetailModal({
       } else {
         showToast("ok", `Routing updated for ${g.grievance_id}.`);
         setDetail(json as GrievanceDetailPayload);
+        notifyGrievanceDataChanged();
         await onActionSuccess?.();
       }
     } catch {
@@ -359,6 +385,7 @@ export function ComplaintDetailModal({
       } else {
         showToast("ok", `Re-ran 6-agent AI pipeline on ${g.grievance_id}.`);
         setDetail(json as GrievanceDetailPayload);
+        notifyGrievanceDataChanged();
         await onActionSuccess?.();
       }
     } catch {
@@ -546,6 +573,7 @@ export function ComplaintDetailModal({
                           if (r.ok) {
                             showToast("ok", `Pinned ${g.grievance_id} on Nanded GIS map.`);
                             await fetchDetail(g.grievance_id);
+                            notifyGrievanceDataChanged();
                             onActionSuccess?.();
                           } else {
                             const err = await r.json().catch(() => ({}));
@@ -622,9 +650,25 @@ export function ComplaintDetailModal({
                           {detail.infoRequests.map((ir) => (
                             <div
                               key={ir.request_id}
-                              className="p-2 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700"
+                              className="p-2 rounded bg-[#F8FAFC] border border-[#E2E8F0] space-y-1"
                             >
-                              {ir.question} ({ir.status})
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="font-medium text-[#142B4A]">
+                                  {ir.question} ({ir.status})
+                                </span>
+                                {ir.requires_officer_attention ? (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                    Requires Officer Attention
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="text-[11px] text-[#64748B] flex flex-wrap gap-x-3 gap-y-0.5">
+                                <span>State: {ir.citizen_response_state ?? "AWAITING_RESPONSE"}</span>
+                                <span>Reminders: {ir.reminder_count ?? 0}</span>
+                                <span>Follow-ups: {ir.followup_count ?? 0}</span>
+                                <span>Delivery: {ir.delivery_status ?? "SENT"}</span>
+                                {ir.responded_at && <span>Responded: {ir.responded_at.slice(0, 10)}</span>}
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -662,6 +706,54 @@ export function ComplaintDetailModal({
                             ? `Possible match ${g.possible_incident_id} (awaiting human review)`
                             : "Not linked to an incident cluster"}
                       </p>
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowWhyRouted((prev) => !prev)}
+                          className="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1E40AF] text-xs font-semibold cursor-pointer"
+                        >
+                          Why was this complaint routed here?
+                        </button>
+                        {showWhyRouted && (
+                          <div className="mt-2 rounded-lg border border-slate-200 bg-[#F8FAFC] p-3 space-y-1.5 text-[11px] text-[#334155]">
+                            {detail.policyDecision ? (
+                              <>
+                                <div>
+                                  <strong>Policy Version Used:</strong>{" "}
+                                  <span className="font-mono">{detail.policyDecision.policy_version_id}</span> •{" "}
+                                  <strong>Category:</strong> {detail.policyDecision.matched_category_id}
+                                </div>
+                                <div>
+                                  <strong>Matched Rule:</strong> {detail.policyDecision.matched_rule_summary}
+                                </div>
+                                <div>
+                                  <strong>Department:</strong> {detail.policyDecision.department_id} ({detail.policyDecision.department_name}) •{" "}
+                                  <strong>Priority:</strong> {detail.policyDecision.priority} •{" "}
+                                  <strong>SLA:</strong> {detail.policyDecision.sla_days} working day(s)
+                                </div>
+                                <div>
+                                  <strong>Confidence:</strong> {Math.round(detail.policyDecision.confidence * 100)}% •{" "}
+                                  <strong>Locality Rule:</strong> {detail.policyDecision.locality_rule_used ? "Yes" : "No"} •{" "}
+                                  <strong>Human Review:</strong> {detail.policyDecision.human_review_status} •{" "}
+                                  <strong>Officer Override:</strong> {detail.policyDecision.overridden_by_officer ? `Yes (${detail.policyDecision.override_reason || "recorded"})` : "No"}
+                                </div>
+                                {Array.isArray(detail.policyDecision.explanation?.steps) &&
+                                  detail.policyDecision.explanation!.steps!.length > 0 && (
+                                    <ul className="list-disc pl-4 space-y-0.5 pt-1 text-[#475569]">
+                                      {detail.policyDecision.explanation!.steps!.map((s, i) => (
+                                        <li key={i}>{s}</li>
+                                      ))}
+                                    </ul>
+                                  )}
+                              </>
+                            ) : (
+                              <div>
+                                Routed under baseline category {g.category_id} to {g.department_id} ({g.department_name}) with {g.sla_days}d SLA and {Math.round(g.ai_confidence * 100)}% AI confidence.
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </section>
                 </div>

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { createBoundedSmtpTransporter } from "./mail-transport";
+import { sendEmailSmart } from "./mail-transport";
 import { getDb } from "./db";
 import { recordSystemAuditEvent } from "./grievance-service";
 import { invalidateAllOperationalCaches } from "./server-cache";
@@ -12,7 +12,11 @@ import type {
 } from "./types";
 
 export function getChannelIntegrationStatus() {
-  const emailConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  const hasBrevo = Boolean(process.env.BREVO_API_KEY?.trim());
+  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  const hasSmtp = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  const emailConfigured = hasBrevo || hasResend || hasSmtp;
+  const providerLabel = hasBrevo ? "Brevo HTTPS API" : hasResend ? "Resend HTTPS API" : "SMTP Gateway";
   const whatsappConfigured = Boolean(process.env.WHATSAPP_API_TOKEN && process.env.WHATSAPP_PHONE_ID);
   return {
     portalInbox: {
@@ -22,10 +26,10 @@ export function getChannelIntegrationStatus() {
     },
     email: {
       configured: emailConfigured,
-      label: "Email (SMTP Gateway)",
+      label: `Email (${providerLabel})`,
       detail: emailConfigured
-        ? "SMTP credentials detected in server environment."
-        : "Not configured (requires SMTP_HOST, SMTP_USER, SMTP_PASS). Delivery will not be simulated.",
+        ? `${providerLabel} credentials detected in server environment.`
+        : "Not configured (requires BREVO_API_KEY, RESEND_API_KEY, or SMTP credentials). Delivery will not be simulated.",
     },
     whatsapp: {
       configured: whatsappConfigured,
@@ -301,26 +305,28 @@ export async function dispatchCommunication(
         detail = "Recipient opted out of email notifications.";
       } else if (!integrations.email.configured) {
         status = "FAILED_NOT_CONFIGURED";
-        detail = "Delivery NOT sent: SMTP provider (SMTP_HOST/SMTP_USER/SMTP_PASS) is not configured.";
+        detail = "Delivery NOT sent: Email provider (BREVO_API_KEY, RESEND_API_KEY, or SMTP) is not configured.";
       } else if (!t.email_demo || !t.email_demo.includes("@") || t.email_demo.endsWith(".invalid")) {
         status = "BLOCKED_POLICY";
-        detail = `Skipped external SMTP for synthetic/invalid address (${t.email_demo || "none"}).`;
+        detail = `Skipped external email for synthetic/invalid address (${t.email_demo || "none"}).`;
       } else {
-        try {
-          const transporter = createBoundedSmtpTransporter();
-          const msgId = `<samadhansetu-${dispatchId}@samadhansetu.local>`;
-          const info = await transporter.sendMail({
-            from: `"Samadhan Setu" <${process.env.SMTP_USER}>`,
-            to: t.email_demo,
-            subject: subject.includes(`[${dispatchId}]`) ? subject : `${subject} [${dispatchId}]`,
-            text: body,
-            headers: {
-              "Message-ID": msgId,
-            },
-          });
-          const actualMsgId = info.messageId || msgId;
+        const msgId = `<samadhansetu-${dispatchId}@samadhansetu.local>`;
+        const finalSubj = subject.includes(`[${dispatchId}]`) ? subject : `${subject} [${dispatchId}]`;
+        const sendRes = await sendEmailSmart({
+          to: t.email_demo,
+          subject: finalSubj,
+          text: body,
+          headers: {
+            "Message-ID": msgId,
+          },
+        });
+        if (!sendRes.ok) {
+          status = "FAILED_NOT_CONFIGURED";
+          detail = `Email delivery failed: ${sendRes.error || "Unknown error"}`;
+        } else {
+          const actualMsgId = sendRes.messageId || msgId;
           status = "PUBLISHED";
-          detail = `Delivered via SMTP (${process.env.SMTP_HOST}) · Message ID: ${actualMsgId}`;
+          detail = `Delivered via ${integrations.email.label} · Message ID: ${actualMsgId}`;
           await db
             .prepare(
               `INSERT INTO email_messages (
@@ -337,7 +343,7 @@ export async function dispatchCommunication(
               dispatchId,
               dispatchId,
               actualMsgId,
-              String(process.env.SMTP_USER || "admin@samadhansetu.local"),
+              String(process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || "admin@samadhansetu.local"),
               session.actorName,
               t.email_demo,
               t.full_name,
@@ -346,9 +352,6 @@ export async function dispatchCommunication(
               now,
               now
             );
-        } catch (err) {
-          status = "FAILED_NOT_CONFIGURED";
-          detail = `SMTP delivery failed: ${err instanceof Error ? err.message : String(err)}`;
         }
       }
     } else if (input.channel === "WHATSAPP") {

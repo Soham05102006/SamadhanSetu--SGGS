@@ -4,7 +4,7 @@ import { getSessionContext, isStaffRole } from "@/lib/auth";
 
 export async function GET(req: Request) {
   const session = await getSessionContext();
-  if (!isStaffRole(session.role)) {
+  if (!isStaffRole(session.role) && session.role !== "DEPT_STAFF") {
     return NextResponse.json({ error: "Forbidden: Staff or Admin access required." }, { status: 403 });
   }
 

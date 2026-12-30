@@ -1,6 +1,6 @@
 import React from "react";
 import { CheckCircle2, Clock, FileText, Scale, Users } from "lucide-react";
-import type { LangCode } from "@/lib/i18n";
+import { toLocalizedDigits, type LangCode } from "@/lib/i18n";
 
 const SKYLINE_FEATURES: Record<
   LangCode,
@@ -43,7 +43,7 @@ export function SkylineSection({ lang = "en" }: { lang?: LangCode }) {
           {features.map((item, idx) => {
             const Icon = item.icon;
             const isActive = idx === 0;
-            const stepNum = String(idx + 1).padStart(2, "0");
+            const stepNum = toLocalizedDigits(String(idx + 1).padStart(2, "0"), lang);
             return (
               <li
                 key={item.label}

@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { Avatar2DCanvas } from "@/components/citizen/interviewer/Avatar2DCanvas";
+import { InterviewerAvatarDisplay } from "@/components/citizen/interviewer/InterviewerAvatarDisplay";
 import { AvatarController } from "@/lib/interviewer/avatar-controller";
 import { ModularSpeechProvider } from "@/lib/interviewer/speech-provider";
 import { guardFormKeyDown } from "@/lib/keyboard";
@@ -75,6 +76,14 @@ export function VirtualInterviewerWorkspace({
   const [sessionState, setSessionState] = useState<InterviewSessionState | null>(null);
   const [avatarState, setAvatarState] = useState<AvatarState>("IDLE");
   const [muted, setMuted] = useState(false);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<
+    "IDLE" | "PREPARING" | "SPEAKING" | "LISTENING" | "PROCESSING" | "AUDIO_ERROR"
+  >("IDLE");
+  const lastSpokenKeyRef = useRef<string | null>(null);
+  const autoListenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   const [textInput, setTextInput] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -88,6 +97,36 @@ export function VirtualInterviewerWorkspace({
   const [lastFailedTurn, setLastFailedTurn] = useState<{ text: string; skip: boolean } | null>(null);
   const pendingMessageIdRef = useRef<string | null>(null);
   const [voiceLabel, setVoiceLabel] = useState<string | null>(null);
+  const [avatarConfigLoading, setAvatarConfigLoading] = useState(true);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarValid, setAvatarValid] = useState(false);
+  const [avatarImageLoaded, setAvatarImageLoaded] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const loadAvatarStatus = useCallback(async () => {
+    setAvatarConfigLoading(true);
+    try {
+      const res = await fetch("/api/interviewer/avatar", { cache: "no-store" });
+      const data = await res.json();
+      setAvatarUrl(data.avatarUrl ?? null);
+      setAvatarValid(Boolean(data.valid && data.avatarUrl));
+      setAvatarError(data.error ?? null);
+      if (!data.valid || !data.avatarUrl) {
+        setAvatarImageLoaded(false);
+      }
+    } catch {
+      setAvatarUrl(null);
+      setAvatarValid(false);
+      setAvatarImageLoaded(false);
+      setAvatarError("AI Interviewer Avatar Image Required — Please Upload the Girl Avatar Image.");
+    } finally {
+      setAvatarConfigLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAvatarStatus();
+  }, [loadAvatarStatus]);
 
   // Evidence upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -126,14 +165,83 @@ export function VirtualInterviewerWorkspace({
     controllerRef.current?.setState(next);
   }, []);
 
+  const clearAutoListenTimer = useCallback(() => {
+    if (autoListenTimerRef.current) {
+      clearTimeout(autoListenTimerRef.current);
+      autoListenTimerRef.current = null;
+    }
+  }, []);
+
+  const beginListening = useCallback(
+    async (lang: InterviewLanguage) => {
+      const speech = speechRef.current;
+      if (!speech) return;
+      clearAutoListenTimer();
+      speech.stopSpeaking();
+      setMicMessage(null);
+      setInterimTranscript("");
+      setMicStatus("LISTENING");
+      setAudioStatus("LISTENING");
+      syncAvatarState("LISTENING");
+
+      await speech.startListening(lang, {
+        onVadLevel: (lvl) => setVadLevel(lvl),
+        onInterim: (txt) => setInterimTranscript(txt),
+        onFinal: (txt) => {
+          setInterimTranscript("");
+          setMicStatus("READY");
+          setAudioStatus("PROCESSING");
+          void submitTurnRef.current?.(txt, false);
+        },
+        onError: (code, message) => {
+          setMicMessage(message);
+          setMicStatus(
+            code === "NotAllowedError" || code === "PermissionDeniedError"
+              ? "DENIED"
+              : code === "UNSUPPORTED"
+                ? "UNSUPPORTED"
+                : "READY"
+          );
+          setAudioStatus("IDLE");
+          setVadLevel(0);
+          syncAvatarState("IDLE");
+        },
+        onEnd: () => {
+          setMicStatus((prev) => (prev === "LISTENING" ? "READY" : prev));
+          setAudioStatus((prev) => (prev === "LISTENING" ? "IDLE" : prev));
+          setVadLevel(0);
+        },
+      });
+    },
+    [clearAutoListenTimer, syncAvatarState]
+  );
+
+  const submitTurnRef = useRef<((text: string, skip?: boolean) => Promise<void>) | null>(null);
+
   const speakPrompt = useCallback(
-    async (text: string, lang: InterviewLanguage, endState: AvatarState = "IDLE") => {
+    async (
+      text: string,
+      lang: InterviewLanguage,
+      endState: AvatarState = "IDLE",
+      options?: { force?: boolean; dedupeKey?: string; autoListenAfter?: boolean }
+    ) => {
       const ctrl = controllerRef.current;
       const speech = speechRef.current;
       if (!ctrl || !speech) return;
 
+      const key = options?.dedupeKey ?? `${lang}:${text.trim()}`;
+      if (!options?.force && lastSpokenKeyRef.current === key) {
+        return;
+      }
+      lastSpokenKeyRef.current = key;
+      clearAutoListenTimer();
+
       await speech.speak(text, lang, {
+        onPreparing: () => {
+          setAudioStatus("PREPARING");
+        },
         onStart: (timeline, vLabel) => {
+          setAudioStatus(mutedRef.current ? "IDLE" : "SPEAKING");
           setAvatarState("SPEAKING");
           if (vLabel) setVoiceLabel(vLabel);
           ctrl.startSpeaking(timeline);
@@ -142,16 +250,47 @@ export function VirtualInterviewerWorkspace({
           ctrl.stopSpeaking();
           setAvatarState(endState);
           ctrl.setState(endState);
+          setAudioStatus("IDLE");
+          if (
+            options?.autoListenAfter &&
+            endState === "IDLE" &&
+            !mutedRef.current &&
+            micStatus !== "DENIED" &&
+            micStatus !== "UNSUPPORTED"
+          ) {
+            autoListenTimerRef.current = setTimeout(() => {
+              void beginListening(lang);
+            }, 100);
+          }
         },
         onError: () => {
           ctrl.stopSpeaking();
           setAvatarState(endState);
           ctrl.setState(endState);
+          setAudioStatus("AUDIO_ERROR");
         },
       });
     },
-    []
+    [beginListening, clearAutoListenTimer, micStatus]
   );
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        clearAutoListenTimer();
+        speechRef.current?.stopListening();
+        speechRef.current?.stopSpeaking();
+        setMicStatus((prev) => (prev === "LISTENING" ? "READY" : prev));
+        setAudioStatus("IDLE");
+        syncAvatarState("IDLE");
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearAutoListenTimer();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [clearAutoListenTimer, syncAvatarState]);
 
   // Resume existing session on mount if available
   useEffect(() => {
@@ -206,8 +345,12 @@ export function VirtualInterviewerWorkspace({
   }, [sessionState]);
 
   async function handleStartInterview() {
+    speechRef.current?.unlockAudio();
+    setAudioUnlocked(true);
+    lastSpokenKeyRef.current = null;
     setBusyTurn(true);
     setConnectionError(null);
+    setAudioStatus("PREPARING");
     syncAvatarState("THINKING");
     try {
       const res = await fetch("/api/interviewer/session", {
@@ -218,6 +361,7 @@ export function VirtualInterviewerWorkspace({
       const json = await res.json();
       if (!res.ok || !json.state) {
         setConnectionError(json.error || "Unable to start interview session.");
+        setAudioStatus("IDLE");
         syncAvatarState("ERROR");
         return;
       }
@@ -225,9 +369,14 @@ export function VirtualInterviewerWorkspace({
       window.sessionStorage.setItem(SESSION_STORAGE_KEY, st.sessionId);
       setSessionState(st);
       setReviewMode(false);
-      await speakPrompt(st.currentPrompt, st.language, "IDLE");
+      await speakPrompt(st.currentPrompt, st.language, "IDLE", {
+        force: true,
+        dedupeKey: `${st.sessionId}:0:${st.currentPrompt}`,
+        autoListenAfter: true,
+      });
     } catch {
       setConnectionError("Network error starting interview.");
+      setAudioStatus("IDLE");
       syncAvatarState("ERROR");
     } finally {
       setBusyTurn(false);
@@ -272,12 +421,14 @@ export function VirtualInterviewerWorkspace({
     const trimmed = text.trim();
     if (!skip && !trimmed) return;
 
+    clearAutoListenTimer();
     speechRef.current?.stopListening();
     speechRef.current?.stopSpeaking();
     setMicStatus("READY");
     setInterimTranscript("");
     setVadLevel(0);
     setBusyTurn(true);
+    setAudioStatus("PROCESSING");
     setConnectionError(null);
     setLastFailedTurn(null);
     syncAvatarState("THINKING");
@@ -318,22 +469,32 @@ export function VirtualInterviewerWorkspace({
       setLanguage(st.language);
       setTextInput("");
       syncAvatarState("UNDERSTANDING");
-      await new Promise((r) => setTimeout(r, 280));
 
       if (st.status === "READY_FOR_REVIEW" || st.status === "AWAITING_CONFIRMATION") {
         setReviewMode(true);
-        await speakPrompt(st.currentPrompt, st.language, "COMPLETED");
+        await speakPrompt(st.currentPrompt, st.language, "COMPLETED", {
+          force: true,
+          dedupeKey: `${st.sessionId}:${st.messages.length}:${st.currentPrompt}`,
+          autoListenAfter: false,
+        });
       } else {
-        await speakPrompt(st.currentPrompt, st.language, "IDLE");
+        await speakPrompt(st.currentPrompt, st.language, "IDLE", {
+          force: true,
+          dedupeKey: `${st.sessionId}:${st.messages.length}:${st.currentPrompt}`,
+          autoListenAfter: true,
+        });
       }
     } catch {
       setConnectionError("Network interruption. Your answer is preserved—click Retry to send.");
       setLastFailedTurn({ text: trimmed, skip });
+      setAudioStatus("IDLE");
       syncAvatarState("ERROR");
     } finally {
       setBusyTurn(false);
     }
   }
+
+  submitTurnRef.current = submitTurn;
 
   async function handleLanguageChange(nextLang: InterviewLanguage) {
     setLanguage(nextLang);
@@ -353,7 +514,11 @@ export function VirtualInterviewerWorkspace({
       if (res.ok && json.state) {
         const st = json.state as InterviewSessionState;
         setSessionState(st);
-        await speakPrompt(st.currentPrompt, nextLang, "IDLE");
+        await speakPrompt(st.currentPrompt, nextLang, "IDLE", {
+          force: true,
+          dedupeKey: `${st.sessionId}:lang:${nextLang}:${st.currentPrompt}`,
+          autoListenAfter: true,
+        });
       }
     } finally {
       setBusyTurn(false);
@@ -364,44 +529,20 @@ export function VirtualInterviewerWorkspace({
     const speech = speechRef.current;
     if (!speech || !sessionState || busyTurn) return;
 
+    speech.unlockAudio();
+    setAudioUnlocked(true);
+
     if (micStatus === "LISTENING") {
+      clearAutoListenTimer();
       speech.stopListening();
       setMicStatus("READY");
+      setAudioStatus("IDLE");
       setVadLevel(0);
       syncAvatarState("IDLE");
       return;
     }
 
-    speech.stopSpeaking();
-    setMicMessage(null);
-    setInterimTranscript("");
-    setMicStatus("LISTENING");
-    syncAvatarState("LISTENING");
-
-    await speech.startListening(language, {
-      onVadLevel: (lvl) => setVadLevel(lvl),
-      onInterim: (txt) => setInterimTranscript(txt),
-      onFinal: (txt) => {
-        setInterimTranscript("");
-        void submitTurn(txt, false);
-      },
-      onError: (code, message) => {
-        setMicMessage(message);
-        setMicStatus(
-          code === "NotAllowedError" || code === "PermissionDeniedError"
-            ? "DENIED"
-            : code === "UNSUPPORTED"
-              ? "UNSUPPORTED"
-              : "READY"
-        );
-        setVadLevel(0);
-        syncAvatarState("ERROR");
-      },
-      onEnd: () => {
-        setMicStatus((prev) => (prev === "LISTENING" ? "READY" : prev));
-        setVadLevel(0);
-      },
-    });
+    await beginListening(language);
   }
 
   async function handleConfirmSubmit() {
@@ -648,7 +789,24 @@ export function VirtualInterviewerWorkspace({
         /* PRE-INTERVIEW LAUNCH CARD */
         <div className="bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-6 h-[340px] rounded-2xl bg-gradient-to-b from-[#FDF8F3] to-[#F7ECDF] border border-[#E9DDD0] overflow-hidden">
-            <Avatar2DCanvas controller={controllerRef.current} />
+            {avatarValid && avatarUrl ? (
+              <InterviewerAvatarDisplay
+                avatarUrl={avatarUrl}
+                avatarValid={avatarValid}
+                avatarError={avatarError}
+                avatarState={avatarState}
+                loading={avatarConfigLoading}
+                onImageLoaded={() => setAvatarImageLoaded(true)}
+                onImageError={() => {
+                  setAvatarValid(false);
+                  setAvatarImageLoaded(false);
+                  setAvatarUrl(null);
+                  setAvatarError(null);
+                }}
+              />
+            ) : (
+              <Avatar2DCanvas controller={controllerRef.current} />
+            )}
           </div>
           <div className="lg:col-span-6 space-y-4">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E3EFE6] text-[#2F6B4F] text-xs font-semibold">
@@ -669,10 +827,25 @@ export function VirtualInterviewerWorkspace({
                 type="button"
                 disabled={busyTurn}
                 onClick={() => void handleStartInterview()}
-                className="px-5 py-3 rounded-[10px] bg-[#D9561F] hover:bg-[#C24A18] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-3 rounded-[10px] bg-[#D9561F] hover:bg-[#C24A18] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
                 {busyTurn ? "Starting Interview..." : "Start Guided Interview"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  speechRef.current?.unlockAudio();
+                  setAudioUnlocked(true);
+                }}
+                className={`px-4 py-3 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                  audioUnlocked
+                    ? "border-emerald-200 bg-[#E3EFE6] text-[#2F6B4F]"
+                    : "border-[#E5D6C6] bg-[#FBF4EC] text-[#15110E] hover:border-[#C24A18]"
+                }`}
+              >
+                <Volume2 className="w-4 h-4" />
+                {audioUnlocked ? "Interview Audio Enabled" : "Enable Interview Audio"}
               </button>
               <span className="text-xs text-[#7A7068]">
                 Microphone optional • Text input supported
@@ -975,31 +1148,68 @@ export function VirtualInterviewerWorkspace({
           {/* CENTER 2D CHARACTER + CURRENT QUESTION */}
           <div className="lg:col-span-7 min-w-0 w-full bg-[#FFFDFB] rounded-2xl border border-[#E9DDD0] p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-sm overflow-hidden">
             <div className="relative h-[320px] sm:h-[380px] rounded-xl bg-gradient-to-b from-[#FDF8F3] to-[#F7ECDF] border border-[#E9DDD0] overflow-hidden">
-              <Avatar2DCanvas controller={controllerRef.current} />
-              <div className="absolute top-3 left-3 flex items-center gap-2">
+              {avatarValid && avatarUrl ? (
+                <InterviewerAvatarDisplay
+                  avatarUrl={avatarUrl}
+                  avatarValid={avatarValid}
+                  avatarError={avatarError}
+                  avatarState={avatarState}
+                  loading={avatarConfigLoading}
+                  onImageLoaded={() => setAvatarImageLoaded(true)}
+                  onImageError={() => {
+                    setAvatarValid(false);
+                    setAvatarImageLoaded(false);
+                    setAvatarUrl(null);
+                    setAvatarError(null);
+                  }}
+                />
+              ) : (
+                <Avatar2DCanvas controller={controllerRef.current} />
+              )}
+              <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center gap-2">
                 <span
                   className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                    avatarState === "SPEAKING"
+                    audioStatus === "SPEAKING" || avatarState === "SPEAKING"
                       ? "bg-[#FCEEE5] text-[#C24A18] border-[#E8D7C3]"
-                      : avatarState === "LISTENING"
+                      : audioStatus === "LISTENING" || avatarState === "LISTENING"
                         ? "bg-[#E3EFE6] text-[#2F6B4F] border-emerald-200"
-                        : avatarState === "THINKING"
+                        : audioStatus === "PREPARING" || audioStatus === "PROCESSING" || avatarState === "THINKING"
                           ? "bg-amber-50 text-amber-800 border-amber-200"
-                          : "bg-white/90 text-[#4A423B] border-[#E9DDD0]"
+                          : audioStatus === "AUDIO_ERROR"
+                            ? "bg-rose-50 text-rose-800 border-rose-200"
+                            : "bg-white/90 text-[#4A423B] border-[#E9DDD0]"
                   }`}
                 >
-                  {avatarState === "SPEAKING"
-                    ? "Speaking..."
-                    : avatarState === "LISTENING"
-                      ? "Listening..."
-                      : avatarState === "THINKING"
-                        ? "Analyzing..."
-                        : avatarState === "UNDERSTANDING"
-                          ? "Understood..."
-                          : avatarState === "ERROR"
-                            ? "Please Clarify"
-                            : "Ready"}
+                  {audioStatus === "PREPARING"
+                    ? "Preparing AI voice..."
+                    : audioStatus === "SPEAKING" || avatarState === "SPEAKING"
+                      ? "AI is speaking..."
+                      : audioStatus === "LISTENING" || avatarState === "LISTENING"
+                        ? "Listening to your answer..."
+                        : audioStatus === "PROCESSING" || avatarState === "THINKING"
+                          ? "Processing your answer..."
+                          : audioStatus === "AUDIO_ERROR"
+                            ? "Audio unavailable"
+                            : avatarState === "UNDERSTANDING"
+                              ? "Understood..."
+                              : "Ready"}
                 </span>
+                {audioStatus === "AUDIO_ERROR" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      speechRef.current?.unlockAudio();
+                      setAudioUnlocked(true);
+                      void speakPrompt(sessionState.currentPrompt, language, "IDLE", {
+                        force: true,
+                        autoListenAfter: true,
+                      });
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-[#C65325] text-white text-[11px] font-semibold shadow-sm hover:bg-[#AE451C] cursor-pointer"
+                  >
+                    Audio unavailable. Tap to retry
+                  </button>
+                )}
               </div>
               {micStatus === "LISTENING" && (
                 <div className="absolute bottom-3 left-3 right-3 h-2 rounded-full bg-white/80 overflow-hidden border border-[#E9DDD0]">
@@ -1171,10 +1381,15 @@ export function VirtualInterviewerWorkspace({
                   <button
                     type="button"
                     disabled={busyTurn}
-                    onClick={() =>
-                      void speakPrompt(sessionState.currentPrompt, language, "IDLE")
-                    }
-                    className="px-2.5 py-1.5 rounded-lg border border-[#E5D6C6] bg-white text-[#4A423B] hover:bg-[#F7ECDF] inline-flex items-center gap-1"
+                    onClick={() => {
+                      speechRef.current?.unlockAudio();
+                      setAudioUnlocked(true);
+                      void speakPrompt(sessionState.currentPrompt, language, "IDLE", {
+                        force: true,
+                        autoListenAfter: true,
+                      });
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg border border-[#E5D6C6] bg-white text-[#4A423B] hover:bg-[#F7ECDF] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     Repeat

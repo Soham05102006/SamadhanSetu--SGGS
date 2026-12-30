@@ -38,12 +38,14 @@ import { performClientLogout } from "@/lib/logout-client";
 import { ActiveSessionsPageView } from "@/components/profile/ActiveSessionsPageView";
 import { UniversalProfilePage } from "@/components/profile/UniversalProfilePage";
 import { StaffLeavePanel } from "@/components/StaffLeavePanel";
+import { StaffMultiDeptTasksPanel } from "@/components/field-staff/StaffMultiDeptTasksPanel";
 import {
   DetailPanelSkeleton,
   InlineRefreshIndicator,
   TableSkeleton,
 } from "@/components/shared/LoadingSkeletons";
 import { TaskEvidenceGallery } from "@/components/shared/TaskEvidenceGallery";
+import { WorkPhotoDocumentation } from "@/components/shared/WorkPhotoDocumentation";
 import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsSearchUrl,
@@ -1569,10 +1571,28 @@ export function FieldStaffPortal({
                           </p>
                           <TaskEvidenceGallery evidence={taskDetail.evidence} />
                         </div>
+
+                        {taskDetail.task.grievance_id && (
+                          <div className="pt-2">
+                            <WorkPhotoDocumentation
+                              grievanceId={taskDetail.task.grievance_id}
+                              mode="STAFF"
+                              onUpdated={async () => {
+                                if (selectedTaskId) {
+                                  await Promise.all([loadTasks(true), loadTaskDetail(selectedTaskId, true)]);
+                                }
+                              }}
+                            />
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
                 </div>
+                <StaffMultiDeptTasksPanel
+                  currentUserId={initialSession.userId}
+                  onUpdated={() => void loadTasks(true)}
+                />
               </div>
             )}
 

@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import type { ChatCardPayload } from "@/app/api/chat/route";
-import type { LangCode } from "@/lib/i18n";
+import { formatLocalizedNumber, toLocalizedDigits, type LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import type { UserRole } from "@/lib/types";
 
@@ -155,13 +155,6 @@ function getQuickCards(
         guided: "staff_track",
       },
       {
-        id: "q-team",
-        icon: "team",
-        title: "Team Chat",
-        subtitle: "Direct messages with officers",
-        switchTab: "messages",
-      },
-      {
         id: "q-dept",
         icon: "dept",
         title: "20 Departments",
@@ -214,9 +207,9 @@ function getQuickCards(
       title: localizedText(lang, "Departments & Help", "विभाग व सहायता", "विभाग व मदत"),
       subtitle: localizedText(
         lang,
-        "20 departments, 16 talukas, OTP",
-        "20 विभाग, 16 तालुके, पासवर्ड",
-        "20 विभाग, 16 तालुके, पासवर्ड"
+        "28 departments, 16 talukas, OTP",
+        "२८ विभाग, १६ तालुके, पासवर्ड",
+        "२८ विभाग, १६ तालुके, पासवर्ड"
       ),
       guided: "dept",
     },
@@ -559,9 +552,9 @@ export function SamadhanChatWidget() {
     } else {
       botText = localizedText(
         lang,
-        "I can share all 20 Nanded Civic Departments, our 16 Nanded talukas, or help with password recovery:",
-        "आप नांदेड़ के 20 विभाग, सभी 16 तालुकों की सूची, या पासवर्ड रीसेट की जानकारी देख सकते हैं:",
-        "तुम्ही नांदेडमधील 20 विभाग, सर्व 16 तालुके किंवा पासवर्ड रीसेटबद्दल माहिती पाहू शकता:"
+        "I can share all 28 Nanded Civic Departments, our 16 Nanded talukas, or help with password recovery:",
+        "आप नांदेड़ के २८ विभाग, सभी १६ तालुकों की सूची, या पासवर्ड रीसेट की जानकारी देख सकते हैं:",
+        "तुम्ही नांदेडमधील २८ विभाग, सर्व १६ तालुके किंवा पासवर्ड रीसेटबद्दल माहिती पाहू शकता:"
       );
       followUps = sessionInfo?.isAuthenticated
         ? [
@@ -578,11 +571,11 @@ export function SamadhanChatWidget() {
                 ]
               : []),
             {
-              label: localizedText(lang, "20 Departments", "20 विभाग देखें", "20 विभाग पहा"),
-              prompt: "List all 20 departments",
+              label: localizedText(lang, "28 Departments", "२८ विभाग देखें", "२८ विभाग पहा"),
+              prompt: "List all 28 departments",
             },
             {
-              label: localizedText(lang, "16 Nanded Talukas", "16 नांदेड़ तालुके", "16 नांदेड तालुके"),
+              label: localizedText(lang, "16 Nanded Talukas", "१६ नांदेड़ तालुके", "१६ नांदेड तालुके"),
               prompt: "List talukas in Nanded",
             },
           ]
@@ -596,11 +589,11 @@ export function SamadhanChatWidget() {
               prompt: "How do I login step by step",
             },
             {
-              label: localizedText(lang, "20 Departments", "20 विभाग देखें", "20 विभाग पहा"),
-              prompt: "List all 20 departments",
+              label: localizedText(lang, "28 Departments", "२८ विभाग देखें", "२८ विभाग पहा"),
+              prompt: "List all 28 departments",
             },
             {
-              label: localizedText(lang, "16 Nanded Talukas", "16 नांदेड़ तालुके", "16 नांदेड तालुके"),
+              label: localizedText(lang, "16 Nanded Talukas", "१६ नांदेड़ तालुके", "१६ नांदेड तालुके"),
               prompt: "List talukas in Nanded",
             },
             {
@@ -879,10 +872,13 @@ export function SamadhanChatWidget() {
 
   const openCornerClass = (() => {
     if (!btnPos || typeof window === "undefined") {
-      return "bottom-4 right-3 sm:bottom-5 sm:right-5";
+      return "bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5";
     }
     const horiz = btnPos.x < window.innerWidth / 2 - 40 ? "left-3 sm:left-5" : "right-3 sm:right-5";
-    const vert = btnPos.y < window.innerHeight / 2 - 60 ? "top-4 sm:top-5" : "bottom-4 sm:bottom-5";
+    const vert =
+      btnPos.y < window.innerHeight / 2 - 60
+        ? "top-4 sm:top-5"
+        : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5";
     return `${vert} ${horiz}`;
   })();
 
@@ -890,7 +886,7 @@ export function SamadhanChatWidget() {
     <div
       data-testid="samadhan-chat-widget"
       style={!open && btnPos ? { left: `${btnPos.x}px`, top: `${btnPos.y}px` } : undefined}
-      className={`fixed z-50 font-sans ${!open && btnPos ? "" : open ? openCornerClass : "bottom-4 right-3 sm:bottom-5 sm:right-5"}`}
+      className={`fixed z-50 font-sans ${!open && btnPos ? "" : open ? openCornerClass : "bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5"}`}
     >
       {!open ? (
         <button
@@ -915,7 +911,7 @@ export function SamadhanChatWidget() {
 
           {unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C24A18] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums ring-2 ring-white shadow-xs">
-              {unreadCount}
+              {formatLocalizedNumber(unreadCount, lang)}
             </span>
           )}
         </button>
@@ -923,7 +919,7 @@ export function SamadhanChatWidget() {
         <section
           role="dialog"
           aria-label="SamadhanSetu Role-Aware Chat Box"
-          className="w-[calc(100vw-1.5rem)] sm:w-[416px] h-[min(630px,calc(100vh-4rem))] rounded-2xl bg-white border border-[#E5D6C6] shadow-[0_24px_60px_rgba(21,17,14,0.26)] flex flex-col overflow-hidden text-[#15110E]"
+          className="w-[calc(100vw-1.5rem)] max-w-[416px] h-[min(600px,calc(100dvh-5rem))] rounded-2xl bg-white border border-[#E5D6C6] shadow-[0_24px_60px_rgba(21,17,14,0.26)] flex flex-col overflow-hidden text-[#15110E]"
         >
           {/* Crisp Municipal-Mitra Brand Header */}
           <div className={`${headerGradient} text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0`}>
@@ -931,7 +927,7 @@ export function SamadhanChatWidget() {
               <SamadhanAiLogo className="w-9 h-9 shrink-0 drop-shadow-xs" />
               <div className="min-w-0">
                 <p className="text-[14px] sm:text-[15px] font-extrabold tracking-tight leading-tight truncate">
-                  SamadhanSetu AI
+                  {localizedText(lang, "SamadhanSetu AI", "समाधानसेतु AI", "समाधानसेतू AI")}
                 </p>
                 <p className="text-[11px] text-white/90 font-medium truncate mt-0.5">
                   {subtitleLabel}
@@ -944,12 +940,12 @@ export function SamadhanChatWidget() {
                 <button
                   type="button"
                   onClick={resetChat}
-                  title="Reset conversation"
-                  aria-label="Reset conversation"
+                  title={localizedText(lang, "Reset conversation", "बातचीत रीसेट करें", "संभाषण रीसेट करा")}
+                  aria-label={localizedText(lang, "Reset conversation", "बातचीत रीसेट करें", "संभाषण रीसेट करा")}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 border border-white/25 text-[11px] font-semibold text-white transition cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  <span>Reset</span>
+                  <span>{localizedText(lang, "Reset", "रीसेट", "रीसेट")}</span>
                 </button>
               )}
 
@@ -981,8 +977,8 @@ export function SamadhanChatWidget() {
             </div>
           </div>
 
-          {/* Authenticated Role Tabs */}
-          {(isCitizenAuth || isStaffUser) && (
+          {/* Authenticated Citizen Tabs */}
+          {isCitizenAuth && (
             <div className="grid grid-cols-2 bg-[#FFF7F2] border-b border-[#EFE3D8] p-1 gap-1 text-xs font-semibold shrink-0">
               <button
                 type="button"
@@ -1006,7 +1002,7 @@ export function SamadhanChatWidget() {
                 }`}
               >
                 <Users className="w-3.5 h-3.5 text-[#173B5E]" />
-                <span>{isStaffUser ? "Team Chat" : "Case Replies"}</span>
+                <span>Case Replies</span>
                 {unreadCount > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-[#EA580C] text-white text-[10px] tabular-nums">
                     {unreadCount}
@@ -1017,7 +1013,7 @@ export function SamadhanChatWidget() {
           )}
 
           {/* TAB 1: Conversational AI Talks */}
-          {activeTab === "assistant" ? (
+          {activeTab === "assistant" || isStaffUser ? (
             <>
               <div
                 ref={scrollContainerRef}
@@ -1070,13 +1066,17 @@ export function SamadhanChatWidget() {
                               : "bg-[#F4F2F0] border border-[#E8E2DC] text-[#15110E] rounded-bl-sm"
                           }`}
                         >
-                          <p>{m.text}</p>
+                          <p>{toLocalizedDigits(m.text, lang)}</p>
                           {m.sender === "bot" && m.timestamp && (
-                            <p className="text-[10px] text-[#7A7068] mt-1.5 font-medium">{m.timestamp}</p>
+                            <p className="text-[10px] text-[#7A7068] mt-1.5 font-medium">
+                              {toLocalizedDigits(m.timestamp, lang)}
+                            </p>
                           )}
                         </div>
                         {m.sender === "user" && m.timestamp && (
-                          <span className="text-[10px] text-[#7A7068] mt-1 px-1">{m.timestamp}</span>
+                          <span className="text-[10px] text-[#7A7068] mt-1 px-1">
+                            {toLocalizedDigits(m.timestamp, lang)}
+                          </span>
                         )}
                       </div>
                     )}
@@ -1302,84 +1302,7 @@ export function SamadhanChatWidget() {
                 ))
               )}
             </div>
-          ) : (
-            /* TAB 2B: Staff / Officer / Admin Quick Team Chat */
-            <div className="flex-1 flex flex-col min-h-0 bg-[#F8FAFC]">
-              <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#142B4A]">Recent Direct Messages</span>
-                  <Link
-                    href={sessionInfo?.role === "ADMIN" ? "/admin/communication" : "/staff"}
-                    onClick={() => setOpen(false)}
-                    className="text-[11px] font-semibold text-[#173B5E] hover:underline"
-                  >
-                    Open Full Inbox →
-                  </Link>
-                </div>
-
-                {loadingComms ? (
-                  <div className="p-4 text-center text-xs text-[#64748B]">Loading messages...</div>
-                ) : comms.length === 0 ? (
-                  <div className="rounded-xl bg-white border border-slate-200 p-4 text-center text-xs text-[#64748B]">
-                    No direct team messages yet. Send a quick message below.
-                  </div>
-                ) : (
-                  comms.map((c) => {
-                    const isMine = c.sender_user_id === sessionInfo?.userId;
-                    return (
-                      <div
-                        key={c.comm_id}
-                        className={`rounded-xl border p-2.5 text-xs space-y-1 ${
-                          isMine ? "bg-[#EFF6FF] border-blue-200 ml-4" : "bg-white border-slate-200 mr-4"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[10px] text-[#64748B]">
-                          <span className="font-bold text-[#142B4A] truncate">
-                            {isMine ? `To: ${c.recipient_name || c.recipient_user_id}` : `From: ${c.sender_name}`}
-                          </span>
-                          <span className="shrink-0">{String(c.created_at).slice(11, 16)}</span>
-                        </div>
-                        <p className="text-[#172033] leading-snug">{c.body}</p>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              <form onSubmit={sendTeamMessage} className="p-2.5 border-t border-slate-200 bg-white space-y-2 shrink-0">
-                {teamNotice && <p className="text-[11px] font-medium text-[#173B5E]">{teamNotice}</p>}
-                <select
-                  aria-label="Select team recipient"
-                  value={selectedRecipientId}
-                  onChange={(e) => setSelectedRecipientId(e.target.value)}
-                  className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs text-[#172033] focus:outline-none"
-                >
-                  {recipients.map((r) => (
-                    <option key={r.user_id} value={r.user_id}>
-                      {r.full_name} ({r.designation})
-                    </option>
-                  ))}
-                </select>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={teamBody}
-                    onChange={(e) => setTeamBody(e.target.value)}
-                    placeholder="Send quick internal message..."
-                    className="flex-1 h-9 px-3 rounded-lg border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#173B5E] focus:outline-none text-xs"
-                  />
-                  <button
-                    type="submit"
-                    disabled={teamBusy || !selectedRecipientId || !teamBody.trim()}
-                    aria-label="Send team message"
-                    className="w-9 h-9 rounded-lg bg-[#173B5E] hover:bg-[#102D49] text-white flex items-center justify-center shrink-0 disabled:opacity-50 cursor-pointer"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
+          ) : null}
         </section>
       )}
     </div>

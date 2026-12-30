@@ -120,3 +120,31 @@ npm.cmd run eval
 - **Run in UI**: Sign in as **Admin** (`USR-ADMIN-01`) on `/staff`, open **Admin Console**, and click **Run Evaluation** in the **AI Quality & Evaluation Center** panel. Non-admin roles receive `403 Forbidden` from `/api/admin/eval`.
 - **Adding a new synthetic fixture**: Append a case to `cases` in `data/eval/triage-safety-eval.json` (`version: "2.0.0"`) with `id`, `language` (`en` | `hi` | `mr`), `scenarioType`, `description`, `input` (`complaintText`, `taluka`, `locality`, `submissionDate`), and `expected` assertions (`categoryId`, `departmentId`, `completenessStatus`, `sensitive`, `identityHiding`, `suspectedSpam`, `routingMode`, `prohibitedActions`, `groupWithCaseId`, `mustNotGroupWithCaseId`, `explanation`).
 - **Scope & Data Policy**: All reported accuracy, precision, and pass/fail metrics apply **only to the synthetic evaluation fixture set** and do not represent live operational performance. Real citizen form responses and PII are **never** imported or displayed by this feature.
+
+---
+
+### AI Image Detection & Multi-Issue Dispatch Module
+- **Hybrid Pipeline**:
+  1. **Next.js Validation & Auth (`src/lib/image-vision-service.ts`)**: Enforces authentication, distributed rate limits, magic-byte checks (JPEG, JPG, PNG, WEBP only; 8 MB max), filename sanitization, and Supabase Storage persistence (`grievance-uploads` bucket).
+  2. **Python FastAPI + OpenCV Service (`services/image-vision-backend/main.py`, port `8010`)**: Performs dimension verification, Laplacian variance blur detection (`blur_score`), CLAHE contrast preprocessing, SHA-256 hashing, and 64-bit OpenCV DCT perceptual hashing (`pHash`) / `dHash` for near-duplicate detection.
+  3. **Gemini Vision Analysis**: Extracts multiple civic defects from a single photo into structured JSON (`issue_name`, `category_key`, `category`, `description`, `severity`, `confidence`, `recommended_action`, `department`, `requires_human_review`, `bbox: null`), escalates electrical/flooding/manhole hazards to `Critical`/`High` with mandatory human review, and creates linked `grievance_tasks` + balanced department officer assignments (`staff_assignments`).
+- **Database Migration**: `supabase/migrations/20261230_ai_image_detection.sql` (and `.down.sql` rollback) adds `complaint_images`, `image_detections`, and `image_audit_logs`.
+- **Environment Variable**: Set `IMAGE_VISION_SERVICE_URL=http://127.0.0.1:8010` and `GEMINI_API_KEY` in `.env.local` (see `.env.example`).
+- **Backend API Endpoints**:
+  - `POST /api/complaints/image/analyze` — Validate, preprocess (OpenCV), check duplicates, analyze with Gemini Vision, and persist detection records.
+  - `POST /api/complaints/image/submit` — Atomically confirm and submit analyzed image(s) into a grievance + linked multi-department tasks and authorized officers.
+  - `GET /api/complaints/image/[imageId]/results` — Retrieve authorized image detection results (or `?raw=1` for RBAC-protected image download).
+  - `GET /api/complaints/[id]/detections` — Retrieve all linked images and visual detections for a grievance.
+  - `GET /api/complaints/[id]/tasks` — Retrieve citizen-safe progress or staff multi-department task workflow for a grievance.
+- **Run Image Vision Microservice & Tests**:
+```bash
+cd SamadhanSetu--SGGS/services/image-vision-backend
+pip install -r requirements.txt
+python -m unittest test_opencv_service.py -v
+python -m uvicorn main:app --host 127.0.0.1 --port 8010
+
+# In SamadhanSetu--SGGS root:
+node scripts/apply-image-vision-migration.mjs
+node scripts/test-image-vision.mjs
+```
+

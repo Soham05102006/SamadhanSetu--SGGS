@@ -1,5 +1,7 @@
-self.addEventListener("install", () => {
-  self.skipWaiting();
+// SamadhanSetu Citizen Browser Notification Service Worker
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
@@ -8,45 +10,53 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-  let payload = {
-    title: "Samadhan Setu – Complaint Update",
-    body: "You have a new update on your grievance.",
-    url: "/citizen?tab=track",
-    tag: "samadhan-update",
-  };
+
+  let payload = {};
   try {
-    const parsed = event.data.json();
-    payload = { ...payload, ...parsed };
+    payload = event.data.json();
   } catch {
-    payload.body = event.data.text() || payload.body;
+    payload = { title: "SamadhanSetu Update", body: event.data.text() };
   }
 
+  const title = payload.title || "SamadhanSetu | Grievance Update";
+  const body = payload.body || "There is a new update on your complaint.";
+  const tag = payload.tag || "samadhansetu-citizen-alert";
+  const url = payload.url || "/citizen?tab=track";
+
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: "/brand/samadhansetu-mark.png",
+    self.registration.showNotification(title, {
+      body,
+      icon: "/images/landing/samadhansetu-round-logo.png",
       badge: "/brand/samadhansetu-mark.png",
-      tag: payload.tag,
-      renotify: false,
-      data: { url: payload.url || "/citizen?tab=track" },
+      tag,
+      renotify: true,
+      data: { url },
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/citizen?tab=track";
+  const targetUrl =
+    (event.notification && event.notification.data && event.notification.data.url) ||
+    "/citizen?tab=track";
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if ("focus" in client && client.url.includes(targetUrl)) {
-          return client.focus();
+        if ("focus" in client && client.url.includes(self.location.origin)) {
+          return client.focus().then((focused) => {
+            if (focused && "navigate" in focused) {
+              return focused.navigate(targetUrl).catch(() => focused);
+            }
+            return focused;
+          });
         }
       }
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);
       }
+      return undefined;
     })
   );
 });

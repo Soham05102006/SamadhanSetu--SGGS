@@ -8,8 +8,10 @@ export type AdminNavId =
   | "citizens"
   | "registry"
   | "departments-sla"
+  | "policy-management"
   | "regional-map"
   | "analytics"
+  | "hotspots"
   | "communication"
   | "announcements"
   | "requests"
@@ -17,6 +19,7 @@ export type AdminNavId =
   | "ai-monitoring"
   | "learning"
   | "audit-settings"
+  | "security-events"
   | "profile"
   | "sessions";
 
@@ -39,12 +42,14 @@ export interface AdminNavItem {
     | "FolderCog"
     | "Map"
     | "BarChart3"
+    | "Flame"
     | "MessageSquare"
     | "Newspaper"
     | "Inbox"
     | "FileText"
     | "Bot"
     | "Settings"
+    | "ShieldAlert"
     | "UserCircle"
     | "Monitor";
   roles: UserRole[];
@@ -124,6 +129,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     roles: ["ADMIN"],
   },
   {
+    id: "policy-management",
+    section: "CONFIGURATION",
+    href: "/admin/policy-management",
+    label: "Live Policy Management",
+    shortLabel: "Policy Mgmt",
+    description: "Upload, validate, preview, activate, roll back policy versions, and run controlled open-case re-evaluation.",
+    icon: "Settings",
+    roles: ["ADMIN"],
+  },
+  {
     id: "regional-map",
     section: "ANALYTICS",
     href: "/admin/regional-map",
@@ -141,6 +156,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     shortLabel: "Analytics",
     description: "Backend-driven complaint trends, department & officer performance, regional stats, and resolution times.",
     icon: "BarChart3",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "hotspots",
+    section: "ANALYTICS",
+    href: "/admin/hotspots",
+    label: "Recurring Hotspots",
+    shortLabel: "Hotspots",
+    description: "E6 Recurring Hotspot Detection Engine: geographical, departmental, temporal, and post-resolution civic problem clusters.",
+    icon: "Flame",
     roles: ["ADMIN"],
   },
   {
@@ -211,6 +236,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     shortLabel: "Audit & Settings",
     description: "Immutable activity & security audit logs, system configuration, role permissions, and notification policies.",
     icon: "Settings",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "security-events",
+    section: "GOVERNANCE",
+    href: "/admin/security-events",
+    label: "AI Security Events",
+    shortLabel: "Security Events",
+    description: "Monitor prompt-injection defenses, blocked escalation attempts, and human-review security flags.",
+    icon: "ShieldAlert",
     roles: ["ADMIN"],
   },
   {

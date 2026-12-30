@@ -207,6 +207,14 @@ export interface InfoRequestRecord {
   status: "OPEN" | "ANSWERED";
   created_at: string;
   responded_at: string | null;
+  response_deadline_at?: string | null;
+  reminder_count?: number;
+  last_reminded_at?: string | null;
+  followup_count?: number;
+  last_followup_at?: string | null;
+  citizen_response_state?: string;
+  requires_officer_attention?: number | boolean;
+  delivery_status?: string;
 }
 
 export interface AgentRunRecord {

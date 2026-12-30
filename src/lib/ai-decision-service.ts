@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
+import { canAccessGrievance } from "./auth";
 import { computeCrossLanguageSimilarity } from "./concepts";
 import { getDb } from "./db";
+import { invalidateAllOperationalCaches } from "./server-cache";
 import type { PriorityLevel, SessionContext } from "./types";
 
 export interface DepartmentCapacityAnalysis {
@@ -35,6 +37,23 @@ export interface StructuredComplaintAnalysis {
   data_sources_used: string[];
   confidence_basis: string;
   capacity_analysis?: DepartmentCapacityAnalysis;
+  grievance_state_signature?: string;
+  implemented_actions?: string[];
+  implemented_at?: string;
+}
+
+export interface ActualGrievanceSnapshot {
+  grievance_id: string;
+  department_id: string;
+  department_name: string;
+  assigned_officer_id: string | null;
+  assigned_officer_name: string | null;
+  priority: PriorityLevel;
+  sla_days: number;
+  status: string;
+  submission_date: string;
+  deadline_iso: string | null;
+  updated_at: string;
 }
 
 export interface AiRecommendationRecord {
@@ -70,7 +89,7 @@ export interface AiRecommendationRecord {
   }>;
   structured_analysis: StructuredComplaintAnalysis;
   source_engine: string;
-  status: "PENDING" | "ACCEPTED" | "MODIFIED" | "REJECTED";
+  status: "PENDING" | "ACCEPTED" | "MODIFIED" | "REJECTED" | "SUPERSEDED";
   reviewed_by_user_id: string | null;
   reviewed_by_name: string | null;
   review_reason: string | null;
@@ -150,6 +169,13 @@ function mapRecommendationRow(row: Record<string, unknown>): AiRecommendationRec
     confidence_basis:
       parsedStruct.confidence_basis || "Computed from historical case similarity and triage confidence.",
     ...(parsedStruct.capacity_analysis ? { capacity_analysis: parsedStruct.capacity_analysis } : {}),
+    ...(parsedStruct.grievance_state_signature
+      ? { grievance_state_signature: parsedStruct.grievance_state_signature }
+      : {}),
+    ...(Array.isArray(parsedStruct.implemented_actions)
+      ? { implemented_actions: parsedStruct.implemented_actions }
+      : {}),
+    ...(parsedStruct.implemented_at ? { implemented_at: parsedStruct.implemented_at } : {}),
   };
 
   return {
@@ -260,6 +286,84 @@ async function tryGeminiSynthesis(promptPayload: {
   }
 }
 
+function computeGrievanceStateSignature(state: {
+  department_id: string;
+  priority: string;
+  sla_days: number;
+  status: string;
+  assigned_officer_id?: string | null;
+}): string {
+  return [
+    state.department_id,
+    state.priority,
+    state.sla_days,
+    state.status,
+    state.assigned_officer_id ?? "",
+  ].join("|");
+}
+
+function computeDeadlineIso(submissionDate: string, slaDays: number): string | null {
+  const base = new Date(submissionDate);
+  if (Number.isNaN(base.getTime())) return null;
+  base.setUTCDate(base.getUTCDate() + Math.max(1, slaDays));
+  return base.toISOString().slice(0, 10);
+}
+
+export async function getActualGrievanceSnapshot(
+  grievanceId: string
+): Promise<ActualGrievanceSnapshot | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(
+      `SELECT g.grievance_id, g.department_id, COALESCE(d.department_name, g.department_id) AS department_name,
+              g.assigned_to_user_id AS assigned_officer_id, u_assign.full_name AS assigned_officer_name,
+              g.priority, g.sla_days, g.status, g.submission_date, g.updated_at
+       FROM grievances g
+       LEFT JOIN departments d ON g.department_id = d.department_id
+       LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
+       WHERE g.grievance_id = ?`
+    )
+    .get<Record<string, unknown>>(grievanceId);
+  if (!row) return null;
+  const slaDays = Number(row.sla_days ?? 3);
+  const subDate = String(row.submission_date ?? "");
+  return {
+    grievance_id: String(row.grievance_id),
+    department_id: String(row.department_id ?? ""),
+    department_name: String(row.department_name ?? row.department_id ?? ""),
+    assigned_officer_id: row.assigned_officer_id ? String(row.assigned_officer_id) : null,
+    assigned_officer_name: row.assigned_officer_name ? String(row.assigned_officer_name) : null,
+    priority: String(row.priority || "MEDIUM") as PriorityLevel,
+    sla_days: slaDays,
+    status: String(row.status ?? ""),
+    submission_date: subDate,
+    deadline_iso: computeDeadlineIso(subDate, slaDays),
+    updated_at: String(row.updated_at ?? ""),
+  };
+}
+
+export async function getDecisionSupportBundle(
+  grievanceId: string,
+  forceRegenerate = false
+): Promise<{
+  recommendation: AiRecommendationRecord;
+  actualGrievanceState: ActualGrievanceSnapshot;
+  history: AiRecommendationRecord[];
+} | null> {
+  const recommendation = await generateDecisionSupportRecommendation(grievanceId, forceRegenerate);
+  const actualGrievanceState = await getActualGrievanceSnapshot(grievanceId);
+  if (!recommendation || !actualGrievanceState) return null;
+
+  const db = await getDb();
+  const histRows = await db
+    .prepare(
+      "SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 6"
+    )
+    .all<Record<string, unknown>>(grievanceId);
+  const history = histRows.map(mapRecommendationRow);
+  return { recommendation, actualGrievanceState, history };
+}
+
 export async function generateDecisionSupportRecommendation(
   grievanceId: string,
   forceRegenerate = false
@@ -271,8 +375,33 @@ export async function generateDecisionSupportRecommendation(
       .prepare("SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1")
       .get<Record<string, unknown>>(grievanceId);
     if (existing) {
-      return mapRecommendationRow(existing);
+      const mapped = mapRecommendationRow(existing);
+      const live = await getActualGrievanceSnapshot(grievanceId);
+      const currentSig = live ? computeGrievanceStateSignature(live) : null;
+      const storedSig = mapped.structured_analysis.grievance_state_signature ?? null;
+
+      if (
+        mapped.status === "PENDING" &&
+        live &&
+        storedSig &&
+        currentSig &&
+        storedSig !== currentSig
+      ) {
+        await db
+          .prepare(
+            "UPDATE ai_recommendations SET status = 'SUPERSEDED', updated_at = ? WHERE recommendation_id = ?"
+          )
+          .run(new Date().toISOString(), mapped.recommendation_id);
+      } else {
+        return mapped;
+      }
     }
+  } else {
+    await db
+      .prepare(
+        "UPDATE ai_recommendations SET status = 'SUPERSEDED', updated_at = ? WHERE grievance_id = ? AND status = 'PENDING'"
+      )
+      .run(new Date().toISOString(), grievanceId);
   }
 
   const grv = await db
@@ -596,6 +725,13 @@ export async function generateDecisionSupportRecommendation(
     ],
     confidence_basis: "Weighted combination of triage confidence, department capacity, and historical similarity.",
     capacity_analysis: capacityAnalysis,
+    grievance_state_signature: computeGrievanceStateSignature({
+      department_id: deptId,
+      priority: currentPriority,
+      sla_days: slaDays,
+      status: String(grv.status ?? ""),
+      assigned_officer_id: grv.assigned_to_user_id ? String(grv.assigned_to_user_id) : null,
+    }),
   };
 
   const geminiOut = await tryGeminiSynthesis({
@@ -726,10 +862,47 @@ export async function recordRecommendationFeedback(
   }
 
   const grv = await db
-    .prepare("SELECT department_id, priority, status, sensitive, identity_hiding, submission_date, resolution_date, reopen_count FROM grievances WHERE grievance_id = ?")
+    .prepare(
+      `SELECT g.department_id, g.category_id, g.priority, g.sla_days, g.status, g.sensitive, g.identity_hiding,
+              g.assigned_to_user_id AS assigned_officer_id, u_assign.full_name AS assigned_officer_name,
+              g.citizen_user_id, g.submission_date, g.resolution_date, g.reopen_count
+       FROM grievances g
+       LEFT JOIN users u_assign ON g.assigned_to_user_id = u_assign.user_id
+       WHERE g.grievance_id = ?`
+    )
     .get<Record<string, unknown>>(grievanceId);
   if (!grv) {
     return { ok: false as const, error: "Grievance not found.", httpStatus: 404 as const };
+  }
+
+  if (
+    !canAccessGrievance(session, {
+      department_id: String(grv.department_id ?? ""),
+      category_id: String(grv.category_id ?? ""),
+      sensitive: Boolean(grv.sensitive),
+      citizen_user_id: grv.citizen_user_id ? String(grv.citizen_user_id) : null,
+    })
+  ) {
+    return {
+      ok: false as const,
+      error: "Forbidden: You do not have permission to act on this grievance.",
+      httpStatus: 403 as const,
+    };
+  }
+
+  const mappedExisting = mapRecommendationRow(rec);
+  if (input.decision === "ACCEPT" && mappedExisting.status === "ACCEPTED") {
+    const actualGrievanceState = await getActualGrievanceSnapshot(grievanceId);
+    const histRows = await db
+      .prepare("SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 6")
+      .all<Record<string, unknown>>(grievanceId);
+    return {
+      ok: true as const,
+      recommendation: mappedExisting,
+      actualGrievanceState,
+      history: histRows.map(mapRecommendationRow),
+      implementedActions: mappedExisting.structured_analysis.implemented_actions ?? [],
+    };
   }
 
   const nextStatus =
@@ -740,79 +913,175 @@ export async function recordRecommendationFeedback(
         : "REJECTED";
   const nowIso = new Date().toISOString();
 
-  await db
-    .prepare(
-      `UPDATE ai_recommendations
-       SET status = ?, reviewed_by_user_id = ?, reviewed_by_name = ?, review_reason = ?, reviewed_at = ?, updated_at = ?
-       WHERE recommendation_id = ?`
-    )
-    .run(
-      nextStatus,
-      session.userId ?? null,
-      session.actorName,
-      input.reason?.trim() || null,
-      nowIso,
-      nowIso,
-      String(rec.recommendation_id)
-    );
+  const implementedActions: string[] = [];
+  const nextStruct = { ...mappedExisting.structured_analysis };
 
-  const safeForTraining = !grv.identity_hiding ? 1 : 0;
+  await db.transaction(async (tx) => {
+    let finalDeptId = String(grv.department_id ?? "");
+    let finalPriority = String(grv.priority ?? "MEDIUM") as PriorityLevel;
+    let finalSlaDays = Number(grv.sla_days ?? 3);
+    let finalOfficerId = grv.assigned_officer_id ? String(grv.assigned_officer_id) : null;
+    let finalOfficerName = grv.assigned_officer_name ? String(grv.assigned_officer_name) : null;
+    let finalStatus = String(grv.status ?? "Submitted");
 
-  await db
-    .prepare(
-      `INSERT INTO ai_decision_feedback (
-        feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
-        decision_type, workflow_action, recommended_department_id, actual_department_id,
-        recommended_priority, actual_priority, reason, outcome_status,
-        citizen_reopened, validated_for_training, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      String(rec.recommendation_id),
-      grievanceId,
-      session.userId ?? null,
-      session.role,
-      session.actorName,
-      input.decision,
-      `AI_RECOMMENDATION_${nextStatus}`,
-      rec.recommended_department_id ? String(rec.recommended_department_id) : null,
-      input.actualDepartmentId ?? String(grv.department_id),
-      rec.recommended_priority ? String(rec.recommended_priority) : null,
-      input.actualPriority ?? String(grv.priority),
-      input.reason?.trim() || null,
-      String(grv.status),
-      Number(grv.reopen_count ?? 0) > 0 ? 1 : 0,
-      safeForTraining,
-      nowIso
-    );
+    if (input.decision === "ACCEPT") {
+      const recDept = mappedExisting.recommended_department_id;
+      if (recDept && recDept !== finalDeptId) {
+        finalDeptId = recDept;
+        implementedActions.push(`Assigned department updated to ${mappedExisting.recommended_department_name || recDept}`);
+      }
 
-  await db
-    .prepare(
-      `INSERT INTO audit_events (
-        event_id, grievance_id, actor_type, actor_role, actor_name,
-        model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
-      ) VALUES (?, ?, 'HUMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
-      grievanceId,
-      session.role,
-      session.actorName,
-      String(rec.model_version),
-      Number(rec.confidence_score),
-      `AI_RECOMMENDATION_${nextStatus}`,
-      `Officer ${nextStatus.toLowerCase()} AI decision support recommendation.${input.reason ? ` Reason: ${input.reason}` : ""}`,
-      JSON.stringify([String(rec.recommendation_id)]),
-      "Human officer retains final decision-making authority over AI recommendations.",
-      nowIso
-    );
+      if (mappedExisting.recommended_priority && mappedExisting.recommended_priority !== finalPriority) {
+        finalPriority = mappedExisting.recommended_priority;
+        implementedActions.push(`Priority updated to ${finalPriority}`);
+      }
+
+      const suggestedSla = mappedExisting.structured_analysis.suggested_sla_days;
+      if (typeof suggestedSla === "number" && suggestedSla > 0 && suggestedSla !== finalSlaDays) {
+        finalSlaDays = suggestedSla;
+        implementedActions.push(`SLA updated to ${finalSlaDays} day(s)`);
+      }
+
+      if (
+        mappedExisting.recommended_officer_id &&
+        (!finalOfficerId || recDept !== String(grv.department_id ?? ""))
+      ) {
+        finalOfficerId = mappedExisting.recommended_officer_id;
+        finalOfficerName = mappedExisting.recommended_officer_name;
+        implementedActions.push(`Assigned officer: ${finalOfficerName || finalOfficerId}`);
+      }
+
+      if (
+        finalStatus === "Submitted" ||
+        finalStatus === "Under Operator Review" ||
+        finalStatus === "Forwarded to Officer"
+      ) {
+        finalStatus = "In Progress";
+        implementedActions.push(`Workflow status advanced to In Progress`);
+      }
+
+      if (implementedActions.length === 0) {
+        implementedActions.push(
+          `Confirmed active department (${finalDeptId}), priority (${finalPriority}), and ${finalSlaDays}d SLA`
+        );
+      }
+
+      await tx
+        .prepare(
+          `UPDATE grievances
+           SET department_id = ?, priority = ?, sla_days = ?, assigned_to_user_id = ?, status = ?, updated_at = ?
+           WHERE grievance_id = ?`
+        )
+        .run(
+          finalDeptId,
+          finalPriority,
+          finalSlaDays,
+          finalOfficerId,
+          finalStatus,
+          nowIso,
+          grievanceId
+        );
+
+      nextStruct.implemented_actions = implementedActions;
+      nextStruct.implemented_at = nowIso;
+      nextStruct.grievance_state_signature = computeGrievanceStateSignature({
+        department_id: finalDeptId,
+        priority: finalPriority,
+        sla_days: finalSlaDays,
+        status: finalStatus,
+        assigned_officer_id: finalOfficerId,
+      });
+    }
+
+    await tx
+      .prepare(
+        `UPDATE ai_recommendations
+         SET status = ?, reviewed_by_user_id = ?, reviewed_by_name = ?, review_reason = ?, structured_analysis_json = ?, reviewed_at = ?, updated_at = ?
+         WHERE recommendation_id = ?`
+      )
+      .run(
+        nextStatus,
+        session.userId ?? null,
+        session.actorName,
+        input.reason?.trim() || null,
+        JSON.stringify(nextStruct),
+        nowIso,
+        nowIso,
+        String(rec.recommendation_id)
+      );
+
+    const safeForTraining = !grv.identity_hiding ? 1 : 0;
+
+    await tx
+      .prepare(
+        `INSERT INTO ai_decision_feedback (
+          feedback_id, recommendation_id, grievance_id, actor_user_id, actor_role, actor_name,
+          decision_type, workflow_action, recommended_department_id, actual_department_id,
+          recommended_priority, actual_priority, reason, outcome_status,
+          citizen_reopened, validated_for_training, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        `FBK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        String(rec.recommendation_id),
+        grievanceId,
+        session.userId ?? null,
+        session.role,
+        session.actorName,
+        input.decision,
+        input.decision === "ACCEPT" ? "AI_RECOMMENDATION_IMPLEMENTED" : `AI_RECOMMENDATION_${nextStatus}`,
+        rec.recommended_department_id ? String(rec.recommended_department_id) : null,
+        input.actualDepartmentId ?? finalDeptId,
+        rec.recommended_priority ? String(rec.recommended_priority) : null,
+        input.actualPriority ?? finalPriority,
+        input.reason?.trim() || null,
+        finalStatus,
+        Number(grv.reopen_count ?? 0) > 0 ? 1 : 0,
+        safeForTraining,
+        nowIso
+      );
+
+    await tx
+      .prepare(
+        `INSERT INTO audit_events (
+          event_id, grievance_id, actor_type, actor_role, actor_name,
+          model_name, confidence, action, explanation, evidence_json, policy_rationale, created_at
+        ) VALUES (?, ?, 'HUMAN', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        `EVT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        grievanceId,
+        session.role,
+        session.actorName,
+        String(rec.model_version),
+        Number(rec.confidence_score),
+        input.decision === "ACCEPT" ? "AI_RECOMMENDATION_IMPLEMENTED" : `AI_RECOMMENDATION_${nextStatus}`,
+        input.decision === "ACCEPT"
+          ? `Officer accepted and implemented AI recommendation: ${implementedActions.join("; ")}`
+          : `Officer ${nextStatus.toLowerCase()} AI decision support recommendation.${input.reason ? ` Reason: ${input.reason}` : ""}`,
+        JSON.stringify([String(rec.recommendation_id), ...implementedActions]),
+        "Human officer retains final decision-making authority over AI recommendations.",
+        nowIso
+      );
+  });
+
+  invalidateAllOperationalCaches();
 
   const updated = await db
     .prepare("SELECT * FROM ai_recommendations WHERE recommendation_id = ?")
     .get<Record<string, unknown>>(String(rec.recommendation_id));
+  const actualGrievanceState = await getActualGrievanceSnapshot(grievanceId);
+  const histRows = await db
+    .prepare("SELECT * FROM ai_recommendations WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 6")
+    .all<Record<string, unknown>>(grievanceId);
 
-  return { ok: true as const, recommendation: mapRecommendationRow(updated!) };
+  return {
+    ok: true as const,
+    recommendation: mapRecommendationRow(updated!),
+    actualGrievanceState,
+    history: histRows.map(mapRecommendationRow),
+    implementedActions,
+  };
 }
 
 export async function recordWorkflowDecisionForLearning(params: {

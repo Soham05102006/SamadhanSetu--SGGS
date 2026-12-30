@@ -17,11 +17,13 @@ import {
 import { AnimatedBackground } from "@/components/core/animated-background";
 import { AnimatedNumber } from "@/components/core/animated-number";
 import { IntakeResolvedChart, StatusDonutChart } from "@/components/ui/IntakeResolvedChart";
+import { useAutoRefreshOnDataChange } from "@/lib/client-cache";
 import { DEFAULT_SUPPORTED_CITIES } from "@/lib/locations";
 import type { CategoryRecord, DepartmentRecord, SessionContext } from "@/lib/types";
 
 interface ScopedAnalyticsPayload {
   ok: true;
+  lastUpdated?: string;
   scope: string;
   granularity: "daily" | "weekly" | "monthly" | "yearly";
   overview: {
@@ -173,6 +175,8 @@ export function StaffAnalyticsPanel({
     void loadAnalytics();
   }, [loadAnalytics]);
 
+  useAutoRefreshOnDataChange(loadAnalytics, 30_000);
+
   const scopeTitle = isCatOfficer
     ? "Category Grievance Officer Analytics"
     : isDeptOfficer
@@ -202,6 +206,11 @@ export function StaffAnalyticsPanel({
             <p className="text-xs text-[#6B615A] mt-0.5 pl-10">{scopeSubtitle}</p>
           </div>
           <div className="flex items-center gap-2">
+            {data?.lastUpdated && (
+              <span className="text-[11px] text-[#6B615A] mr-1">
+                Updated {new Date(data.lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+              </span>
+            )}
             <select
               aria-label="Trend granularity"
               value={granularity}
@@ -332,6 +341,23 @@ export function StaffAnalyticsPanel({
             onChange={(e) => setDateTo(e.target.value)}
             className="w-full h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-[#172B4D]"
           />
+          <button
+            type="button"
+            onClick={() => {
+              setCategoryId("ALL");
+              setPriority("ALL");
+              setStatus("ALL");
+              setSlaStatus("ALL");
+              setCity("ALL");
+              setTaluka("ALL");
+              setDateFrom("");
+              setDateTo("");
+              setDatePreset("all");
+            }}
+            className="w-full h-9 rounded-lg border border-[#E6D9C9] bg-[#FAF5EE] hover:bg-[#F2E7DA] px-2.5 font-semibold text-[#25221F] cursor-pointer"
+          >
+            Reset Filters
+          </button>
         </div>
       </div>
 

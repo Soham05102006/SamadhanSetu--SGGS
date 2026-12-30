@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import type { UI_COPY } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 import { guardFormKeyDown } from "@/lib/keyboard";
 import type { GrievanceRecord } from "@/lib/types";
 
@@ -40,6 +41,7 @@ export function TrackSearchPanel({
   onLookup,
   isAuthenticated = true,
 }: TrackSearchPanelProps) {
+  const [lang] = usePortalLang();
   const [validationError, setValidationError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
 
@@ -59,7 +61,7 @@ export function TrackSearchPanel({
     const pool = myCases.map((c) => ({
       id: c.grievance_id,
       label: `${c.subcategory} • ${c.status}`,
-      source: "My Case",
+      source: lang === "mr" ? "माझे प्रकरण" : lang === "hi" ? "मेरा मामला" : "My Case",
     }));
 
     if (!query) return pool.slice(0, 5);
@@ -96,17 +98,41 @@ export function TrackSearchPanel({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="font-serif text-lg sm:text-xl font-bold text-[#15110E]">
-            {isAuthenticated ? "Track My Submitted Complaints" : t.trackTitle}
+            {isAuthenticated
+              ? lang === "mr"
+                ? "माझ्या नोंदवलेल्या तक्रारी ट्रॅक करा"
+                : lang === "hi"
+                  ? "मेरी दर्ज शिकायतें ट्रैक करें"
+                  : "Track My Submitted Complaints"
+              : t.trackTitle}
           </h2>
           <p className="text-xs sm:text-sm text-[#6B615A] mt-1">
             {isAuthenticated
-              ? "Enter a Grievance ID from your own submitted complaints to view real-time status and updates."
-              : "Enter your Grievance ID (e.g. GRV-00801) to view real-time status, department routing, and audit updates."}
+              ? lang === "mr"
+                ? "रिअल-टाइम स्थिती आणि अपडेट पाहण्यासाठी तुमच्या नोंदवलेल्या तक्रारींचा Grievance ID प्रविष्ट करा."
+                : lang === "hi"
+                  ? "रीयल-टाइम स्थिति और अपडेट देखने के लिए अपनी दर्ज शिकायत का Grievance ID दर्ज करें।"
+                  : "Enter a Grievance ID from your own submitted complaints to view real-time status and updates."
+              : lang === "mr"
+                ? "रिअल-टाइम स्थिती, विभाग व ऑडिट अपडेट पाहण्यासाठी तक्रार आयडी (उदा. GRV-00801) प्रविष्ट करा."
+                : lang === "hi"
+                  ? "रीयल-टाइम स्थिति और विभाग अपडेट देखने के लिए अपनी शिकायत आईडी (उदा. GRV-00801) दर्ज करें।"
+                  : "Enter your Grievance ID (e.g. GRV-00801) to view real-time status, department routing, and audit updates."}
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F]">
           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-          {isAuthenticated ? "Own Cases Only" : "Public ID Lookup"}
+          {isAuthenticated
+            ? lang === "mr"
+              ? "फक्त स्वतःची प्रकरणे"
+              : lang === "hi"
+                ? "केवल अपने मामले"
+                : "Own Cases Only"
+            : lang === "mr"
+              ? "सार्वजनिक आयडी शोध"
+              : lang === "hi"
+                ? "सार्वजनिक आईडी खोज"
+                : "Public ID Lookup"}
         </span>
       </div>
 
@@ -131,7 +157,13 @@ export function TrackSearchPanel({
                 setValidationError(null);
                 onChangeTrackId(e.target.value);
               }}
-              placeholder="Enter your Grievance ID (e.g. GRV-00801)"
+              placeholder={
+                lang === "mr"
+                  ? "तुमचा तक्रार आयडी प्रविष्ट करा (उदा. GRV-00801)"
+                  : lang === "hi"
+                    ? "अपनी शिकायत आईडी दर्ज करें (उदा. GRV-00801)"
+                    : "Enter your Grievance ID (e.g. GRV-00801)"
+              }
               aria-label={t.trackTitle}
               aria-invalid={Boolean(validationError || trackError)}
               className={`w-full rounded-lg border pl-12 pr-10 py-3.5 text-sm sm:text-base font-medium text-[#15110E] placeholder:text-slate-400 transition-all focus:bg-[#FFFDFB] focus:ring-4 focus:outline-none ${
@@ -161,7 +193,11 @@ export function TrackSearchPanel({
                 className="absolute left-0 right-0 top-full mt-2 z-30 rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] shadow-lg overflow-hidden animate-fade-slide-up"
               >
                 <div className="px-3.5 py-2 bg-[#FBF4EC] border-b border-[#E9DDD0] text-[11px] font-semibold uppercase tracking-wider text-[#6B615A]">
-                  My Submitted Complaints
+                  {lang === "mr"
+                    ? "माझ्या नोंदवलेल्या तक्रारी"
+                    : lang === "hi"
+                      ? "मेरी दर्ज शिकायतें"
+                      : "My Submitted Complaints"}
                 </div>
                 <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto">
                   {suggestions.map((s) => (
@@ -198,7 +234,7 @@ export function TrackSearchPanel({
             {tracking ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>Searching...</span>
+                <span>{lang === "mr" ? "शोधत आहे..." : lang === "hi" ? "खोज रहे हैं..." : "Searching..."}</span>
               </>
             ) : (
               <>
@@ -221,8 +257,16 @@ export function TrackSearchPanel({
             {trackError && (
               <p className="text-xs text-rose-700 mt-0.5">
                 {isAuthenticated
-                  ? "Verify the Grievance ID from your submitted cases below. You can only track complaints submitted from your account."
-                  : "Verify the Grievance ID (e.g. GRV-00801) and try again."}
+                  ? lang === "mr"
+                    ? "खालील यादीतून तुमचा तक्रार आयडी तपासा. तुम्ही फक्त तुमच्या खात्यातील तक्रारीच ट्रॅक करू शकता."
+                    : lang === "hi"
+                      ? "नीचे सूची से अपनी शिकायत आईडी जांचें। आप केवल अपने खाते की शिकायतें ट्रैक कर सकते हैं।"
+                      : "Verify the Grievance ID from your submitted cases below. You can only track complaints submitted from your account."
+                  : lang === "mr"
+                    ? "तक्रार आयडी (उदा. GRV-00801) तपासा आणि पुन्हा प्रयत्न करा."
+                    : lang === "hi"
+                      ? "शिकायत आईडी (उदा. GRV-00801) जांचें और पुनः प्रयास करें।"
+                      : "Verify the Grievance ID (e.g. GRV-00801) and try again."}
               </p>
             )}
           </div>
@@ -253,7 +297,7 @@ export function TrackSearchPanel({
             onClick={onClearRecent}
             className="text-[11px] text-[#6B615A] hover:text-rose-700 underline cursor-pointer"
           >
-            Clear
+            {lang === "mr" ? "साफ करा" : lang === "hi" ? "साफ़ करें" : "Clear"}
           </button>
         </div>
       )}

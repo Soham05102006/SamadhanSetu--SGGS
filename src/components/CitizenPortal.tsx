@@ -1,10 +1,26 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Building2, CheckCircle2, FileText, HelpCircle, Info, Lock, LogIn, Search, ShieldCheck, UserPlus, X } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, FileText, HelpCircle, Info, Lock, LogIn, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, WifiOff, X } from "lucide-react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { checkBackendReachable } from "@/lib/offline/connectivity-service";
+import {
+  createClientSubmissionId,
+  discardCitizenDraft,
+  filesToOfflineBlobs,
+  loadCitizenActiveDraft,
+  offlineBlobsToFiles,
+  saveCitizenDraft,
+} from "@/lib/offline/draft-service";
+import {
+  enqueueOfflineSubmission,
+  listPendingCitizenQueue,
+} from "@/lib/offline/offline-queue";
+import type { OfflineDraftRecord } from "@/lib/offline/offline-types";
+import { syncPendingCitizenQueue } from "@/lib/offline/sync-service";
 import { cachedFetchJson, invalidateClientCache } from "@/lib/client-cache";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
@@ -25,6 +41,7 @@ import { SubmitComplaintForm } from "@/components/citizen/SubmitComplaintForm";
 import { WhatHappensNextTimeline } from "@/components/citizen/WhatHappensNextTimeline";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 import { TrackSearchPanel } from "@/components/citizen/TrackSearchPanel";
+import { AiImageComplaintPanel } from "@/components/citizen/AiImageComplaintPanel";
 
 const VirtualInterviewerWorkspace = dynamic(
   () =>
@@ -33,7 +50,7 @@ const VirtualInterviewerWorkspace = dynamic(
     ),
   { ssr: false }
 );
-import { UI_COPY } from "@/lib/i18n";
+import { formatLocalizedNumber, toLocalizedDigits, UI_COPY } from "@/lib/i18n";
 import { scrollElementIntoMobileView } from "@/lib/use-mobile-scroll";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
@@ -44,6 +61,7 @@ import type {
   SessionContext,
   TriagePreviewResult,
 } from "@/lib/types";
+import type { ActivePolicyClientPayload } from "@/components/citizen/SubmitComplaintForm";
 
 interface SpeechRecognitionEventLike {
   results: ArrayLike<ArrayLike<{ transcript: string }>>;
@@ -130,18 +148,214 @@ export function CitizenPortal({
   const analyzingRef = useRef(false);
   const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [activePolicy, setActivePolicy] = useState<ActivePolicyClientPayload | null>(null);
+  const [startedPolicyVersionId, setStartedPolicyVersionId] = useState<string | null>(null);
+  const [policyAnswers, setPolicyAnswers] = useState<Record<string, unknown>>({});
+  const [policyConflictNotice, setPolicyConflictNotice] = useState<{
+    message: string;
+    highlightedFields: string[];
+  } | null>(null);
   const [isOffline, setIsOffline] = useState(false);
+  const [clientSubmissionId, setClientSubmissionId] = useState<string>(() => createClientSubmissionId());
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [pendingQueue, setPendingQueue] = useState<OfflineDraftRecord[]>([]);
+  const [syncingQueue, setSyncingQueue] = useState(false);
+  const [discardConfirmId, setDiscardConfirmId] = useState<string | null>(null);
+  const draftRestoredRef = useRef(false);
+
+  const activeDraftId = session.userId ? `DRAFT_${session.userId}` : null;
+
+  const refreshOfflineQueue = useCallback(async () => {
+    if (!session.isAuthenticated || !session.userId) {
+      setPendingQueue([]);
+      return;
+    }
+    const items = await listPendingCitizenQueue(session.userId);
+    setPendingQueue(items);
+  }, [session.isAuthenticated, session.userId]);
+
+  const runQueueSync = useCallback(
+    async (forceManual = false) => {
+      if (!session.isAuthenticated || !session.userId || syncingQueue) return;
+      setSyncingQueue(true);
+      try {
+        const summary = await syncPendingCitizenQueue(session.userId, { forceManual });
+        if (summary.skippedOffline) {
+          setIsOffline(true);
+        } else {
+          setIsOffline(false);
+        }
+        if (summary.submitted.length > 0) {
+          const latest = summary.submitted[summary.submitted.length - 1];
+          notify(
+            "success",
+            `Saved complaint submitted (${latest.grievanceId}${latest.deduplicated ? " • deduplicated" : ""}).`
+          );
+          loadMyHistory(1);
+        }
+        await refreshOfflineQueue();
+      } finally {
+        setSyncingQueue(false);
+      }
+    },
+    [session.isAuthenticated, session.userId, syncingQueue, refreshOfflineQueue]
+  );
+
+  // Restore saved draft & pending queue on mount / login
+  useEffect(() => {
+    if (!session.isAuthenticated || !session.userId) {
+      draftRestoredRef.current = false;
+      setPendingQueue([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      await refreshOfflineQueue();
+      if (draftRestoredRef.current) return;
+      draftRestoredRef.current = true;
+      const saved = await loadCitizenActiveDraft(session.userId!);
+      if (cancelled || !saved) return;
+      if (
+        !complaintText &&
+        !taluka &&
+        !locality &&
+        saved.complaintText
+      ) {
+        setComplaintText(saved.complaintText);
+        setTaluka(saved.taluka || "");
+        setLocality(saved.locality || "");
+        setSelectedGisLocation(saved.selectedGisLocation ?? null);
+        setOverrideCategoryId(saved.categoryId || "");
+        setCitizenName(saved.citizenName || "");
+        setCitizenContact(saved.citizenContact || "");
+        setPolicyAnswers(saved.answersJson ?? {});
+        if (saved.policyVersionId) setStartedPolicyVersionId(saved.policyVersionId);
+        if (saved.clientSubmissionId) setClientSubmissionId(saved.clientSubmissionId);
+        if (saved.evidenceFiles?.length) {
+          setFiles(offlineBlobsToFiles(saved.evidenceFiles));
+        }
+        setDraftSavedAt(saved.updatedAt);
+        notify("info", "Restored your locally saved complaint draft.");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session.isAuthenticated, session.userId, refreshOfflineQueue]);
+
+  // Auto-save active draft to IndexedDB (citizen-scoped)
+  useEffect(() => {
+    if (!session.isAuthenticated || !session.userId || !activeDraftId) return;
+    const hasContent =
+      Boolean(complaintText.trim()) ||
+      Boolean(taluka) ||
+      Boolean(locality.trim()) ||
+      files.length > 0 ||
+      Object.keys(policyAnswers).length > 0;
+    if (!hasContent) return;
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const res = await saveCitizenDraft({
+          draftId: activeDraftId,
+          citizenUserId: session.userId!,
+          clientSubmissionId,
+          complaintText,
+          language: lang,
+          taluka,
+          locality,
+          selectedGisLocation,
+          categoryId: overrideCategoryId || preview?.category.category_id || "",
+          citizenName,
+          citizenContact,
+          policyVersionId: startedPolicyVersionId,
+          answersJson: policyAnswers,
+          evidenceFiles: filesToOfflineBlobs(files),
+          syncState: "DRAFT",
+          retryCount: 0,
+          nextRetryAt: null,
+          lastError: null,
+          createdAt: draftSavedAt ?? Date.now(),
+          updatedAt: Date.now(),
+        });
+        if (res.data) setDraftSavedAt(res.data.updatedAt);
+        if (!res.ok && res.errorCode === "QUOTA_EXCEEDED") {
+          setStorageWarning(res.message ?? "Device storage full; attachments could not be cached.");
+        } else {
+          setStorageWarning(null);
+        }
+      })();
+    }, 600);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    session.isAuthenticated,
+    session.userId,
+    activeDraftId,
+    clientSubmissionId,
+    complaintText,
+    lang,
+    taluka,
+    locality,
+    selectedGisLocation,
+    overrideCategoryId,
+    preview,
+    citizenName,
+    citizenContact,
+    startedPolicyVersionId,
+    policyAnswers,
+    files,
+    draftSavedAt,
+  ]);
+
+  // Connectivity detection + auto-sync on reconnect
+  useEffect(() => {
+    const syncOnline = async () => {
+      const reachable = await checkBackendReachable();
+      setIsOffline(!reachable);
+      if (reachable && session.isAuthenticated && session.userId) {
+        void runQueueSync(false);
+      }
+    };
+    void syncOnline();
+    const onOnline = () => void syncOnline();
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    const interval = window.setInterval(() => {
+      if (
+        isOffline ||
+        pendingQueue.some((p) => p.syncState === "PENDING_SYNC" || p.syncState === "FAILED_RETRYABLE")
+      ) {
+        void syncOnline();
+      }
+    }, 10_000);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.clearInterval(interval);
+    };
+  }, [isOffline, session.isAuthenticated, session.userId, pendingQueue, runQueueSync]);
+
+  const refreshActivePolicy = useCallback(async (updateStartedVersion = false) => {
+    try {
+      const res = await fetch("/api/policy/active", { cache: "no-store" });
+      if (!res.ok) return null;
+      const data = (await res.json()) as ActivePolicyClientPayload;
+      setActivePolicy(data);
+      setStartedPolicyVersionId((prev) =>
+        updateStartedVersion || !prev ? data.version.version_id : prev
+      );
+      return data;
+    } catch {
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
-    const syncOnline = () => setIsOffline(typeof navigator !== "undefined" ? !navigator.onLine : false);
-    syncOnline();
-    window.addEventListener("online", syncOnline);
-    window.addEventListener("offline", syncOnline);
-    return () => {
-      window.removeEventListener("online", syncOnline);
-      window.removeEventListener("offline", syncOnline);
-    };
-  }, []);
+    void refreshActivePolicy(true);
+  }, [refreshActivePolicy]);
   const [submittedReceipt, setSubmittedReceipt] = useState<{
     grievanceId: string;
     status: string;
@@ -482,12 +696,68 @@ export function CitizenPortal({
     }
   }
 
+  async function queueCurrentSubmissionOffline(reason: string) {
+    if (!session.userId) {
+      setSubmitError("Please sign in to save and queue your complaint offline.");
+      return;
+    }
+    const queueId = `QUEUE-${clientSubmissionId}`;
+    const res = await enqueueOfflineSubmission({
+      draftId: queueId,
+      citizenUserId: session.userId,
+      clientSubmissionId,
+      complaintText,
+      language: lang,
+      taluka,
+      locality,
+      selectedGisLocation,
+      categoryId: overrideCategoryId || preview?.category.category_id || "",
+      citizenName,
+      citizenContact,
+      policyVersionId: startedPolicyVersionId,
+      answersJson: policyAnswers,
+      evidenceFiles: filesToOfflineBlobs(files),
+      createdAt: draftSavedAt ?? Date.now(),
+      updatedAt: Date.now(),
+    });
+    if (activeDraftId) {
+      await discardCitizenDraft(activeDraftId, session.userId);
+    }
+    if (!res.ok && res.errorCode === "QUOTA_EXCEEDED") {
+      setStorageWarning(res.message ?? "Device storage full; attachments could not be queued.");
+    }
+    await refreshOfflineQueue();
+    setPreview(null);
+    setLivePreview(null);
+    setComplaintText("");
+    setTaluka("");
+    setLocality("");
+    setCitizenName("");
+    setCitizenContact("");
+    setFiles([]);
+    setOverrideCategoryId("");
+    setPolicyAnswers({});
+    setPolicyConflictNotice(null);
+    setDraftSavedAt(null);
+    setClientSubmissionId(createClientSubmissionId());
+    notify("info", reason);
+  }
+
   async function handleConfirmSubmit() {
     if (submittingRef.current || submitting) return;
     setSubmitError(null);
     submittingRef.current = true;
     setSubmitting(true);
     try {
+      const reachable = await checkBackendReachable();
+      if (!reachable) {
+        setIsOffline(true);
+        await queueCurrentSubmissionOffline(
+          "You're offline. Your complaint and attachments are queued locally and will submit automatically when connected."
+        );
+        return;
+      }
+
       const form = new FormData();
       form.append("complaintText", complaintText);
       form.append("language", lang);
@@ -506,6 +776,9 @@ export function CitizenPortal({
       }
       if (citizenName) form.append("citizenName", citizenName);
       if (citizenContact) form.append("citizenContact", citizenContact);
+      if (startedPolicyVersionId) form.append("policyVersionId", startedPolicyVersionId);
+      form.append("answersJson", JSON.stringify(policyAnswers));
+      form.append("clientSubmissionId", clientSubmissionId);
       form.append("confirmed", "true");
       for (const f of files) {
         form.append("attachments", f);
@@ -515,8 +788,30 @@ export function CitizenPortal({
         method: "POST",
         body: form,
       });
+      if (res.status >= 500) {
+        await queueCurrentSubmissionOffline(
+          "Server temporarily unavailable. Your complaint is safely queued locally for automatic retry."
+        );
+        return;
+      }
       const data = await res.json();
-      if (!res.ok) {
+      if (res.status === 409 && data.code === "POLICY_VERSION_CHANGED") {
+        await refreshActivePolicy(true);
+        const highlighted = [
+          ...(Array.isArray(data.missingFields) ? data.missingFields : []),
+          ...(Array.isArray(data.invalidFields)
+            ? data.invalidFields.map((x: { field_id: string }) => x.field_id)
+            : []),
+        ];
+        setPolicyConflictNotice({
+          message:
+            data.error ||
+            "The active policy was updated while you were drafting. Your answers and files are preserved—please review the highlighted fields.",
+          highlightedFields: highlighted,
+        });
+        setPreview(null);
+        setSubmitError(null);
+      } else if (!res.ok) {
         setSubmitError(data.error ?? "Failed to submit grievance.");
       } else {
         setSubmittedReceipt({
@@ -525,6 +820,9 @@ export function CitizenPortal({
           incidentId: data.incidentId,
           traceId: data.traceId ?? null,
         });
+        if (activeDraftId && session.userId) {
+          await discardCitizenDraft(activeDraftId, session.userId);
+        }
         notify("success", `Complaint ${data.grievanceId} registered (${data.status}).`);
         setPreview(null);
         setLivePreview(null);
@@ -535,10 +833,18 @@ export function CitizenPortal({
         setCitizenContact("");
         setFiles([]);
         setOverrideCategoryId("");
+        setPolicyAnswers({});
+        setPolicyConflictNotice(null);
+        setDraftSavedAt(null);
+        setClientSubmissionId(createClientSubmissionId());
+        void refreshActivePolicy(true);
         loadMyHistory(1);
       }
     } catch {
-      setSubmitError("Network error while submitting grievance.");
+      setIsOffline(true);
+      await queueCurrentSubmissionOffline(
+        "Connection dropped during submission. Your complaint is queued locally and will retry automatically with the same submission ID."
+      );
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -845,13 +1151,228 @@ export function CitizenPortal({
               }`
         }
       >
-        {isOffline && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 font-medium"
-          >
-            You appear to be offline. Unsent complaint edits remain local and are not submitted until your connection is restored.
+        {(isOffline || storageWarning || draftSavedAt || pendingQueue.length > 0) && (
+          <div className="mb-4 space-y-2.5">
+            {isOffline && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 font-medium flex items-center gap-2"
+              >
+                <WifiOff className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                <span>
+                  {lang === "mr"
+                    ? "तुम्ही सध्या ऑफलाइन आहात. तुमचा तक्रार मसुदा या डिव्हाइसवर जतन केला आहे."
+                    : lang === "hi"
+                      ? "आप अभी ऑफ़लाइन हैं। आपका शिकायत ड्राफ़्ट इस डिवाइस पर सहेजा गया है।"
+                      : "You're currently offline. Your complaint draft is saved on this device."}
+                </span>
+              </div>
+            )}
+
+            {storageWarning && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-900 font-medium flex items-center justify-between gap-2"
+              >
+                <span>{storageWarning}</span>
+                <button
+                  type="button"
+                  onClick={() => setStorageWarning(null)}
+                  className="text-rose-700 hover:underline shrink-0 cursor-pointer"
+                >
+                  {lang === "mr" ? "बंद करा" : lang === "hi" ? "बंद करें" : "Dismiss"}
+                </button>
+              </div>
+            )}
+
+            {draftSavedAt && (
+              <div className="rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] px-3.5 py-2 text-[11px] text-[#5D534A] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {lang === "mr"
+                    ? `या डिव्हाइसवर स्थानिक मसुदा जतन (${toLocalizedDigits(new Date(draftSavedAt).toLocaleTimeString(), lang)}) • ${formatLocalizedNumber(files.length, lang)} स्थानिक फाइल्स`
+                    : lang === "hi"
+                      ? `इस डिवाइस पर स्थानीय ड्राफ़्ट सहेजा गया (${toLocalizedDigits(new Date(draftSavedAt).toLocaleTimeString(), lang)}) • ${formatLocalizedNumber(files.length, lang)} स्थानीय फ़ाइलें`
+                      : `Local draft saved on this device (${new Date(draftSavedAt).toLocaleTimeString()}) • ${files.length} local file(s)`}
+                </span>
+                {activeDraftId && (
+                  <button
+                    type="button"
+                    onClick={() => setDiscardConfirmId(activeDraftId)}
+                    className="text-rose-700 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />{" "}
+                    {lang === "mr" ? "मसुदा काढा" : lang === "hi" ? "ड्राफ़्ट हटाएँ" : "Discard Draft"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {pendingQueue.length > 0 && (
+              <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3.5 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-[#142B4A]">
+                    {lang === "mr"
+                      ? `ऑफलाइन व सिंक रांग (${formatLocalizedNumber(pendingQueue.filter((q) => q.syncState !== "SUBMITTED").length, lang)} प्रलंबित)`
+                      : lang === "hi"
+                        ? `ऑफ़लाइन व सिंक कतार (${formatLocalizedNumber(pendingQueue.filter((q) => q.syncState !== "SUBMITTED").length, lang)} लंबित)`
+                        : `Offline & Sync Queue (${pendingQueue.filter((q) => q.syncState !== "SUBMITTED").length} pending)`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={syncingQueue}
+                    onClick={() => void runQueueSync(true)}
+                    className="h-7 px-2.5 rounded bg-[#142B4A] hover:bg-[#1D3B63] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${syncingQueue ? "animate-spin" : ""}`} />
+                    {syncingQueue
+                      ? lang === "mr"
+                        ? "सबमिट होत आहे..."
+                        : lang === "hi"
+                          ? "सबमिट हो रहा है..."
+                          : "Submitting..."
+                      : lang === "mr"
+                        ? "पुन्हा सिंक करा"
+                        : lang === "hi"
+                          ? "सिंक पुनः प्रयास करें"
+                          : "Retry Sync"}
+                  </button>
+                </div>
+                <div className="space-y-1.5">
+                  {pendingQueue.map((q) => (
+                    <div
+                      key={q.draftId}
+                      className="rounded border border-slate-200 bg-white px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-[#15110E] truncate">
+                          {q.complaintText.slice(0, 70) ||
+                            (lang === "mr" ? "शीर्षकहीन तक्रार" : lang === "hi" ? "शीर्षकहीन शिकायत" : "Untitled complaint")}
+                        </div>
+                        <div className="text-[11px] text-[#64748B]">
+                          {q.syncState === "SUBMITTED" && q.grievanceId
+                            ? lang === "mr"
+                              ? `नोंदवलेले: ${q.grievanceId}`
+                              : lang === "hi"
+                                ? `दर्ज: ${q.grievanceId}`
+                                : `Submitted: ${q.grievanceId}`
+                            : q.syncState === "SYNCING"
+                              ? lang === "mr"
+                                ? "तुमची तक्रार सुरक्षितपणे सबमिट होत आहे..."
+                                : lang === "hi"
+                                  ? "आपकी शिकायत सुरक्षित रूप से सबमिट हो रही है..."
+                                  : "Submitting your complaint securely..."
+                              : q.syncState === "REQUIRES_USER_ACTION"
+                                ? q.lastError ||
+                                  (lang === "mr"
+                                    ? "सबमिशनपूर्वी कार्यवाही आवश्यक आहे."
+                                    : lang === "hi"
+                                      ? "सबमिशन से पहले कार्रवाई आवश्यक है।"
+                                      : "Action required before submission.")
+                                : q.syncState === "FAILED_FINAL"
+                                  ? q.lastError ||
+                                    (lang === "mr"
+                                      ? "सबमिशन अयशस्वी."
+                                      : lang === "hi"
+                                        ? "सबमिशन विफल।"
+                                        : "Submission failed.")
+                                  : lang === "mr"
+                                    ? `कनेक्शनची प्रतीक्षा (प्रयत्न: ${formatLocalizedNumber(q.retryCount, lang)})`
+                                    : lang === "hi"
+                                      ? `कनेक्शन की प्रतीक्षा (प्रयास: ${formatLocalizedNumber(q.retryCount, lang)})`
+                                      : `Waiting for connection (retries: ${q.retryCount})`}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {q.syncState !== "SUBMITTED" && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setComplaintText(q.complaintText);
+                              setTaluka(q.taluka);
+                              setLocality(q.locality);
+                              setSelectedGisLocation(q.selectedGisLocation);
+                              setOverrideCategoryId(q.categoryId);
+                              setCitizenName(q.citizenName);
+                              setCitizenContact(q.citizenContact);
+                              setPolicyAnswers(q.answersJson ?? {});
+                              setClientSubmissionId(q.clientSubmissionId);
+                              if (q.evidenceFiles?.length) {
+                                setFiles(offlineBlobsToFiles(q.evidenceFiles));
+                              }
+                              if (q.policyConflictFields?.length) {
+                                await refreshActivePolicy(true);
+                                setPolicyConflictNotice({
+                                  message:
+                                    q.lastError ||
+                                    (lang === "mr"
+                                      ? "पुन्हा सबमिट करण्यापूर्वी ठळक केलेले रकाने तपासा."
+                                      : lang === "hi"
+                                        ? "पुनः सबमिट करने से पहले हाइलाइट किए गए फ़ील्ड जांचें।"
+                                        : "Please review the highlighted fields before resubmitting."),
+                                  highlightedFields: q.policyConflictFields,
+                                });
+                              }
+                              if (session.userId) {
+                                await discardCitizenDraft(q.draftId, session.userId);
+                                await refreshOfflineQueue();
+                              }
+                              setActiveTab("submit");
+                            }}
+                            className="h-7 px-2.5 rounded border border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-[11px] font-semibold cursor-pointer"
+                          >
+                            {lang === "mr" ? "संपादन सुरू ठेवा" : lang === "hi" ? "संपादन जारी रखें" : "Continue Editing"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setDiscardConfirmId(q.draftId)}
+                          className="h-7 px-2 rounded text-rose-700 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer"
+                        >
+                          {lang === "mr" ? "काढा" : lang === "hi" ? "हटाएँ" : "Remove"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <ConfirmDialog
+              open={Boolean(discardConfirmId)}
+              title={
+                lang === "mr"
+                  ? "स्थानिक तक्रार मसुदा काढायचा का?"
+                  : lang === "hi"
+                    ? "स्थानीय शिकायत ड्राफ़्ट हटाएँ?"
+                    : "Discard Local Complaint Data?"
+              }
+              description={
+                lang === "mr"
+                  ? "यामुळे तुमच्या डिव्हाइसवरील हा असिंक केलेला मसुदा आणि जतन केलेली कागदपत्रे कायमची काढली जातील."
+                  : lang === "hi"
+                    ? "इससे आपके डिवाइस से यह असिंक ड्राफ़्ट और संलग्न फ़ाइलें स्थायी रूप से हट जाएँगी।"
+                    : "This will permanently delete this unsynchronized local draft and its cached attachments from your device."
+              }
+              confirmLabel={lang === "mr" ? "मसुदा काढा" : lang === "hi" ? "ड्राफ़्ट हटाएँ" : "Discard Local Data"}
+              tone="danger"
+              onCancel={() => setDiscardConfirmId(null)}
+              onConfirm={async () => {
+                if (discardConfirmId && session.userId) {
+                  await discardCitizenDraft(discardConfirmId, session.userId);
+                  if (discardConfirmId === activeDraftId) {
+                    setComplaintText("");
+                    setTaluka("");
+                    setLocality("");
+                    setFiles([]);
+                    setPolicyAnswers({});
+                    setDraftSavedAt(null);
+                  }
+                  await refreshOfflineQueue();
+                }
+                setDiscardConfirmId(null);
+              }}
+            />
           </div>
         )}
         {activeTab === "interview" ? (
@@ -1038,12 +1559,56 @@ export function CitizenPortal({
                     </div>
                   )}
 
+                  <AiImageComplaintPanel
+                    isAuthenticated={isAuthenticated}
+                    taluka={taluka}
+                    locality={locality}
+                    citizenName={citizenName}
+                    citizenContact={citizenContact}
+                    complaintHint={complaintText}
+                    onApplyToComplaintForm={({ generatedText, primaryCategoryId, filesToSync }) => {
+                      setComplaintText((prev) =>
+                        prev.trim()
+                          ? `${prev.trim()}\n\n${generatedText}`
+                          : generatedText
+                      );
+                      if (primaryCategoryId) {
+                        setOverrideCategoryId(primaryCategoryId);
+                      }
+                      if (filesToSync && filesToSync.length > 0) {
+                        setFiles(filesToSync);
+                      }
+                      notify("success", "AI Vision detections applied to your complaint form.");
+                    }}
+                    onSubmittedSuccess={(receipt) => {
+                      setSubmittedReceipt({
+                        grievanceId: receipt.grievanceId,
+                        status: receipt.status,
+                        incidentId: receipt.incidentId,
+                        traceId: receipt.traceId,
+                      });
+                      notify("success", `Complaint ${receipt.grievanceId} registered (${receipt.status}).`);
+                      loadMyHistory(1, true);
+                    }}
+                  />
+
                   <SubmitComplaintForm
                     t={t}
                     lang={lang}
                     onChangeLang={setLang}
                     talukas={talukas}
-                    categories={categories}
+                    categories={
+                      activePolicy?.categories && activePolicy.categories.length > 0
+                        ? activePolicy.categories
+                        : categories
+                    }
+                    activePolicy={activePolicy}
+                    policyAnswers={policyAnswers}
+                    onChangePolicyAnswers={(next) => {
+                      setPolicyAnswers(next);
+                      setPolicyConflictNotice(null);
+                    }}
+                    policyConflictNotice={policyConflictNotice}
                     overrideCategoryId={overrideCategoryId}
                     onChangeOverrideCategoryId={setOverrideCategoryId}
                     complaintText={complaintText}

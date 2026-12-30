@@ -289,13 +289,29 @@ export async function resolveAccountSession(userId: string): Promise<SessionCont
   });
 }
 
+function parseUtcTimestampMs(raw: string | null | undefined): number {
+  if (!raw) return Number.NaN;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return Number.NaN;
+  // Normalize SQL timestamps like "2026-12-30 19:00:00" to UTC ISO
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  const normalized = hasTz ? trimmed : `${trimmed.replace(" ", "T")}Z`;
+  const parsed = Date.parse(normalized);
+  return Number.isFinite(parsed) ? parsed : Date.parse(trimmed);
+}
+
 async function normalizeParsedSession(
   parsed: Partial<SessionContext> & { supervisoryTargetUserId?: string; mfaVerified?: boolean }
 ): Promise<SessionContext | null> {
   // Always resolve role and assignments from persisted Postgres users/staff_assignments
   // so client cookies/headers cannot spoof roles, departmentIds, or categoryIds.
   if (parsed.userId) {
-    const fromDb = await resolveAccountSession(parsed.userId);
+    let fromDb = await resolveAccountSession(parsed.userId).catch(() => null);
+    if (!fromDb) {
+      // Retry once on transient connection/pooler hiccup
+      await new Promise((r) => setTimeout(r, 120));
+      fromDb = await resolveAccountSession(parsed.userId).catch(() => null);
+    }
     if (!fromDb) return null;
 
     if (isPrivilegedMfaEnforced() && isPrivilegedRole(fromDb.role) && parsed.mfaVerified !== true) {
@@ -332,16 +348,21 @@ async function normalizeParsedSession(
             ? await getCachedAsync(`auth:ses_status:${parsed.sessionId}`, sesTtlMs, loadSessionRow)
             : await loadSessionRow();
       } catch {
-        // Explicit fail-closed policy when session persistence store is unreachable
-        return null;
+        // Retry once on transient DB/pooler connection reset (common on cloud idle connections)
+        try {
+          await new Promise((r) => setTimeout(r, 150));
+          sRow = await loadSessionRow();
+        } catch {
+          return null;
+        }
       }
-      // Reject if session was never persisted, revoked, or expired (1h inactivity / 2h max lifetime)
+      // Reject if session was never persisted, revoked, or expired (30m inactivity / 8h max lifetime)
       if (!sRow || sRow.status !== "ACTIVE") {
         return null;
       }
       const nowMs = Date.now();
-      const createdMs = Date.parse(sRow.created_at || "");
-      const lastActiveMs = Date.parse(sRow.last_active_at || "");
+      const createdMs = parseUtcTimestampMs(sRow.created_at);
+      const lastActiveMs = parseUtcTimestampMs(sRow.last_active_at);
       const expiredByMax = Number.isFinite(createdMs) && nowMs - createdMs > SESSION_MAX_LIFETIME_MS;
       const expiredByIdle = Number.isFinite(lastActiveMs) && nowMs - lastActiveMs > SESSION_IDLE_TIMEOUT_MS;
       if (expiredByMax || expiredByIdle) {
@@ -418,9 +439,9 @@ export function verifySessionCookie<T = Partial<SessionContext>>(raw: string): T
   return null;
 }
 
-export const SESSION_IDLE_TIMEOUT_MS = 60 * 60 * 1000; // 1 hour inactivity
-export const SESSION_MAX_LIFETIME_MS = 2 * 60 * 60 * 1000; // 2 hours max session
-export const SESSION_MAX_AGE_SEC = 2 * 60 * 60;
+export const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes sliding inactivity
+export const SESSION_MAX_LIFETIME_MS = 8 * 60 * 60 * 1000; // 8 hours absolute max session
+export const SESSION_MAX_AGE_SEC = 8 * 60 * 60;
 
 export async function getSessionTiming(
   sessionId: string,
@@ -432,8 +453,8 @@ export async function getSessionTiming(
       .prepare("SELECT status, created_at, last_active_at FROM user_sessions WHERE session_id = ? AND user_id = ? LIMIT 1")
       .get<{ status: string; created_at: string; last_active_at: string }>(sessionId, userId);
     if (!row || row.status !== "ACTIVE") return null;
-    const createdMs = Date.parse(row.created_at || "");
-    const lastActiveMs = Date.parse(row.last_active_at || "");
+    const createdMs = parseUtcTimestampMs(row.created_at);
+    const lastActiveMs = parseUtcTimestampMs(row.last_active_at);
     const nowMs = Date.now();
     const baseCreated = Number.isFinite(createdMs) ? createdMs : nowMs;
     const baseActive = Number.isFinite(lastActiveMs) ? lastActiveMs : nowMs;
@@ -459,8 +480,8 @@ export async function touchSessionActivity(
       return { ok: false, reason: "revoked" };
     }
     const nowMs = Date.now();
-    const createdMs = Date.parse(row.created_at || "");
-    const lastActiveMs = Date.parse(row.last_active_at || "");
+    const createdMs = parseUtcTimestampMs(row.created_at);
+    const lastActiveMs = parseUtcTimestampMs(row.last_active_at);
     if (Number.isFinite(createdMs) && nowMs - createdMs > SESSION_MAX_LIFETIME_MS) {
       await db
         .prepare("UPDATE user_sessions SET status = 'EXPIRED', revoked_at = ? WHERE session_id = ?")
@@ -473,8 +494,8 @@ export async function touchSessionActivity(
         .run(new Date(nowMs).toISOString(), sessionId);
       return { ok: false, reason: "inactivity" };
     }
-    if (!Number.isFinite(lastActiveMs) || nowMs - lastActiveMs >= 60_000) {
-      void db
+    if (!Number.isFinite(lastActiveMs) || nowMs - lastActiveMs >= 30_000) {
+      await db
         .prepare("UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?")
         .run(new Date(nowMs).toISOString(), sessionId)
         .catch(() => {});
@@ -490,9 +511,10 @@ export async function touchSessionActivity(
 }
 
 export function getSessionCookieOptions(req?: Request, maxAge = SESSION_MAX_AGE_SEC) {
+  const fwdProto = req?.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
   const isHttps =
     process.env.COOKIE_SECURE === "true" ||
-    req?.headers.get("x-forwarded-proto") === "https" ||
+    fwdProto === "https" ||
     Boolean(req?.url?.startsWith("https://"));
   return {
     path: "/",
@@ -611,6 +633,7 @@ export function canAccessGrievance(
     sensitive: boolean;
     citizen_user_id?: string | null;
     assigned_to_user_id?: string | null;
+    escalation_owner_user_id?: string | null;
   }
 ): boolean {
   if (session.role === "ADMIN") return true;
@@ -623,6 +646,13 @@ export function canAccessGrievance(
     );
   }
   if (session.role === "CATEGORY_OFFICER") {
+    if (
+      session.userId &&
+      (grievance.escalation_owner_user_id === session.userId ||
+        grievance.assigned_to_user_id === session.userId)
+    ) {
+      return true;
+    }
     const isWrongRouted =
       grievance.category_id === "C028" ||
       Boolean(grievance.subcategory?.toLowerCase().includes("wrong department")) ||
@@ -642,6 +672,13 @@ export function canAccessGrievance(
     return true;
   }
   if (session.role === "DEPT_OFFICER") {
+    if (
+      session.userId &&
+      (grievance.escalation_owner_user_id === session.userId ||
+        grievance.assigned_to_user_id === session.userId)
+    ) {
+      return true;
+    }
     const depts = getEffectiveDeptScope(session);
     return depts.length === 0 ? true : depts.includes(grievance.department_id);
   }

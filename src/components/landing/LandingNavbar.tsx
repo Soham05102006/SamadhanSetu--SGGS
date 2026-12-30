@@ -89,8 +89,16 @@ export function LandingNavbar({
     ? navT.citizenProfile
     : isStaff
       ? session.role === "ADMIN"
-        ? "Admin Console"
-        : "Staff Workbench"
+        ? lang === "mr"
+          ? "प्रशासन कंसोल"
+          : lang === "hi"
+            ? "प्रशासन कंसोल"
+            : "Admin Console"
+        : lang === "mr"
+          ? "अधिकारी कार्यक्षेत्र"
+          : lang === "hi"
+            ? "अधिकारी कार्यक्षेत्र"
+            : "Staff Workbench"
       : navT.staffLogin;
 
   return (
@@ -129,11 +137,11 @@ export function LandingNavbar({
               />
               <div className="leading-tight min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#15110E] whitespace-nowrap sm:truncate">
+                  <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#15110E] truncate">
                     {navT.brand}
                   </span>
                   <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded bg-[#F7E3D3] text-[#A63D12] text-[10px] font-semibold uppercase tracking-wider shrink-0">
-                    GOVTECH
+                    {lang === "mr" ? "गव्हटेक" : lang === "hi" ? "गवटेक" : "GOVTECH"}
                   </span>
                 </div>
                 <span className="hidden sm:block text-[11px] text-[#6B615A] truncate">

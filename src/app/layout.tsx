@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionLifecycleGuard } from "@/components/SessionLifecycleGuard";
 import { SamadhanChatWidget } from "@/components/chat/SamadhanChatWidget";
+import { CitizenBrowserNotifications } from "@/components/citizen/CitizenBrowserNotifications";
 import "./globals.css";
 
 const GOOGLE_FONTS_URL =
@@ -21,7 +22,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="mr" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -31,6 +32,7 @@ export default function RootLayout({
         <ThemeProvider>
           <SessionLifecycleGuard />
           {children}
+          <CitizenBrowserNotifications />
           <SamadhanChatWidget />
         </ThemeProvider>
       </body>

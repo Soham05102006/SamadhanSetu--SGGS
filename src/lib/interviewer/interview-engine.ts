@@ -1978,6 +1978,7 @@ export async function submitInterviewComplaint(params: {
     citizenContact: params.citizenContact,
     citizenUserId: params.userId,
     files: params.files,
+    skipPolicyFieldValidation: true,
   });
 
   const updated = await markInterviewSubmitted(

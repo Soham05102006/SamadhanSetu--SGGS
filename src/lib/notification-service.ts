@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { sendEmailSmart } from "./mail-transport";
+import { sendCitizenBrowserPush } from "./push-service";
 import { getDb } from "./db";
 import type { SessionContext } from "./types";
 
@@ -11,6 +12,8 @@ export type NotificationEventType =
   | "FIELD_TASK_ASSIGNED"
   | "FIELD_INSPECTION_COMPLETED"
   | "INFO_REQUESTED"
+  | "INFO_REMINDER"
+  | "INFO_FOLLOWUP"
   | "IN_PROGRESS"
   | "RESOLVED"
   | "REJECTED"
@@ -44,6 +47,8 @@ const EVENT_TITLES: Record<"en" | "hi" | "mr", Record<NotificationEventType, str
     FIELD_TASK_ASSIGNED: "Field Inspection / Task Assigned",
     FIELD_INSPECTION_COMPLETED: "Field Inspection Completed",
     INFO_REQUESTED: "Additional Information Requested",
+    INFO_REMINDER: "Reminder: Additional Information Needed",
+    INFO_FOLLOWUP: "Follow-Up: Your Grievance Awaits Your Reply",
     IN_PROGRESS: "Grievance Marked as In Progress",
     RESOLVED: "Grievance Resolved",
     REJECTED: "Grievance Returned / Rejected",
@@ -59,6 +64,8 @@ const EVENT_TITLES: Record<"en" | "hi" | "mr", Record<NotificationEventType, str
     FIELD_TASK_ASSIGNED: "फील्ड निरीक्षण कार्य सौंपा गया",
     FIELD_INSPECTION_COMPLETED: "फील्ड निरीक्षण पूर्ण",
     INFO_REQUESTED: "अतिरिक्त जानकारी का अनुरोध",
+    INFO_REMINDER: "अनुस्मारक: अतिरिक्त जानकारी आवश्यक",
+    INFO_FOLLOWUP: "फॉलो-अप: आपकी शिकायत आपके उत्तर की प्रतीक्षा में है",
     IN_PROGRESS: "शिकायत पर कार्रवाई प्रगति पर",
     RESOLVED: "शिकायत का समाधान हो गया",
     REJECTED: "शिकायत अस्वीकृत / सुधार हेतु वापस",
@@ -74,6 +81,8 @@ const EVENT_TITLES: Record<"en" | "hi" | "mr", Record<NotificationEventType, str
     FIELD_TASK_ASSIGNED: "क्षेत्रीय तपासणी कार्य नियुक्त",
     FIELD_INSPECTION_COMPLETED: "क्षेत्रीय तपासणी पूर्ण",
     INFO_REQUESTED: "अतिरिक्त माहितीची विनंती",
+    INFO_REMINDER: "स्मरणपत्र: अतिरिक्त माहिती आवश्यक",
+    INFO_FOLLOWUP: "पाठपुरावा: तुमची तक्रार तुमच्या उत्तराच्या प्रतीक्षेत आहे",
     IN_PROGRESS: "तक्रारीवर कार्यवाही सुरू",
     RESOLVED: "तक्रारीचे निवारण झाले",
     REJECTED: "तक्रार नाकारली / दुरुस्तीसाठी परत",
@@ -206,13 +215,24 @@ async function resolveCitizenRecipient(input: EnqueueNotificationInput): Promise
   email: string | null;
   name: string | null;
   language: "en" | "hi" | "mr";
+  userId: string | null;
 }> {
   const direct = input.citizenEmail?.trim();
+  const directUserId = input.citizenUserId?.trim() || null;
   if (direct && direct.includes("@")) {
+    let resolvedUserId = directUserId;
+    if (!resolvedUserId) {
+      const db = await getDb();
+      const grvRow = (await db
+        .prepare("SELECT citizen_user_id FROM grievances WHERE grievance_id = ? LIMIT 1")
+        .get(input.grievanceId)) as { citizen_user_id?: string | null } | undefined;
+      resolvedUserId = grvRow?.citizen_user_id ? String(grvRow.citizen_user_id) : null;
+    }
     return {
       email: direct,
       name: input.citizenName?.trim() || null,
       language: normalizeLang(input.language),
+      userId: resolvedUserId,
     };
   }
   const db = await getDb();
@@ -229,6 +249,7 @@ async function resolveCitizenRecipient(input: EnqueueNotificationInput): Promise
   const contact = grv?.citizen_contact ? String(grv.citizen_contact).trim() : "";
   const userEmail = grv?.email_demo ? String(grv.email_demo).trim() : "";
   const email = contact.includes("@") ? contact : userEmail.includes("@") ? userEmail : null;
+  const userId = directUserId || (grv?.citizen_user_id ? String(grv.citizen_user_id) : null);
   const name =
     input.citizenName?.trim() ||
     (grv?.full_name ? String(grv.full_name) : grv?.citizen_name ? String(grv.citizen_name) : null);
@@ -236,7 +257,7 @@ async function resolveCitizenRecipient(input: EnqueueNotificationInput): Promise
     input.language ||
       (grv?.preferred_language ? String(grv.preferred_language) : grv?.language ? String(grv.language) : "en")
   );
-  return { email, name, language };
+  return { email, name, language, userId };
 }
 
 export async function enqueueCitizenStatusNotification(input: EnqueueNotificationInput): Promise<{
@@ -297,6 +318,16 @@ export async function enqueueCitizenStatusNotification(input: EnqueueNotificatio
       setTimeout(() => {
         void processEmailNotificationQueue(5).catch(() => {});
       }, 0);
+    }
+
+    if (recipient.userId) {
+      void sendCitizenBrowserPush({
+        citizenUserId: recipient.userId,
+        title: subject.replace(/\s*\|\s*Samadhan Setu$/i, ""),
+        body: `${input.grievanceId}: ${input.summaryMessage}`.slice(0, 180),
+        url: `/citizen?tab=track&id=${encodeURIComponent(input.grievanceId)}`,
+        tag: notificationId,
+      }).catch(() => {});
     }
 
     return { queued: true, notificationId };

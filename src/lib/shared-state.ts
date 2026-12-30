@@ -41,13 +41,16 @@ async function ensureRateLimitTable(): Promise<void> {
   if (!rateTablePromise) {
     rateTablePromise = (async () => {
       const db = await getDb();
-      await db.exec(
-        `CREATE TABLE IF NOT EXISTS rate_limits (
-          rate_key TEXT PRIMARY KEY,
-          count INT NOT NULL,
-          reset_at BIGINT NOT NULL
-        )`
-      );
+      const exists = await db.get<{ reg: string | null }>("SELECT to_regclass('rate_limits')::text AS reg");
+      if (!exists?.reg) {
+        await db.exec(
+          `CREATE TABLE IF NOT EXISTS rate_limits (
+            rate_key TEXT PRIMARY KEY,
+            count INT NOT NULL,
+            reset_at BIGINT NOT NULL
+          )`
+        );
+      }
       rateTableReady = true;
     })().catch((err) => {
       rateTablePromise = null;
@@ -154,6 +157,8 @@ export async function consumeDistributedRateLimit(opts: {
       backend: "postgres",
     };
   } catch {
+    rateTableReady = false;
+    rateTablePromise = null;
     return {
       allowed: !failClosed,
       count: failClosed ? limit + 1 : 0,
@@ -208,6 +213,8 @@ export async function checkDistributedCounter(opts: {
       backend: "postgres",
     };
   } catch {
+    rateTableReady = false;
+    rateTablePromise = null;
     return { allowed: !failClosed, count: 0, retryAfterSec: 60, backend: "fail-closed" };
   }
 }

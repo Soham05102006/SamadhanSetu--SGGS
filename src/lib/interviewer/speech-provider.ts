@@ -6,6 +6,7 @@ import { isInterviewerV2Enabled } from "./v2/config";
 import { AdaptiveTurnTakingController } from "./v2/turn-taking";
 
 export interface SpeechSynthesisCallbacks {
+  onPreparing?: () => void;
   onStart?: (timeline: VisemeEvent[], voiceLabel?: string) => void;
   onAudioLevel?: (level: number) => void;
   onEnd?: () => void;
@@ -111,12 +112,63 @@ interface BrowserSpeechRecognition {
  */
 export class ModularSpeechProvider {
   private activeAudio: HTMLAudioElement | null = null;
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
   private activeRecognition: BrowserSpeechRecognition | null = null;
   private micStream: MediaStream | null = null;
   private audioCtx: AudioContext | null = null;
   private vadRafId = 0;
   private muted = false;
+  private audioUnlocked = false;
+  private speechBackendAvailable: boolean | null = null;
+  private voicesChecked = false;
   private activeSpeechToken = 0;
+
+  /**
+   * Synchronously unlocks Web Audio and SpeechSynthesis inside a user click/tap
+   * so subsequent async AI questions can speak audibly on Android Chrome & iOS.
+   */
+  public unlockAudio(): boolean {
+    if (typeof window === "undefined") return false;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => {});
+        }
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        setTimeout(() => {
+          void ctx.close().catch(() => {});
+        }, 120);
+      }
+    } catch {
+      // ignore WebAudio unlock errors
+    }
+
+    try {
+      if ("speechSynthesis" in window) {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        u.rate = 10;
+        window.speechSynthesis.speak(u);
+      }
+    } catch {
+      // ignore speechSynthesis unlock errors
+    }
+
+    this.audioUnlocked = true;
+    return true;
+  }
+
+  public isAudioUnlocked(): boolean {
+    return this.audioUnlocked;
+  }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
@@ -131,13 +183,16 @@ export class ModularSpeechProvider {
 
   public stopSpeaking(): void {
     this.activeSpeechToken += 1;
+    this.activeUtterance = null;
     if (this.activeAudio) {
       this.activeAudio.pause();
       this.activeAudio.src = "";
       this.activeAudio = null;
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
     }
   }
 
@@ -146,6 +201,8 @@ export class ModularSpeechProvider {
     language: InterviewLanguage,
     callbacks: SpeechSynthesisCallbacks
   ): Promise<void> {
+    // Enforce strict half-duplex: stop mic/ASR before AI speaks
+    this.stopListening();
     this.stopSpeaking();
     const token = this.activeSpeechToken;
     const cleaned = text.trim();
@@ -163,98 +220,191 @@ export class ModularSpeechProvider {
       return;
     }
 
-    // 1. Try self-hosted Indic-TTS FastAPI backend
-    try {
-      const res = await fetch("/api/interviewer/speech", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "TTS", text: cleaned, language }),
-      });
-      if (this.activeSpeechToken !== token) return;
-      if (res.ok) {
-        const data = (await res.json()) as {
-          provider?: string;
-          voiceName?: string;
-          audioBase64?: string;
-          mimeType?: string;
-        };
-        if (data.provider === "INDIC_TTS_FASTAPI" && data.audioBase64) {
-          const audio = new Audio(
-            `data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`
-          );
-          this.activeAudio = audio;
-          audio.onplay = () => callbacks.onStart?.(timeline, data.voiceName);
-          audio.onended = () => {
-            this.activeAudio = null;
-            if (this.activeSpeechToken === token) callbacks.onEnd?.();
+    callbacks.onPreparing?.();
+
+    // 1. Try self-hosted Indic-TTS FastAPI backend (skip immediately if already known unavailable)
+    if (this.speechBackendAvailable !== false) {
+      try {
+        const res = await fetch("/api/interviewer/speech", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(1800),
+          body: JSON.stringify({ action: "TTS", text: cleaned, language }),
+        });
+        if (this.activeSpeechToken !== token) return;
+        if (res.ok) {
+          const data = (await res.json()) as {
+            provider?: string;
+            voiceName?: string;
+            audioBase64?: string;
+            mimeType?: string;
           };
-          audio.onerror = () => {
-            this.activeAudio = null;
-            if (this.activeSpeechToken === token) callbacks.onEnd?.();
-          };
-          await audio.play();
-          return;
+          if (data.provider === "INDIC_TTS_FASTAPI" && data.audioBase64) {
+            this.speechBackendAvailable = true;
+            const audio = new Audio(
+              `data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`
+            );
+            audio.volume = 1.0;
+            this.activeAudio = audio;
+            audio.onplay = () => {
+              this.audioUnlocked = true;
+              callbacks.onStart?.(timeline, data.voiceName);
+            };
+            audio.onended = () => {
+              this.activeAudio = null;
+              if (this.activeSpeechToken === token) callbacks.onEnd?.();
+            };
+            audio.onerror = () => {
+              this.activeAudio = null;
+              if (this.activeSpeechToken === token) {
+                callbacks.onError?.("AUDIO_PLAYBACK_ERROR");
+              }
+            };
+            try {
+              await audio.play();
+              return;
+            } catch (err) {
+              this.activeAudio = null;
+              const errName = err instanceof Error ? err.name : "";
+              if (errName === "NotAllowedError") {
+                callbacks.onError?.("AUTOPLAY_BLOCKED");
+                return;
+              }
+              // Otherwise fall through to Browser Web Speech API
+            }
+          } else {
+            this.speechBackendAvailable = false;
+          }
         }
+      } catch {
+        this.speechBackendAvailable = false;
+        // Fall through to Browser Web Speech API
       }
-    } catch {
-      // Fall through to verified female browser voice
     }
 
     if (this.activeSpeechToken !== token) return;
 
-    // 2. Fallback: Verified Female Browser Web Speech API
+    // 2. Fallback: Browser Web Speech API (Android Chrome Google TTS + Desktop voices)
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       let voices = window.speechSynthesis.getVoices();
-      if (voices.length === 0) {
+      if (voices.length === 0 && !this.voicesChecked) {
+        this.voicesChecked = true;
         await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, 250);
-          window.speechSynthesis.onvoiceschanged = () => {
+          const onVoices = () => {
             clearTimeout(timer);
+            window.speechSynthesis.removeEventListener?.("voiceschanged", onVoices);
             resolve();
           };
+          const timer = setTimeout(() => {
+            window.speechSynthesis.removeEventListener?.("voiceschanged", onVoices);
+            resolve();
+          }, 120);
+          window.speechSynthesis.addEventListener?.("voiceschanged", onVoices);
         });
         voices = window.speechSynthesis.getVoices();
       }
       if (this.activeSpeechToken !== token) return;
 
-      const { voice, disclosure } = selectFemaleBrowserVoice(voices, language);
-      if (!voice) {
-        callbacks.onStart?.(timeline, disclosure ?? "Silent (No Female Voice)");
-        setTimeout(() => {
-          if (this.activeSpeechToken === token) callbacks.onEnd?.();
-        }, Math.max(1500, cleaned.length * 50));
-        return;
+      // Wait briefly if cancel() just ran so Android Chrome doesn't drop the new utterance
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+        await new Promise((r) => setTimeout(r, 70));
       }
+      if (this.activeSpeechToken !== token) return;
 
+      const { voice } = selectFemaleBrowserVoice(voices, language);
       const utterance = new SpeechSynthesisUtterance(cleaned);
-      utterance.voice = voice;
-      utterance.lang = voice.lang || LANG_TO_BCP47[language];
-      utterance.rate = 0.98;
-      utterance.pitch = 1.06;
+      this.activeUtterance = utterance;
+      if (voice) {
+        utterance.voice = voice;
+      }
+      utterance.lang = voice?.lang || LANG_TO_BCP47[language];
+      utterance.volume = 1.0;
+      utterance.rate = 0.96;
+      utterance.pitch = 1.04;
 
       let finished = false;
-      const finishOnce = () => {
+      let started = false;
+      let keepAliveTimer: ReturnType<typeof setInterval> | null = null;
+      let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const cleanupTimers = () => {
+        if (keepAliveTimer) {
+          clearInterval(keepAliveTimer);
+          keepAliveTimer = null;
+        }
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+      };
+
+      const finishOnce = (isError = false, errCode = "") => {
         if (finished) return;
         finished = true;
-        if (this.activeSpeechToken === token) callbacks.onEnd?.();
+        cleanupTimers();
+        if (this.activeUtterance === utterance) {
+          this.activeUtterance = null;
+        }
+        if (this.activeSpeechToken !== token) return;
+        if (isError && errCode !== "interrupted" && errCode !== "canceled") {
+          callbacks.onError?.(errCode || "TTS_ERROR");
+        } else {
+          callbacks.onEnd?.();
+        }
       };
 
-      const label = disclosure ? `${voice.name} (${disclosure})` : `${voice.name} (Female)`;
+      const label = voice
+        ? `${voice.name}`
+        : `Browser TTS (${LANG_TO_BCP47[language]})`;
+
       utterance.onstart = () => {
-        if (this.activeSpeechToken === token) callbacks.onStart?.(timeline, label);
+        if (this.activeSpeechToken !== token) return;
+        started = true;
+        this.audioUnlocked = true;
+        callbacks.onStart?.(timeline, label);
       };
-      utterance.onend = finishOnce;
-      utterance.onerror = finishOnce;
+      utterance.onend = () => finishOnce(false);
+      utterance.onerror = (ev) => {
+        const err = (ev as unknown as { error?: string })?.error || "TTS_ERROR";
+        if (err === "not-allowed") {
+          finishOnce(true, "AUTOPLAY_BLOCKED");
+        } else {
+          finishOnce(true, err);
+        }
+      };
 
+      // Chrome/Android workaround for long utterance pause bug
+      keepAliveTimer = setInterval(() => {
+        if (
+          typeof window !== "undefined" &&
+          "speechSynthesis" in window &&
+          window.speechSynthesis.speaking &&
+          !window.speechSynthesis.paused
+        ) {
+          window.speechSynthesis.resume();
+        }
+      }, 5000);
+
+      // Optimistically start lip-sync if onstart is delayed on mobile; cancel if blocked
       window.speechSynthesis.speak(utterance);
-      setTimeout(finishOnce, Math.max(4500, cleaned.length * 115));
+      setTimeout(() => {
+        if (!started && !finished && this.activeSpeechToken === token) {
+          if (window.speechSynthesis.speaking) {
+            started = true;
+            callbacks.onStart?.(timeline, label);
+          }
+        }
+      }, 280);
+
+      fallbackTimer = setTimeout(
+        () => finishOnce(false),
+        Math.max(6000, cleaned.length * 130)
+      );
       return;
     }
 
-    callbacks.onStart?.(timeline, "Visual Only");
-    setTimeout(() => {
-      if (this.activeSpeechToken === token) callbacks.onEnd?.();
-    }, Math.max(1500, cleaned.length * 55));
+    callbacks.onError?.("TTS_UNSUPPORTED");
   }
 
   public async startListening(
@@ -264,7 +414,25 @@ export class ModularSpeechProvider {
     this.stopListening();
     this.stopSpeaking(); // Barge-in: stop AI speech immediately when citizen speaks
 
-    if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+    const w = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    const RecognitionCtor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!RecognitionCtor) {
+      callbacks.onError?.(
+        "UNSUPPORTED",
+        "Voice recognition is not supported in this browser. Please type your response below."
+      );
+      return;
+    }
+
+    const isAndroid =
+      typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+
+    // On desktop browsers, open getUserMedia for live VAD meter; on Android skip simultaneous
+    // getUserMedia so it never conflicts with Google Speech Recognition or audio focus.
+    if (!isAndroid && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
@@ -309,25 +477,11 @@ export class ModularSpeechProvider {
       }
     }
 
-    const w = window as unknown as {
-      SpeechRecognition?: new () => BrowserSpeechRecognition;
-      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-    };
-    const RecognitionCtor = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!RecognitionCtor) {
-      callbacks.onError?.(
-        "UNSUPPORTED",
-        "Voice recognition is not supported in this browser. Please type your response below."
-      );
-      this.stopListening();
-      return;
-    }
-
     const useV2 = callbacks.v2Mode ?? isInterviewerV2Enabled();
     const rec = new RecognitionCtor();
     rec.lang = LANG_TO_BCP47[language];
     rec.interimResults = true;
-    rec.continuous = useV2;
+    rec.continuous = isAndroid ? false : useV2;
     rec.maxAlternatives = useV2 ? 3 : 1;
 
     const turnCtrl = useV2 ? new AdaptiveTurnTakingController() : null;

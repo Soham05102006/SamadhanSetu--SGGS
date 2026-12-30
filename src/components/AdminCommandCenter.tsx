@@ -37,6 +37,7 @@ import { PolicyFlagBadge, PriorityBadge } from "@/components/Badges";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DepartmentMapView } from "@/components/DepartmentMapView";
 import { OfficerSupervisionPanel } from "@/components/OfficerSupervisionPanel";
+import { HandoffAlertsMonitorPanel } from "@/components/officer/HandoffAlertsMonitorPanel";
 import { SlaMonitoringPanel } from "@/components/SlaMonitoringPanel";
 import { StaffWorkbench, type DetailResponse, type QueueResponse } from "@/components/StaffWorkbench";
 import { UserManagementPanel } from "@/components/UserManagementPanel";
@@ -1514,9 +1515,15 @@ export function AdminCommandCenter() {
           )}
 
           {section === "sla" && (
-            <SlaMonitoringPanel
-              onOpenCase={(gid) => navigateSection("all_complaints", { grievanceId: gid })}
-            />
+            <div className="space-y-5">
+              <HandoffAlertsMonitorPanel
+                departments={departments}
+                onOpenGrievance={(gid) => navigateSection("all_complaints", { grievanceId: gid })}
+              />
+              <SlaMonitoringPanel
+                onOpenCase={(gid) => navigateSection("all_complaints", { grievanceId: gid })}
+              />
+            </div>
           )}
 
           {section === "audit" && (

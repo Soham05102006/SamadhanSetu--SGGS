@@ -7,6 +7,7 @@ import { enqueueCitizenStatusNotification } from "./notification-service";
 import { getCachedAsync, invalidateAllOperationalCaches } from "./server-cache";
 import { buildCategoryOfficerOwnershipClause } from "./category-assignment";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
+import { syncLinkedGrievanceTaskFromStaffTask } from "./task-dependency-service";
 import type {
   PriorityLevel,
   SessionContext,
@@ -684,6 +685,32 @@ export async function performStaffTaskAction(
       );
   }
 
+  const unlockedTasks: Array<{ task_id: string; task_code: string; title: string; department_id: string }> = [];
+  if (
+    action === "START_WORK" ||
+    action === "APPROVE_COMPLETION" ||
+    action === "RETURN_FOR_CORRECTION" ||
+    action === "CANCEL_TASK"
+  ) {
+    const syncEvent =
+      action === "START_WORK"
+        ? "STARTED"
+        : action === "APPROVE_COMPLETION"
+          ? "APPROVED"
+          : action === "RETURN_FOR_CORRECTION"
+            ? "RETURNED"
+            : "CANCELLED";
+    const syncRes = await db.transaction((tx) =>
+      syncLinkedGrievanceTaskFromStaffTask(tx, taskId, syncEvent, session, {
+        note: progressNote ?? undefined,
+        reason: reviewerComment ?? undefined,
+      })
+    );
+    if (syncRes.unlockedTasks.length > 0) {
+      unlockedTasks.push(...syncRes.unlockedTasks);
+    }
+  }
+
   invalidateAllOperationalCaches();
   if (nextStatus === "Completed" || nextStatus === "Evidence Submitted") {
     void enqueueCitizenStatusNotification({
@@ -700,7 +727,7 @@ export async function performStaffTaskAction(
       idempotencyBucket: `field-task-${action}:${taskId}:${now.slice(0, 16)}`,
     });
   }
-  return { ok: true as const, status: nextStatus };
+  return { ok: true as const, status: nextStatus, unlockedTasks };
 }
 
 export async function submitStaffTaskEvidence(
@@ -842,6 +869,12 @@ export async function submitStaffTaskEvidence(
       `Submitted ${input.completionStatus.toLowerCase()} report for ${taskId}: ${input.workPerformed.trim().slice(0, 200)}`,
       now
     );
+
+  await db.transaction((tx) =>
+    syncLinkedGrievanceTaskFromStaffTask(tx, taskId, "EVIDENCE_SUBMITTED", session, {
+      note: input.workPerformed.trim() || input.completionNotes.trim(),
+    })
+  );
 
   invalidateAllOperationalCaches();
 

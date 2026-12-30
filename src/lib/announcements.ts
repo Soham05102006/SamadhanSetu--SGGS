@@ -470,8 +470,8 @@ export const SAMPLE_MUNICIPAL_ANNOUNCEMENTS: MunicipalAnnouncement[] = [
     },
     description: {
       en: "Due to essential valve replacement on the Vishnupuri rising main, morning water supply will be regulated at reduced pressure on 31 Dec 2026 between 6:00 AM and 11:00 AM. Citizens are requested to store adequate water in advance.",
-      hi: "विष्णुपुरी राइजिंग मेन पर आवश्यक वाल्व बदलने के कारण 31 दिसंबर 2026 को सुबह 6:00 से 11:00 बजे के बीच कम दबाव से जल आपूर्ति की जाएगी। नागरिकों से अनुरोध है कि पहले से पर्याप्त पानी संग्रहित कर लें।",
-      mr: "विष्णुपुरी रायझिंग मेनवरील अत्यावश्यक व्हॉल्व्ह दुरुस्तीमुळे 31 डिसेंबर 2026 रोजी सकाळी 6:00 ते 11:00 दरम्यान कमी दाबाने पाणीपुरवठा होईल. नागरिकांनी पुरेसा पाणीसाठा करून ठेवावा.",
+      hi: "विष्णुपुरी राइजिंग मेन पर आवश्यक वाल्व बदलने के कारण ३१ दिसंबर २०२६ को सुबह ६:०० से ११:०० बजे के बीच कम दबाव से जल आपूर्ति की जाएगी। नागरिकों से अनुरोध है कि पहले से पर्याप्त पानी संग्रहित कर लें।",
+      mr: "विष्णुपुरी रायझिंग मेनवरील अत्यावश्यक व्हॉल्व्ह दुरुस्तीमुळे ३१ डिसेंबर २०२६ रोजी सकाळी ६:०० ते ११:०० दरम्यान कमी दाबाने पाणीपुरवठा होईल. नागरिकांनी पुरेसा पाणीसाठा करून ठेवावा.",
     },
     category: "WATER_SUPPLY",
     publishedAt: "2026-12-29T09:00:00+05:30",
@@ -485,7 +485,7 @@ export const SAMPLE_MUNICIPAL_ANNOUNCEMENTS: MunicipalAnnouncement[] = [
     id: "NMC-2026-002",
     title: {
       en: "Property Tax Rebate Window Extended Until 15 January",
-      hi: "संपत्ति कर छूट की अवधि 15 जनवरी तक बढ़ाई गई",
+      hi: "संपत्ति कर छूट की अवधि १५ जनवरी तक बढ़ाई गई",
       mr: "मालमत्ता कर सवलत मुदत १५ जानेवारीपर्यंत वाढवली",
     },
     description: {
@@ -510,8 +510,8 @@ export const SAMPLE_MUNICIPAL_ANNOUNCEMENTS: MunicipalAnnouncement[] = [
     },
     description: {
       en: "Asphalt resurfacing between ITI Corner and Railway Station Chowk will be carried out nightly from 10:30 PM to 5:30 AM. Light vehicles are advised to use the VIP Road bypass.",
-      hi: "आईटीआई कॉर्नर से रेलवे स्टेशन चौक के बीच रात 10:30 से सुबह 5:30 बजे तक डामरीकरण कार्य किया जाएगा। हल्के वाहनों को वीआईपी रोड बाईपास का उपयोग करने की सलाह दी जाती है।",
-      mr: "आयटीआय कॉर्नर ते रेल्वे स्टेशन चौक दरम्यान रात्री 10:30 ते पहाटे 5:30 वाजेपर्यंत डांबरीकरण काम सुरू राहील. हलक्या वाहनांनी व्हीआयपी रोडचा पर्यायी मार्ग वापरावा.",
+      hi: "आईटीआई कॉर्नर से रेलवे स्टेशन चौक के बीच रात १०:३० से सुबह ५:३० बजे तक डामरीकरण कार्य किया जाएगा। हल्के वाहनों को वीआईपी रोड बाईपास का उपयोग करने की सलाह दी जाती है।",
+      mr: "आयटीआय कॉर्नर ते रेल्वे स्टेशन चौक दरम्यान रात्री १०:३० ते पहाटे ५:३० वाजेपर्यंत डांबरीकरण काम सुरू राहील. हलक्या वाहनांनी व्हीआयपी रोडचा पर्यायी मार्ग वापरावा.",
     },
     category: "ROAD_INFRASTRUCTURE",
     publishedAt: "2026-12-27T11:15:00+05:30",
@@ -525,7 +525,7 @@ export const SAMPLE_MUNICIPAL_ANNOUNCEMENTS: MunicipalAnnouncement[] = [
     id: "NMC-2026-004",
     title: {
       en: "Ward-Level Fogging & Vector Control Drive Across 16 Prabhags",
-      hi: "16 प्रभागों में वार्ड-स्तरीय फॉगिंग और वेक्टर नियंत्रण अभियान",
+      hi: "१६ प्रभागों में वार्ड-स्तरीय फॉगिंग और वेक्टर नियंत्रण अभियान",
       mr: "१६ प्रभागांमध्ये प्रभागस्तरीय धूरफवारणी व कीटक नियंत्रण मोहीम",
     },
     description: {
@@ -565,7 +565,7 @@ export const SAMPLE_MUNICIPAL_ANNOUNCEMENTS: MunicipalAnnouncement[] = [
     id: "NMC-2026-006",
     title: {
       en: "24x7 Grievance Redressal Desk Operational for Multilingual Submissions",
-      hi: "बहुभाषी शिकायतों के लिए 24x7 समाधान डेस्क सक्रिय",
+      hi: "बहुभाषी शिकायतों के लिए २४x७ समाधान डेस्क सक्रिय",
       mr: "बहुभाषिक तक्रार निवारणासाठी २४x७ मदत कक्ष कार्यान्वित",
     },
     description: {
@@ -585,13 +585,13 @@ export const SAMPLE_MUNICIPAL_ANNOUNCEMENTS: MunicipalAnnouncement[] = [
     id: "NMC-2026-007",
     title: {
       en: "Public Lokshahi Din & Citizen Grievance Hearing — 5 January 2027",
-      hi: "लोकशाही दिन एवं नागरिक जनसुनवाई — 5 जनवरी 2027",
+      hi: "लोकशाही दिन एवं नागरिक जनसुनवाई — ५ जनवरी २०२७",
       mr: "लोकशाही दिन व नागरिक तक्रार निवारण सुनावणी — ५ जानेवारी २०२७",
     },
     description: {
       en: "Municipal Commissioner and Department Heads will hold an open citizen hearing at the NMC Main Auditorium from 10:30 AM to 1:30 PM. Bring your SamadhanSetu tracking ID for priority review.",
-      hi: "नगर आयुक्त और विभाग प्रमुख मनपा मुख्य सभागार में सुबह 10:30 से दोपहर 1:30 बजे तक जनसुनवाई करेंगे। प्राथमिकता समीक्षा के लिए अपनी समाधानसेतु ट्रैकिंग आईडी साथ लाएं।",
-      mr: "महानगरपालिका आयुक्त व विभागप्रमुखांच्या उपस्थितीत मनपा मुख्य सभागृहात सकाळी 10:30 ते दुपारी 1:30 दरम्यान जनसुनावणी होणार आहे. प्राधान्य तपासणीसाठी समाधानसेतू ट्रॅकिंग आयडी सोबत आणावा.",
+      hi: "नगर आयुक्त और विभाग प्रमुख मनपा मुख्य सभागार में सुबह १०:३० से दोपहर १:३० बजे तक जनसुनवाई करेंगे। प्राथमिकता समीक्षा के लिए अपनी समाधानसेतु ट्रैकिंग आईडी साथ लाएं।",
+      mr: "महानगरपालिका आयुक्त व विभागप्रमुखांच्या उपस्थितीत मनपा मुख्य सभागृहात सकाळी १०:३० ते दुपारी १:३० दरम्यान जनसुनावणी होणार आहे. प्राधान्य तपासणीसाठी समाधानसेतू ट्रॅकिंग आयडी सोबत आणावा.",
     },
     category: "UPCOMING_EVENTS",
     publishedAt: "2026-12-23T09:30:00+05:30",

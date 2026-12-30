@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { formatLocalizedNumber, toLocalizedDigits, type LangCode } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 
 export interface AnimatedNumberSpringOptions {
   bounce?: number;
@@ -12,6 +14,7 @@ export interface AnimatedNumberProps {
   className?: string;
   springOptions?: AnimatedNumberSpringOptions;
   suffix?: string;
+  lang?: LangCode;
 }
 
 export function AnimatedNumber({
@@ -19,7 +22,10 @@ export function AnimatedNumber({
   className = "",
   springOptions,
   suffix = "",
+  lang: propLang,
 }: AnimatedNumberProps) {
+  const [portalLang] = usePortalLang();
+  const activeLang = propLang ?? portalLang;
   const [displayValue, setDisplayValue] = useState<number>(0);
   const currentRef = useRef<number>(0);
 
@@ -49,7 +55,6 @@ export function AnimatedNumber({
     const tick = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(1, elapsed / Math.max(100, durationMs));
-      // Smooth ease-out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
       const next = Math.round(startValue + (target - startValue) * eased);
       currentRef.current = next;
@@ -69,8 +74,8 @@ export function AnimatedNumber({
 
   return (
     <span className={`tabular-nums ${className}`}>
-      {displayValue.toLocaleString("en-IN")}
-      {suffix}
+      {formatLocalizedNumber(displayValue, activeLang)}
+      {toLocalizedDigits(suffix, activeLang)}
     </span>
   );
 }

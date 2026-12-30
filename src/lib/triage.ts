@@ -2,6 +2,10 @@ import { computeCrossLanguageSimilarity } from "./concepts";
 import type { DbClient } from "./db";
 import { getDb } from "./db";
 import { getLocalizedFollowUp } from "./i18n";
+import { computeComplaintSimilarity } from "./incident-similarity";
+import { resolveEffectivePolicyRule } from "./policy-engine/policy-evaluation";
+import { getActivePolicySnapshot } from "./policy-engine/policy-version-service";
+import { getCachedAsync } from "./server-cache";
 import type {
   CategoryRecord,
   DepartmentRecord,
@@ -110,6 +114,29 @@ function rowToDepartment(r: Record<string, unknown>): DepartmentRecord {
     mock_webhook_id: String(r.mock_webhook_id),
     is_real_contact: Boolean(r.is_real_contact),
     notes: String(r.notes),
+  };
+}
+
+export function inferCategoryFromText(text: string): {
+  categoryId: string;
+  confidence: number;
+} {
+  const lower = text.toLowerCase();
+  let bestId = "C001";
+  let bestScore = 0;
+  for (const [catId, kws] of Object.entries(CATEGORY_KEYWORDS)) {
+    let score = 0;
+    for (const kw of kws) {
+      if (lower.includes(kw.toLowerCase())) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = catId;
+    }
+  }
+  return {
+    categoryId: bestId,
+    confidence: bestScore > 0 ? Math.min(0.95, 0.65 + bestScore * 0.1) : 0.55,
   };
 }
 
@@ -243,8 +270,24 @@ export async function previewTriage(input: {
   dbClient?: DbClient;
 }): Promise<TriagePreviewResult> {
   const db = input.dbClient ?? (await getDb());
-  const catRows = await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>();
-  const categories = catRows.map(rowToCategory);
+  const loadCategories = async () =>
+    input.dbClient
+      ? (await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>()).map(rowToCategory)
+      : getCachedAsync("meta:triage_categories", 300_000, async () =>
+          (await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>()).map(rowToCategory)
+        );
+  const loadDepartments = async () =>
+    input.dbClient
+      ? (await db.prepare("SELECT * FROM departments ORDER BY department_id").all<Record<string, unknown>>()).map(rowToDepartment)
+      : getCachedAsync("meta:triage_departments", 300_000, async () =>
+          (await db.prepare("SELECT * FROM departments ORDER BY department_id").all<Record<string, unknown>>()).map(rowToDepartment)
+        );
+
+  const [categories, departments, activePolicy] = await Promise.all([
+    loadCategories(),
+    loadDepartments(),
+    getActivePolicySnapshot().catch(() => null),
+  ]);
 
   const lower = input.complaintText.toLowerCase();
   let matchedCategory: CategoryRecord | undefined;
@@ -282,12 +325,49 @@ export async function previewTriage(input: {
     }
   }
 
-  const deptRow = await db
-    .prepare("SELECT * FROM departments WHERE department_id = ?")
-    .get<Record<string, unknown>>(matchedCategory.responsible_department_id);
-  const department = rowToDepartment(deptRow!);
-
   const loc = extractLocation(input.complaintText, input.taluka, input.locality);
+  const policyRule = activePolicy
+    ? resolveEffectivePolicyRule(activePolicy, matchedCategory.category_id, loc.taluka)
+    : null;
+
+  if (policyRule) {
+    matchedCategory = {
+      ...matchedCategory,
+      responsible_department_id: policyRule.departmentId,
+      responsible_department: policyRule.departmentName,
+      sla_days: policyRule.slaDays,
+      auto_resolution_allowed: policyRule.requireReview ? false : matchedCategory.auto_resolution_allowed,
+    };
+  }
+
+  let department: DepartmentRecord | undefined = departments.find(
+    (d) => d.department_id === matchedCategory!.responsible_department_id
+  );
+  if (!department) {
+    const deptRow = await db
+      .prepare("SELECT * FROM departments WHERE department_id = ?")
+      .get<Record<string, unknown>>(matchedCategory.responsible_department_id);
+    const fallbackDeptRow =
+      deptRow ??
+      (await db
+        .prepare("SELECT * FROM departments ORDER BY department_id ASC LIMIT 1")
+        .get<Record<string, unknown>>());
+    department = fallbackDeptRow
+      ? rowToDepartment(fallbackDeptRow)
+      : {
+          department_id: matchedCategory.responsible_department_id || "D008",
+          department_name: matchedCategory.responsible_department || "General Administration",
+          service_scope: "General municipal & civic services",
+          jurisdiction_type: "DISTRICT",
+          jurisdiction_mapping: "Nanded District",
+          contact_email_demo: "municipal.officer@nanded.samadhansetu.in",
+          contact_channel: "PORTAL",
+          mock_webhook_id: "MOCK-WEBHOOK-D008",
+          is_real_contact: false,
+          notes: "Fallback department record",
+        };
+  }
+
   const spam = detectSpam(input.complaintText);
   const { priority, rationale: priorityRationale } = computePriority(input.complaintText, matchedCategory);
 
@@ -315,17 +395,49 @@ export async function previewTriage(input: {
   if (spam.suspected) policyFlags.push("SUSPECTED_SPAM_QUARANTINE");
   if (missingFields.length > 0) policyFlags.push("NEEDS_CITIZEN_INFO");
 
-  // Find similar cases in same category and/or taluka/locality
-  const similarRows = await db
-    .prepare(
-      `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
-       FROM grievances
-       WHERE category_id = ? AND is_quarantined = 0
-         AND (? = '' OR broad_location_taluka = ?)
-       ORDER BY submission_date DESC
-       LIMIT 4`
-    )
-    .all<Record<string, unknown>>(matchedCategory.category_id, loc.taluka, loc.taluka);
+  const refDate = input.submissionDate || new Date().toISOString().slice(0, 10);
+  const shouldCheckCandidates = Boolean(loc.taluka && loc.locality && !spam.suspected);
+
+  // Run similar-case retrieval and incident-grouping candidate lookup in parallel
+  const [similarRows, candidates] = await Promise.all([
+    db
+      .prepare(
+        `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
+         FROM grievances
+         WHERE category_id = ? AND is_quarantined = 0 AND sensitive = 0
+           AND (? = '' OR broad_location_taluka = ?)
+         ORDER BY submission_date DESC
+         LIMIT 4`
+      )
+      .all<Record<string, unknown>>(matchedCategory.category_id, loc.taluka, loc.taluka),
+    shouldCheckCandidates
+      ? db
+          .prepare(
+            `SELECT g.grievance_id, g.complaint_text, g.language, g.submission_date, g.incident_id
+             FROM grievances g
+             WHERE g.category_id = ?
+               AND g.broad_location_taluka = ?
+               AND LOWER(g.broad_location_locality) = LOWER(?)
+               AND g.is_quarantined = 0
+               AND ABS(NULLIF(g.submission_date, '')::date - NULLIF(?::text, '')::date) <= ?
+             ORDER BY g.submission_date DESC, g.grievance_id DESC
+             LIMIT 10`
+          )
+          .all<{
+            grievance_id: string;
+            complaint_text: string;
+            language: string;
+            submission_date: string;
+            incident_id: string | null;
+          }>(
+            matchedCategory.category_id,
+            loc.taluka,
+            loc.locality,
+            refDate,
+            INCIDENT_WINDOW_DAYS
+          )
+      : Promise.resolve([]),
+  ]);
 
   const similarCases = similarRows.map((r) => {
     const sameLocality =
@@ -351,51 +463,54 @@ export async function previewTriage(input: {
     };
   });
 
-  const refDate = input.submissionDate || new Date().toISOString().slice(0, 10);
   let matchedIncident: IncidentRecord | null = null;
   let incidentMatchStatus: "NONE" | "CONFIRMED_GROUP" | "POSSIBLE_MATCH" = "NONE";
   const incidentMatchEvidence: string[] = [];
   let possibleMatchGrievanceId: string | null = null;
 
-  if (loc.taluka && loc.locality && !spam.suspected) {
-    const candidates = await db
-      .prepare(
-        `SELECT g.grievance_id, g.complaint_text, g.language, g.submission_date, g.incident_id
-         FROM grievances g
-         WHERE g.category_id = ?
-           AND g.broad_location_taluka = ?
-           AND LOWER(g.broad_location_locality) = LOWER(?)
-           AND g.is_quarantined = 0
-           AND ABS(NULLIF(g.submission_date, '')::date - NULLIF(?::text, '')::date) <= ?
-         ORDER BY g.submission_date DESC, g.grievance_id DESC
-         LIMIT 10`
-      )
-      .all<{
-        grievance_id: string;
-        complaint_text: string;
-        language: string;
-        submission_date: string;
-        incident_id: string | null;
-      }>(
-        matchedCategory.category_id,
-        loc.taluka,
-        loc.locality,
-        refDate,
-        INCIDENT_WINDOW_DAYS
-      );
+  if (shouldCheckCandidates) {
 
     let bestConfirmed: (typeof candidates)[0] | null = null;
     let bestConfirmedConcepts: string[] = [];
+    let bestConfirmedScore = 0;
+    let bestConfirmedExplanation = "";
     let bestPossible: (typeof candidates)[0] | null = null;
+    let bestPossibleExplanation = "";
 
     for (const cand of candidates) {
-      const sim = computeCrossLanguageSimilarity(input.complaintText, cand.complaint_text);
-      if (sim.sharedConcepts.length > 0 && sim.score >= 0.5) {
+      const simBreakdown = computeComplaintSimilarity(
+        {
+          complaintText: input.complaintText,
+          language: input.language || "en",
+          categoryId: matchedCategory.category_id,
+          departmentId: matchedCategory.responsible_department_id,
+          taluka: loc.taluka,
+          locality: loc.locality,
+          submissionDate: refDate || new Date().toISOString().slice(0, 10),
+        },
+        {
+          grievanceId: cand.grievance_id,
+          complaintText: cand.complaint_text,
+          language: cand.language,
+          categoryId: matchedCategory.category_id,
+          departmentId: matchedCategory.responsible_department_id,
+          taluka: loc.taluka,
+          locality: loc.locality,
+          submissionDate: cand.submission_date,
+        }
+      );
+
+      if (simBreakdown.decision === "CONFIRMED_GROUP" && simBreakdown.totalScore > bestConfirmedScore) {
         bestConfirmed = cand;
-        bestConfirmedConcepts = sim.sharedConcepts;
-        break;
+        bestConfirmedConcepts = simBreakdown.sharedConcepts;
+        bestConfirmedScore = simBreakdown.totalScore;
+        bestConfirmedExplanation = simBreakdown.explanation;
+      } else if (simBreakdown.decision === "POSSIBLE_MATCH" && !bestPossible) {
+        bestPossible = cand;
+        bestPossibleExplanation = simBreakdown.explanation;
       } else if (!bestPossible) {
         bestPossible = cand;
+        bestPossibleExplanation = simBreakdown.explanation;
       }
     }
 
@@ -403,6 +518,7 @@ export async function previewTriage(input: {
       incidentMatchStatus = "CONFIRMED_GROUP";
       possibleMatchGrievanceId = bestConfirmed.grievance_id;
       incidentMatchEvidence.push(
+        `AI Similarity Score: ${bestConfirmedScore}% — ${bestConfirmedExplanation}`,
         `Cross-language issue concepts matched: ${bestConfirmedConcepts.join(", ")}`,
         `Same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and within ${INCIDENT_WINDOW_DAYS}-day window`,
         `Matched report ${bestConfirmed.grievance_id} (${bestConfirmed.language}, ${bestConfirmed.submission_date})`
@@ -431,7 +547,7 @@ export async function previewTriage(input: {
       incidentMatchStatus = "POSSIBLE_MATCH";
       possibleMatchGrievanceId = bestPossible.grievance_id;
       incidentMatchEvidence.push(
-        `Possible match awaiting human review: same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and ${INCIDENT_WINDOW_DAYS}-day window with ${bestPossible.grievance_id} (${bestPossible.language}), but issue description overlap is uncertain.`
+        `Possible match awaiting human review: same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and ${INCIDENT_WINDOW_DAYS}-day window with ${bestPossible.grievance_id} (${bestPossible.language}). ${bestPossibleExplanation}`
       );
     }
   }

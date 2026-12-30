@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Bot,
   Building2,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -36,8 +37,11 @@ const AgentPipelineVisualizer = dynamic(
 );
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { AiRecommendationPanel } from "@/components/AiRecommendationPanel";
+import { WorkPhotoDocumentation } from "@/components/shared/WorkPhotoDocumentation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { OfficerFieldTaskPanel } from "@/components/officer/OfficerFieldTaskPanel";
+import { MultiDeptWorkflowPanel } from "@/components/officer/MultiDeptWorkflowPanel";
+import { EscalationTimelinePanel } from "@/components/officer/EscalationTimelinePanel";
 const IncidentClusterPanel = dynamic(
   () => import("@/components/IncidentClusterPanel").then((m) => m.IncidentClusterPanel),
   { ssr: false, loading: () => <div className="h-44 rounded-xl bg-slate-100 animate-pulse" /> }
@@ -231,14 +235,14 @@ export function StaffWorkbench({
   const [criticalExpanded, setCriticalExpanded] = useState(false);
   const [criticalCollapsed, setCriticalCollapsed] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(initialWorkspaceOpen);
-  const [detailTab, setDetailTab] = useState<"overview" | "actions" | "ai" | "audit">("overview");
+  const [detailTab, setDetailTab] = useState<"overview" | "actions" | "work_photos" | "ai" | "audit">("overview");
   const pendingMobileScrollIdRef = useRef<string | null>(null);
   const detailHeaderRef = useRef<HTMLDivElement | null>(null);
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   function openComplaintWorkspace(
     grievanceId: string,
-    tab: "overview" | "actions" | "ai" | "audit" = "overview"
+    tab: "overview" | "actions" | "work_photos" | "ai" | "audit" = "overview"
   ) {
     pendingMobileScrollIdRef.current = grievanceId;
     onSelectId(grievanceId);
@@ -1181,10 +1185,10 @@ export function StaffWorkbench({
               )}
 
               {/* Main Complaint Queue Table + Optional Selected Complaint Workspace */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
               <div
                 className={`${
-                  workspaceOpen ? "xl:col-span-5" : "xl:col-span-12"
+                  workspaceOpen ? "xl:col-span-5 xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)]" : "xl:col-span-12"
                 } min-w-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden flex flex-col`}
               >
                 <div className="px-3 sm:px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
@@ -1570,7 +1574,7 @@ export function StaffWorkbench({
                     </div>
 
                     {/* Desktop Table */}
-                    <div className="hidden md:block overflow-x-auto flex-1">
+                    <div className="hidden md:block overflow-x-auto overflow-y-auto flex-1 min-h-0">
                       <table className="w-full table-fixed text-left border-collapse text-xs">
                       <thead className="bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wide text-[#64748B] border-b border-[#E2E8F0] sticky top-0 z-10">
                         <tr>
@@ -1831,7 +1835,7 @@ export function StaffWorkbench({
 
           {/* Selected Complaint Investigation Workspace */}
           {workspaceOpen && (
-          <div className="xl:col-span-7 min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-xs flex flex-col">
+          <div className="xl:col-span-7 xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)] min-w-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-xs flex flex-col">
             {loadingDetail ? (
               <div className="p-8 space-y-3">
                 <div className="h-6 w-48 bg-slate-200 rounded animate-pulse" />
@@ -1897,6 +1901,7 @@ export function StaffWorkbench({
                         session.role === "ADMIN" ? "Forward / Assign & Actions" : "Officer Actions",
                         Send,
                       ],
+                      ["work_photos", "Work Documentation", Camera],
                       ["ai", "AI Decision Support", Bot],
                       ["audit", `Incident & Audit (${detail.auditEvents.length})`, History],
                     ] as const
@@ -1918,11 +1923,27 @@ export function StaffWorkbench({
                 </div>
 
                 <div className="flex-1 overflow-y-auto min-h-0">
+                {detailTab === "work_photos" && (
+                  <div className="p-5">
+                    <WorkPhotoDocumentation
+                      grievanceId={detail.grievance.grievance_id}
+                      mode="OFFICER"
+                      onUpdated={async () => {
+                        await onRefreshCase?.();
+                      }}
+                    />
+                  </div>
+                )}
+
                 {detailTab === "ai" && (
                   <div className="p-5">
                     <AiRecommendationPanel
                       grievanceId={detail.grievance.grievance_id}
+                      grievanceVersionKey={`${detail.grievance.department_id}|${detail.grievance.priority}|${detail.grievance.sla_days}|${detail.grievance.status}|${detail.grievance.assigned_officer_name ?? ""}|${detail.grievance.updated_at}`}
                       readOnly={Boolean(session.isSupervisory && session.readOnly)}
+                      onApplyRecommendation={async () => {
+                        await onRefreshCase?.();
+                      }}
                     />
                   </div>
                 )}
@@ -2406,6 +2427,20 @@ export function StaffWorkbench({
                         </div>
                       </div>
                     )}
+
+                    {/* Multi-Department Coordination & SLA Escalation (below Step 2 for clean workflow) */}
+                    <MultiDeptWorkflowPanel
+                      grievanceId={gid}
+                      departments={departments}
+                      session={session}
+                      onWorkflowChanged={onRefreshCase}
+                    />
+
+                    <EscalationTimelinePanel
+                      grievanceId={gid}
+                      session={session}
+                      onEscalationChanged={onRefreshCase}
+                    />
 
                     {/* More Officer Options */}
                     <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 space-y-3">

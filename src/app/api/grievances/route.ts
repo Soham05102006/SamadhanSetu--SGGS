@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { validateComplaintServiceArea } from "@/lib/city-service";
 import { getDb } from "@/lib/db";
-import { createConfirmedGrievance, listGrievances } from "@/lib/grievance-service";
+import {
+  createConfirmedGrievance,
+  listGrievances,
+  PolicyAnswerValidationError,
+  PolicyVersionConflictError,
+} from "@/lib/grievance-service";
 import { consumeDistributedRateLimit } from "@/lib/shared-state";
 
 export async function GET(req: Request) {
@@ -91,6 +96,9 @@ export async function POST(req: Request) {
   let wardName: string | null = null;
   let locationMethod: string | null = null;
   let locationSelectedAt: string | null = null;
+  let clientPolicyVersionId: string | null = null;
+  let clientSubmissionId: string | null = null;
+  let answersJson: Record<string, unknown> = {};
 
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData();
@@ -106,6 +114,16 @@ export async function POST(req: Request) {
     wardName = form.get("wardName") ? String(form.get("wardName")) : null;
     locationMethod = form.get("locationMethod") ? String(form.get("locationMethod")) : null;
     locationSelectedAt = form.get("locationSelectedAt") ? String(form.get("locationSelectedAt")) : null;
+    clientPolicyVersionId = form.get("policyVersionId") ? String(form.get("policyVersionId")) : null;
+    clientSubmissionId = form.get("clientSubmissionId") ? String(form.get("clientSubmissionId")) : null;
+    const rawAns = form.get("answersJson");
+    if (typeof rawAns === "string" && rawAns.trim()) {
+      try {
+        answersJson = JSON.parse(rawAns) as Record<string, unknown>;
+      } catch {
+        return NextResponse.json({ error: "Invalid answersJson payload." }, { status: 400 });
+      }
+    }
     const cat = form.get("categoryId");
     categoryId = cat ? String(cat) : undefined;
     citizenName = form.get("citizenName") ? String(form.get("citizenName")) : undefined;
@@ -125,6 +143,11 @@ export async function POST(req: Request) {
     wardName = typeof body.wardName === "string" ? body.wardName : null;
     locationMethod = typeof body.locationMethod === "string" ? body.locationMethod : null;
     locationSelectedAt = typeof body.locationSelectedAt === "string" ? body.locationSelectedAt : null;
+    clientPolicyVersionId = typeof body.policyVersionId === "string" ? body.policyVersionId : null;
+    clientSubmissionId = typeof body.clientSubmissionId === "string" ? body.clientSubmissionId : null;
+    if (body.answersJson && typeof body.answersJson === "object" && !Array.isArray(body.answersJson)) {
+      answersJson = body.answersJson as Record<string, unknown>;
+    }
     categoryId = body.categoryId ? String(body.categoryId) : undefined;
     citizenName = body.citizenName ? String(body.citizenName) : undefined;
     citizenContact = body.citizenContact ? String(body.citizenContact) : undefined;
@@ -166,25 +189,63 @@ export async function POST(req: Request) {
       { status: 403 }
     );
   }
-  const created = await createConfirmedGrievance({
-    complaintText,
-    language,
-    taluka,
-    locality,
-    categoryId,
-    citizenName,
-    citizenContact,
-    citizenUserId: session.userId,
-    submissionDate,
-    files,
-    latitude: lat,
-    longitude: lng,
-    resolvedAddress,
-    wardName,
-    locationMethod,
-    locationSelectedAt,
-  });
-
-  return NextResponse.json(created, { status: 201 });
+  try {
+    const created = await createConfirmedGrievance({
+      complaintText,
+      language,
+      taluka,
+      locality,
+      categoryId,
+      citizenName,
+      citizenContact,
+      citizenUserId: session.userId,
+      submissionDate,
+      files,
+      latitude: lat,
+      longitude: lng,
+      resolvedAddress,
+      wardName,
+      locationMethod,
+      locationSelectedAt,
+      clientPolicyVersionId,
+      answersJson,
+      clientSubmissionId,
+    });
+    return NextResponse.json(created, { status: created.deduplicated ? 200 : 201 });
+  } catch (err) {
+    if (err instanceof PolicyVersionConflictError) {
+      return NextResponse.json(
+        {
+          error: err.message,
+          code: err.code,
+          activeVersionId: err.activeVersionId,
+          clientVersionId: err.clientVersionId,
+          missingFields: err.missingFields,
+          invalidFields: err.invalidFields,
+        },
+        { status: 409 }
+      );
+    }
+    if (err instanceof PolicyAnswerValidationError) {
+      return NextResponse.json(
+        {
+          error: err.message,
+          code: err.code,
+          missingFields: err.missingFields,
+          invalidFields: err.invalidFields,
+        },
+        { status: 400 }
+      );
+    }
+    const msg = err instanceof Error ? err.message : "";
+    if (
+      /Unsupported attachment format|Attachment .* exceeds|Maximum \d+ attachments|Invalid .* attachment|Complaint text is required/i.test(
+        msg
+      )
+    ) {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
+    throw err;
+  }
 }
 

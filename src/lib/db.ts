@@ -142,6 +142,9 @@ function getPool(): Pool {
       keepAlive: true,
       keepAliveInitialDelayMillis: 10_000,
     });
+    pool.on("connect", (client) => {
+      client.query("SET search_path TO public, extensions").catch(() => {});
+    });
     pool.on("error", (err) => {
       console.warn("[pg pool] idle client error:", err.message);
     });
@@ -158,11 +161,17 @@ function isTransientConnectionError(err: unknown): boolean {
   return (
     combined.includes("connection terminated") ||
     combined.includes("connection timeout") ||
+    combined.includes("query read timeout") ||
     combined.includes("econnreset") ||
     combined.includes("etimedout") ||
     combined.includes("epipe") ||
     combined.includes("eai_again")
   );
+}
+
+function isSearchPathMissError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  return code === "42P01";
 }
 
 function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbClient {
@@ -182,6 +191,16 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
         }
         return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
       } catch (err) {
+        if (poolForTx && isSearchPathMissError(err)) {
+          const retryClient = await poolForTx.connect();
+          try {
+            await retryClient.query("SET search_path TO public, extensions");
+            const res = await retryClient.query<T>(pgSql, params);
+            return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
+          } finally {
+            retryClient.release();
+          }
+        }
         if (poolForTx && isTransientConnectionError(err)) {
           const res = await runner.query<T>(pgSql, params);
           return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
@@ -202,7 +221,25 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
       return { changes: rowCount };
     },
     async exec(sql: string) {
-      await runner.query(sql);
+      try {
+        await runner.query(sql);
+      } catch (err) {
+        if (poolForTx && isSearchPathMissError(err)) {
+          const retryClient = await poolForTx.connect();
+          try {
+            await retryClient.query("SET search_path TO public, extensions");
+            await retryClient.query(sql);
+            return;
+          } finally {
+            retryClient.release();
+          }
+        }
+        if (poolForTx && isTransientConnectionError(err)) {
+          await runner.query(sql);
+          return;
+        }
+        throw err;
+      }
     },
     prepare(sql: string): PreparedStatement {
       return {
@@ -219,9 +256,16 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
         return fn(client);
       }
       const pgClient = await poolForTx.connect();
+      let clientBroken = false;
+      const onClientError = (err: Error) => {
+        clientBroken = true;
+        console.warn("[pg pool] transaction client error:", err.message);
+      };
+      pgClient.on("error", onClientError);
       const txClient = createClientWrapper(pgClient);
       try {
         await pgClient.query("BEGIN");
+        await pgClient.query("SET LOCAL search_path TO public, extensions");
         const result = await fn(txClient);
         await pgClient.query("COMMIT");
         return result;
@@ -229,7 +273,8 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
         await pgClient.query("ROLLBACK").catch(() => {});
         throw err;
       } finally {
-        pgClient.release();
+        pgClient.off("error", onClientError);
+        pgClient.release(clientBroken);
       }
     },
   };
@@ -315,10 +360,39 @@ const ALL_TABLES = [
   "interviewer_background_jobs",
   "staff_tasks",
   "staff_task_evidence",
+  "hotspot_records",
+  "hotspot_complaint_links",
+  "hotspot_metrics",
+  "hotspot_insights",
+  "hotspot_config",
+  "policy_versions",
+  "policy_departments",
+  "policy_categories",
+  "policy_fields",
+  "policy_local_rules",
+  "policy_activation_logs",
+  "submission_idempotency",
+  "policy_approval_requests",
+  "policy_decision_records",
+  "sla_holidays",
+  "policy_digital_twin_scenarios",
+  "push_subscriptions",
+  "grievance_tasks",
+  "grievance_task_evidence",
+  "task_dependencies",
+  "task_transfer_history",
+  "task_handoff_alerts",
+  "task_loop_detection_rules",
+  "grievance_escalations",
+  "work_photos",
+  "incident_similarity_scores",
+  "incident_audit_logs",
+  "incident_similarity_config",
 ];
 
 async function createSchema(db: DbClient) {
   await db.exec(`
+    CREATE SEQUENCE IF NOT EXISTS grievance_id_seq START WITH 801;
     CREATE TABLE IF NOT EXISTS departments (
       department_id TEXT PRIMARY KEY,
       department_name TEXT NOT NULL,
@@ -1309,6 +1383,655 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_grievances_quar_sub_id ON grievances(is_quarantined, submission_date DESC, grievance_id DESC);
     CREATE INDEX IF NOT EXISTS idx_grievances_quar_inc_sub ON grievances(is_quarantined, incident_id, submission_date DESC);
     CREATE INDEX IF NOT EXISTS idx_info_req_grv_created ON info_requests(grievance_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS hotspot_records (
+      hotspot_id TEXT PRIMARY KEY,
+      location_identifier TEXT NOT NULL,
+      location_name TEXT NOT NULL,
+      taluka TEXT NOT NULL DEFAULT '',
+      locality TEXT NOT NULL DEFAULT '',
+      ward_name TEXT,
+      latitude DOUBLE PRECISION,
+      longitude DOUBLE PRECISION,
+      location_precision TEXT NOT NULL DEFAULT 'LOCALITY',
+      primary_category TEXT NOT NULL,
+      related_categories_json TEXT NOT NULL DEFAULT '[]',
+      department_id TEXT,
+      department_name TEXT,
+      pattern_types_json TEXT NOT NULL DEFAULT '[]',
+      hotspot_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      confidence_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      data_coverage DOUBLE PRECISION NOT NULL DEFAULT 0,
+      severity_level TEXT NOT NULL DEFAULT 'LOW',
+      trend_direction TEXT NOT NULL DEFAULT 'STABLE',
+      complaint_count INTEGER NOT NULL DEFAULT 0,
+      distinct_citizen_count INTEGER NOT NULL DEFAULT 0,
+      duplicate_suppressed_count INTEGER NOT NULL DEFAULT 0,
+      recurrence_count INTEGER NOT NULL DEFAULT 0,
+      first_detected_at TEXT NOT NULL,
+      last_reported_at TEXT NOT NULL,
+      last_updated_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      is_insufficient_data INTEGER NOT NULL DEFAULT 0,
+      is_bulk_flagged INTEGER NOT NULL DEFAULT 0,
+      explanation_text TEXT NOT NULL DEFAULT '',
+      suggested_action TEXT NOT NULL DEFAULT '',
+      score_breakdown_json TEXT NOT NULL DEFAULT '{}'
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_complaint_links (
+      id TEXT PRIMARY KEY,
+      hotspot_id TEXT NOT NULL REFERENCES hotspot_records(hotspot_id) ON DELETE CASCADE,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      relationship_type TEXT NOT NULL DEFAULT 'PRIMARY',
+      matching_confidence DOUBLE PRECISION NOT NULL DEFAULT 0.8,
+      is_duplicate_of TEXT,
+      citizen_hash TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE(hotspot_id, grievance_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_metrics (
+      id TEXT PRIMARY KEY,
+      hotspot_id TEXT NOT NULL REFERENCES hotspot_records(hotspot_id) ON DELETE CASCADE,
+      period_key TEXT NOT NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      complaint_count INTEGER NOT NULL DEFAULT 0,
+      distinct_citizen_count INTEGER NOT NULL DEFAULT 0,
+      severity_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      recurrence_count INTEGER NOT NULL DEFAULT 0,
+      trend_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      growth_rate DOUBLE PRECISION NOT NULL DEFAULT 0,
+      data_coverage DOUBLE PRECISION NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_insights (
+      id TEXT PRIMARY KEY,
+      hotspot_id TEXT NOT NULL REFERENCES hotspot_records(hotspot_id) ON DELETE CASCADE,
+      insight_type TEXT NOT NULL,
+      explanation TEXT NOT NULL,
+      suggested_action TEXT NOT NULL,
+      evidence_reference TEXT NOT NULL DEFAULT '',
+      suggested_department_id TEXT,
+      suggested_priority TEXT NOT NULL DEFAULT 'MEDIUM',
+      human_verification_required INTEGER NOT NULL DEFAULT 1,
+      is_hypothesis INTEGER NOT NULL DEFAULT 1,
+      confidence DOUBLE PRECISION NOT NULL DEFAULT 0.7,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS hotspot_config (
+      config_id TEXT PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      last_analysis_at TEXT,
+      last_analysis_duration_ms INTEGER,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_hotspot_records_score ON hotspot_records(hotspot_score DESC, severity_level);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_records_loc ON hotspot_records(location_identifier, primary_category);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_links_grv ON hotspot_complaint_links(grievance_id);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_links_hs ON hotspot_complaint_links(hotspot_id, relationship_type);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_metrics_hs ON hotspot_metrics(hotspot_id, period_key);
+    CREATE INDEX IF NOT EXISTS idx_hotspot_insights_hs ON hotspot_insights(hotspot_id, insight_type);
+    CREATE TABLE IF NOT EXISTS policy_versions (
+      version_id TEXT PRIMARY KEY,
+      version_name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'DRAFT',
+      validation_status TEXT NOT NULL DEFAULT 'PENDING',
+      validation_report_json TEXT NOT NULL DEFAULT '{}',
+      checksum TEXT NOT NULL,
+      uploaded_by TEXT,
+      created_at TEXT NOT NULL,
+      activated_at TEXT,
+      previous_active_version_id TEXT
+    );
+    CREATE TABLE IF NOT EXISTS policy_departments (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      department_id TEXT NOT NULL,
+      department_name TEXT NOT NULL,
+      service_scope TEXT NOT NULL,
+      jurisdiction_type TEXT NOT NULL,
+      jurisdiction_mapping TEXT NOT NULL,
+      contact_email_demo TEXT NOT NULL,
+      contact_channel TEXT NOT NULL,
+      mock_webhook_id TEXT NOT NULL,
+      is_real_contact INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (version_id, department_id)
+    );
+    CREATE TABLE IF NOT EXISTS policy_categories (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      category_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      subcategory TEXT NOT NULL,
+      responsible_department_id TEXT NOT NULL,
+      responsible_department TEXT NOT NULL,
+      default_assignee TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      sensitive INTEGER NOT NULL DEFAULT 0,
+      identity_hiding INTEGER NOT NULL DEFAULT 0,
+      default_priority TEXT NOT NULL,
+      auto_resolution_allowed INTEGER NOT NULL DEFAULT 1,
+      policy_note TEXT NOT NULL DEFAULT '',
+      required_fields TEXT NOT NULL DEFAULT '',
+      evidence_mode TEXT NOT NULL DEFAULT 'standard',
+      escalation_hours TEXT NOT NULL DEFAULT '24|12',
+      PRIMARY KEY (version_id, category_id)
+    );
+    CREATE TABLE IF NOT EXISTS policy_fields (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      field_id TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      field_type TEXT NOT NULL,
+      field_constraint TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (version_id, field_id)
+    );
+    CREATE TABLE IF NOT EXISTS policy_local_rules (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      category_id TEXT NOT NULL,
+      taluka TEXT NOT NULL,
+      department_id TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      require_review INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (version_id, category_id, taluka)
+    );
+    CREATE TABLE IF NOT EXISTS policy_activation_logs (
+      log_id TEXT PRIMARY KEY,
+      action_type TEXT NOT NULL,
+      from_version_id TEXT,
+      to_version_id TEXT NOT NULL,
+      actor_user_id TEXT,
+      actor_name TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      details_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS submission_idempotency (
+      citizen_user_id TEXT NOT NULL,
+      client_submission_id TEXT NOT NULL,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE RESTRICT,
+      response_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (citizen_user_id, client_submission_id)
+    );
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS policy_version_id TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS answers_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS evidence_mode TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS escalation_hours TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS due_date TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS response_deadline_at TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS reminder_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS followup_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS last_followup_at TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS citizen_response_state TEXT NOT NULL DEFAULT 'AWAITING_RESPONSE';
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS requires_officer_attention INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS delivery_status TEXT NOT NULL DEFAULT 'SENT';
+    CREATE INDEX IF NOT EXISTS idx_policy_versions_status ON policy_versions(status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_policy_local_rules_lookup ON policy_local_rules(version_id, category_id, taluka);
+    CREATE INDEX IF NOT EXISTS idx_policy_activation_logs_created ON policy_activation_logs(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_policy_version ON grievances(policy_version_id);
+    CREATE INDEX IF NOT EXISTS idx_info_requests_silent ON info_requests(status, citizen_response_state, response_deadline_at);
+    CREATE INDEX IF NOT EXISTS idx_submission_idempotency_grv ON submission_idempotency(grievance_id);
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS manifest_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS file_hashes_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS risk_level TEXT NOT NULL DEFAULT 'LOW';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS risk_summary_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'NOT_REQUIRED';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approved_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approved_at TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approval_comment TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS activated_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS activation_reason TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS scheduled_for TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS scheduled_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rolled_back_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rolled_back_at TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rollback_reason TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rollout_mode TEXT NOT NULL DEFAULT 'FULL';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rollout_percentage INTEGER NOT NULL DEFAULT 100;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS auto_rollback_threshold REAL;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS environment TEXT NOT NULL DEFAULT 'STAGING';
+    CREATE TABLE IF NOT EXISTS policy_approval_requests (
+      request_id TEXT PRIMARY KEY,
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      compared_against_version_id TEXT,
+      risk_level TEXT NOT NULL DEFAULT 'LOW',
+      risk_summary_json TEXT NOT NULL DEFAULT '{}',
+      diff_summary_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      requested_by TEXT NOT NULL,
+      requested_by_name TEXT NOT NULL,
+      request_comment TEXT NOT NULL DEFAULT '',
+      reviewed_by TEXT,
+      reviewed_by_name TEXT,
+      review_comment TEXT,
+      created_at TEXT NOT NULL,
+      reviewed_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS policy_decision_records (
+      decision_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      policy_version_id TEXT NOT NULL,
+      matched_category_id TEXT NOT NULL,
+      matched_rule_summary TEXT NOT NULL DEFAULT '',
+      department_id TEXT NOT NULL,
+      department_name TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      priority TEXT NOT NULL,
+      confidence REAL NOT NULL DEFAULT 0,
+      locality_rule_used INTEGER NOT NULL DEFAULT 0,
+      human_review_required INTEGER NOT NULL DEFAULT 0,
+      human_review_status TEXT NOT NULL DEFAULT 'NOT_REQUIRED',
+      overridden_by_officer INTEGER NOT NULL DEFAULT 0,
+      override_reason TEXT,
+      shadow_version_id TEXT,
+      shadow_department_id TEXT,
+      shadow_differs INTEGER NOT NULL DEFAULT 0,
+      explanation_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sla_holidays (
+      holiday_date TEXT PRIMARY KEY,
+      holiday_name TEXT NOT NULL,
+      department_id TEXT NOT NULL DEFAULT '*',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS policy_digital_twin_scenarios (
+      scenario_id TEXT PRIMARY KEY,
+      scenario_name TEXT NOT NULL,
+      policy_version_id TEXT NOT NULL,
+      baseline_version_id TEXT,
+      horizon_days INTEGER NOT NULL DEFAULT 30,
+      config_json TEXT NOT NULL DEFAULT '{}',
+      result_json TEXT NOT NULL DEFAULT '{}',
+      created_by TEXT NOT NULL,
+      created_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_policy_approval_version ON policy_approval_requests(version_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_policy_decision_grv ON policy_decision_records(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_policy_decision_version ON policy_decision_records(policy_version_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_digital_twin_version_created ON policy_digital_twin_scenarios(policy_version_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_geo_cat_status ON grievances(broad_location_taluka, category_id, status);
+    CREATE INDEX IF NOT EXISTS idx_grievances_policy_created ON grievances(policy_version_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      subscription_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      endpoint TEXT UNIQUE NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      user_agent TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id);
+
+    CREATE TABLE IF NOT EXISTS grievance_tasks (
+      task_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_code TEXT NOT NULL,
+      department_id TEXT NOT NULL REFERENCES departments(department_id),
+      assigned_owner_user_id TEXT,
+      assigned_owner_name TEXT,
+      assigned_staff_id TEXT,
+      assigned_staff_name TEXT,
+      linked_staff_task_id TEXT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      priority TEXT NOT NULL DEFAULT 'MEDIUM',
+      status TEXT NOT NULL DEFAULT 'AVAILABLE',
+      is_required INTEGER NOT NULL DEFAULT 1,
+      due_date TEXT,
+      started_at TEXT,
+      completed_at TEXT,
+      completion_remarks TEXT,
+      progress_note TEXT NOT NULL DEFAULT '',
+      evidence_count INTEGER NOT NULL DEFAULT 0,
+      state_fingerprint TEXT NOT NULL,
+      loop_frozen INTEGER NOT NULL DEFAULT 0,
+      needs_senior_review INTEGER NOT NULL DEFAULT 0,
+      senior_owner_user_id TEXT,
+      senior_owner_name TEXT,
+      created_by_user_id TEXT,
+      created_by_name TEXT,
+      assigned_by_user_id TEXT,
+      assigned_by_name TEXT,
+      reviewer_user_id TEXT,
+      reviewer_name TEXT,
+      reviewer_comment TEXT,
+      reviewed_at TEXT,
+      idempotency_key TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS assigned_staff_id TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS assigned_staff_name TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'MEDIUM';
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS started_at TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS completed_at TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS completion_remarks TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS created_by_user_id TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS created_by_name TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS assigned_by_user_id TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS assigned_by_name TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS reviewer_user_id TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS reviewer_name TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS reviewer_comment TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS reviewed_at TEXT;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS needs_senior_review INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE grievance_tasks ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+    UPDATE grievance_tasks SET status = 'AVAILABLE' WHERE status = 'READY';
+    UPDATE grievance_tasks SET status = 'NEEDS_SENIOR_REVIEW', needs_senior_review = 1 WHERE status = 'FROZEN_LOOP';
+    CREATE INDEX IF NOT EXISTS idx_grv_tasks_grv ON grievance_tasks(grievance_id, task_code ASC);
+    CREATE INDEX IF NOT EXISTS idx_grv_tasks_dept ON grievance_tasks(department_id, status);
+    CREATE INDEX IF NOT EXISTS idx_grv_tasks_staff ON grievance_tasks(assigned_staff_id, status);
+    CREATE INDEX IF NOT EXISTS idx_grv_tasks_dept_status_due ON grievance_tasks(department_id, status, due_date);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_grv_tasks_idem ON grievance_tasks(grievance_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS grievance_task_evidence (
+      evidence_id TEXT PRIMARY KEY,
+      task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      submitted_by_user_id TEXT NOT NULL,
+      submitted_by_name TEXT NOT NULL,
+      work_performed TEXT NOT NULL DEFAULT '',
+      completion_remarks TEXT NOT NULL DEFAULT '',
+      file_name TEXT,
+      mime_type TEXT,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      storage_path TEXT,
+      review_status TEXT NOT NULL DEFAULT 'PENDING',
+      reviewer_user_id TEXT,
+      reviewer_comment TEXT,
+      created_at TEXT NOT NULL,
+      reviewed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_grv_task_evidence_task ON grievance_task_evidence(task_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_grv_task_evidence_grv ON grievance_task_evidence(grievance_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS task_dependencies (
+      dependency_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      depends_on_task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      dependency_type TEXT NOT NULL DEFAULT 'FINISH_TO_START',
+      created_by_user_id TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE(task_id, depends_on_task_id)
+    );
+    ALTER TABLE task_dependencies ADD COLUMN IF NOT EXISTS dependency_type TEXT NOT NULL DEFAULT 'FINISH_TO_START';
+    ALTER TABLE task_dependencies ADD COLUMN IF NOT EXISTS created_by_user_id TEXT;
+    CREATE INDEX IF NOT EXISTS idx_task_deps_upstream ON task_dependencies(depends_on_task_id);
+    CREATE INDEX IF NOT EXISTS idx_task_deps_grv ON task_dependencies(grievance_id);
+    CREATE INDEX IF NOT EXISTS idx_task_deps_task_up ON task_dependencies(task_id, depends_on_task_id);
+
+    CREATE TABLE IF NOT EXISTS task_transfer_history (
+      transfer_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      from_department_id TEXT NOT NULL,
+      to_department_id TEXT NOT NULL,
+      from_user_id TEXT,
+      to_user_id TEXT,
+      transferred_by_user_id TEXT,
+      transferred_by_name TEXT,
+      reason TEXT NOT NULL,
+      state_fingerprint TEXT NOT NULL,
+      progress_detected INTEGER NOT NULL DEFAULT 0,
+      blocked_as_loop INTEGER NOT NULL DEFAULT 0,
+      transfer_status TEXT NOT NULL DEFAULT 'ALLOWED',
+      material_change_details TEXT,
+      idempotency_key TEXT,
+      created_at TEXT NOT NULL
+    );
+    ALTER TABLE task_transfer_history ADD COLUMN IF NOT EXISTS transferred_by_user_id TEXT;
+    ALTER TABLE task_transfer_history ADD COLUMN IF NOT EXISTS transferred_by_name TEXT;
+    ALTER TABLE task_transfer_history ADD COLUMN IF NOT EXISTS transfer_status TEXT NOT NULL DEFAULT 'ALLOWED';
+    ALTER TABLE task_transfer_history ADD COLUMN IF NOT EXISTS material_change_details TEXT;
+    ALTER TABLE task_transfer_history ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+    UPDATE task_transfer_history SET transfer_status = 'BLOCKED_LOOP' WHERE blocked_as_loop = 1 AND transfer_status = 'ALLOWED';
+    CREATE INDEX IF NOT EXISTS idx_task_transfers_task ON task_transfer_history(task_id, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_task_transfers_dept ON task_transfer_history(from_department_id, to_department_id, created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_task_transfers_idem ON task_transfer_history(task_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS task_handoff_alerts (
+      alert_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      task_id TEXT NOT NULL REFERENCES grievance_tasks(task_id) ON DELETE CASCADE,
+      cycle_path TEXT NOT NULL,
+      involved_departments_json TEXT NOT NULL DEFAULT '[]',
+      original_department_id TEXT,
+      transfer_count INTEGER NOT NULL DEFAULT 0,
+      accountable_department_id TEXT,
+      accountable_officer_id TEXT,
+      assigned_senior_user_id TEXT NOT NULL,
+      assigned_senior_name TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      reviewer_user_id TEXT,
+      reviewer_name TEXT,
+      resolution_action TEXT,
+      resolution_remarks TEXT,
+      reviewed_at TEXT,
+      idempotency_key TEXT,
+      created_at TEXT NOT NULL,
+      resolved_at TEXT
+    );
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS original_department_id TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS transfer_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS accountable_department_id TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS accountable_officer_id TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS reviewer_user_id TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS reviewer_name TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS resolution_action TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS resolution_remarks TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS reviewed_at TEXT;
+    ALTER TABLE task_handoff_alerts ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+    CREATE INDEX IF NOT EXISTS idx_task_alerts_grv ON task_handoff_alerts(grievance_id, status);
+    CREATE INDEX IF NOT EXISTS idx_task_alerts_status_created ON task_handoff_alerts(status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_task_alerts_senior_status ON task_handoff_alerts(assigned_senior_user_id, status);
+
+    CREATE TABLE IF NOT EXISTS task_loop_detection_rules (
+      rule_id TEXT PRIMARY KEY,
+      rule_name TEXT NOT NULL,
+      max_unchanged_revisits INTEGER NOT NULL DEFAULT 1,
+      min_transfers_before_loop INTEGER NOT NULL DEFAULT 2,
+      require_material_change INTEGER NOT NULL DEFAULT 1,
+      freeze_on_loop INTEGER NOT NULL DEFAULT 1,
+      auto_escalate_to_senior INTEGER NOT NULL DEFAULT 1,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO task_loop_detection_rules (
+      rule_id, rule_name, max_unchanged_revisits, min_transfers_before_loop,
+      require_material_change, freeze_on_loop, auto_escalate_to_senior, is_active, updated_by, updated_at
+    ) VALUES (
+      'RULE-DEFAULT',
+      'Standard Unchanged Hand-off Loop Guard (A -> B -> A)',
+      1, 2, 1, 1, 1, 1, 'SYSTEM', '2026-12-30T00:00:00.000Z'
+    ) ON CONFLICT (rule_id) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS complaint_images (
+      image_id TEXT PRIMARY KEY,
+      grievance_id TEXT REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      attachment_id TEXT REFERENCES attachments(attachment_id) ON DELETE SET NULL,
+      uploaded_by_user_id TEXT REFERENCES users(user_id) ON DELETE SET NULL,
+      original_filename TEXT NOT NULL,
+      safe_filename TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_size_bytes INTEGER NOT NULL,
+      width INTEGER,
+      height INTEGER,
+      blur_score DOUBLE PRECISION,
+      is_blurry INTEGER NOT NULL DEFAULT 0,
+      quality_status TEXT NOT NULL DEFAULT 'VALID',
+      quality_warnings_json TEXT NOT NULL DEFAULT '[]',
+      sha256_hash TEXT NOT NULL,
+      perceptual_hash TEXT NOT NULL DEFAULT '',
+      duplicate_of_image_id TEXT REFERENCES complaint_images(image_id) ON DELETE SET NULL,
+      similarity_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      storage_bucket TEXT NOT NULL DEFAULT 'grievance-uploads',
+      storage_path TEXT NOT NULL,
+      preprocessed_path TEXT,
+      analysis_status TEXT NOT NULL DEFAULT 'ANALYZED',
+      analysis_provider TEXT NOT NULL DEFAULT 'gemini-vision',
+      model_identifier TEXT NOT NULL DEFAULT '',
+      analysis_latency_ms INTEGER NOT NULL DEFAULT 0,
+      requires_human_review INTEGER NOT NULL DEFAULT 0,
+      raw_summary TEXT NOT NULL DEFAULT '',
+      error_message TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_complaint_images_grievance ON complaint_images(grievance_id);
+    CREATE INDEX IF NOT EXISTS idx_complaint_images_uploader ON complaint_images(uploaded_by_user_id);
+    CREATE INDEX IF NOT EXISTS idx_complaint_images_sha256 ON complaint_images(sha256_hash);
+    CREATE INDEX IF NOT EXISTS idx_complaint_images_phash ON complaint_images(perceptual_hash);
+    CREATE INDEX IF NOT EXISTS idx_complaint_images_created ON complaint_images(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS image_detections (
+      detection_id TEXT PRIMARY KEY,
+      image_id TEXT NOT NULL REFERENCES complaint_images(image_id) ON DELETE CASCADE,
+      grievance_id TEXT REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      issue_name TEXT NOT NULL,
+      category_key TEXT NOT NULL,
+      category_label TEXT NOT NULL,
+      mapped_category_id TEXT REFERENCES categories(category_id) ON DELETE SET NULL,
+      mapped_department_id TEXT REFERENCES departments(department_id) ON DELETE SET NULL,
+      mapped_department_name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      confidence DOUBLE PRECISION NOT NULL,
+      recommended_action TEXT NOT NULL,
+      requires_human_review INTEGER NOT NULL DEFAULT 0,
+      safety_hazard INTEGER NOT NULL DEFAULT 0,
+      bbox_json TEXT,
+      linked_task_id TEXT REFERENCES grievance_tasks(task_id) ON DELETE SET NULL,
+      assigned_officer_user_id TEXT REFERENCES users(user_id) ON DELETE SET NULL,
+      assigned_officer_name TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_image_detections_image ON image_detections(image_id);
+    CREATE INDEX IF NOT EXISTS idx_image_detections_grievance ON image_detections(grievance_id);
+    CREATE INDEX IF NOT EXISTS idx_image_detections_dept ON image_detections(mapped_department_id);
+    CREATE INDEX IF NOT EXISTS idx_image_detections_task ON image_detections(linked_task_id);
+    CREATE INDEX IF NOT EXISTS idx_image_detections_severity ON image_detections(severity);
+
+    CREATE TABLE IF NOT EXISTS image_audit_logs (
+      audit_id TEXT PRIMARY KEY,
+      image_id TEXT REFERENCES complaint_images(image_id) ON DELETE CASCADE,
+      grievance_id TEXT REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      actor_user_id TEXT,
+      actor_role TEXT NOT NULL,
+      action TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'SUCCESS',
+      details_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_image_audit_logs_image ON image_audit_logs(image_id);
+    CREATE INDEX IF NOT EXISTS idx_image_audit_logs_grievance ON image_audit_logs(grievance_id);
+    CREATE INDEX IF NOT EXISTS idx_image_audit_logs_created ON image_audit_logs(created_at DESC);
+
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS escalation_level INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS escalation_owner_user_id TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS current_deadline_at TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS human_intervention_required INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS human_intervention_reason TEXT;
+
+    CREATE TABLE IF NOT EXISTS grievance_escalations (
+      escalation_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      trigger_key TEXT UNIQUE NOT NULL,
+      trigger_type TEXT NOT NULL,
+      from_level INTEGER NOT NULL,
+      to_level INTEGER NOT NULL,
+      from_owner_user_id TEXT,
+      to_owner_user_id TEXT,
+      from_owner_name TEXT,
+      to_owner_name TEXT,
+      previous_deadline_at TEXT,
+      next_deadline_at TEXT,
+      original_submission_date TEXT NOT NULL,
+      original_age_days DOUBLE PRECISION NOT NULL DEFAULT 0,
+      reason TEXT NOT NULL,
+      flagged_human_intervention INTEGER NOT NULL DEFAULT 0,
+      triggered_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_grv_esc_grv ON grievance_escalations(grievance_id, triggered_at ASC);
+
+    CREATE TABLE IF NOT EXISTS work_photos (
+      photo_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      storage_key TEXT NOT NULL,
+      original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      uploaded_by_user_id TEXT NOT NULL,
+      uploaded_by_role TEXT NOT NULL,
+      uploaded_at TEXT NOT NULL,
+      verification_status TEXT NOT NULL DEFAULT 'PENDING',
+      verified_by_officer_id TEXT,
+      verified_by_name TEXT,
+      verified_at TEXT,
+      verification_note TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_work_photos_grv_cat ON work_photos(grievance_id, category, uploaded_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_work_photos_status ON work_photos(verification_status, uploaded_at DESC);
+
+    CREATE TABLE IF NOT EXISTS incident_similarity_scores (
+      score_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      candidate_grievance_id TEXT REFERENCES grievances(grievance_id) ON DELETE SET NULL,
+      incident_id TEXT REFERENCES incidents(incident_id) ON DELETE SET NULL,
+      text_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      location_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      department_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      time_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      image_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      identifier_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      total_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      decision TEXT NOT NULL,
+      matched_identifiers_json TEXT NOT NULL DEFAULT '[]',
+      explanation TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS incident_audit_logs (
+      audit_id TEXT PRIMARY KEY,
+      incident_id TEXT,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      action TEXT NOT NULL,
+      actor_user_id TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      previous_incident_id TEXT,
+      new_incident_id TEXT,
+      reason TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS incident_similarity_config (
+      config_id TEXT PRIMARY KEY,
+      strong_match_threshold DOUBLE PRECISION NOT NULL DEFAULT 90,
+      possible_match_threshold DOUBLE PRECISION NOT NULL DEFAULT 75,
+      max_geo_distance_km DOUBLE PRECISION NOT NULL DEFAULT 1.5,
+      window_days INTEGER NOT NULL DEFAULT 14,
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_inc_sim_grv ON incident_similarity_scores(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_inc_audit_inc ON incident_audit_logs(incident_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_inc_audit_grv ON incident_audit_logs(grievance_id, created_at DESC);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated
@@ -1366,6 +2089,94 @@ async function createSchema(db: DbClient) {
       nowIso
     );
   }
+}
+
+export async function ensureV1PolicyBaseline(db: DbClient) {
+  await db.transaction(async (tx) => {
+    // Serialize concurrent baseline initialization across instances
+    await tx.get("SELECT pg_advisory_xact_lock(810202601) as locked");
+
+    const activeRow = await tx.get<{ version_id: string }>(
+      "SELECT version_id FROM policy_versions WHERE status = 'ACTIVE' LIMIT 1"
+    );
+
+    if (activeRow && activeRow.version_id !== "V1") {
+      // Another active policy version (e.g. V2/V3/V4) is already authoritative; never overwrite it
+      return;
+    }
+
+    if (activeRow?.version_id === "V1") {
+      const [v1Depts, v1Cats] = await Promise.all([
+        tx.get<{ c: number }>(
+          "SELECT COUNT(*) as c FROM policy_departments WHERE version_id = 'V1'"
+        ),
+        tx.get<{ c: number }>(
+          "SELECT COUNT(*) as c FROM policy_categories WHERE version_id = 'V1'"
+        ),
+      ]);
+      if ((v1Depts?.c ?? 0) > 0 && (v1Cats?.c ?? 0) > 0) {
+        return;
+      }
+    }
+
+    const [deptCount, catCount] = await Promise.all([
+      tx.get<{ c: number }>("SELECT COUNT(*) as c FROM departments"),
+      tx.get<{ c: number }>("SELECT COUNT(*) as c FROM categories"),
+    ]);
+    if ((deptCount?.c ?? 0) === 0 || (catCount?.c ?? 0) === 0) {
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    await tx.run(
+      `INSERT INTO policy_versions (
+        version_id, version_name, description, status, validation_status,
+        validation_report_json, checksum, uploaded_by, created_at, activated_at
+      ) VALUES (?, ?, ?, 'ACTIVE', 'VALID', ?, 'v1-baseline', 'SYSTEM', ?, ?)
+      ON CONFLICT (version_id) DO UPDATE SET
+        status = 'ACTIVE',
+        validation_status = 'VALID',
+        activated_at = COALESCE(policy_versions.activated_at, EXCLUDED.activated_at)`,
+      "V1",
+      "Baseline District Policy V1",
+      "Initial baseline policy snapshot derived from existing departments and categories.",
+      JSON.stringify({ valid: true, errors: [], warnings: [] }),
+      nowIso,
+      nowIso
+    );
+
+    await tx.exec(`
+      INSERT INTO policy_departments (
+        version_id, department_id, department_name, service_scope, jurisdiction_type,
+        jurisdiction_mapping, contact_email_demo, contact_channel, mock_webhook_id, is_real_contact, notes
+      )
+      SELECT 'V1', department_id, department_name, service_scope, jurisdiction_type,
+             jurisdiction_mapping, contact_email_demo, contact_channel, mock_webhook_id, is_real_contact, notes
+      FROM departments
+      ON CONFLICT (version_id, department_id) DO NOTHING;
+
+      INSERT INTO policy_categories (
+        version_id, category_id, category, subcategory, responsible_department_id,
+        responsible_department, default_assignee, sla_days, sensitive, identity_hiding,
+        default_priority, auto_resolution_allowed, policy_note, required_fields, evidence_mode, escalation_hours
+      )
+      SELECT 'V1', category_id, category, subcategory, responsible_department_id,
+             responsible_department, default_assignee, sla_days, sensitive, identity_hiding,
+             default_priority, auto_resolution_allowed, policy_note, '', 'standard', '24|12'
+      FROM categories
+      ON CONFLICT (version_id, category_id) DO NOTHING;
+    `);
+
+    await tx.run(
+      `INSERT INTO policy_activation_logs (
+        log_id, action_type, from_version_id, to_version_id, actor_user_id, actor_name, summary, details_json, created_at
+      ) VALUES (?, 'BASELINE_SEED', NULL, 'V1', 'SYSTEM', 'System Initialization', ?, '{}', ?)
+      ON CONFLICT (log_id) DO NOTHING`,
+      "PLOG-V1-BASELINE",
+      "Seeded V1 baseline policy snapshot from existing departments and categories.",
+      nowIso
+    );
+  });
 }
 
 async function seedIfEmpty(db: DbClient) {
@@ -2278,46 +3089,71 @@ async function ensureInitialized(db: DbClient): Promise<void> {
   if (globalForDb.__samadhanDbReady) return;
   if (!globalForDb.__samadhanDbInitPromise) {
     globalForDb.__samadhanDbInitPromise = (async () => {
+      // Ensure pooled connection starts cleanly in public schema (guards against external pooler search_path drift)
+      await db.exec("SET search_path TO public, extensions").catch(() => {});
       // Fast check so warm/already-seeded Supabase Postgres skips full DDL+seed loop
       try {
         const probe = await db.get<{
           has_otp: string | null;
           has_int: string | null;
           has_staff_tasks: string | null;
+          has_e3_tasks: string | null;
+          has_e3_evidence: string | null;
+          has_e3_rules: string | null;
+          has_e3_ext_col: boolean;
+          has_e7_escalations: string | null;
           has_scope: boolean;
           has_grv_coords: boolean;
           has_email_queue: string | null;
+          has_policy_versions: string | null;
+          has_sub_idem: string | null;
+          has_policy_decisions: string | null;
+          has_digital_twin: string | null;
+          has_hotspots: string | null;
+          has_push_subs: string | null;
           has_int_model: boolean;
           has_int_telemetry: boolean;
           has_ev_verif: string | null;
-          has_push_subs: string | null;
           has_telecom: string | null;
           has_dept: boolean;
           has_staff_80: boolean;
           has_cit: boolean;
         }>(`
           SELECT
-            to_regclass('public.signup_otps')::text as has_otp,
-            to_regclass('public.interviewer_background_jobs')::text as has_int,
-            to_regclass('public.staff_tasks')::text as has_staff_tasks,
+            to_regclass('signup_otps')::text as has_otp,
+            to_regclass('interviewer_background_jobs')::text as has_int,
+            to_regclass('staff_tasks')::text as has_staff_tasks,
+            to_regclass('grievance_tasks')::text as has_e3_tasks,
+            to_regclass('grievance_task_evidence')::text as has_e3_evidence,
+            to_regclass('task_loop_detection_rules')::text as has_e3_rules,
             EXISTS (
               SELECT 1 FROM information_schema.columns
-              WHERE table_schema = 'public' AND table_name = 'ai_model_versions' AND column_name = 'model_scope'
+              WHERE table_schema = current_schema() AND table_name = 'grievance_tasks' AND column_name = 'needs_senior_review'
+            ) as has_e3_ext_col,
+            to_regclass('grievance_escalations')::text as has_e7_escalations,
+            EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = current_schema() AND table_name = 'ai_model_versions' AND column_name = 'model_scope'
             ) as has_scope,
             EXISTS (
               SELECT 1 FROM ai_model_versions WHERE version_id = 'INT-V1.0'
             ) as has_int_model,
             EXISTS (
               SELECT 1 FROM information_schema.columns
-              WHERE table_schema = 'public' AND table_name = 'grievances' AND column_name = 'latitude'
+              WHERE table_schema = current_schema() AND table_name = 'grievances' AND column_name = 'latitude'
             ) as has_grv_coords,
-            to_regclass('public.email_notification_queue')::text as has_email_queue,
+            to_regclass('email_notification_queue')::text as has_email_queue,
             to_regclass('public.evidence_verifications')::text as has_ev_verif,
-            to_regclass('public.push_subscriptions')::text as has_push_subs,
             to_regclass('public.telecom_logs')::text as has_telecom,
+            to_regclass('policy_versions')::text as has_policy_versions,
+            to_regclass('submission_idempotency')::text as has_sub_idem,
+            to_regclass('policy_decision_records')::text as has_policy_decisions,
+            to_regclass('policy_digital_twin_scenarios')::text as has_digital_twin,
+            to_regclass('hotspot_records')::text as has_hotspots,
+            to_regclass('push_subscriptions')::text as has_push_subs,
             EXISTS (
               SELECT 1 FROM information_schema.columns
-              WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
+              WHERE table_schema = current_schema() AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
             ) as has_int_telemetry,
             EXISTS (SELECT 1 FROM departments LIMIT 1) as has_dept,
             EXISTS (SELECT 1 FROM department_staff_members LIMIT 1 OFFSET 79) as has_staff_80,
@@ -2327,12 +3163,22 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_otp &&
           probe?.has_int &&
           probe?.has_staff_tasks &&
+          probe?.has_e3_tasks &&
+          probe?.has_e3_evidence &&
+          probe?.has_e3_rules &&
+          probe?.has_e3_ext_col &&
+          probe?.has_e7_escalations &&
           probe?.has_scope &&
           probe?.has_grv_coords &&
           probe?.has_email_queue &&
           probe?.has_ev_verif &&
-          probe?.has_push_subs &&
           probe?.has_telecom &&
+          probe?.has_policy_versions &&
+          probe?.has_sub_idem &&
+          probe?.has_policy_decisions &&
+          probe?.has_digital_twin &&
+          probe?.has_hotspots &&
+          probe?.has_push_subs &&
           probe?.has_int_model &&
           probe?.has_int_telemetry &&
           probe?.has_dept &&
@@ -2350,6 +3196,7 @@ async function ensureInitialized(db: DbClient): Promise<void> {
       await seedIfEmpty(db);
       await seedDemoUsersIfEmpty(db);
       await seedAdminDefaults(db);
+      await ensureV1PolicyBaseline(db);
       globalForDb.__samadhanDbReady = true;
     })().catch((err) => {
       globalForDb.__samadhanDbInitPromise = undefined;

@@ -21,9 +21,11 @@ import {
 import type { AdminAnalyticsData } from "@/components/AdminConsole";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { IncidentClusterPanel } from "@/components/IncidentClusterPanel";
+import { DepartmentMultiTasksCard } from "@/components/officer/DepartmentMultiTasksCard";
+import { HandoffAlertsMonitorPanel } from "@/components/officer/HandoffAlertsMonitorPanel";
 import type { IncidentClusterSummary } from "@/lib/grievance-service";
 import type { StaffNavSection } from "@/lib/navigation";
-import type { GrievanceRecord, SessionContext } from "@/lib/types";
+import type { DepartmentRecord, GrievanceRecord, SessionContext } from "@/lib/types";
 
 interface KpiSummary {
   total: number;
@@ -46,6 +48,7 @@ export interface DashboardNavigationFilter {
 
 interface RoleDashboardProps {
   session: SessionContext;
+  departments?: DepartmentRecord[];
   kpi: KpiSummary | null;
   queueItems: GrievanceRecord[];
   incidentClusters?: IncidentClusterSummary[];
@@ -170,6 +173,7 @@ function pickAttentionItems(role: SessionContext["role"], items: GrievanceRecord
 
 export function RoleDashboard({
   session,
+  departments = [],
   kpi,
   queueItems,
   incidentClusters = [],
@@ -930,6 +934,22 @@ export function RoleDashboard({
               </div>
             )}
           </section>
+
+          {session.role === "DEPT_OFFICER" && (
+            <DepartmentMultiTasksCard
+              onOpenGrievance={(gid) => onOpenNav("queue", undefined, { selectedId: gid })}
+            />
+          )}
+
+          {(session.role === "ADMIN" ||
+            session.role === "CATEGORY_OFFICER" ||
+            session.departmentId === "D020" ||
+            Boolean(session.departmentIds?.includes("D020"))) && (
+            <HandoffAlertsMonitorPanel
+              departments={departments}
+              onOpenGrievance={(gid) => onOpenNav("queue", undefined, { selectedId: gid })}
+            />
+          )}
 
           {session.role === "ADMIN" && adminAnalytics && (
             <section className="bg-blue-50/70 rounded-lg border border-blue-200 p-4 text-xs space-y-2">

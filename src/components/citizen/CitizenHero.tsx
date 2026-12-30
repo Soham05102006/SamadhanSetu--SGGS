@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { AnimatedBackground } from "@/components/core/animated-background";
 import { AnimatedNumber } from "@/components/core/animated-number";
-import type { UI_COPY } from "@/lib/i18n";
+import { toLocalizedDigits, type UI_COPY } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 
 type CopyType = (typeof UI_COPY)["en"];
 
@@ -45,6 +46,7 @@ export function CitizenHero({
   actorName = "Guest User",
   citizenStats = { total: 0, pending: 0, resolved: 0 },
 }: CitizenHeroProps) {
+  const [lang] = usePortalLang();
   const [aiRipple, setAiRipple] = useState<{ x: number; y: number; key: number } | null>(null);
 
   const handleAiButtonClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -57,27 +59,41 @@ export function CitizenHero({
     onSelectTab("interview");
   };
   const stages = [
-    { step: 1, label: "1. Category, Details & Docs" },
-    { step: 2, label: `2. ${t.stageReview.replace(/^\d+\.\s*/, "")}` },
-    { step: 3, label: `3. ${t.stageDone.replace(/^\d+\.\s*/, "")}` },
+    {
+      step: 1,
+      label:
+        lang === "mr"
+          ? "१. श्रेणी, तपशील व कागदपत्रे"
+          : lang === "hi"
+            ? "1. श्रेणी, विवरण और दस्तावेज़"
+            : "1. Category, Details & Docs",
+    },
+    {
+      step: 2,
+      label: `${toLocalizedDigits(2, lang)}. ${t.stageReview.replace(/^[0-9०-९]+\.\s*/, "")}`,
+    },
+    {
+      step: 3,
+      label: `${toLocalizedDigits(3, lang)}. ${t.stageDone.replace(/^[0-9०-९]+\.\s*/, "")}`,
+    },
   ] as const;
 
   const stats = [
     {
       icon: Inbox,
-      label: "Total Cases",
+      label: lang === "mr" ? "एकूण तक्रारी" : lang === "hi" ? "कुल मामले" : "Total Cases",
       value: citizenStats.total,
       tone: "text-[#15110E]",
     },
     {
       icon: Clock,
-      label: "Pending",
+      label: lang === "mr" ? "प्रलंबित" : lang === "hi" ? "लंबित" : "Pending",
       value: citizenStats.pending,
       tone: "text-[#C24A18]",
     },
     {
       icon: CheckCircle2,
-      label: "Resolved",
+      label: lang === "mr" ? "निराकरण" : lang === "hi" ? "हल किए गए" : "Resolved",
       value: citizenStats.resolved,
       tone: "text-[#2F6B4F]",
     },
@@ -155,7 +171,13 @@ export function CitizenHero({
                     <Sparkles className="w-3.5 h-3.5 text-[#FFF3D6] shrink-0" aria-hidden="true" />
                     <Bot className="w-4 h-4 shrink-0" aria-hidden="true" />
                   </span>
-                  <span className="relative z-10">AI Virtual Interviewer</span>
+                  <span className="relative z-10">
+                    {lang === "mr"
+                      ? "एआय व्हर्च्युअल इंटरव्ह्यूअर"
+                      : lang === "hi"
+                        ? "एआई वर्चुअल इंटरव्यूअर"
+                        : "AI Virtual Interviewer"}
+                  </span>
                   <ArrowRight
                     className="relative z-10 w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
                     aria-hidden="true"
@@ -173,7 +195,15 @@ export function CitizenHero({
                 }`}
               >
                 <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{isAuthenticated ? "My Complaints & Track" : t.trackCta}</span>
+                <span>
+                  {isAuthenticated
+                    ? lang === "mr"
+                      ? "माझ्या तक्रारी व ट्रॅक"
+                      : lang === "hi"
+                        ? "मेरी शिकायतें व ट्रैक"
+                        : "My Complaints & Track"
+                    : t.trackCta}
+                </span>
               </button>
 
               <button
@@ -198,7 +228,7 @@ export function CitizenHero({
                 <span className="font-bold text-[#15110E] truncate">{actorName}</span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F] shrink-0">
                   <Sparkles className="w-3 h-3" aria-hidden="true" />
-                  Signed In
+                  {lang === "mr" ? "साइन इन" : lang === "hi" ? "साइन इन" : "Signed In"}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -227,10 +257,18 @@ export function CitizenHero({
           ) : (
             <div className="shrink-0 w-full lg:w-72 rounded-[16px] bg-[#FDF8F3] border border-[#E9DDD0] p-4 space-y-3">
               <div className="text-xs font-bold text-[#15110E]">
-                Citizen Account Access
+                {lang === "mr"
+                  ? "नागरिक खाते प्रवेश"
+                  : lang === "hi"
+                    ? "नागरिक खाता प्रवेश"
+                    : "Citizen Account Access"}
               </div>
               <p className="text-[11px] text-[#6B615A] leading-relaxed">
-                Sign in or create a citizen account to submit complaints, view updates, and track your own cases.
+                {lang === "mr"
+                  ? "तक्रारी नोंदवण्यासाठी, अद्यतने पाहण्यासाठी आणि तुमच्या तक्रारी ट्रॅक करण्यासाठी साइन इन करा किंवा नवीन खाते तयार करा."
+                  : lang === "hi"
+                    ? "शिकायतें दर्ज करने, अपडेट देखने और अपने मामलों को ट्रैक करने के लिए साइन इन करें या खाता बनाएँ।"
+                    : "Sign in or create a citizen account to submit complaints, view updates, and track your own cases."}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <Link
@@ -238,14 +276,14 @@ export function CitizenHero({
                   className="h-9 px-3 rounded-lg bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Login</span>
+                  <span>{lang === "mr" ? "लॉगिन" : lang === "hi" ? "लॉगिन" : "Login"}</span>
                 </Link>
                 <Link
                   href="/signup"
                   className="h-9 px-3 rounded-lg bg-white hover:bg-[#F7ECDF] border border-[#E5D6C6] text-[#15110E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
-                  <span>Sign Up</span>
+                  <span>{lang === "mr" ? "साइन अप" : lang === "hi" ? "साइन अप" : "Sign Up"}</span>
                 </Link>
               </div>
             </div>
@@ -280,7 +318,7 @@ export function CitizenHero({
                             : "bg-[#FFFDFB] text-[#6B615A] border border-[#E9DDD0]"
                         }`}
                       >
-                        {s.step}
+                        {toLocalizedDigits(s.step, lang)}
                       </span>
                     )}
                     <span className="truncate">{s.label}</span>

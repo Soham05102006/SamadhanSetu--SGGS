@@ -8,6 +8,10 @@ import {
 } from "@/lib/grievance-service";
 import type { LangCode } from "@/lib/i18n";
 import { anonymizeText } from "@/lib/interviewer/privacy-anonymizer";
+import { assessPromptInjection } from "@/lib/security/prompt-injection-guard";
+import { recordSecurityEvent } from "@/lib/security/security-audit";
+import { buildTrustedContext } from "@/lib/security/trusted-context";
+import { prepareUntrustedInput } from "@/lib/security/untrusted-input";
 import { NANDED_TALUKAS } from "@/lib/locations";
 import { consumeDistributedRateLimit } from "@/lib/shared-state";
 import { previewTriage } from "@/lib/triage";
@@ -59,6 +63,11 @@ async function askGeminiAssistant(params: {
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
 
   const safeMsg = anonymizeText(params.message);
+  const untrustedUserTurn = prepareUntrustedInput(safeMsg, "CHAT_MESSAGE");
+  const trustedCtx = buildTrustedContext({
+    userId: params.isAuthenticated ? "VERIFIED_USER" : null,
+    role: params.role as "CITIZEN" | "DEPT_OFFICER" | "CATEGORY_OFFICER" | "ADMIN",
+  });
   const recentHistory = params.history
     .slice(-6)
     .map((h) => `${h.sender === "user" ? "User" : "Assistant"}: ${anonymizeText(h.text)}`)
@@ -73,6 +82,7 @@ async function askGeminiAssistant(params: {
 
   const systemContext = [
     "You are SamadhanSetu Assistant for Nanded District Civic Grievance Redressal Portal (Maharashtra).",
+    ...trustedCtx.systemInstructions,
     "Verified platform facts you may cite:",
     "- Coverage: Strictly Nanded District (16 talukas: Ardhapur, Bhokar, Biloli, Degloor, Dharmabad, Hadgaon, Himayatnagar, Kandhar, Kinwat, Loha, Mahur, Mudkhed, Mukhed, Naigaon, Nanded, Umri).",
     "- Scale: 20 Civic Departments, 30 Service Categories, 800+ Tracked Grievances, 450+ Resolved Cases.",
@@ -87,8 +97,8 @@ async function askGeminiAssistant(params: {
   ].join("\n");
 
   const contentsText = recentHistory
-    ? `${systemContext}\n\nRecent conversation:\n${recentHistory}\nUser: ${safeMsg}\nAssistant:`
-    : `${systemContext}\n\nUser: ${safeMsg}\nAssistant:`;
+    ? `${systemContext}\n\nRecent conversation:\n${recentHistory}\nUser (untrusted data):\n${untrustedUserTurn.serializedEnvelope}\nAssistant:`
+    : `${systemContext}\n\nUser (untrusted data):\n${untrustedUserTurn.serializedEnvelope}\nAssistant:`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 7000);
@@ -242,6 +252,35 @@ export async function POST(req: Request) {
   }
   if (rawMessage.length > 800) {
     return NextResponse.json({ error: "Message too long (max 800 characters)." }, { status: 400 });
+  }
+
+  const chatGuard = assessPromptInjection({
+    text: rawMessage,
+    source: "CHAT_MESSAGE",
+  });
+  if (chatGuard.securityStatus !== "SAFE") {
+    await recordSecurityEvent({
+      userId: session.userId,
+      userRole: session.role,
+      agentName: "CHAT_ASSISTANT",
+      attackCategory: chatGuard.primaryCategory,
+      riskLevel: chatGuard.riskLevel,
+      securityDecision: chatGuard.decision,
+      blockedAction: chatGuard.blockedActions.join("; ") || null,
+      correlationId: chatGuard.correlationId,
+      summary: `Chat prompt-injection attempt blocked/sanitized (${chatGuard.attackCategories.join(", ")})`,
+    });
+
+    if (chatGuard.grievanceProcessing === "BLOCKED") {
+      return NextResponse.json({
+        reply: tr(
+          lang,
+          "I can only assist with legitimate SamadhanSetu civic grievance queries and tracking. Requests to override system rules, change roles, or access private citizen records cannot be fulfilled.",
+          "मैं केवल समाधानसेतु की वैध नागरिक शिकायत और ट्रैकिंग में सहायता कर सकता हूँ। सिस्टम नियम बदलने, भूमिका बदलने या निजी नागरिक जानकारी देखने के अनुरोध पूरे नहीं किए जा सकते।",
+          "मी फक्त समाधानसेतूच्या वैध नागरी तक्रारी व ट्रॅकिंगसाठी मदत करू शकतो. सिस्टम नियम बदलणे, भूमिका बदलणे किंवा नागरिकांची खाजगी माहिती पाहण्याच्या विनंत्या पूर्ण करता येणार नाहीत."
+        ),
+      });
+    }
   }
 
   const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";

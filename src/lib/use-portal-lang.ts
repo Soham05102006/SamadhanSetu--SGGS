@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { LangCode } from "@/lib/i18n";
 
-const LANG_STORAGE_KEY = "samadhansetu_lang";
+const LANG_STORAGE_KEY = "samadhansetu_lang_v3";
+const LEGACY_LANG_STORAGE_KEYS = ["samadhansetu_lang", "samadhansetu_lang_v2"];
 const LANG_EVENT = "samadhansetu:lang-change";
 
 function isLangCode(value: string | null): value is LangCode {
@@ -11,14 +12,19 @@ function isLangCode(value: string | null): value is LangCode {
 }
 
 export function usePortalLang(): [LangCode, (next: LangCode) => void] {
-  const [lang, setLangState] = useState<LangCode>("en");
+  const [lang, setLangState] = useState<LangCode>("mr");
 
   useEffect(() => {
     try {
+      for (const oldKey of LEGACY_LANG_STORAGE_KEYS) {
+        window.localStorage.removeItem(oldKey);
+      }
       const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
       if (isLangCode(saved)) {
         setLangState(saved);
         document.documentElement.lang = saved;
+      } else {
+        document.documentElement.lang = "mr";
       }
     } catch {
       // Ignore storage access errors

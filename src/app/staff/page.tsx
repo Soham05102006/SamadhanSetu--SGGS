@@ -858,6 +858,7 @@ export default function StaffPortalPage() {
       {navView === "dashboard" && (
         <RoleDashboard
           session={session}
+          departments={departments}
           kpi={queueData?.kpi ?? null}
           queueItems={queueData?.items ?? []}
           incidentClusters={clusterData?.clusters ?? []}
