@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { sendEmailSmart } from "./mail-transport";
+import { sendCitizenBrowserPush } from "./push-service";
 import { getDb } from "./db";
 import type { SessionContext } from "./types";
 
@@ -206,13 +207,24 @@ async function resolveCitizenRecipient(input: EnqueueNotificationInput): Promise
   email: string | null;
   name: string | null;
   language: "en" | "hi" | "mr";
+  userId: string | null;
 }> {
   const direct = input.citizenEmail?.trim();
+  const directUserId = input.citizenUserId?.trim() || null;
   if (direct && direct.includes("@")) {
+    let resolvedUserId = directUserId;
+    if (!resolvedUserId) {
+      const db = await getDb();
+      const grvRow = (await db
+        .prepare("SELECT citizen_user_id FROM grievances WHERE grievance_id = ? LIMIT 1")
+        .get(input.grievanceId)) as { citizen_user_id?: string | null } | undefined;
+      resolvedUserId = grvRow?.citizen_user_id ? String(grvRow.citizen_user_id) : null;
+    }
     return {
       email: direct,
       name: input.citizenName?.trim() || null,
       language: normalizeLang(input.language),
+      userId: resolvedUserId,
     };
   }
   const db = await getDb();
@@ -229,6 +241,7 @@ async function resolveCitizenRecipient(input: EnqueueNotificationInput): Promise
   const contact = grv?.citizen_contact ? String(grv.citizen_contact).trim() : "";
   const userEmail = grv?.email_demo ? String(grv.email_demo).trim() : "";
   const email = contact.includes("@") ? contact : userEmail.includes("@") ? userEmail : null;
+  const userId = directUserId || (grv?.citizen_user_id ? String(grv.citizen_user_id) : null);
   const name =
     input.citizenName?.trim() ||
     (grv?.full_name ? String(grv.full_name) : grv?.citizen_name ? String(grv.citizen_name) : null);
@@ -236,7 +249,7 @@ async function resolveCitizenRecipient(input: EnqueueNotificationInput): Promise
     input.language ||
       (grv?.preferred_language ? String(grv.preferred_language) : grv?.language ? String(grv.language) : "en")
   );
-  return { email, name, language };
+  return { email, name, language, userId };
 }
 
 export async function enqueueCitizenStatusNotification(input: EnqueueNotificationInput): Promise<{
@@ -297,6 +310,16 @@ export async function enqueueCitizenStatusNotification(input: EnqueueNotificatio
       setTimeout(() => {
         void processEmailNotificationQueue(5).catch(() => {});
       }, 0);
+    }
+
+    if (recipient.userId) {
+      void sendCitizenBrowserPush({
+        citizenUserId: recipient.userId,
+        title: subject.replace(/\s*\|\s*Samadhan Setu$/i, ""),
+        body: `${input.grievanceId}: ${input.summaryMessage}`.slice(0, 180),
+        url: `/citizen?tab=track&id=${encodeURIComponent(input.grievanceId)}`,
+        tag: notificationId,
+      }).catch(() => {});
     }
 
     return { queued: true, notificationId };

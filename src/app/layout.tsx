@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionLifecycleGuard } from "@/components/SessionLifecycleGuard";
 import { SamadhanChatWidget } from "@/components/chat/SamadhanChatWidget";
+import { CitizenBrowserNotifications } from "@/components/citizen/CitizenBrowserNotifications";
 import "./globals.css";
 
 const GOOGLE_FONTS_URL =
@@ -31,6 +32,7 @@ export default function RootLayout({
         <ThemeProvider>
           <SessionLifecycleGuard />
           {children}
+          <CitizenBrowserNotifications />
           <SamadhanChatWidget />
         </ThemeProvider>
       </body>
