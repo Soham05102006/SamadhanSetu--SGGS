@@ -1110,8 +1110,6 @@ export async function submitStaffTaskEvidence(
   }
 
   invalidateAllOperationalCaches();
-<<<<<<< HEAD
-
   // Trigger E4 automated evidence verification asynchronously (non-blocking)
   const verificationIds: string[] = [];
   for (const item of uploadedBuffers) {
@@ -1132,10 +1130,7 @@ export async function submitStaffTaskEvidence(
     }
   }
 
-  return { ok: true as const, evidenceIds: savedIds, verificationIds };
-=======
-  return { ok: true as const, evidenceIds: savedIds, submissionDate: now, calendarSync };
->>>>>>> origin/main
+  return { ok: true as const, evidenceIds: savedIds, verificationIds, submissionDate: now, calendarSync };
 }
 
 export async function exportStaffTasksCsv(
