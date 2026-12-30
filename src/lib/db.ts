@@ -133,6 +133,7 @@ function getPool(): Pool {
     const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
+      options: isLocal ? undefined : "-c search_path=public,extensions",
       min: Number(process.env.PG_POOL_MIN || (process.env.NODE_ENV === "production" ? 2 : 0)),
       max: Number(process.env.PG_POOL_MAX || 15),
       idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 25_000),
@@ -331,6 +332,7 @@ const ALL_TABLES = [
   "policy_decision_records",
   "sla_holidays",
   "policy_digital_twin_scenarios",
+  "push_subscriptions",
 ];
 
 async function createSchema(db: DbClient) {
@@ -1507,6 +1509,19 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_digital_twin_version_created ON policy_digital_twin_scenarios(policy_version_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_grievances_geo_cat_status ON grievances(broad_location_taluka, category_id, status);
     CREATE INDEX IF NOT EXISTS idx_grievances_policy_created ON grievances(policy_version_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      subscription_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      endpoint TEXT UNIQUE NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      user_agent TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated
@@ -2564,6 +2579,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
   if (globalForDb.__samadhanDbReady) return;
   if (!globalForDb.__samadhanDbInitPromise) {
     globalForDb.__samadhanDbInitPromise = (async () => {
+      // Ensure pooled connection starts cleanly in public schema (guards against external pooler search_path drift)
+      await db.exec("SET search_path TO public, extensions").catch(() => {});
       // Fast check so warm/already-seeded Supabase Postgres skips full DDL+seed loop
       try {
         const probe = await db.get<{
