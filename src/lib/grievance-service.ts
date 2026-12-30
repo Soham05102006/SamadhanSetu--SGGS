@@ -23,6 +23,8 @@ import {
   pickBalancedCategoryOfficer,
   rebalanceCategoryOfficerComplaints,
 } from "./category-assignment";
+import { checkIncompleteRequiredTasks } from "./task-dependency-service";
+import { handleDisputeOrReopenEscalation } from "./escalation-service";
 import { triggerLightweightCivicDetection } from "./ai-civic-updates-service";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
@@ -325,18 +327,35 @@ export async function listGrievances(
   const conditions: string[] = [];
   const params: (string | number)[] = [];
   if (session.role === "CATEGORY_OFFICER" && catScope.length > 0 && !filters.wrongRoutedOnly) {
-    conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
-    params.push(...catScope);
     const owner = buildCategoryOfficerOwnershipClause(session.userId, "g");
-    conditions.push(owner.clause);
-    params.push(...owner.params);
+    if (session.userId) {
+      conditions.push(
+        `((g.category_id IN (${catScope.map(() => "?").join(",")}) AND ${owner.clause}) OR g.escalation_owner_user_id = ? OR g.assigned_to_user_id = ?)`
+      );
+      params.push(...catScope, ...owner.params, session.userId, session.userId);
+    } else {
+      conditions.push(`g.category_id IN (${catScope.map(() => "?").join(",")})`);
+      params.push(...catScope);
+      conditions.push(owner.clause);
+      params.push(...owner.params);
+    }
   } else if (
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0 &&
     !filters.wrongRoutedOnly
   ) {
-    conditions.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
-    params.push(...deptScope);
+    const ph = deptScope.map(() => "?").join(",");
+    if (session.userId) {
+      conditions.push(
+        `(g.department_id IN (${ph}) OR g.escalation_owner_user_id = ? OR g.assigned_to_user_id = ? OR EXISTS (SELECT 1 FROM grievance_tasks gt_scope WHERE gt_scope.grievance_id = g.grievance_id AND gt_scope.department_id IN (${ph})))`
+      );
+      params.push(...deptScope, session.userId, session.userId, ...deptScope);
+    } else {
+      conditions.push(
+        `(g.department_id IN (${ph}) OR EXISTS (SELECT 1 FROM grievance_tasks gt_scope WHERE gt_scope.grievance_id = g.grievance_id AND gt_scope.department_id IN (${ph})))`
+      );
+      params.push(...deptScope, ...deptScope);
+    }
   }
 
   if (filters.wrongRoutedOnly) {
@@ -354,8 +373,10 @@ export async function listGrievances(
     params.push(filters.status);
   }
   if (filters.departmentId && filters.departmentId !== "ALL") {
-    conditions.push("g.department_id = ?");
-    params.push(filters.departmentId);
+    conditions.push(
+      `(g.department_id = ? OR EXISTS (SELECT 1 FROM grievance_tasks gt_f WHERE gt_f.grievance_id = g.grievance_id AND gt_f.department_id = ?) OR EXISTS (SELECT 1 FROM staff_assignments sa_f WHERE sa_f.department_id = ? AND (sa_f.user_id = g.escalation_owner_user_id OR sa_f.user_id = g.assigned_to_user_id)))`
+    );
+    params.push(filters.departmentId, filters.departmentId, filters.departmentId);
   }
   if (filters.categoryId && filters.categoryId !== "ALL") {
     conditions.push("g.category_id = ?");
@@ -446,8 +467,11 @@ export async function listGrievances(
     (session.role === String.fromCharCode(68, 69, 80, 84, 95, 79, 70, 70, 73, 67, 69, 82)) &&
     deptScope.length > 0
   ) {
-    scopeConds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
-    scopeParams.push(...deptScope);
+    const ph = deptScope.map(() => "?").join(",");
+    scopeConds.push(
+      `(g.department_id IN (${ph}) OR EXISTS (SELECT 1 FROM grievance_tasks gt_kpi WHERE gt_kpi.grievance_id = g.grievance_id AND gt_kpi.department_id IN (${ph})))`
+    );
+    scopeParams.push(...deptScope, ...deptScope);
     scopeKey = `dept:${deptScope.join(",")}`;
   } else if (session.role === "CITIZEN" && session.userId) {
     scopeKey = `cit:${session.userId}`;
@@ -460,7 +484,9 @@ export async function listGrievances(
           ...(catOwnerFilter ? [catOwnerFilter.clause] : []),
         ]
       : session.role === "DEPT_OFFICER" && deptScope.length > 0
-        ? [`g.department_id IN (${deptScope.map(() => "?").join(",")})`]
+        ? [
+            `(g.department_id IN (${deptScope.map(() => "?").join(",")}) OR EXISTS (SELECT 1 FROM grievance_tasks gt_crit WHERE gt_crit.grievance_id = g.grievance_id AND gt_crit.department_id IN (${deptScope.map(() => "?").join(",")})))`,
+          ]
         : []),
     "g.is_quarantined = 0",
     "g.status NOT IN ('Resolved', 'Closed')",
@@ -568,8 +594,11 @@ export async function getQueueBadgeCounts(session: SessionContext): Promise<{
       scopeConds.push(owner.clause);
       scopeParams.push(...owner.params);
     } else if (session.role === "DEPT_OFFICER" && deptScope.length > 0) {
-      scopeConds.push(`department_id IN (${deptScope.map(() => "?").join(",")})`);
-      scopeParams.push(...deptScope);
+      const ph = deptScope.map(() => "?").join(",");
+      scopeConds.push(
+        `(department_id IN (${ph}) OR EXISTS (SELECT 1 FROM grievance_tasks gt_bdg WHERE gt_bdg.grievance_id = grievances.grievance_id AND gt_bdg.department_id IN (${ph})))`
+      );
+      scopeParams.push(...deptScope, ...deptScope);
     }
     const scopeWhere = scopeConds.length > 0 ? `WHERE ${scopeConds.join(" AND ")}` : "";
     const [row, reqRow, msgRow] = await Promise.all([
@@ -723,7 +752,21 @@ export async function getGrievanceDetail(
     return { forbidden: true as const };
   }
   if (!isPublicLookup && !canAccessGrievance(session, grievance)) {
-    return { forbidden: true as const };
+    let allowedViaLinkedTask = false;
+    if (session.role === "DEPT_OFFICER") {
+      const depts = getEffectiveDeptScope(session);
+      if (depts.length > 0) {
+        const match = await db
+          .prepare(
+            `SELECT 1 FROM grievance_tasks WHERE grievance_id = ? AND department_id IN (${depts.map(() => "?").join(",")}) LIMIT 1`
+          )
+          .get(grievanceId, ...depts);
+        allowedViaLinkedTask = Boolean(match);
+      }
+    }
+    if (!allowedViaLinkedTask) {
+      return { forbidden: true as const };
+    }
   }
 
   if (isPublicLookup) {
@@ -1443,9 +1486,23 @@ export async function performWorkflowAction(
 
   const grievance = mapGrievance(row, true);
   if (!canAccessGrievance(session, grievance)) {
-    const msg = "Forbidden: grievance outside your department/category scope.";
-    await logDeniedAudit(grievanceId, session, payload.action, msg);
-    return { ok: false as const, error: msg, httpStatus: 403 as const };
+    let allowedViaLinkedTask = false;
+    if (session.role === "DEPT_OFFICER") {
+      const depts = getEffectiveDeptScope(session);
+      if (depts.length > 0) {
+        const match = await db
+          .prepare(
+            `SELECT 1 FROM grievance_tasks WHERE grievance_id = ? AND department_id IN (${depts.map(() => "?").join(",")}) LIMIT 1`
+          )
+          .get(grievanceId, ...depts);
+        allowedViaLinkedTask = Boolean(match);
+      }
+    }
+    if (!allowedViaLinkedTask) {
+      const msg = "Forbidden: grievance outside your department/category scope.";
+      await logDeniedAudit(grievanceId, session, payload.action, msg);
+      return { ok: false as const, error: msg, httpStatus: 403 as const };
+    }
   }
 
   const nowIso = new Date().toISOString();
@@ -1686,6 +1743,19 @@ export async function performWorkflowAction(
           ok: false as const,
           error: "Resolution summary note is required to resolve or close a complaint.",
           httpStatus: 400 as const,
+        };
+      }
+      const incompleteRequired = await checkIncompleteRequiredTasks(db, grievanceId);
+      if (incompleteRequired.length > 0) {
+        const pendingList = incompleteRequired
+          .map((t) => `${t.task_code} (${t.department_id}: ${t.status})`)
+          .join(", ");
+        const msg = `Original grievance cannot be closed until all required department tasks are completed. Pending: ${pendingList}`;
+        await logDeniedAudit(grievanceId, session, payload.action, msg);
+        return {
+          ok: false as const,
+          error: msg,
+          httpStatus: 409 as const,
         };
       }
       const catPolicy = await db
@@ -1943,6 +2013,15 @@ export async function performWorkflowAction(
       nowIso,
       grievanceId
     );
+
+  if (payload.action === "CITIZEN_DISPUTE" || payload.action === "CITIZEN_REOPEN") {
+    await handleDisputeOrReopenEscalation(db, {
+      grievanceId,
+      action: payload.action,
+      reason: nextDisputeReason || (payload.action === "CITIZEN_REOPEN" ? "Reopened by citizen" : "Disputed by citizen"),
+      reopenCount: nextReopenCount,
+    });
+  }
 
   await db
     .prepare(
