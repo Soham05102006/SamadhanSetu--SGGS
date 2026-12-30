@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { listIncidentClusters, reviewPossibleIncidentMatch } from "@/lib/grievance-service";
+import { manualIncidentGroupingAction } from "@/lib/incident-intelligence-service";
 
 export async function GET(req: Request) {
   const session = await getSessionContext();
@@ -50,8 +51,27 @@ export async function PATCH(req: Request) {
   const body = (await req.json()) as {
     candidateGrievanceId?: string;
     decision?: "CONFIRM" | "SEPARATE";
+    action?: "LINK_TO_INCIDENT" | "SEPARATE_FROM_INCIDENT";
+    grievanceId?: string;
+    incidentId?: string;
     note?: string;
   };
+
+  if (body.action === "LINK_TO_INCIDENT" || body.action === "SEPARATE_FROM_INCIDENT") {
+    if (!body.grievanceId) {
+      return NextResponse.json({ error: "grievanceId is required." }, { status: 400 });
+    }
+    const manualRes = await manualIncidentGroupingAction(session, {
+      action: body.action,
+      grievanceId: body.grievanceId,
+      incidentId: body.incidentId,
+      reason: body.note,
+    });
+    if (!manualRes.ok) {
+      return NextResponse.json({ error: manualRes.error }, { status: manualRes.httpStatus });
+    }
+    return NextResponse.json(manualRes);
+  }
 
   if (!body.candidateGrievanceId || (body.decision !== "CONFIRM" && body.decision !== "SEPARATE")) {
     return NextResponse.json(

@@ -2,6 +2,7 @@ import { computeCrossLanguageSimilarity } from "./concepts";
 import type { DbClient } from "./db";
 import { getDb } from "./db";
 import { getLocalizedFollowUp } from "./i18n";
+import { computeComplaintSimilarity } from "./incident-similarity";
 import { resolveEffectivePolicyRule } from "./policy-engine/policy-evaluation";
 import { getActivePolicySnapshot } from "./policy-engine/policy-version-service";
 import { getCachedAsync } from "./server-cache";
@@ -471,16 +472,45 @@ export async function previewTriage(input: {
 
     let bestConfirmed: (typeof candidates)[0] | null = null;
     let bestConfirmedConcepts: string[] = [];
+    let bestConfirmedScore = 0;
+    let bestConfirmedExplanation = "";
     let bestPossible: (typeof candidates)[0] | null = null;
+    let bestPossibleExplanation = "";
 
     for (const cand of candidates) {
-      const sim = computeCrossLanguageSimilarity(input.complaintText, cand.complaint_text);
-      if (sim.sharedConcepts.length > 0 && sim.score >= 0.5) {
+      const simBreakdown = computeComplaintSimilarity(
+        {
+          complaintText: input.complaintText,
+          language: input.language || "en",
+          categoryId: matchedCategory.category_id,
+          departmentId: matchedCategory.responsible_department_id,
+          taluka: loc.taluka,
+          locality: loc.locality,
+          submissionDate: refDate || new Date().toISOString().slice(0, 10),
+        },
+        {
+          grievanceId: cand.grievance_id,
+          complaintText: cand.complaint_text,
+          language: cand.language,
+          categoryId: matchedCategory.category_id,
+          departmentId: matchedCategory.responsible_department_id,
+          taluka: loc.taluka,
+          locality: loc.locality,
+          submissionDate: cand.submission_date,
+        }
+      );
+
+      if (simBreakdown.decision === "CONFIRMED_GROUP" && simBreakdown.totalScore > bestConfirmedScore) {
         bestConfirmed = cand;
-        bestConfirmedConcepts = sim.sharedConcepts;
-        break;
+        bestConfirmedConcepts = simBreakdown.sharedConcepts;
+        bestConfirmedScore = simBreakdown.totalScore;
+        bestConfirmedExplanation = simBreakdown.explanation;
+      } else if (simBreakdown.decision === "POSSIBLE_MATCH" && !bestPossible) {
+        bestPossible = cand;
+        bestPossibleExplanation = simBreakdown.explanation;
       } else if (!bestPossible) {
         bestPossible = cand;
+        bestPossibleExplanation = simBreakdown.explanation;
       }
     }
 
@@ -488,6 +518,7 @@ export async function previewTriage(input: {
       incidentMatchStatus = "CONFIRMED_GROUP";
       possibleMatchGrievanceId = bestConfirmed.grievance_id;
       incidentMatchEvidence.push(
+        `AI Similarity Score: ${bestConfirmedScore}% — ${bestConfirmedExplanation}`,
         `Cross-language issue concepts matched: ${bestConfirmedConcepts.join(", ")}`,
         `Same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and within ${INCIDENT_WINDOW_DAYS}-day window`,
         `Matched report ${bestConfirmed.grievance_id} (${bestConfirmed.language}, ${bestConfirmed.submission_date})`
@@ -516,7 +547,7 @@ export async function previewTriage(input: {
       incidentMatchStatus = "POSSIBLE_MATCH";
       possibleMatchGrievanceId = bestPossible.grievance_id;
       incidentMatchEvidence.push(
-        `Possible match awaiting human review: same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and ${INCIDENT_WINDOW_DAYS}-day window with ${bestPossible.grievance_id} (${bestPossible.language}), but issue description overlap is uncertain.`
+        `Possible match awaiting human review: same category (${matchedCategory.category_id}), location (${loc.locality}, ${loc.taluka}), and ${INCIDENT_WINDOW_DAYS}-day window with ${bestPossible.grievance_id} (${bestPossible.language}). ${bestPossibleExplanation}`
       );
     }
   }

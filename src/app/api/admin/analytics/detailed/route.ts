@@ -12,6 +12,10 @@ export async function GET(req: Request) {
     dateFrom: searchParams.get("dateFrom") ?? undefined,
     dateTo: searchParams.get("dateTo") ?? undefined,
     departmentId: searchParams.get("departmentId") ?? undefined,
+    categoryId: searchParams.get("categoryId") ?? undefined,
+    priority: searchParams.get("priority") ?? undefined,
+    status: searchParams.get("status") ?? undefined,
+    assignedOfficerId: searchParams.get("assignedOfficerId") ?? undefined,
     taluka: searchParams.get("taluka") ?? undefined,
     granularity,
   });

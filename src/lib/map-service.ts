@@ -122,6 +122,11 @@ export interface MapSummaryTotals {
   critical: number;
   unmappedCount: number;
   verifiedGpsCount?: number;
+  totalIncidents?: number;
+  groupedGrievances?: number;
+  pendingCount?: number;
+  inProgressCount?: number;
+  disputedCount?: number;
   statusBreakdown?: {
     submitted: number;
     inProgress: number;
@@ -142,6 +147,7 @@ export interface MapFilterInput {
   priority?: string;
   taluka?: string;
   locality?: string;
+  assignedOfficerId?: string;
   confirmedIncidentsOnly?: boolean;
   city?: string;
   dateFrom?: string;
@@ -254,16 +260,23 @@ const SLA_STATE_SORT_WEIGHT: Record<SlaState, number> = {
 };
 
 export async function getDepartmentMapData(session: SessionContext, filters: MapFilterInput) {
-  if (!isStaffRole(session.role)) {
+  if (!session.isAuthenticated || !session.userId) {
+    throw new Error("FORBIDDEN_MAP_ACCESS");
+  }
+  if (!isStaffRole(session.role) && session.role !== "DEPT_STAFF" && session.role !== "CITIZEN") {
     throw new Error("FORBIDDEN_MAP_ACCESS");
   }
 
   const scopeKey =
     session.role === "ADMIN"
       ? "admin:map"
-      : session.role === "CATEGORY_OFFICER"
-        ? `cat:map:${session.userId ?? "anon"}:${getEffectiveCatScope(session).join(",")}`
-        : `dept:map:${session.role}:${getEffectiveDeptScope(session).join(",")}:${getEffectiveCatScope(session).join(",")}`;
+      : session.role === "CITIZEN"
+        ? `cit:map:${session.userId}`
+        : session.role === "DEPT_STAFF"
+          ? `staff:map:${session.userId}`
+          : session.role === "CATEGORY_OFFICER"
+            ? `cat:map:${session.userId ?? "anon"}:${getEffectiveCatScope(session).join(",")}`
+            : `dept:map:${session.role}:${getEffectiveDeptScope(session).join(",")}:${getEffectiveCatScope(session).join(",")}`;
   const cacheKey = `${scopeKey}:${JSON.stringify(filters)}`;
 
   return getCachedAsync(cacheKey, 30_000, () => computeDepartmentMapData(session, filters));
@@ -275,6 +288,16 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
   const whereClauses: string[] = ["g.is_quarantined = 0"];
   const params: Array<string | number> = [];
 
+  if (session.role === "CITIZEN" && session.userId) {
+    whereClauses.push("g.citizen_user_id = ?");
+    params.push(session.userId);
+  }
+  if (session.role === "DEPT_STAFF" && session.userId) {
+    whereClauses.push(
+      "(g.assigned_to_user_id = ? OR EXISTS (SELECT 1 FROM staff_tasks st WHERE st.grievance_id = g.grievance_id AND st.assigned_user_id = ?))"
+    );
+    params.push(session.userId, session.userId);
+  }
   if (session.role === "DEPT_OFFICER") {
     const depts = getEffectiveDeptScope(session);
     if (depts.length > 0) {
@@ -302,8 +325,28 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     params.push(filters.categoryId);
   }
   if (filters.status && filters.status !== "ALL") {
-    whereClauses.push("g.status = ?");
-    params.push(filters.status);
+    if (filters.status === "__PENDING__") {
+      whereClauses.push(
+        "g.status NOT IN ('Resolved','Closed','Disputed','Reopened','In Progress','Forwarded to Officer','Grievance Officer Review')"
+      );
+    } else if (filters.status === "__IN_PROGRESS__") {
+      whereClauses.push("g.status IN ('In Progress','Forwarded to Officer','Grievance Officer Review')");
+    } else if (filters.status === "__RESOLVED__") {
+      whereClauses.push("g.status IN ('Resolved','Closed')");
+    } else if (filters.status === "__DISPUTED__") {
+      whereClauses.push("g.status IN ('Disputed','Reopened')");
+    } else {
+      whereClauses.push("g.status = ?");
+      params.push(filters.status);
+    }
+  }
+  if (filters.assignedOfficerId && filters.assignedOfficerId !== "ALL") {
+    if (filters.assignedOfficerId === "__UNASSIGNED__") {
+      whereClauses.push("(g.assigned_to_user_id IS NULL OR g.assigned_to_user_id = '')");
+    } else {
+      whereClauses.push("g.assigned_to_user_id = ?");
+      params.push(filters.assignedOfficerId);
+    }
   }
   if (filters.slaRisk && filters.slaRisk !== "ALL") {
     whereClauses.push("g.sla_risk_level = ?");
@@ -718,6 +761,140 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     return b.submission_date.localeCompare(a.submission_date);
   });
 
+  // Compute Geospatial Intelligence right-side analytics & incident clusters from scoped cases
+  const distinctIncidentIds = new Set<string>();
+  let groupedGrievances = 0;
+  let pendingCount = 0;
+  let inProgressCount = 0;
+  let disputedCount = 0;
+
+  const areaCounts = new Map<string, { area: string; taluka: string; count: number; openCount: number }>();
+  const deptCounts = new Map<string, { department_id: string; department_name: string; count: number }>();
+  const catCounts = new Map<string, { category_id: string; category: string; count: number }>();
+  const incClusterMap = new Map<
+    string,
+    {
+      incident_id: string;
+      complaint_count: number;
+      department_name: string;
+      locality: string;
+      status: string;
+      latSum: number;
+      lngSum: number;
+      coordCount: number;
+    }
+  >();
+
+  for (const m of allMappedCases) {
+    if (m.incident_id) {
+      distinctIncidentIds.add(m.incident_id);
+      groupedGrievances++;
+      const ic = incClusterMap.get(m.incident_id) ?? {
+        incident_id: m.incident_id,
+        complaint_count: 0,
+        department_name: m.department_name,
+        locality: m.locality,
+        status: m.status,
+        latSum: 0,
+        lngSum: 0,
+        coordCount: 0,
+      };
+      ic.complaint_count++;
+      if (typeof m.approximate_lat === "number" && typeof m.approximate_lng === "number") {
+        ic.latSum += m.approximate_lat;
+        ic.lngSum += m.approximate_lng;
+        ic.coordCount++;
+      }
+      incClusterMap.set(m.incident_id, ic);
+    }
+
+    if (m.status === "Disputed" || m.status === "Reopened") {
+      disputedCount++;
+    } else if (m.is_resolved) {
+      // counted in summary.resolved
+    } else if (
+      m.status === "In Progress" ||
+      m.status === "Forwarded to Officer" ||
+      m.status === "Grievance Officer Review"
+    ) {
+      inProgressCount++;
+    } else {
+      pendingCount++;
+    }
+
+    const areaLabel = m.sensitive || m.identity_hiding ? m.taluka : m.locality || m.taluka;
+    const areaKey = `${areaLabel}::${m.taluka}`;
+    const aEntry = areaCounts.get(areaKey) ?? { area: areaLabel, taluka: m.taluka, count: 0, openCount: 0 };
+    aEntry.count++;
+    if (!m.is_resolved) aEntry.openCount++;
+    areaCounts.set(areaKey, aEntry);
+
+    const dEntry = deptCounts.get(m.department_id) ?? {
+      department_id: m.department_id,
+      department_name: m.department_name,
+      count: 0,
+    };
+    dEntry.count++;
+    deptCounts.set(m.department_id, dEntry);
+
+    const cName = m.category || m.subcategory;
+    const cKey = m.category_id || cName;
+    const cEntry = catCounts.get(cKey) ?? { category_id: m.category_id, category: cName, count: 0 };
+    cEntry.count++;
+    catCounts.set(cKey, cEntry);
+  }
+
+  // Ensure all authorized active departments appear dynamically in departmentDistribution (even with 0 matching cases)
+  const deptScope = session.role === "DEPT_OFFICER" ? getEffectiveDeptScope(session) : [];
+  if (session.role === "ADMIN" || session.role === "DEPT_OFFICER") {
+    const allDepts = await db
+      .prepare("SELECT department_id, department_name FROM departments ORDER BY department_id ASC")
+      .all<{ department_id: string; department_name: string }>();
+    for (const d of allDepts) {
+      if (session.role === "DEPT_OFFICER" && deptScope.length > 0 && !deptScope.includes(d.department_id)) {
+        continue;
+      }
+      if (!deptCounts.has(d.department_id)) {
+        deptCounts.set(d.department_id, {
+          department_id: d.department_id,
+          department_name: d.department_name,
+          count: 0,
+        });
+      }
+    }
+  }
+
+  const activeOfficers =
+    isStaffRole(session.role)
+      ? await db
+          .prepare(
+            `SELECT user_id, full_name, role
+             FROM users
+             WHERE is_active = 1 AND role IN ('DEPT_OFFICER', 'CATEGORY_OFFICER', 'DEPT_STAFF')
+             ORDER BY full_name ASC`
+          )
+          .all<{ user_id: string; full_name: string; role: string }>()
+      : [];
+
+  summary.totalIncidents = distinctIncidentIds.size;
+  summary.groupedGrievances = groupedGrievances;
+  summary.pendingCount = pendingCount;
+  summary.inProgressCount = inProgressCount;
+  summary.disputedCount = disputedCount;
+
+  const incidentClusters = Array.from(incClusterMap.values())
+    .filter((ic) => ic.coordCount > 0)
+    .map((ic) => ({
+      incident_id: ic.incident_id,
+      complaint_count: ic.complaint_count,
+      department_name: ic.department_name,
+      locality: ic.locality,
+      status: ic.status,
+      lat: Number((ic.latSum / ic.coordCount).toFixed(6)),
+      lng: Number((ic.lngSum / ic.coordCount).toFixed(6)),
+    }))
+    .sort((a, b) => b.complaint_count - a.complaint_count);
+
   return {
     ok: true,
     precisionNotice:
@@ -728,8 +905,27 @@ async function computeDepartmentMapData(session: SessionContext, filters: MapFil
     talukas,
     availableTalukas: Array.from(availableTalukaSet).sort(),
     availableLocalities: Array.from(availableLocalitySet).sort(),
+    availableOfficers: activeOfficers,
+    lastUpdated: new Date().toISOString(),
     mapMarkers,
     markersTruncated: false,
     totalMappedCases: allMappedCases.length,
+    analytics: {
+      areaRanking: Array.from(areaCounts.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10),
+      statusDistribution: {
+        pending: pendingCount,
+        inProgress: inProgressCount,
+        resolved: summary.resolved,
+        disputed: disputedCount,
+      },
+      departmentDistribution: Array.from(deptCounts.values())
+        .sort((a, b) => b.count - a.count || a.department_name.localeCompare(b.department_name)),
+      categoryDistribution: Array.from(catCounts.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10),
+    },
+    incidentClusters,
   };
 }

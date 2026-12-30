@@ -213,11 +213,25 @@ export function invalidateAllOperationalCaches() {
     "staff_tasks:",
     "analytics:",
     "map:",
+    "cit:map:",
+    "staff:map:",
+    "cat:map:",
     "leave:",
     "reports:",
   ]);
 }
 
 export function invalidateReferenceCaches() {
-  invalidateCache(["meta:", "admin:", "dept:", "queue:", "analytics:", "map:", "auth:"]);
+  invalidateCache([
+    "meta:",
+    "admin:",
+    "dept:",
+    "queue:",
+    "analytics:",
+    "map:",
+    "cit:map:",
+    "staff:map:",
+    "cat:map:",
+    "auth:",
+  ]);
 }

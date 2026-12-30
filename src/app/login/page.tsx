@@ -179,7 +179,8 @@ export default function LoginPage() {
   async function handlePasswordLogin(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!email.trim() || !password) {
+    const cleanedIdentifier = email.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+    if (!cleanedIdentifier || !password) {
       setError(t.missingCredsError);
       return;
     }
@@ -190,8 +191,9 @@ export default function LoginPage() {
       const res = await fetch("/api/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
-          email: email.trim(),
+          email: cleanedIdentifier,
           password,
         }),
       });
@@ -215,10 +217,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#FDF8F3] to-[#FAEFE4] text-[#15110E] font-sans antialiased overflow-x-hidden">
       <LandingNavbar activePath="login" lang={lang} onChangeLang={setLang} />
 
-      <main className="flex-1 flex items-center justify-center w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <main className="flex-1 flex items-center justify-center w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-6 sm:py-12">
         <div className="w-full space-y-5">
           <div>
             <Link

@@ -53,7 +53,8 @@ export function middleware(req: NextRequest) {
   if (pathname.startsWith("/api/") && MUTATING_METHODS.has(req.method.toUpperCase())) {
     const origin = req.headers.get("origin");
     if (origin) {
-      const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+      const rawHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
+      const host = rawHost?.split(",")[0]?.trim() || "";
       const allowedExtra = (process.env.ALLOWED_ORIGINS || "")
         .split(",")
         .map((s) => s.trim())

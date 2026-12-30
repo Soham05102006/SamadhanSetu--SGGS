@@ -872,10 +872,13 @@ export function SamadhanChatWidget() {
 
   const openCornerClass = (() => {
     if (!btnPos || typeof window === "undefined") {
-      return "bottom-4 right-3 sm:bottom-5 sm:right-5";
+      return "bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5";
     }
     const horiz = btnPos.x < window.innerWidth / 2 - 40 ? "left-3 sm:left-5" : "right-3 sm:right-5";
-    const vert = btnPos.y < window.innerHeight / 2 - 60 ? "top-4 sm:top-5" : "bottom-4 sm:bottom-5";
+    const vert =
+      btnPos.y < window.innerHeight / 2 - 60
+        ? "top-4 sm:top-5"
+        : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5";
     return `${vert} ${horiz}`;
   })();
 
@@ -883,7 +886,7 @@ export function SamadhanChatWidget() {
     <div
       data-testid="samadhan-chat-widget"
       style={!open && btnPos ? { left: `${btnPos.x}px`, top: `${btnPos.y}px` } : undefined}
-      className={`fixed z-50 font-sans ${!open && btnPos ? "" : open ? openCornerClass : "bottom-4 right-3 sm:bottom-5 sm:right-5"}`}
+      className={`fixed z-50 font-sans ${!open && btnPos ? "" : open ? openCornerClass : "bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5"}`}
     >
       {!open ? (
         <button
@@ -916,7 +919,7 @@ export function SamadhanChatWidget() {
         <section
           role="dialog"
           aria-label="SamadhanSetu Role-Aware Chat Box"
-          className="w-[calc(100vw-1.5rem)] sm:w-[416px] h-[min(630px,calc(100vh-4rem))] rounded-2xl bg-white border border-[#E5D6C6] shadow-[0_24px_60px_rgba(21,17,14,0.26)] flex flex-col overflow-hidden text-[#15110E]"
+          className="w-[calc(100vw-1.5rem)] max-w-[416px] h-[min(600px,calc(100dvh-5rem))] rounded-2xl bg-white border border-[#E5D6C6] shadow-[0_24px_60px_rgba(21,17,14,0.26)] flex flex-col overflow-hidden text-[#15110E]"
         >
           {/* Crisp Municipal-Mitra Brand Header */}
           <div className={`${headerGradient} text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0`}>

@@ -4,8 +4,11 @@ import { getDepartmentMapData } from "@/lib/map-service";
 
 export async function GET(req: NextRequest) {
   const session = await getSessionContext();
-  if (!isStaffRole(session.role)) {
-    return NextResponse.json({ error: "Forbidden: staff access required" }, { status: 403 });
+  if (!session.isAuthenticated || !session.userId) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  if (!isStaffRole(session.role) && session.role !== "DEPT_STAFF" && session.role !== "CITIZEN") {
+    return NextResponse.json({ error: "Forbidden: authorized access required" }, { status: 403 });
   }
 
   const sp = req.nextUrl.searchParams;
@@ -51,6 +54,7 @@ export async function GET(req: NextRequest) {
       city: sp.get("city") || "ALL",
       taluka: sp.get("taluka") || "ALL",
       locality: sp.get("locality") || "ALL",
+      assignedOfficerId: sp.get("assignedOfficerId") || "ALL",
       confirmedIncidentsOnly: sp.get("confirmedIncidentsOnly") === "true",
       dateFrom: sp.get("dateFrom") || undefined,
       dateTo: sp.get("dateTo") || undefined,

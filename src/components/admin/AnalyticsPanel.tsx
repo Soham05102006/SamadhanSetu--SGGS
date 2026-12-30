@@ -16,9 +16,11 @@ import {
 import { useAdminContext } from "@/components/admin/AdminContext";
 import { AnimatedBackground } from "@/components/core/animated-background";
 import { AnimatedNumber } from "@/components/core/animated-number";
+import { useAutoRefreshOnDataChange } from "@/lib/client-cache";
 import { IntakeResolvedChart } from "@/components/ui/IntakeResolvedChart";
 
 interface DetailedAnalyticsData {
+  lastUpdated?: string;
   granularity: "monthly" | "yearly";
   trends: Array<{ period: string; intake: number; resolved: number; breached: number }>;
   departmentPerformance: Array<{
@@ -71,10 +73,14 @@ interface DetailedAnalyticsData {
 }
 
 export function AnalyticsPanel() {
-  const { departments, talukas, showToast } = useAdminContext();
+  const { departments, categories, talukas, showToast } = useAdminContext();
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
+  const [catFilter, setCatFilter] = useState("ALL");
+  const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [officerFilter, setOfficerFilter] = useState("ALL");
   const [talukaFilter, setTalukaFilter] = useState("ALL");
   const [granularity, setGranularity] = useState<"monthly" | "yearly">("monthly");
   const [data, setData] = useState<DetailedAnalyticsData | null>(null);
@@ -87,6 +93,10 @@ export function AnalyticsPanel() {
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
       if (deptFilter !== "ALL") params.set("departmentId", deptFilter);
+      if (catFilter !== "ALL") params.set("categoryId", catFilter);
+      if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (officerFilter !== "ALL") params.set("assignedOfficerId", officerFilter);
       if (talukaFilter !== "ALL") params.set("taluka", talukaFilter);
 
       const res = await fetch(`/api/admin/analytics/detailed?${params.toString()}`, {
@@ -102,11 +112,13 @@ export function AnalyticsPanel() {
     } finally {
       setLoading(false);
     }
-  }, [granularity, dateFrom, dateTo, deptFilter, talukaFilter, showToast]);
+  }, [granularity, dateFrom, dateTo, deptFilter, catFilter, priorityFilter, statusFilter, officerFilter, talukaFilter, showToast]);
 
   useEffect(() => {
     loadAnalytics();
   }, [loadAnalytics]);
+
+  useAutoRefreshOnDataChange(loadAnalytics, 30_000);
 
   const exportParams = new URLSearchParams({
     reportType: "departments",
@@ -219,9 +231,84 @@ export function AnalyticsPanel() {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Analytics category filter"
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 max-w-[180px] text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Categories</option>
+            {categories.map((c) => (
+              <option key={c.category_id} value={c.category_id}>
+                {c.category} — {c.subcategory}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Analytics priority filter"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Priorities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+          <select
+            aria-label="Analytics status filter"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="Submitted">Submitted</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Grievance Officer Review">Grievance Officer Review</option>
+            <option value="Needs Info">Needs Info</option>
+            <option value="Disputed">Disputed</option>
+            <option value="Reopened">Reopened</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
+          </select>
+          <select
+            aria-label="Analytics officer filter"
+            value={officerFilter}
+            onChange={(e) => setOfficerFilter(e.target.value)}
+            className="h-9 rounded-xl border border-[#E6D9C9] bg-white px-3 max-w-[175px] text-[#25221F] focus:outline-none focus:border-[#C65325]"
+          >
+            <option value="ALL">All Officers</option>
+            {data.officerPerformance.map((o) => (
+              <option key={o.user_id} value={o.user_id}>
+                {o.full_name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => {
+              setDateFrom("");
+              setDateTo("");
+              setDeptFilter("ALL");
+              setCatFilter("ALL");
+              setPriorityFilter("ALL");
+              setStatusFilter("ALL");
+              setOfficerFilter("ALL");
+              setTalukaFilter("ALL");
+            }}
+            className="h-9 px-3 rounded-xl border border-[#E6D9C9] bg-[#FAF5EE] hover:bg-[#F2E7DA] text-[#25221F] font-semibold transition-colors cursor-pointer"
+          >
+            Reset Filters
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
+          {data.lastUpdated && (
+            <span className="text-[11px] text-[#6B615A] mr-1">
+              Updated {new Date(data.lastUpdated).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+            </span>
+          )}
           <button
             type="button"
             onClick={loadAnalytics}

@@ -954,60 +954,18 @@ export function ComplaintDetailDashboard({
                 )}
               </div>
 
-              {(incident || similarCases.length > 0) && (
+              {incident && (
                 <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] p-3 space-y-2">
                   <div className="font-bold text-[#C24A18] inline-flex items-center gap-1.5">
                     <GitMerge className="w-3.5 h-3.5 text-[#C24A18]" aria-hidden="true" />
-                    Related &amp; Clustered Complaints
+                    Associated District Incident
                   </div>
-                  {incident && (
-                    <div className="rounded-lg bg-[#FCEEE5] border border-[#E8D7C3] px-3 py-2 text-[#C24A18]">
-                      Linked Incident Cluster: <strong>{incident.incident_id}</strong> (
-                      {incident.complaint_count} related report(s) in {incident.locality})
-                      {incidentMembers.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {incidentMembers.slice(0, 4).map((m) => (
-                            <button
-                              key={m.grievance_id}
-                              type="button"
-                              onClick={() => onSelectRelatedCase(m.grievance_id)}
-                              className="px-2 py-0.5 rounded bg-[#FFFDFB] border border-[#E8D7C3] font-mono text-[11px] font-semibold hover:bg-[#FBF4EC] cursor-pointer"
-                            >
-                              {m.grievance_id}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {similarCases.length > 0 && (
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] text-[#6B615A]">
-                        Similar historical cases ({similarCases.length}):
-                      </div>
-                      {similarCases.slice(0, 3).map((sc) => (
-                        <button
-                          key={sc.grievance_id}
-                          type="button"
-                          onClick={() => onSelectRelatedCase(sc.grievance_id)}
-                          className="w-full text-left rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] hover:border-[#C24A18] px-2.5 py-2 transition-colors cursor-pointer"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-bold text-[#C24A18]">
-                              {sc.grievance_id}
-                            </span>
-                            <span className="text-[10px] font-semibold text-[#6B615A]">
-                              {Math.round(sc.similarityScore * 100)}% match • {sc.status}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-[#2B2420] truncate mt-0.5">
-                            {sc.similarityReason}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <div className="rounded-lg bg-[#FCEEE5] border border-[#E8D7C3] px-3 py-2 text-[#C24A18] text-xs">
+                    Your complaint (<strong>{grievance.grievance_id}</strong>) is associated with{" "}
+                    <strong>{incident.incident_id}</strong> ({incident.complaint_count} related report(s) in{" "}
+                    {grievance.identity_hiding ? grievance.broad_location_taluka : incident.locality} &bull; Status:{" "}
+                    <strong>{incident.status}</strong>). Other citizens&apos; private complaint details remain protected.
+                  </div>
                 </div>
               )}
 

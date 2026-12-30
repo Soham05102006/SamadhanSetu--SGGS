@@ -188,9 +188,9 @@ export function LatestUpdatesSidebar({
         aria-expanded={open}
         aria-controls="nmc-latest-updates-drawer"
         aria-label={`${copy.triggerLabel} (${toLocalizedDigits(activeAnnouncements.length, lang)} ${copy.activeCountSuffix})`}
-        className="fixed z-40 top-[76px] right-0 group inline-flex items-center gap-2 sm:gap-2.5 rounded-r-none rounded-l-2xl bg-[#C65325] hover:bg-[#AE451B] text-[#FFFCF7] pl-3.5 pr-3 sm:pl-4 sm:pr-3.5 py-2.5 sm:py-3 shadow-[0_10px_28px_rgba(198,83,37,0.34)] border border-r-0 border-[#D96B3D]/50 transition-all duration-200 hover:-translate-x-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] focus-visible:ring-offset-2"
+        className="fixed z-40 top-[72px] sm:top-[76px] right-0 max-w-[calc(100vw-16px)] group inline-flex items-center gap-1.5 sm:gap-2.5 rounded-r-none rounded-l-2xl bg-[#C65325] hover:bg-[#AE451B] text-[#FFFCF7] pl-2.5 pr-2.5 sm:pl-4 sm:pr-3.5 py-2 sm:py-3 shadow-[0_10px_28px_rgba(198,83,37,0.34)] border border-r-0 border-[#D96B3D]/50 transition-all duration-200 hover:-translate-x-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C65325] focus-visible:ring-offset-2"
       >
-        <span className="relative flex items-center justify-center">
+        <span className="relative flex items-center justify-center shrink-0">
           <Newspaper className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" aria-hidden="true" />
           {activeAnnouncements.length > 0 && (
             <span
@@ -199,7 +199,7 @@ export function LatestUpdatesSidebar({
             />
           )}
         </span>
-        <span className="text-[13px] font-semibold tracking-wide whitespace-nowrap">
+        <span className="text-[11px] sm:text-[13px] font-semibold tracking-wide whitespace-nowrap truncate">
           {copy.triggerLabel}
         </span>
         {activeAnnouncements.length > 0 && (
@@ -226,7 +226,7 @@ export function LatestUpdatesSidebar({
         aria-labelledby="nmc-updates-drawer-title"
         aria-hidden={!open}
         inert={!open}
-        className={`fixed top-0 right-0 z-50 h-dvh w-[90vw] max-w-[360px] sm:w-[360px] lg:w-[400px] lg:max-w-[400px] bg-[#FFFCF7] text-[#25221F] border-l border-[#E6D9C9] shadow-[-12px_0_38px_rgba(37,34,31,0.16)] flex flex-col transition-transform duration-300 ease-out ${
+        className={`fixed top-0 right-0 z-50 h-dvh w-[min(92vw,360px)] sm:w-[360px] lg:w-[400px] lg:max-w-[400px] bg-[#FFFCF7] text-[#25221F] border-l border-[#E6D9C9] shadow-[-12px_0_38px_rgba(37,34,31,0.16)] flex flex-col transition-transform duration-300 ease-out ${
           open ? "translate-x-0 pointer-events-auto" : "translate-x-full pointer-events-none"
         }`}
       >

@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
+import { IncidentIntelligenceModal } from "@/components/shared/IncidentIntelligenceModal";
 import type { IncidentClusterSummary } from "@/lib/grievance-service";
 import type { GrievanceRecord, PriorityLevel } from "@/lib/types";
 
@@ -72,6 +73,7 @@ export function IncidentClusterPanel({
   const [showAllMatchesModal, setShowAllMatchesModal] = useState(false);
   const [matchSearch, setMatchSearch] = useState("");
   const [matchModalPage, setMatchModalPage] = useState(1);
+  const [showIntelligenceModal, setShowIntelligenceModal] = useState(false);
 
   useEffect(() => {
     setMemberPage(1);
@@ -193,6 +195,16 @@ export function IncidentClusterPanel({
                   <ShieldAlert className="w-3 h-3" />
                   Contains Sensitive Case
                 </span>
+              )}
+              {cluster.incidentId && (
+                <button
+                  type="button"
+                  onClick={() => setShowIntelligenceModal(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[4px] bg-[#C65325] text-white text-[11px] font-semibold hover:bg-[#AE451C] transition cursor-pointer"
+                >
+                  <MapPin className="w-3 h-3" />
+                  Incident Intelligence &amp; Map
+                </button>
               )}
             </div>
 
@@ -833,6 +845,12 @@ export function IncidentClusterPanel({
             )}
           </div>
         </div>
+      )}
+      {showIntelligenceModal && cluster.incidentId && (
+        <IncidentIntelligenceModal
+          incidentId={cluster.incidentId}
+          onClose={() => setShowIntelligenceModal(false)}
+        />
       )}
     </div>
   );

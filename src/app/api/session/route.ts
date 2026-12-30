@@ -49,7 +49,7 @@ export async function GET(req: Request) {
       { headers: { "Cache-Control": "no-store" } }
     );
     if (hadSessionCookie) {
-      res.cookies.delete("samadhan_session");
+      res.cookies.set("samadhan_session", "", getSessionCookieOptions(req, 0));
     }
     return res;
   }
@@ -71,7 +71,7 @@ export async function GET(req: Request) {
   );
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
   const session = await getSessionContext();
   if (session.userId && session.sessionId) {
     try {
@@ -107,7 +107,7 @@ export async function DELETE() {
       categoryIds: [],
     },
   });
-  res.cookies.delete("samadhan_session");
+  res.cookies.set("samadhan_session", "", getSessionCookieOptions(req, 0));
   return res;
 }
 
@@ -129,19 +129,25 @@ export async function POST(req: Request) {
         { ok: false, authenticated: false, expired: true, reason: "inactivity" },
         { status: 401, headers: { "Cache-Control": "no-store" } }
       );
-      res.cookies.delete("samadhan_session");
+      res.cookies.set("samadhan_session", "", getSessionCookieOptions(req, 0));
       return res;
     }
     const touched = await touchSessionActivity(current.sessionId, current.userId);
     if (!touched.ok) {
+      if (touched.reason === "store_error") {
+        return NextResponse.json(
+          { ok: false, error: "Temporary session store error. Please retry." },
+          { status: 503, headers: { "Cache-Control": "no-store" } }
+        );
+      }
       const res = NextResponse.json(
         { ok: false, authenticated: false, expired: true, reason: touched.reason ?? "inactivity" },
         { status: 401, headers: { "Cache-Control": "no-store" } }
       );
-      res.cookies.delete("samadhan_session");
+      res.cookies.set("samadhan_session", "", getSessionCookieOptions(req, 0));
       return res;
     }
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         ok: true,
         authenticated: true,
@@ -150,6 +156,21 @@ export async function POST(req: Request) {
       },
       { headers: { "Cache-Control": "no-store" } }
     );
+    const remainingSec = touched.maxExpiresAt
+      ? Math.max(60, Math.floor((touched.maxExpiresAt - Date.now()) / 1000))
+      : undefined;
+    res.cookies.set(
+      "samadhan_session",
+      signSessionCookie({
+        userId: current.userId,
+        sessionId: current.sessionId,
+        role: current.role,
+        mustChangePassword: Boolean(current.mustChangePassword),
+        ...(current.mfaVerified === true ? { mfaVerified: true } : {}),
+      }),
+      getSessionCookieOptions(req, remainingSec)
+    );
+    return res;
   }
 
   if (body.action === "START_SUPERVISORY") {
@@ -267,7 +288,9 @@ export async function POST(req: Request) {
 
   let nextSession: SessionContext | null = null;
   if (body.email !== undefined || body.password !== undefined) {
-    const identifier = String(body.email ?? "").trim();
+    const identifier = String(body.email ?? "")
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .trim();
     const password = String(body.password ?? "");
     if (!identifier || !password) {
       return NextResponse.json(

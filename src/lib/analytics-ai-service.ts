@@ -25,6 +25,10 @@ export async function getDetailedAnalytics(
     dateFrom?: string;
     dateTo?: string;
     departmentId?: string;
+    categoryId?: string;
+    priority?: string;
+    status?: string;
+    assignedOfficerId?: string;
     taluka?: string;
     granularity?: "monthly" | "yearly";
   }
@@ -33,7 +37,7 @@ export async function getDetailedAnalytics(
     return { ok: false as const, error: "Forbidden: explicit Admin role required.", httpStatus: 403 as const };
   }
 
-  const cacheKey = `admin:detailed:${filters.dateFrom ?? ""}:${filters.dateTo ?? ""}:${filters.departmentId ?? "ALL"}:${filters.taluka ?? "ALL"}:${filters.granularity ?? "monthly"}`;
+  const cacheKey = `admin:detailed:${JSON.stringify(filters)}`;
   return getCachedAsync(cacheKey, 10_000, () => computeDetailedAnalytics(filters));
 }
 
@@ -41,6 +45,10 @@ async function computeDetailedAnalytics(filters: {
   dateFrom?: string;
   dateTo?: string;
   departmentId?: string;
+  categoryId?: string;
+  priority?: string;
+  status?: string;
+  assignedOfficerId?: string;
   taluka?: string;
   granularity?: "monthly" | "yearly";
 }) {
@@ -59,6 +67,22 @@ async function computeDetailedAnalytics(filters: {
   if (filters.departmentId && filters.departmentId !== "ALL") {
     conds.push("g.department_id = ?");
     params.push(filters.departmentId);
+  }
+  if (filters.categoryId && filters.categoryId !== "ALL") {
+    conds.push("g.category_id = ?");
+    params.push(filters.categoryId);
+  }
+  if (filters.priority && filters.priority !== "ALL") {
+    conds.push("g.priority = ?");
+    params.push(filters.priority);
+  }
+  if (filters.status && filters.status !== "ALL") {
+    conds.push("g.status = ?");
+    params.push(filters.status);
+  }
+  if (filters.assignedOfficerId && filters.assignedOfficerId !== "ALL") {
+    conds.push("g.assigned_to_user_id = ?");
+    params.push(filters.assignedOfficerId);
   }
   if (filters.taluka && filters.taluka !== "ALL") {
     conds.push("g.broad_location_taluka = ?");
@@ -120,6 +144,10 @@ async function computeDetailedAnalytics(filters: {
        LEFT JOIN grievances g ON d.department_id = g.department_id AND g.is_quarantined = 0
          ${filters.dateFrom ? "AND g.submission_date >= ?" : ""}
          ${filters.dateTo ? "AND g.submission_date <= ?" : ""}
+         ${filters.categoryId && filters.categoryId !== "ALL" ? "AND g.category_id = ?" : ""}
+         ${filters.priority && filters.priority !== "ALL" ? "AND g.priority = ?" : ""}
+         ${filters.status && filters.status !== "ALL" ? "AND g.status = ?" : ""}
+         ${filters.assignedOfficerId && filters.assignedOfficerId !== "ALL" ? "AND g.assigned_to_user_id = ?" : ""}
          ${filters.taluka && filters.taluka !== "ALL" ? "AND g.broad_location_taluka = ?" : ""}
        ${filters.departmentId && filters.departmentId !== "ALL" ? "WHERE d.department_id = ?" : ""}
        GROUP BY d.department_id, d.department_name
@@ -129,6 +157,10 @@ async function computeDetailedAnalytics(filters: {
       ...[
         ...(filters.dateFrom ? [filters.dateFrom] : []),
         ...(filters.dateTo ? [filters.dateTo] : []),
+        ...(filters.categoryId && filters.categoryId !== "ALL" ? [filters.categoryId] : []),
+        ...(filters.priority && filters.priority !== "ALL" ? [filters.priority] : []),
+        ...(filters.status && filters.status !== "ALL" ? [filters.status] : []),
+        ...(filters.assignedOfficerId && filters.assignedOfficerId !== "ALL" ? [filters.assignedOfficerId] : []),
         ...(filters.taluka && filters.taluka !== "ALL" ? [filters.taluka] : []),
         ...(filters.departmentId && filters.departmentId !== "ALL" ? [filters.departmentId] : []),
       ]
@@ -289,6 +321,7 @@ async function computeDetailedAnalytics(filters: {
 
   return {
     ok: true as const,
+    lastUpdated: new Date().toISOString(),
     granularity: filters.granularity ?? "monthly",
     trends,
     departmentPerformance: departmentPerformance.map((d) => ({
@@ -413,6 +446,11 @@ export async function getRoleScopedAnalytics(
         conds.push(`g.department_id IN (${deptScope.map(() => "?").join(",")})`);
         params.push(...deptScope);
       }
+    } else if (session.role === "DEPT_STAFF" && session.userId) {
+      conds.push(
+        "(g.assigned_to_user_id = ? OR EXISTS (SELECT 1 FROM staff_tasks st WHERE st.grievance_id = g.grievance_id AND st.assigned_user_id = ?))"
+      );
+      params.push(session.userId, session.userId);
     }
 
     if (filters.dateFrom) {
@@ -621,6 +659,7 @@ export async function getRoleScopedAnalytics(
 
     return {
       ok: true as const,
+      lastUpdated: new Date().toISOString(),
       scope: session.role,
       granularity: gran,
       overview: {

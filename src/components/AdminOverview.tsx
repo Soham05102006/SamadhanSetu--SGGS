@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
 import { IntakeResolvedChart } from "@/components/ui/IntakeResolvedChart";
+import { useAutoRefreshOnDataChange } from "@/lib/client-cache";
 import type { AdminAnalyticsPayload } from "@/lib/admin-service";
 
 export type AdminSectionId =
@@ -69,6 +70,10 @@ export function AdminOverview({
   const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const s = analytics.summary;
+
+  useAutoRefreshOnDataChange(() => {
+    if (onRefresh) return onRefresh();
+  }, 30_000);
 
   async function handleRefresh() {
     if (!onRefresh || refreshing) return;

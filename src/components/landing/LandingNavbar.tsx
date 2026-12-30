@@ -137,7 +137,7 @@ export function LandingNavbar({
               />
               <div className="leading-tight min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#15110E] whitespace-nowrap sm:truncate">
+                  <span className="text-[14px] sm:text-[15px] font-semibold tracking-tight text-[#15110E] truncate">
                     {navT.brand}
                   </span>
                   <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded bg-[#F7E3D3] text-[#A63D12] text-[10px] font-semibold uppercase tracking-wider shrink-0">

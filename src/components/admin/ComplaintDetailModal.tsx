@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { notifyGrievanceDataChanged } from "@/lib/client-cache";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 
 const NandedLocationPicker = dynamic(
@@ -361,6 +362,7 @@ export function ComplaintDetailModal({
       } else {
         showToast("ok", `Routing updated for ${g.grievance_id}.`);
         setDetail(json as GrievanceDetailPayload);
+        notifyGrievanceDataChanged();
         await onActionSuccess?.();
       }
     } catch {
@@ -383,6 +385,7 @@ export function ComplaintDetailModal({
       } else {
         showToast("ok", `Re-ran 6-agent AI pipeline on ${g.grievance_id}.`);
         setDetail(json as GrievanceDetailPayload);
+        notifyGrievanceDataChanged();
         await onActionSuccess?.();
       }
     } catch {
@@ -570,6 +573,7 @@ export function ComplaintDetailModal({
                           if (r.ok) {
                             showToast("ok", `Pinned ${g.grievance_id} on Nanded GIS map.`);
                             await fetchDetail(g.grievance_id);
+                            notifyGrievanceDataChanged();
                             onActionSuccess?.();
                           } else {
                             const err = await r.json().catch(() => ({}));
