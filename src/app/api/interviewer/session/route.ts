@@ -10,6 +10,7 @@ import {
   submitInterviewComplaint,
   switchInterviewLanguage,
 } from "@/lib/interviewer/interview-engine";
+import { getInterviewerAvatarStatus } from "@/lib/interviewer/avatar-config";
 import {
   GUEST_INTERVIEW_COOKIE,
   resolveInterviewOwner,
@@ -155,6 +156,13 @@ export async function POST(req: Request) {
 
   if (action === "START") {
     try {
+      const avatarStatus = await getInterviewerAvatarStatus();
+      if (!avatarStatus.valid) {
+        return NextResponse.json(
+          { error: avatarStatus.error || "AI Interviewer Avatar Image Required — Please Upload the Girl Avatar Image.", code: "AVATAR_REQUIRED" },
+          { status: 412 }
+        );
+      }
       const { ownerToken, newGuestCookieValue } = resolveInterviewOwner({
         userId: authSession.userId,
         guestCookie,
