@@ -375,3 +375,42 @@ export async function saveInterviewerAvatar(
     },
   };
 }
+
+export async function resetInterviewerAvatar(
+  session: SessionContext,
+  dbClient?: DbClient
+): Promise<{ ok: true }> {
+  const db = dbClient ?? (await getDb());
+  const prevCfg = await getInterviewerAvatarConfig(db);
+
+  await db.run(
+    "DELETE FROM system_settings WHERE setting_key = ?",
+    INTERVIEWER_AVATAR_SETTING_KEY
+  );
+
+  if (prevCfg) {
+    const oldLocal = safeLocalAvatarPath(prevCfg.storageKey);
+    try {
+      if (fs.existsSync(oldLocal)) fs.unlinkSync(oldLocal);
+    } catch {
+      // ignore
+    }
+    if (getSupabaseAdmin()) {
+      await deleteStorageObject(GRIEVANCE_UPLOADS_BUCKET, prevCfg.storageKey).catch(() => {});
+    }
+  }
+
+  try {
+    await recordSystemAuditEvent({
+      module: "AI_VIRTUAL_INTERVIEWER",
+      targetId: INTERVIEWER_AVATAR_SETTING_KEY,
+      session,
+      action: "INTERVIEWER_AVATAR_RESET_TO_ANIMATED_2D",
+      reason: "Switched Virtual Interviewer back to built-in 60fps animated 2D girl avatar",
+    });
+  } catch {
+    // non-fatal
+  }
+
+  return { ok: true };
+}

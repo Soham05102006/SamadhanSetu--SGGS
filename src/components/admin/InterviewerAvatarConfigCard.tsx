@@ -143,6 +143,35 @@ export function InterviewerAvatarConfigCard({
     }
   }
 
+  async function handleResetToAnimated() {
+    setUploading(true);
+    setValidationError(null);
+    try {
+      const res = await fetch("/api/interviewer/avatar", { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        const msg = json.error || "Failed to switch back to Animated 2D Girl Avatar.";
+        setValidationError(msg);
+        showToast?.("err", msg);
+        return;
+      }
+      setSelectedFile(null);
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(null);
+      }
+      setPreviewMeta(null);
+      await loadStatus();
+      showToast?.("ok", "Switched back to built-in 60fps Animated 2D Girl Avatar.");
+    } catch {
+      const msg = "Network error switching avatar mode.";
+      setValidationError(msg);
+      showToast?.("err", msg);
+    } finally {
+      setUploading(false);
+    }
+  }
+
   const displayUrl = previewUrl || (!imgBroken ? status?.avatarUrl : null);
   const isReady = Boolean(status?.valid && status.avatarUrl && !imgBroken);
 
@@ -155,18 +184,18 @@ export function InterviewerAvatarConfigCard({
               className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                 isReady
                   ? "bg-emerald-100 text-emerald-900 border border-emerald-300"
-                  : "bg-rose-100 text-rose-900 border border-rose-300"
+                  : "bg-blue-100 text-blue-900 border border-blue-300"
               }`}
             >
-              {isReady ? "AVATAR CONFIGURED & VERIFIED" : "MANDATORY AVATAR MISSING"}
+              {isReady ? "CUSTOM AVATAR ACTIVE" : "ANIMATED 2D GIRL AVATAR ACTIVE"}
             </span>
           </div>
           <h3 className="text-sm font-bold text-[#142B4A] mt-1 flex items-center gap-1.5">
             <ImageIcon className="w-4 h-4 text-[#D9561F]" />
-            AI Virtual Interviewer — Editable Female Avatar Configuration
+            AI Virtual Interviewer — Exchangeable Female Avatar Configuration
           </h3>
           <p className="text-[11px] text-[#64748B]">
-            The Virtual Interviewer requires a persisted female avatar image (PNG, JPG, JPEG, or WebP) before citizens can start an interview.
+            Citizens see the built-in 60fps animated 2D girl avatar (eye blinking, gaze, breathing &amp; lip-sync) by default, or you can upload a custom female image (PNG, JPG, JPEG, WebP) to exchange it anytime.
           </p>
         </div>
         <button
@@ -180,13 +209,11 @@ export function InterviewerAvatarConfigCard({
         </button>
       </div>
 
-      {!isReady && !previewUrl && (
-        <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-rose-900 font-semibold flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-rose-700" />
+      {imgBroken && !previewUrl && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-900 font-semibold flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-amber-700" />
           <span>
-            {imgBroken
-              ? "Avatar image URL is inaccessible. Please re-upload the female avatar image."
-              : status?.error || "AI Interviewer Avatar Image Required — Please Upload the Girl Avatar Image."}
+            Custom avatar image URL is inaccessible — citizens are automatically using the built-in 60fps Animated 2D Girl Avatar. Re-upload or switch back to default.
           </span>
         </div>
       )}
@@ -212,9 +239,9 @@ export function InterviewerAvatarConfigCard({
               />
             ) : (
               <div className="p-4 text-center text-[11px] text-[#64748B] space-y-1">
-                <ImageIcon className="w-6 h-6 mx-auto text-[#D9561F]" />
-                <div className="font-semibold text-[#142B4A]">No Avatar Uploaded</div>
-                <div>Upload PNG, JPG, JPEG, or WebP</div>
+                <ImageIcon className="w-6 h-6 mx-auto text-[#2F6B4F]" />
+                <div className="font-semibold text-[#142B4A]">Animated 2D Girl Avatar</div>
+                <div>60fps blinking, breathing &amp; lip-sync active</div>
               </div>
             )}
             {previewUrl && (
@@ -275,6 +302,17 @@ export function InterviewerAvatarConfigCard({
                 className="h-9 px-4 rounded-lg bg-[#142B4A] hover:bg-[#1D3B63] text-white font-semibold cursor-pointer disabled:opacity-50"
               >
                 {uploading ? "Saving..." : "Save Avatar Image"}
+              </button>
+            )}
+
+            {status?.configured && (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => void handleResetToAnimated()}
+                className="h-9 px-3.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[#142B4A] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Use Animated 2D Girl Avatar
               </button>
             )}
           </div>

@@ -77,15 +77,39 @@ export function InterviewerAvatarDisplay({
           ? "ring-4 ring-amber-400/50 animate-pulse"
           : "";
 
+  const motionAnimation =
+    avatarState === "SPEAKING"
+      ? "avatarSpeakBob 1.1s ease-in-out infinite"
+      : avatarState === "LISTENING"
+        ? "avatarListenTilt 2.8s ease-in-out infinite"
+        : "avatarIdleBreathe 4.2s ease-in-out infinite";
+
   return (
     <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-gradient-to-b from-[#FDF8F3] to-[#F7ECDF]">
+      <style>{`
+        @keyframes avatarIdleBreathe {
+          0%, 100% { transform: translateY(0px) scale(1.01) rotate(0deg); }
+          50% { transform: translateY(-3px) scale(1.022) rotate(0.4deg); }
+        }
+        @keyframes avatarSpeakBob {
+          0%, 100% { transform: translateY(0px) scale(1.02) rotate(-0.6deg); }
+          25% { transform: translateY(-4px) scale(1.032) rotate(0.6deg); }
+          50% { transform: translateY(-1px) scale(1.025) rotate(-0.4deg); }
+          75% { transform: translateY(-3px) scale(1.03) rotate(0.5deg); }
+        }
+        @keyframes avatarListenTilt {
+          0%, 100% { transform: translateY(0px) scale(1.015) rotate(-1deg); }
+          50% { transform: translateY(-2px) scale(1.022) rotate(1.2deg); }
+        }
+      `}</style>
       <div className={`relative w-full h-full overflow-hidden transition-all ${ringClass}`}>
         <img
           src={avatarUrl}
           alt="Samadhan Setu AI Virtual Grievance Interviewer"
           onLoad={onImageLoaded}
           onError={onImageError}
-          className="w-full h-full object-cover object-top"
+          style={{ animation: motionAnimation }}
+          className="w-full h-full object-cover object-top will-change-transform"
         />
         {avatarState === "SPEAKING" && (
           <div
