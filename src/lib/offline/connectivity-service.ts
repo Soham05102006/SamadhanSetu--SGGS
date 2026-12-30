@@ -3,7 +3,7 @@
 /**
  * Verifies actual backend reachability via /api/health/live rather than trusting navigator.onLine alone.
  */
-export async function checkBackendReachable(timeoutMs = 3500): Promise<boolean> {
+export async function checkBackendReachable(timeoutMs = 8000): Promise<boolean> {
   if (typeof window === "undefined") return true;
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return false;

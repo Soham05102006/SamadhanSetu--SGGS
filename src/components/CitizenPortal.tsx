@@ -323,16 +323,19 @@ export function CitizenPortal({
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
     const interval = window.setInterval(() => {
-      if (pendingQueue.some((p) => p.syncState === "PENDING_SYNC" || p.syncState === "FAILED_RETRYABLE")) {
+      if (
+        isOffline ||
+        pendingQueue.some((p) => p.syncState === "PENDING_SYNC" || p.syncState === "FAILED_RETRYABLE")
+      ) {
         void syncOnline();
       }
-    }, 30_000);
+    }, 10_000);
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
       window.clearInterval(interval);
     };
-  }, [session.isAuthenticated, session.userId, pendingQueue, runQueueSync]);
+  }, [isOffline, session.isAuthenticated, session.userId, pendingQueue, runQueueSync]);
 
   const refreshActivePolicy = useCallback(async (updateStartedVersion = false) => {
     try {
@@ -352,17 +355,6 @@ export function CitizenPortal({
   useEffect(() => {
     void refreshActivePolicy(true);
   }, [refreshActivePolicy]);
-
-  useEffect(() => {
-    const syncOnline = () => setIsOffline(typeof navigator !== "undefined" ? !navigator.onLine : false);
-    syncOnline();
-    window.addEventListener("online", syncOnline);
-    window.addEventListener("offline", syncOnline);
-    return () => {
-      window.removeEventListener("online", syncOnline);
-      window.removeEventListener("offline", syncOnline);
-    };
-  }, []);
   const [submittedReceipt, setSubmittedReceipt] = useState<{
     grievanceId: string;
     status: string;
