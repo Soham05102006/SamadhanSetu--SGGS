@@ -38,6 +38,7 @@ import { performClientLogout } from "@/lib/logout-client";
 import { ActiveSessionsPageView } from "@/components/profile/ActiveSessionsPageView";
 import { UniversalProfilePage } from "@/components/profile/UniversalProfilePage";
 import { StaffLeavePanel } from "@/components/StaffLeavePanel";
+import { StaffMultiDeptTasksPanel } from "@/components/field-staff/StaffMultiDeptTasksPanel";
 import {
   DetailPanelSkeleton,
   InlineRefreshIndicator,
@@ -1520,6 +1521,10 @@ export function FieldStaffPortal({
                     )}
                   </div>
                 </div>
+                <StaffMultiDeptTasksPanel
+                  currentUserId={initialSession.userId}
+                  onUpdated={() => void loadTasks(true)}
+                />
               </div>
             )}
 

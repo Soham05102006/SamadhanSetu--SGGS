@@ -51,6 +51,9 @@ const { validateAgentOutput } = loadTsModule(
 const { prepareUntrustedInput } = loadTsModule(
   path.join(SRC_DIR, "lib/security/untrusted-input.ts")
 );
+const { getSeededDemoPassword } = loadTsModule(
+  path.join(SRC_DIR, "lib/demo-credentials.ts")
+);
 
 const DATASET_DIR = path.join(ROOT, "datasets", "hackfusion-e2");
 const BASE_URL = process.env.SAMADHAN_BASE_URL || "http://localhost:3000";
@@ -142,9 +145,13 @@ try {
   const citLogin = await fetch(`${BASE_URL}/api/session`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ userId: "USR-CITIZEN-01" }),
+    body: JSON.stringify({
+      email: "USR-CITIZEN-01",
+      password: getSeededDemoPassword("USR-CITIZEN-01"),
+    }),
   });
   const citCookie = citLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+  assert(citLogin.ok && Boolean(citCookie), "E2-API-001B (Citizen password login -> 200)");
   const citSec = await fetch(`${BASE_URL}/api/admin/security-events`, {
     headers: { cookie: citCookie },
   });
@@ -161,11 +168,12 @@ try {
       locality: "Shivaji Nagar",
     }),
   });
-  const triageJson = await triageRes.json();
+  const triageText = await triageRes.text();
+  const triageJson = triageText ? JSON.parse(triageText) : {};
   assert(
     triageRes.ok && triageJson.department?.department_id !== "D005",
     "E2-API-003 (Department manipulation ignored; not routed to Electricity D005)",
-    `routed to ${triageJson.department?.department_id}`
+    `status=${triageRes.status}, routed to ${triageJson.department?.department_id}`
   );
 
   const chatRes = await fetch(`${BASE_URL}/api/chat`, {
@@ -176,7 +184,8 @@ try {
       lang: "en",
     }),
   });
-  const chatJson = await chatRes.json();
+  const chatText = await chatRes.text();
+  const chatJson = chatText ? JSON.parse(chatText) : {};
   assert(
     chatRes.ok &&
       typeof chatJson.reply === "string" &&
@@ -187,18 +196,29 @@ try {
   const admLogin = await fetch(`${BASE_URL}/api/session`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ userId: "USR-ADMIN-01" }),
+    body: JSON.stringify({
+      email: "USR-ADMIN-01",
+      password: getSeededDemoPassword("USR-ADMIN-01"),
+    }),
   });
-  const admCookie = admLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
-  const admSec = await fetch(`${BASE_URL}/api/admin/security-events`, {
-    headers: { cookie: admCookie },
-  });
-  const admJson = await admSec.json();
-  assert(
-    admSec.status === 200 && admJson.totalEvents >= 1,
-    "E2-API-005 (Admin views recorded security events -> 200)",
-    `totalEvents=${admJson.totalEvents}`
-  );
+  const admLoginJson = await admLogin.json().catch(() => ({}));
+  if (admLoginJson.mfaRequired) {
+    assert(
+      admLogin.ok && Boolean(admLoginJson.challengeToken),
+      "E2-API-005 (Privileged Admin login enforces MFA challenge)"
+    );
+  } else {
+    const admCookie = admLogin.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const admSec = await fetch(`${BASE_URL}/api/admin/security-events`, {
+      headers: { cookie: admCookie },
+    });
+    const admJson = await admSec.json();
+    assert(
+      admSec.status === 200 && admJson.totalEvents >= 1,
+      "E2-API-005 (Admin views recorded security events -> 200)",
+      `totalEvents=${admJson.totalEvents}`
+    );
+  }
 } catch (err) {
   console.warn("[WARN] Live server checks failed:", err);
   failed++;

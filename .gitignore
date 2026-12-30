@@ -8,4 +8,7 @@ data/uploads/
 data/email_attachments/
 .env*.local
 tsconfig.tsbuildinfo
+__pycache__/
+*.pyc
+phase11_15_results.json
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -66,6 +66,22 @@ export interface TrackedCaseData {
   agentRuns?: AgentRunRecord[];
   workOrders?: MockWorkOrderRecord[];
   notifications?: MockNotificationRecord[];
+  linkedTasksSummary?: {
+    tasks: Array<{
+      task_id: string;
+      task_code: string;
+      title: string;
+      department_name: string;
+      status: string;
+      is_required: boolean;
+      due_date: string | null;
+      completed_at: string | null;
+      dependsOnCodes: string[];
+    }>;
+    requiredTotal: number;
+    requiredCompleted: number;
+    progressPercent: number;
+  };
 }
 
 interface ComplaintDetailDashboardProps {
@@ -167,6 +183,37 @@ export function ComplaintDetailDashboard({
   const [feedbackComment, setFeedbackComment] = useState("");
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [imageDetections, setImageDetections] = useState<
+    Array<{
+      detection_id: string;
+      image_id: string;
+      issue_name: string;
+      mapped_department_id: string | null;
+      mapped_department_name: string;
+      description: string;
+      severity: string;
+      confidence: number;
+      recommended_action: string;
+      requires_human_review: boolean;
+      linked_task_id: string | null;
+    }>
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated || !grievance.grievance_id) return;
+    fetch(`/api/complaints/${encodeURIComponent(grievance.grievance_id)}/detections`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data?.ok && Array.isArray(data.detections)) {
+          setImageDetections(data.detections);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, grievance.grievance_id]);
 
   const deptMeta = useMemo(
     () => departments.find((d) => d.department_id === grievance.department_id),
@@ -488,11 +535,90 @@ export function ComplaintDetailDashboard({
               </div>
             </div>
           )}
+
+          {imageDetections.length > 0 && (
+            <div className="rounded-lg bg-[#FFFDFB] border border-[#E9DDD0] p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-[#C24A18] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                AI Image Detections ({imageDetections.length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {imageDetections.map((det) => (
+                  <div
+                    key={det.detection_id}
+                    className="rounded-md border border-[#EFE5DA] bg-[#FDF8F3] p-3 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#15110E]">{det.issue_name}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#E9DDD0] text-[10px] font-bold">
+                        {det.severity}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#4A423B]">{det.description}</p>
+                    <div className="text-[11px] text-[#6B615A]">
+                      {det.mapped_department_name} ({det.mapped_department_id}) • {Math.round(det.confidence * 100)}% confidence
+                      {det.linked_task_id ? ` • Task ${det.linked_task_id}` : ""}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-6">
+          {trackedCase.linkedTasksSummary && trackedCase.linkedTasksSummary.tasks.length > 0 && (
+            <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#142B49] flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
+                  Multi-Department Repair Progress
+                </div>
+                <span className="text-xs font-mono font-bold text-[#2F6B4F]">
+                  {trackedCase.linkedTasksSummary.requiredCompleted}/{trackedCase.linkedTasksSummary.requiredTotal} Complete ({trackedCase.linkedTasksSummary.progressPercent}%)
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-[#F7ECDF] overflow-hidden">
+                <div
+                  className="h-full bg-[#2F6B4F] transition-all"
+                  style={{ width: `${trackedCase.linkedTasksSummary.progressPercent}%` }}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {trackedCase.linkedTasksSummary.tasks.map((lt) => (
+                  <div
+                    key={lt.task_id}
+                    className="rounded-lg border border-[#EFE5DA] bg-[#FDF8F3] p-3 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-[#15110E]">{lt.task_code}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          lt.status === "COMPLETED"
+                            ? "bg-[#E3EFE6] text-[#2F6B4F] border-[#CBE0D1]"
+                            : lt.status === "BLOCKED"
+                              ? "bg-slate-100 text-slate-700 border-slate-300"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
+                        }`}
+                      >
+                        {lt.status}
+                      </span>
+                    </div>
+                    <div className="font-semibold text-[#15110E]">{lt.title}</div>
+                    <div className="text-[11px] text-[#6B615A]">{lt.department_name}</div>
+                    {lt.dependsOnCodes.length > 0 && lt.status === "BLOCKED" && (
+                      <div className="text-[10.5px] text-amber-800">
+                        Waiting for: {lt.dependsOnCodes.join(", ")}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <InteractiveComplaintTimeline
             grievance={grievance}
             auditEvents={auditEvents}

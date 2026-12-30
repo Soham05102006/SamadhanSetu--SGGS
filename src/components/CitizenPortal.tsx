@@ -41,6 +41,7 @@ import { SubmitComplaintForm } from "@/components/citizen/SubmitComplaintForm";
 import { WhatHappensNextTimeline } from "@/components/citizen/WhatHappensNextTimeline";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
 import { TrackSearchPanel } from "@/components/citizen/TrackSearchPanel";
+import { AiImageComplaintPanel } from "@/components/citizen/AiImageComplaintPanel";
 
 const VirtualInterviewerWorkspace = dynamic(
   () =>
@@ -1496,6 +1497,39 @@ export function CitizenPortal({
                       </button>
                     </div>
                   )}
+
+                  <AiImageComplaintPanel
+                    isAuthenticated={isAuthenticated}
+                    taluka={taluka}
+                    locality={locality}
+                    citizenName={citizenName}
+                    citizenContact={citizenContact}
+                    complaintHint={complaintText}
+                    onApplyToComplaintForm={({ generatedText, primaryCategoryId, filesToSync }) => {
+                      setComplaintText((prev) =>
+                        prev.trim()
+                          ? `${prev.trim()}\n\n${generatedText}`
+                          : generatedText
+                      );
+                      if (primaryCategoryId) {
+                        setOverrideCategoryId(primaryCategoryId);
+                      }
+                      if (filesToSync && filesToSync.length > 0) {
+                        setFiles(filesToSync);
+                      }
+                      notify("success", "AI Vision detections applied to your complaint form.");
+                    }}
+                    onSubmittedSuccess={(receipt) => {
+                      setSubmittedReceipt({
+                        grievanceId: receipt.grievanceId,
+                        status: receipt.status,
+                        incidentId: receipt.incidentId,
+                        traceId: receipt.traceId,
+                      });
+                      notify("success", `Complaint ${receipt.grievanceId} registered (${receipt.status}).`);
+                      loadMyHistory(1, true);
+                    }}
+                  />
 
                   <SubmitComplaintForm
                     t={t}

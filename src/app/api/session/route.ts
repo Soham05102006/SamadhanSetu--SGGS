@@ -284,9 +284,14 @@ export async function POST(req: Request) {
       failClosed: true,
     });
     if (!rateCheck.allowed) {
+      const isOutage = rateCheck.backend === "fail-closed";
       return NextResponse.json(
-        { error: `Too many failed login attempts. Try again in ${rateCheck.retryAfterSec}s.` },
-        { status: rateCheck.backend === "fail-closed" ? 503 : 429 }
+        {
+          error: isOutage
+            ? "Authentication rate-limit check temporarily unavailable. Please retry in a moment."
+            : `Too many failed login attempts. Try again in ${rateCheck.retryAfterSec}s.`,
+        },
+        { status: isOutage ? 503 : 429 }
       );
     }
 

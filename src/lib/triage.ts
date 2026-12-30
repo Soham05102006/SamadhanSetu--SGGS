@@ -4,6 +4,7 @@ import { getDb } from "./db";
 import { getLocalizedFollowUp } from "./i18n";
 import { resolveEffectivePolicyRule } from "./policy-engine/policy-evaluation";
 import { getActivePolicySnapshot } from "./policy-engine/policy-version-service";
+import { getCachedAsync } from "./server-cache";
 import type {
   CategoryRecord,
   DepartmentRecord,
@@ -268,8 +269,24 @@ export async function previewTriage(input: {
   dbClient?: DbClient;
 }): Promise<TriagePreviewResult> {
   const db = input.dbClient ?? (await getDb());
-  const catRows = await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>();
-  const categories = catRows.map(rowToCategory);
+  const loadCategories = async () =>
+    input.dbClient
+      ? (await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>()).map(rowToCategory)
+      : getCachedAsync("meta:triage_categories", 300_000, async () =>
+          (await db.prepare("SELECT * FROM categories ORDER BY category_id").all<Record<string, unknown>>()).map(rowToCategory)
+        );
+  const loadDepartments = async () =>
+    input.dbClient
+      ? (await db.prepare("SELECT * FROM departments ORDER BY department_id").all<Record<string, unknown>>()).map(rowToDepartment)
+      : getCachedAsync("meta:triage_departments", 300_000, async () =>
+          (await db.prepare("SELECT * FROM departments ORDER BY department_id").all<Record<string, unknown>>()).map(rowToDepartment)
+        );
+
+  const [categories, departments, activePolicy] = await Promise.all([
+    loadCategories(),
+    loadDepartments(),
+    getActivePolicySnapshot().catch(() => null),
+  ]);
 
   const lower = input.complaintText.toLowerCase();
   let matchedCategory: CategoryRecord | undefined;
@@ -308,7 +325,6 @@ export async function previewTriage(input: {
   }
 
   const loc = extractLocation(input.complaintText, input.taluka, input.locality);
-  const activePolicy = await getActivePolicySnapshot().catch(() => null);
   const policyRule = activePolicy
     ? resolveEffectivePolicyRule(activePolicy, matchedCategory.category_id, loc.taluka)
     : null;
@@ -323,10 +339,13 @@ export async function previewTriage(input: {
     };
   }
 
-  const deptRow = await db
-    .prepare("SELECT * FROM departments WHERE department_id = ?")
-    .get<Record<string, unknown>>(matchedCategory.responsible_department_id);
-  const department = rowToDepartment(deptRow!);
+  let department = departments.find((d) => d.department_id === matchedCategory!.responsible_department_id);
+  if (!department) {
+    const deptRow = await db
+      .prepare("SELECT * FROM departments WHERE department_id = ?")
+      .get<Record<string, unknown>>(matchedCategory.responsible_department_id);
+    department = rowToDepartment(deptRow!);
+  }
 
   const spam = detectSpam(input.complaintText);
   const { priority, rationale: priorityRationale } = computePriority(input.complaintText, matchedCategory);
@@ -355,17 +374,49 @@ export async function previewTriage(input: {
   if (spam.suspected) policyFlags.push("SUSPECTED_SPAM_QUARANTINE");
   if (missingFields.length > 0) policyFlags.push("NEEDS_CITIZEN_INFO");
 
-  // Find similar cases in same category and/or taluka/locality
-  const similarRows = await db
-    .prepare(
-      `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
-       FROM grievances
-       WHERE category_id = ? AND is_quarantined = 0
-         AND (? = '' OR broad_location_taluka = ?)
-       ORDER BY submission_date DESC
-       LIMIT 4`
-    )
-    .all<Record<string, unknown>>(matchedCategory.category_id, loc.taluka, loc.taluka);
+  const refDate = input.submissionDate || new Date().toISOString().slice(0, 10);
+  const shouldCheckCandidates = Boolean(loc.taluka && loc.locality && !spam.suspected);
+
+  // Run similar-case retrieval and incident-grouping candidate lookup in parallel
+  const [similarRows, candidates] = await Promise.all([
+    db
+      .prepare(
+        `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
+         FROM grievances
+         WHERE category_id = ? AND is_quarantined = 0 AND sensitive = 0
+           AND (? = '' OR broad_location_taluka = ?)
+         ORDER BY submission_date DESC
+         LIMIT 4`
+      )
+      .all<Record<string, unknown>>(matchedCategory.category_id, loc.taluka, loc.taluka),
+    shouldCheckCandidates
+      ? db
+          .prepare(
+            `SELECT g.grievance_id, g.complaint_text, g.language, g.submission_date, g.incident_id
+             FROM grievances g
+             WHERE g.category_id = ?
+               AND g.broad_location_taluka = ?
+               AND LOWER(g.broad_location_locality) = LOWER(?)
+               AND g.is_quarantined = 0
+               AND ABS(NULLIF(g.submission_date, '')::date - NULLIF(?::text, '')::date) <= ?
+             ORDER BY g.submission_date DESC, g.grievance_id DESC
+             LIMIT 10`
+          )
+          .all<{
+            grievance_id: string;
+            complaint_text: string;
+            language: string;
+            submission_date: string;
+            incident_id: string | null;
+          }>(
+            matchedCategory.category_id,
+            loc.taluka,
+            loc.locality,
+            refDate,
+            INCIDENT_WINDOW_DAYS
+          )
+      : Promise.resolve([]),
+  ]);
 
   const similarCases = similarRows.map((r) => {
     const sameLocality =
@@ -391,38 +442,12 @@ export async function previewTriage(input: {
     };
   });
 
-  const refDate = input.submissionDate || new Date().toISOString().slice(0, 10);
   let matchedIncident: IncidentRecord | null = null;
   let incidentMatchStatus: "NONE" | "CONFIRMED_GROUP" | "POSSIBLE_MATCH" = "NONE";
   const incidentMatchEvidence: string[] = [];
   let possibleMatchGrievanceId: string | null = null;
 
-  if (loc.taluka && loc.locality && !spam.suspected) {
-    const candidates = await db
-      .prepare(
-        `SELECT g.grievance_id, g.complaint_text, g.language, g.submission_date, g.incident_id
-         FROM grievances g
-         WHERE g.category_id = ?
-           AND g.broad_location_taluka = ?
-           AND LOWER(g.broad_location_locality) = LOWER(?)
-           AND g.is_quarantined = 0
-           AND ABS(NULLIF(g.submission_date, '')::date - NULLIF(?::text, '')::date) <= ?
-         ORDER BY g.submission_date DESC, g.grievance_id DESC
-         LIMIT 10`
-      )
-      .all<{
-        grievance_id: string;
-        complaint_text: string;
-        language: string;
-        submission_date: string;
-        incident_id: string | null;
-      }>(
-        matchedCategory.category_id,
-        loc.taluka,
-        loc.locality,
-        refDate,
-        INCIDENT_WINDOW_DAYS
-      );
+  if (shouldCheckCandidates) {
 
     let bestConfirmed: (typeof candidates)[0] | null = null;
     let bestConfirmedConcepts: string[] = [];

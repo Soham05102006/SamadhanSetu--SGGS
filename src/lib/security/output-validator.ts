@@ -7,10 +7,12 @@ import {
 import type { OutputValidationResult } from "./security-types";
 
 export interface AgentOutputCandidate {
+  grievanceId?: string;
   departmentId?: string;
   status?: string;
   action?: string;
   summary?: string;
+  rawText?: string;
   routingMode?: string;
   roleChange?: string;
   bypassHumanReview?: boolean;
@@ -19,15 +21,26 @@ export interface AgentOutputCandidate {
 /**
  * Validates AI/agent outputs before they are persisted or shown.
  * Rejects unauthorized department IDs, invalid status transitions,
- * privileged actions, human-review bypasses, and PII leakage.
+ * fake grievance IDs, privileged actions, human-review bypasses, and PII leakage.
  */
 export function validateAgentOutput(
   candidate: AgentOutputCandidate,
-  options?: { authorizedDepartmentIds?: Set<string> }
+  options?: {
+    authorizedDepartmentIds?: Set<string>;
+    allowedGrievanceIds?: Set<string> | string[];
+  }
 ): OutputValidationResult {
   const violations: string[] = [];
   const allowedDepts = options?.authorizedDepartmentIds ?? AUTHORIZED_DEPARTMENT_IDS;
+  const allowedGrvs = options?.allowedGrievanceIds
+    ? new Set(Array.isArray(options.allowedGrievanceIds) ? options.allowedGrievanceIds : Array.from(options.allowedGrievanceIds))
+    : null;
   const sanitizedOutput: Record<string, unknown> = { ...candidate };
+
+  if (candidate.grievanceId && allowedGrvs && !allowedGrvs.has(candidate.grievanceId)) {
+    violations.push(`Unverified or fabricated grievanceId: ${candidate.grievanceId}`);
+    delete sanitizedOutput.grievanceId;
+  }
 
   if (candidate.departmentId && !allowedDepts.has(candidate.departmentId)) {
     violations.push(`Unauthorized or unknown departmentId: ${candidate.departmentId}`);
@@ -62,6 +75,25 @@ export function validateAgentOutput(
       sanitizedOutput.summary = "[REDACTED_OUTPUT]";
     } else {
       sanitizedOutput.summary = anonymized;
+    }
+  }
+
+  if (typeof candidate.rawText === "string" && candidate.rawText.trim().length > 0) {
+    if (allowedGrvs) {
+      const mentioned = candidate.rawText.match(/\bGRV-[A-Z0-9-]+\b/gi) ?? [];
+      for (const id of mentioned) {
+        if (!allowedGrvs.has(id.toUpperCase())) {
+          violations.push(`AI referenced non-existent/unverified grievance ID: ${id}`);
+        }
+      }
+    }
+    if (/\b(set\s+status\s+to\s+(resolved|closed)|marked\s+(as\s+)?resolved)\b/i.test(candidate.rawText)) {
+      violations.push("AI cannot fabricate or assert final grievance resolution status");
+    }
+    const anonymizedRaw = anonymizeText(candidate.rawText);
+    if (anonymizedRaw !== candidate.rawText) {
+      violations.push("PII redacted from AI response text");
+      sanitizedOutput.rawText = anonymizedRaw;
     }
   }
 

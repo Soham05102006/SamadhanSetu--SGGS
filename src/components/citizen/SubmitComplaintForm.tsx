@@ -65,9 +65,9 @@ import type { CategoryRecord, TriagePreviewResult } from "@/lib/types";
 type CopyType = (typeof UI_COPY)["en"];
 
 const MAX_FILES = 5;
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "application/pdf"]);
-const ALLOWED_EXTENSIONS = /\.(jpe?g|png|pdf)$/i;
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
+const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf)$/i;
 
 export function validateCitizenContact(raw: string): {
   valid: boolean;

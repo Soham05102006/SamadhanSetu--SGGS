@@ -23,7 +23,7 @@ import {
   pickBalancedCategoryOfficer,
   rebalanceCategoryOfficerComplaints,
 } from "./category-assignment";
-import { checkIncompleteRequiredTasks } from "./task-dependency-service";
+import { checkIncompleteRequiredTasks, getCitizenGrievanceTasksSummary } from "./task-dependency-service";
 import { handleDisputeOrReopenEscalation } from "./escalation-service";
 import { triggerLightweightCivicDetection } from "./ai-civic-updates-service";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
@@ -836,7 +836,7 @@ export async function getGrievanceDetail(
           .prepare(
             `SELECT grievance_id, complaint_text, status, broad_location_taluka, broad_location_locality, submission_date
              FROM grievances
-             WHERE category_id = ? AND grievance_id != ? AND is_quarantined = 0
+             WHERE category_id = ? AND grievance_id != ? AND is_quarantined = 0 AND sensitive = 0
              ORDER BY CASE WHEN broad_location_taluka = ? THEN 0 ELSE 1 END, submission_date DESC
              LIMIT 5`
           )
@@ -869,22 +869,40 @@ export async function getGrievanceDetail(
         })
       );
 
-      const auditEvents = auditRows.map(
-        (e): AuditEventRecord => ({
-          event_id: String(e.event_id),
-          grievance_id: String(e.grievance_id),
-          actor_type: String(e.actor_type) as AuditEventRecord["actor_type"],
-          actor_role: String(e.actor_role),
-          actor_name: String(e.actor_name),
-          model_name: e.model_name ? String(e.model_name) : null,
-          confidence: e.confidence !== null && e.confidence !== undefined ? Number(e.confidence) : null,
-          action: String(e.action),
-          explanation: String(e.explanation),
-          evidence: parseJsonArray(e.evidence_json),
-          policy_rationale: String(e.policy_rationale ?? ""),
-          created_at: String(e.created_at),
-        })
-      );
+      const INTERNAL_AUDIT_ACTIONS = new Set([
+        "LINKED_TASK_TRANSFERRED",
+        "TASK_HANDOFF_LOOP_STOPPED",
+        "TASK_LOOP_RESOLVED_BY_SENIOR",
+        "HANDOFF_ALERT_REVIEWED",
+        "TASK_BLOCK_OVERRIDDEN",
+        "ASSIGN_FIELD_TASK",
+        "STAFF_TASK_START_WORK",
+        "STAFF_TASK_UPDATE_PROGRESS",
+        "STAFF_TASK_REPORT_INCOMPLETE",
+        "STAFF_TASK_APPROVE_COMPLETION",
+        "STAFF_TASK_RETURN_FOR_CORRECTION",
+        "STAFF_TASK_CANCEL_TASK",
+        "STAFF_EVIDENCE_SUBMITTED",
+      ]);
+
+      const auditEvents = auditRows
+        .filter((e) => !maskDetail || !INTERNAL_AUDIT_ACTIONS.has(String(e.action)))
+        .map(
+          (e): AuditEventRecord => ({
+            event_id: String(e.event_id),
+            grievance_id: String(e.grievance_id),
+            actor_type: String(e.actor_type) as AuditEventRecord["actor_type"],
+            actor_role: String(e.actor_role),
+            actor_name: maskDetail && String(e.actor_type) !== "CITIZEN" ? String(e.actor_role) : String(e.actor_name),
+            model_name: e.model_name ? String(e.model_name) : null,
+            confidence: e.confidence !== null && e.confidence !== undefined ? Number(e.confidence) : null,
+            action: String(e.action),
+            explanation: String(e.explanation),
+            evidence: maskDetail ? [] : parseJsonArray(e.evidence_json),
+            policy_rationale: String(e.policy_rationale ?? ""),
+            created_at: String(e.created_at),
+          })
+        );
 
       const infoRequests = infoRows.map(
         (ir): InfoRequestRecord => ({
@@ -971,17 +989,21 @@ export async function getGrievanceDetail(
         })
       );
 
-      const notifications = notifRows.map(
-        (n): MockNotificationRecord => ({
-          notification_id: String(n.notification_id),
-          grievance_id: String(n.grievance_id),
-          channel: String(n.channel),
-          recipient_demo: String(n.recipient_demo),
-          message: String(n.message),
-          idempotency_key: String(n.idempotency_key),
-          created_at: String(n.created_at),
-        })
-      );
+      const notifications = notifRows
+        .filter((n) => !maskDetail || !["STAFF_PORTAL", "DEPT_PORTAL", "SENIOR_ALERT"].includes(String(n.channel)))
+        .map(
+          (n): MockNotificationRecord => ({
+            notification_id: String(n.notification_id),
+            grievance_id: String(n.grievance_id),
+            channel: String(n.channel),
+            recipient_demo: maskDetail ? "Citizen" : String(n.recipient_demo),
+            message: String(n.message),
+            idempotency_key: String(n.idempotency_key),
+            created_at: String(n.created_at),
+          })
+        );
+
+      const linkedTasksSummary = await getCitizenGrievanceTasksSummary(db, grievanceId);
 
   const decisionRow = await db
     .prepare(
@@ -1022,11 +1044,17 @@ export async function getGrievanceDetail(
   return {
         forbidden: false as const,
         grievance,
-        departmentDemo: {
-          contact_email_demo: String(row.contact_email_demo ?? ""),
-          mock_webhook_id: String(row.mock_webhook_id ?? ""),
-          contact_channel: String(row.contact_channel ?? "Mock email + mock webhook"),
-        },
+        departmentDemo: maskDetail
+          ? {
+              contact_email_demo: "Protected",
+              mock_webhook_id: "Protected",
+              contact_channel: "Official Grievance Portal",
+            }
+          : {
+              contact_email_demo: String(row.contact_email_demo ?? ""),
+              mock_webhook_id: String(row.mock_webhook_id ?? ""),
+              contact_channel: String(row.contact_channel ?? "Mock email + mock webhook"),
+            },
         attachments,
         auditEvents,
         infoRequests,
@@ -1036,6 +1064,7 @@ export async function getGrievanceDetail(
         agentRuns,
         workOrders,
         notifications,
+        linkedTasksSummary,
         policyDecision,
         traceInfo: buildTraceLinks(grievance.trace_id),
       };
@@ -1240,23 +1269,32 @@ export async function createConfirmedGrievance(input: {
     if (input.files.length > 5) {
       throw new Error("A maximum of 5 attachments is allowed per complaint.");
     }
-    const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".pdf"]);
-    const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "application/pdf"]);
+    const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]);
+    const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
     for (const file of input.files) {
       if (!file || file.size === 0) continue;
-      if (file.size > 5 * 1024 * 1024) {
-        throw new Error(`Attachment "${file.name}" exceeds the 5 MB size limit.`);
+      if (file.size > 8 * 1024 * 1024) {
+        throw new Error(`Attachment "${file.name}" exceeds the 8 MB size limit.`);
       }
       const ext = path.extname(file.name).toLowerCase();
       const mimeType = (file.type || "").toLowerCase();
       if (!ALLOWED_EXT.has(ext) || (mimeType && !ALLOWED_MIME.has(mimeType))) {
-        throw new Error(`Unsupported attachment format for "${file.name}". Only JPG, PNG, and PDF are allowed.`);
+        throw new Error(`Unsupported attachment format for "${file.name}". Only JPG, JPEG, PNG, WEBP, and PDF are allowed.`);
       }
       const buffer = Buffer.from(await file.arrayBuffer());
       const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
       const isPng = buffer.length >= 4 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+      const isWebp =
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+        buffer.subarray(8, 12).toString("ascii") === "WEBP";
       const isPdf = buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
-      if ((ext === ".pdf" && !isPdf) || ((ext === ".jpg" || ext === ".jpeg") && !isJpeg) || (ext === ".png" && !isPng)) {
+      if (
+        (ext === ".pdf" && !isPdf) ||
+        ((ext === ".jpg" || ext === ".jpeg") && !isJpeg) ||
+        (ext === ".png" && !isPng) ||
+        (ext === ".webp" && !isWebp)
+      ) {
         throw new Error(`Attachment "${file.name}" content does not match its declared file type.`);
       }
       const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;

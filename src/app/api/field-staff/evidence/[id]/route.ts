@@ -90,11 +90,13 @@ export async function GET(
     return NextResponse.json({ error: "Evidence file unavailable in storage." }, { status: 404 });
   }
 
+  const safeName = String(row.file_name || cleanId).replace(/[^\w.\- ]/g, "_");
   return new NextResponse(new Uint8Array(data), {
     headers: {
       "Content-Type": String(row.mime_type || "application/octet-stream"),
-      "Content-Disposition": `inline; filename="${String(row.file_name || cleanId)}"`,
-      "Cache-Control": "private, max-age=300",
+      "Content-Disposition": `inline; filename="${safeName}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store, max-age=0",
     },
   });
 }
