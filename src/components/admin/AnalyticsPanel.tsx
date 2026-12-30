@@ -117,6 +117,50 @@ export function AnalyticsPanel() {
     ...(talukaFilter !== "ALL" ? { taluka: talukaFilter } : {}),
   }).toString();
 
+  const exportExcel = () => {
+    if (!data) return;
+    const rows = [
+      ["Department ID", "Department Name", "Total", "Open", "Resolved", "Breached", "Avg Resolution (Days)", "SLA Compliance %", "Resolution Rate %"],
+      ...data.departmentPerformance.map((d) => [
+        d.department_id,
+        d.department_name,
+        d.total,
+        d.openCount,
+        d.resolvedCount,
+        d.breachedCount,
+        d.avgResolutionDays,
+        d.slaCompliancePct,
+        d.resolutionRatePct,
+      ]),
+    ];
+    const htmlTable = `<table>${rows
+      .map(
+        (r, i) =>
+          `<tr>${r
+            .map((cell) => {
+              const tag = i === 0 ? "th" : "td";
+              const safe = String(cell ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+              return `<${tag}>${safe}</${tag}>`;
+            })
+            .join("")}</tr>`
+      )
+      .join("")}</table>`;
+    const blob = new Blob([`\ufeff<html><head><meta charset="utf-8" /></head><body>${htmlTable}</body></html>`], {
+      type: "application/vnd.ms-excel;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `samadhansetu-analytics-${new Date().toISOString().slice(0, 10)}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPdf = () => {
+    if (!data) return;
+    window.print();
+  };
+
   if (loading && !data) {
     return (
       <div className="space-y-5 animate-pulse">
@@ -221,7 +265,7 @@ export function AnalyticsPanel() {
           </select>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={loadAnalytics}
@@ -235,8 +279,22 @@ export function AnalyticsPanel() {
             className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-[#C65325] hover:bg-[#AE451B] text-white font-semibold shadow-2xs transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export Dept CSV</span>
+            <span>CSV</span>
           </a>
+          <button
+            type="button"
+            onClick={exportExcel}
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> Excel
+          </button>
+          <button
+            type="button"
+            onClick={exportPdf}
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[#142B4A] font-semibold cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> PDF
+          </button>
         </div>
       </div>
 

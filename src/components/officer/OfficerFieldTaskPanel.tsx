@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { TaskEvidenceGallery } from "@/components/shared/TaskEvidenceGallery";
+import { EvidenceVerificationPanel } from "@/components/officer/EvidenceVerificationPanel";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
 import { cachedFetchJson, invalidateClientCache } from "@/lib/client-cache";
 import type { PriorityLevel, StaffTaskRecord } from "@/lib/types";
@@ -474,6 +475,11 @@ export function OfficerFieldTaskPanel({
           </div>
         </form>
       )}
+
+      {/* HackFusion 4.0 E4 – Automated Field Evidence Verification */}
+      <div className="pt-4 border-t border-[#E2E8F0]">
+        <EvidenceVerificationPanel grievanceIdFilter={grievanceId} />
+      </div>
     </div>
   );
 }

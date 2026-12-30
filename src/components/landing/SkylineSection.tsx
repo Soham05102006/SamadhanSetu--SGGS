@@ -38,7 +38,7 @@ export function SkylineSection({ lang = "en" }: { lang?: LangCode }) {
       <div className="flex justify-center px-3 sm:px-4 pb-28 sm:pb-0">
         <ol
           aria-label="Grievance redressal workflow"
-          className="w-full max-w-5xl rounded-xl sm:rounded-t-2xl sm:rounded-b-none bg-[#FFFCF8]/95 backdrop-blur-md border sm:border-b-0 border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.12)] px-3.5 sm:px-6 py-3 sm:py-3.5 grid grid-cols-1 sm:grid-cols-2 md:flex md:items-center md:justify-between gap-2 sm:gap-3 md:gap-2 text-xs sm:text-[13px] font-medium text-[#15110E]"
+          className="w-full max-w-6xl rounded-xl sm:rounded-t-2xl sm:rounded-b-none bg-[#FFFCF8]/95 backdrop-blur-md border sm:border-b-0 border-[#E9DDD0] shadow-[0_10px_30px_rgba(120,80,40,0.12)] px-3.5 sm:px-5 py-3 sm:py-3.5 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center lg:justify-between gap-2 lg:gap-1.5 text-xs sm:text-[13px] font-medium text-[#15110E]"
         >
           {features.map((item, idx) => {
             const Icon = item.icon;
@@ -48,10 +48,10 @@ export function SkylineSection({ lang = "en" }: { lang?: LangCode }) {
               <li
                 key={item.label}
                 aria-current={isActive ? "step" : undefined}
-                className="flex items-center gap-2 min-w-0 flex-1"
+                className="flex items-center gap-2 lg:gap-1.5 shrink-0"
               >
                 <div
-                  className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 min-w-0 w-full md:w-auto transition-colors ${
+                  className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 w-full lg:w-auto transition-colors whitespace-nowrap ${
                     isActive
                       ? "bg-[#FCEEE5] border border-[#E5B89B] text-[#15110E] shadow-2xs"
                       : "text-[#4A423B]"
@@ -72,14 +72,14 @@ export function SkylineSection({ lang = "en" }: { lang?: LangCode }) {
                     }`}
                     aria-hidden="true"
                   />
-                  <span className={`md:truncate ${isActive ? "font-semibold text-[#15110E]" : ""}`}>
+                  <span className={isActive ? "font-semibold text-[#15110E]" : ""}>
                     {item.label}
                   </span>
                 </div>
                 {idx < features.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className="hidden md:block flex-1 h-px bg-[#E5D6C6] min-w-[12px]"
+                    className="hidden lg:block w-5 xl:w-8 h-px bg-[#DFCBB5] shrink-0"
                   />
                 )}
               </li>

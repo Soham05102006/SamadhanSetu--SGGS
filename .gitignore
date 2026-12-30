@@ -8,4 +8,10 @@ data/uploads/
 data/email_attachments/
 .env*.local
 tsconfig.tsbuildinfo
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+services/samadhan-ai/.venv/
+
 

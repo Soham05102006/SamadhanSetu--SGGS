@@ -61,6 +61,9 @@ export async function POST(
   let completionNotes = "";
   let incompleteReason = "";
   let workCompletedDate = "";
+  let submittedLat: number | null = null;
+  let submittedLng: number | null = null;
+  let submittedAccuracyM: number | null = null;
   let files: File[] = [];
 
   if (contentType.includes("multipart/form-data")) {
@@ -73,6 +76,12 @@ export async function POST(
     completionNotes = String(form.get("completionNotes") ?? "");
     incompleteReason = String(form.get("incompleteReason") ?? "");
     workCompletedDate = String(form.get("workCompletedDate") ?? "");
+    const latRaw = form.get("submittedLat");
+    const lngRaw = form.get("submittedLng");
+    const accRaw = form.get("submittedAccuracyM");
+    if (latRaw !== null && latRaw !== "" && Number.isFinite(Number(latRaw))) submittedLat = Number(latRaw);
+    if (lngRaw !== null && lngRaw !== "" && Number.isFinite(Number(lngRaw))) submittedLng = Number(lngRaw);
+    if (accRaw !== null && accRaw !== "" && Number.isFinite(Number(accRaw))) submittedAccuracyM = Number(accRaw);
     files = form.getAll("files").filter((v): v is File => v instanceof File);
   } else {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -81,6 +90,9 @@ export async function POST(
     completionNotes = String(body.completionNotes ?? "");
     incompleteReason = String(body.incompleteReason ?? "");
     workCompletedDate = String(body.workCompletedDate ?? "");
+    if (typeof body.submittedLat === "number" && Number.isFinite(body.submittedLat)) submittedLat = body.submittedLat;
+    if (typeof body.submittedLng === "number" && Number.isFinite(body.submittedLng)) submittedLng = body.submittedLng;
+    if (typeof body.submittedAccuracyM === "number" && Number.isFinite(body.submittedAccuracyM)) submittedAccuracyM = body.submittedAccuracyM;
   }
 
   const res = await submitStaffTaskEvidence(
@@ -92,6 +104,9 @@ export async function POST(
       completionNotes,
       incompleteReason,
       workCompletedDate,
+      submittedLat,
+      submittedLng,
+      submittedAccuracyM,
       files,
     }
   );

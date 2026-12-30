@@ -1147,6 +1147,67 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_staff_tasks_dept ON staff_tasks(department_id, grievance_id, status);
     CREATE INDEX IF NOT EXISTS idx_staff_evidence_task ON staff_task_evidence(task_id, created_at DESC);
 
+    ALTER TABLE staff_task_evidence ADD COLUMN IF NOT EXISTS submitted_lat DOUBLE PRECISION;
+    ALTER TABLE staff_task_evidence ADD COLUMN IF NOT EXISTS submitted_lng DOUBLE PRECISION;
+    ALTER TABLE staff_task_evidence ADD COLUMN IF NOT EXISTS submitted_accuracy_m DOUBLE PRECISION;
+    ALTER TABLE staff_task_evidence ADD COLUMN IF NOT EXISTS sha256_hash TEXT;
+    ALTER TABLE staff_task_evidence ADD COLUMN IF NOT EXISTS phash TEXT;
+    CREATE INDEX IF NOT EXISTS idx_staff_evidence_sha256 ON staff_task_evidence(sha256_hash) WHERE sha256_hash IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS evidence_verifications (
+      verification_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL,
+      task_id TEXT NOT NULL,
+      evidence_id TEXT NOT NULL,
+      original_attachment_id TEXT,
+      version_number INTEGER NOT NULL DEFAULT 1,
+      verification_status TEXT NOT NULL DEFAULT 'PENDING',
+      duplicate_result TEXT,
+      location_result TEXT,
+      metadata_result TEXT,
+      visual_comparison_result TEXT,
+      warning_count INTEGER NOT NULL DEFAULT 0,
+      warning_details_json TEXT NOT NULL DEFAULT '[]',
+      verification_details_json TEXT NOT NULL DEFAULT '{}',
+      report_text TEXT NOT NULL DEFAULT '',
+      confidence_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ev_verif_grievance ON evidence_verifications(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_ev_verif_task ON evidence_verifications(task_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_ev_verif_evidence ON evidence_verifications(evidence_id, version_number DESC);
+    CREATE INDEX IF NOT EXISTS idx_ev_verif_status ON evidence_verifications(verification_status, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS evidence_verification_checks (
+      check_id TEXT PRIMARY KEY,
+      verification_id TEXT NOT NULL REFERENCES evidence_verifications(verification_id) ON DELETE CASCADE,
+      check_key TEXT NOT NULL,
+      check_label TEXT NOT NULL,
+      status TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      details_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ev_checks_verif ON evidence_verification_checks(verification_id, check_key);
+
+    CREATE TABLE IF NOT EXISTS evidence_review_history (
+      review_id TEXT PRIMARY KEY,
+      verification_id TEXT NOT NULL REFERENCES evidence_verifications(verification_id) ON DELETE CASCADE,
+      grievance_id TEXT NOT NULL,
+      task_id TEXT NOT NULL,
+      evidence_id TEXT NOT NULL,
+      decision TEXT NOT NULL,
+      reason_code TEXT,
+      reason_text TEXT NOT NULL DEFAULT '',
+      reviewer_user_id TEXT NOT NULL,
+      reviewer_name TEXT NOT NULL,
+      reviewer_role TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_ev_review_verif ON evidence_review_history(verification_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_ev_review_grv ON evidence_review_history(grievance_id, created_at DESC);
+
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS base_model TEXT NOT NULL DEFAULT 'Qwen/Qwen3-8B-Instruct';
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS fine_tuning_method TEXT NOT NULL DEFAULT 'PRETRAINED';
     ALTER TABLE ai_model_versions ADD COLUMN IF NOT EXISTS dataset_version TEXT;
@@ -1194,6 +1255,41 @@ async function createSchema(db: DbClient) {
     );
     CREATE INDEX IF NOT EXISTS idx_email_queue_poll ON email_notification_queue(status, next_retry_at, triggered_at ASC);
     CREATE INDEX IF NOT EXISTS idx_email_queue_grv ON email_notification_queue(grievance_id, triggered_at DESC);
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      subscription_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      role TEXT,
+      endpoint TEXT UNIQUE NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      user_agent TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id);
+
+    CREATE TABLE IF NOT EXISTS telecom_logs (
+      log_id TEXT PRIMARY KEY,
+      channel TEXT NOT NULL CHECK (channel IN ('SMS', 'VOICE_CALL')),
+      provider TEXT NOT NULL,
+      grievance_id TEXT,
+      recipient_user_id TEXT,
+      recipient_phone TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      message_text TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 3,
+      provider_message_id TEXT,
+      failure_reason TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_telecom_logs_created ON telecom_logs(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_telecom_logs_channel_status ON telecom_logs(channel, status);
+    CREATE INDEX IF NOT EXISTS idx_telecom_logs_grv ON telecom_logs(grievance_id, created_at DESC);
+
     CREATE INDEX IF NOT EXISTS idx_grievances_coords ON grievances(latitude, longitude) WHERE latitude IS NOT NULL AND longitude IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_grievances_map_scope ON grievances(is_quarantined, status, department_id, category_id, submission_date DESC);
     ALTER TABLE interviewer_learning_examples ADD COLUMN IF NOT EXISTS quality_score DOUBLE PRECISION NOT NULL DEFAULT 0.75;
@@ -2193,6 +2289,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           has_email_queue: string | null;
           has_int_model: boolean;
           has_int_telemetry: boolean;
+          has_ev_verif: string | null;
+          has_push_subs: string | null;
+          has_telecom: string | null;
           has_dept: boolean;
           has_staff_80: boolean;
           has_cit: boolean;
@@ -2213,6 +2312,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
               WHERE table_schema = 'public' AND table_name = 'grievances' AND column_name = 'latitude'
             ) as has_grv_coords,
             to_regclass('public.email_notification_queue')::text as has_email_queue,
+            to_regclass('public.evidence_verifications')::text as has_ev_verif,
+            to_regclass('public.push_subscriptions')::text as has_push_subs,
+            to_regclass('public.telecom_logs')::text as has_telecom,
             EXISTS (
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
@@ -2228,6 +2330,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_scope &&
           probe?.has_grv_coords &&
           probe?.has_email_queue &&
+          probe?.has_ev_verif &&
+          probe?.has_push_subs &&
+          probe?.has_telecom &&
           probe?.has_int_model &&
           probe?.has_int_telemetry &&
           probe?.has_dept &&

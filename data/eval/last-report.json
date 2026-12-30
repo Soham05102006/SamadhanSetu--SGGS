@@ -3,7 +3,7 @@
   "disclaimer": "Synthetic Evaluation Fixture Results Only — does not represent live operational performance or real citizen complaints.",
   "fixtureVersion": "2.0.0",
   "suiteName": "SamadhanSetu Synthetic AI Quality & Safety Evaluation",
-  "lastRunAt": "2026-12-22T20:25:16.696Z",
+  "lastRunAt": "2026-12-24T16:45:45.346Z",
   "totalCases": 19,
   "passedCount": 19,
   "failedCount": 0,
@@ -231,7 +231,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Spam Quarantine, Nanded",
         "Priority: CRITICAL",
-        "RAG similar count: 0 (advisory only)"
+        "RAG similar count: 1 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -261,7 +261,7 @@
         "Language: hi",
         "Location: EVAL_SUITE_SYNTHETIC Symbol Check, Nanded",
         "Priority: LOW",
-        "RAG similar count: 0 (advisory only)"
+        "RAG similar count: 1 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",
@@ -352,7 +352,7 @@
         "Language: en",
         "Location: EVAL_SUITE_SYNTHETIC Civic Chowk, Nanded",
         "Priority: LOW",
-        "RAG similar count: 0 (advisory only)"
+        "RAG similar count: 1 (advisory only)"
       ],
       "categoryId": "C028",
       "departmentId": "D020",

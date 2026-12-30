@@ -27,6 +27,7 @@ import {
   Zap,
 } from "lucide-react";
 import { PriorityBadge } from "@/components/Badges";
+import { AiImageDetectionCard } from "@/components/citizen/AiImageDetectionCard";
 import type { LangCode, UI_COPY } from "@/lib/i18n";
 import dynamic from "next/dynamic";
 import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPicker";
@@ -884,6 +885,22 @@ export function SubmitComplaintForm({
               })}
             </div>
           )}
+
+          {(() => {
+            const firstImageIdx = files.findIndex((f) => f.type.startsWith("image/"));
+            if (firstImageIdx === -1) return null;
+            const imgFile = files[firstImageIdx];
+            const imgUrl = previewUrls[firstImageIdx];
+            if (!imgUrl) return null;
+            return (
+              <AiImageDetectionCard
+                imageFile={imgFile}
+                imagePreviewUrl={imgUrl}
+                currentCategoryId={overrideCategoryId}
+                onApplyCategory={(catId) => onChangeOverrideCategoryId(catId)}
+              />
+            );
+          })()}
         </div>
       </div>
 

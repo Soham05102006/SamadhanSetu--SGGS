@@ -182,6 +182,9 @@ export function FieldStaffPortal({
   const [completionNotes, setCompletionNotes] = useState("");
   const [incompleteReason, setIncompleteReason] = useState("");
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
+  const [evidenceGps, setEvidenceGps] = useState<{ lat: number; lng: number; accuracy: number | null } | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
   const [evidencePreviews, setEvidencePreviews] = useState<string[]>([]);
 
   const notify = useCallback((type: "ok" | "err", text: string) => {
@@ -319,6 +322,13 @@ export function FieldStaffPortal({
       if (completionStatus === "INCOMPLETE") {
         form.set("incompleteReason", incompleteReason);
       }
+      if (evidenceGps) {
+        form.set("submittedLat", String(evidenceGps.lat));
+        form.set("submittedLng", String(evidenceGps.lng));
+        if (evidenceGps.accuracy !== null) {
+          form.set("submittedAccuracyM", String(Math.round(evidenceGps.accuracy)));
+        }
+      }
       for (const f of evidenceFiles) {
         form.append("files", f);
       }
@@ -341,6 +351,8 @@ export function FieldStaffPortal({
         setIncompleteReason("");
         setEvidenceFiles([]);
         setEvidencePreviews([]);
+        setEvidenceGps(null);
+        setGpsError(null);
         invalidateClientCache("/api/field-staff/tasks");
         await Promise.all([loadTasks(true), loadTaskDetail(selectedTaskId, true)]);
       }
@@ -1457,18 +1469,59 @@ export function FieldStaffPortal({
                                 )}
 
                                 <div className="space-y-2">
-                                  <label className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-dashed border-[#94A3B8] bg-white text-xs font-semibold text-[#142B49] cursor-pointer">
-                                    <Upload className="w-3.5 h-3.5" />
-                                    Attach Photo / Evidence
-                                    <input
-                                      type="file"
-                                      accept="image/jpeg,image/png,image/webp,application/pdf"
-                                      capture="environment"
-                                      multiple
-                                      onChange={handleFileChange}
-                                      className="hidden"
-                                    />
-                                  </label>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-dashed border-[#94A3B8] bg-white text-xs font-semibold text-[#142B49] cursor-pointer">
+                                      <Upload className="w-3.5 h-3.5" />
+                                      Attach Photo / Evidence
+                                      <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                                        capture="environment"
+                                        multiple
+                                        onChange={handleFileChange}
+                                        className="hidden"
+                                      />
+                                    </label>
+                                    <button
+                                      type="button"
+                                      disabled={gpsLoading}
+                                      onClick={() => {
+                                        if (typeof navigator === "undefined" || !navigator.geolocation) {
+                                          setGpsError("Geolocation is not supported by this browser.");
+                                          return;
+                                        }
+                                        setGpsLoading(true);
+                                        setGpsError(null);
+                                        navigator.geolocation.getCurrentPosition(
+                                          (pos) => {
+                                            setEvidenceGps({
+                                              lat: Math.round(pos.coords.latitude * 1e6) / 1e6,
+                                              lng: Math.round(pos.coords.longitude * 1e6) / 1e6,
+                                              accuracy: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null,
+                                            });
+                                            setGpsLoading(false);
+                                          },
+                                          (err) => {
+                                            setGpsError(err.message || "Location permission denied.");
+                                            setGpsLoading(false);
+                                          },
+                                          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#142B49] hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                                    >
+                                      {gpsLoading ? "Capturing GPS..." : evidenceGps ? "Update GPS" : "Attach Site GPS"}
+                                    </button>
+                                  </div>
+                                  {evidenceGps && (
+                                    <div className="text-[11px] text-emerald-700 font-medium">
+                                      GPS attached: {evidenceGps.lat.toFixed(5)}, {evidenceGps.lng.toFixed(5)}
+                                      {evidenceGps.accuracy !== null ? ` (±${Math.round(evidenceGps.accuracy)}m)` : ""}
+                                    </div>
+                                  )}
+                                  {gpsError && (
+                                    <div className="text-[11px] text-amber-700 font-medium">{gpsError}</div>
+                                  )}
                                   {evidenceFiles.length > 0 && (
                                     <div className="flex flex-wrap gap-2">
                                       {evidenceFiles.map((f, i) => (

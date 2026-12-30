@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
+import { RepairShowcaseSection } from "@/components/landing/RepairShowcaseSection";
 import { formatApproxPlus, type LangCode } from "@/lib/i18n";
 import type { SessionContext } from "@/lib/types";
 import { usePortalLang } from "@/lib/use-portal-lang";
@@ -315,6 +316,8 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
             </div>
           </div>
         </section>
+
+        <RepairShowcaseSection />
 
         {/* Three Citizen Protection Pillars */}
         <section className="space-y-4 sm:space-y-5">
