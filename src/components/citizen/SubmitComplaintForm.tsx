@@ -20,6 +20,7 @@ import {
   MicOff,
   Navigation,
   Phone,
+  RefreshCw,
   Sparkles,
   Trash2,
   Upload,
@@ -34,6 +35,7 @@ import type { SelectedGisLocation } from "@/components/citizen/NandedLocationPic
 import { DEFAULT_SUPPORTED_CITIES, type SupportedCityConfig } from "@/lib/locations";
 import { guardFormKeyDown, shouldSubmitOnEnter } from "@/lib/keyboard";
 import { PillToggle } from "@/components/ui/PillToggle";
+import type { AnalyzedDetectionItem, AnalyzedImagePayload } from "@/components/citizen/AiImageComplaintPanel";
 import type {
   PolicyCategoryInput,
   PolicyFieldInput,
@@ -133,6 +135,74 @@ interface SubmitComplaintFormProps {
   onSubmitAnalyze: (e: React.FormEvent) => void;
 }
 
+function getFileKey(file: File): string {
+  return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
+function isImageFile(file: File): boolean {
+  return file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name);
+}
+
+const MATCH_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "this", "that", "from", "near", "here", "there",
+  "have", "has", "been", "not", "are", "was", "were", "issue", "problem", "complaint",
+]);
+
+function evaluateImageComplaintMatch(
+  payload: AnalyzedImagePayload,
+  complaintText: string,
+  activeCategoryId: string,
+  activeDepartmentId: string
+): {
+  status: "no_issue" | "detected_no_context" | "matched" | "mismatch";
+  primaryDetection: AnalyzedDetectionItem | null;
+} {
+  if (!payload.detections || payload.detections.length === 0) {
+    return { status: "no_issue", primaryDetection: null };
+  }
+  const primaryDetection = payload.detections[0];
+  const trimmedText = complaintText.trim();
+  const hasContext = trimmedText.length >= 5 || Boolean(activeCategoryId);
+  if (!hasContext) {
+    return { status: "detected_no_context", primaryDetection };
+  }
+
+  const categoryMatch = Boolean(
+    activeCategoryId &&
+      payload.detections.some((d) => d.mapped_category_id === activeCategoryId)
+  );
+  const departmentMatch = Boolean(
+    activeDepartmentId &&
+      payload.detections.some((d) => d.mapped_department_id === activeDepartmentId)
+  );
+
+  const tokens = trimmedText
+    .toLowerCase()
+    .split(/[^a-z0-9\u0900-\u097f]+/i)
+    .filter((tok) => tok.length >= 3 && !MATCH_STOP_WORDS.has(tok));
+  const detectionHaystack = [
+    payload.image.summary,
+    ...payload.detections.flatMap((d) => [
+      d.issue_name,
+      d.category,
+      d.category_key,
+      d.description,
+      d.department,
+      d.mapped_department_name,
+    ]),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  const keywordMatch = tokens.some((tok) => detectionHaystack.includes(tok));
+
+  if (categoryMatch || departmentMatch || keywordMatch) {
+    return { status: "matched", primaryDetection };
+  }
+  return { status: "mismatch", primaryDetection };
+}
+
 export function SubmitComplaintForm({
   t,
   lang,
@@ -196,6 +266,94 @@ export function SubmitComplaintForm({
   const [fileError, setFileError] = useState<string | null>(null);
   const [contactTouched, setContactTouched] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [imageAnalyses, setImageAnalyses] = useState<
+    Record<
+      string,
+      {
+        status: "analyzing" | "done" | "error";
+        payload?: AnalyzedImagePayload;
+        error?: string;
+        authRequired?: boolean;
+      }
+    >
+  >({});
+  const inFlightKeysRef = useRef<Set<string>>(new Set());
+  const complaintHintRef = useRef(complaintText);
+  complaintHintRef.current = complaintText;
+
+  const activeCategoryId = overrideCategoryId || livePreview?.category.category_id || "";
+  const activeCategoryObj = useMemo(
+    () => categories.find((c) => c.category_id === activeCategoryId),
+    [categories, activeCategoryId]
+  );
+  const activeDepartmentId =
+    activeCategoryObj?.responsible_department_id ||
+    livePreview?.category.responsible_department_id ||
+    "";
+
+  async function analyzeStep4Image(file: File) {
+    const key = getFileKey(file);
+    if (inFlightKeysRef.current.has(key)) return;
+    inFlightKeysRef.current.add(key);
+
+    setImageAnalyses((prev) => ({
+      ...prev,
+      [key]: { status: "analyzing" },
+    }));
+
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const hint = complaintHintRef.current.trim();
+      if (hint) {
+        form.append("hint", hint);
+      }
+
+      const res = await fetch("/api/complaints/image/analyze", {
+        method: "POST",
+        body: form,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setImageAnalyses((prev) => ({
+          ...prev,
+          [key]: {
+            status: "error",
+            authRequired: res.status === 401,
+            error: data.error || "Unable to analyze image.",
+          },
+        }));
+        return;
+      }
+      setImageAnalyses((prev) => ({
+        ...prev,
+        [key]: {
+          status: "done",
+          payload: data as AnalyzedImagePayload,
+        },
+      }));
+    } catch {
+      setImageAnalyses((prev) => ({
+        ...prev,
+        [key]: {
+          status: "error",
+          error: "Network error while analyzing image.",
+        },
+      }));
+    } finally {
+      inFlightKeysRef.current.delete(key);
+    }
+  }
+
+  useEffect(() => {
+    for (const file of files) {
+      if (!isImageFile(file)) continue;
+      const key = getFileKey(file);
+      if (!imageAnalyses[key] && !inFlightKeysRef.current.has(key)) {
+        void analyzeStep4Image(file);
+      }
+    }
+  }, [files, imageAnalyses]);
 
   const contactValidation = useMemo(
     () => validateCitizenContact(citizenContact),
@@ -939,42 +1097,236 @@ export function SubmitComplaintForm({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               {files.map((file, idx) => {
                 const imgUrl = previewUrls[idx];
+                const fileKey = getFileKey(file);
+                const analysis = isImageFile(file) ? imageAnalyses[fileKey] : undefined;
+                const matchResult =
+                  analysis?.status === "done" && analysis.payload
+                    ? evaluateImageComplaintMatch(
+                        analysis.payload,
+                        complaintText,
+                        activeCategoryId,
+                        activeDepartmentId
+                      )
+                    : null;
+
                 return (
                   <div
-                    key={`${file.name}-${file.size}-${idx}`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] p-2.5"
+                    key={`${fileKey}-${idx}`}
+                    className="rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] p-2.5 space-y-2"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {imgUrl ? (
-                        <img
-                          src={imgUrl}
-                          alt={file.name}
-                          className="w-11 h-11 rounded-md object-cover border border-[#E9DDD0] shrink-0 bg-[#FFFDFB]"
-                        />
-                      ) : (
-                        <div className="w-11 h-11 rounded-md bg-[#FFFDFB] border border-[#E9DDD0] flex items-center justify-center text-rose-600 shrink-0">
-                          <FileText className="w-5 h-5" aria-hidden="true" />
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {imgUrl ? (
+                          <img
+                            src={imgUrl}
+                            alt={file.name}
+                            className="w-11 h-11 rounded-md object-cover border border-[#E9DDD0] shrink-0 bg-[#FFFDFB]"
+                          />
+                        ) : (
+                          <div className="w-11 h-11 rounded-md bg-[#FFFDFB] border border-[#E9DDD0] flex items-center justify-center text-rose-600 shrink-0">
+                            <FileText className="w-5 h-5" aria-hidden="true" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[#15110E] truncate">
+                            {file.name}
+                          </div>
+                          <div className="text-[11px] text-[#6B615A]">
+                            {formatBytes(file.size)} •{" "}
+                            {file.type === "application/pdf" ? "PDF" : "Image"}
+                          </div>
                         </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#15110E] truncate">
-                          {file.name}
-                        </div>
-                        <div className="text-[11px] text-[#6B615A]">
-                          {formatBytes(file.size)} •{" "}
-                          {file.type === "application/pdf" ? "PDF" : "Image"}
-                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {isImageFile(file) && analysis?.status !== "analyzing" && (
+                          <button
+                            type="button"
+                            onClick={() => void analyzeStep4Image(file)}
+                            title={
+                              lang === "mr"
+                                ? "पुन्हा तपासा"
+                                : lang === "hi"
+                                  ? "फिर से जांचें"
+                                  : "Re-analyze image"
+                            }
+                            aria-label={`Re-analyze ${file.name}`}
+                            className="p-1.5 rounded-lg text-[#6B615A] hover:text-[#C24A18] hover:bg-[#FCEEE5] transition-colors cursor-pointer"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeFile(idx)}
+                          aria-label={`Remove ${file.name}`}
+                          className="p-1.5 rounded-lg text-[#6B615A] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => removeFile(idx)}
-                      aria-label={`Remove ${file.name}`}
-                      className="p-1.5 rounded-lg text-[#6B615A] hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                    </button>
+                    {analysis?.status === "analyzing" && (
+                      <div className="flex items-center gap-1.5 rounded-md bg-[#FFFDFB] border border-[#E9DDD0] px-2.5 py-1.5 text-[11px] text-[#6B615A]">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C24A18] shrink-0" aria-hidden="true" />
+                        <span>
+                          {lang === "mr"
+                            ? "AI द्वारे फोटो तपासणी सुरू आहे..."
+                            : lang === "hi"
+                              ? "AI द्वारा फ़ोटो की जांच हो रही है..."
+                              : "Detecting issue & matching with complaint..."}
+                        </span>
+                      </div>
+                    )}
+
+                    {analysis?.status === "error" && (
+                      <div className="flex items-start gap-1.5 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-800">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          {analysis.authRequired
+                            ? lang === "mr"
+                              ? "फोटो तपासणीसाठी कृपया साइन इन करा (फोटो जोडलेला राहील)."
+                              : lang === "hi"
+                                ? "फ़ोटो पहचान के लिए साइन इन करें (फ़ोटो अटैच रहेगा)।"
+                                : "Sign in to run AI image match (photo stays attached)."
+                            : analysis.error}
+                        </span>
+                      </div>
+                    )}
+
+                    {analysis?.status === "done" && analysis.payload && matchResult && (
+                      <div className="space-y-1.5">
+                        {matchResult.status === "matched" && matchResult.primaryDetection && (
+                          <div className="rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] text-emerald-900 space-y-0.5">
+                            <div className="flex items-center gap-1.5 font-semibold">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                              <span>
+                                {lang === "mr"
+                                  ? `तक्रारीशी जुळणारा फोटो (${toLocalizedDigits(Math.round(matchResult.primaryDetection.confidence * 100), lang)}%)`
+                                  : lang === "hi"
+                                    ? `शिकायत से मेल खाती फ़ोटो (${toLocalizedDigits(Math.round(matchResult.primaryDetection.confidence * 100), lang)}%)`
+                                    : `Matches complaint (${Math.round(matchResult.primaryDetection.confidence * 100)}% confidence)`}
+                              </span>
+                            </div>
+                            <div className="text-emerald-800">
+                              {matchResult.primaryDetection.issue_name} • {matchResult.primaryDetection.mapped_department_name || matchResult.primaryDetection.department}
+                            </div>
+                          </div>
+                        )}
+
+                        {matchResult.status === "mismatch" && matchResult.primaryDetection && (
+                          <div className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-900 space-y-1">
+                            <div className="flex items-start gap-1.5 font-semibold">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                              <span>
+                                {lang === "mr"
+                                  ? "फोटो तक्रारीशी जुळत नाही"
+                                  : lang === "hi"
+                                    ? "फ़ोटो शिकायत से मेल नहीं खाती"
+                                    : "Photo does not match your complaint"}
+                              </span>
+                            </div>
+                            <div className="text-amber-800">
+                              {lang === "mr"
+                                ? `आढळलेली समस्या: ${matchResult.primaryDetection.issue_name} (${matchResult.primaryDetection.mapped_department_name || matchResult.primaryDetection.department})`
+                                : lang === "hi"
+                                  ? `पहचानी गई समस्या: ${matchResult.primaryDetection.issue_name} (${matchResult.primaryDetection.mapped_department_name || matchResult.primaryDetection.department})`
+                                  : `Detected in photo: ${matchResult.primaryDetection.issue_name} (${matchResult.primaryDetection.mapped_department_name || matchResult.primaryDetection.department})`}
+                            </div>
+                            {matchResult.primaryDetection.mapped_category_id && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onChangeOverrideCategoryId(matchResult.primaryDetection!.mapped_category_id!)
+                                }
+                                className="inline-flex items-center gap-1 font-semibold underline text-[#C24A18] hover:text-[#A63D12] cursor-pointer"
+                              >
+                                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                {lang === "mr"
+                                  ? "फोटोनुसार श्रेणी निवडा"
+                                  : lang === "hi"
+                                    ? "फ़ोटो के अनुसार श्रेणी चुनें"
+                                    : "Use detected category"}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {matchResult.status === "detected_no_context" && matchResult.primaryDetection && (
+                          <div className="rounded-md bg-sky-50 border border-sky-200 px-2.5 py-1.5 text-[11px] text-sky-900 space-y-1">
+                            <div className="flex items-center gap-1.5 font-semibold">
+                              <Sparkles className="w-3.5 h-3.5 text-sky-600 shrink-0" aria-hidden="true" />
+                              <span>
+                                {lang === "mr"
+                                  ? `फोटोमध्ये आढळले: ${matchResult.primaryDetection.issue_name}`
+                                  : lang === "hi"
+                                    ? `फ़ोटो में पहचाना गया: ${matchResult.primaryDetection.issue_name}`
+                                    : `Detected: ${matchResult.primaryDetection.issue_name}`}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const textToUse =
+                                  matchResult.primaryDetection!.description ||
+                                  analysis.payload!.image.summary ||
+                                  matchResult.primaryDetection!.issue_name;
+                                if (textToUse && !complaintText.trim()) {
+                                  onChangeComplaintText(textToUse);
+                                }
+                                if (matchResult.primaryDetection!.mapped_category_id) {
+                                  onChangeOverrideCategoryId(matchResult.primaryDetection!.mapped_category_id);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 font-semibold underline text-sky-800 hover:text-sky-950 cursor-pointer"
+                            >
+                              {lang === "mr"
+                                ? "तक्रार तपशील फोटोवरून भरा"
+                                : lang === "hi"
+                                  ? "फ़ोटो से शिकायत विवरण भरें"
+                                  : "Fill complaint details from photo"}
+                            </button>
+                          </div>
+                        )}
+
+                        {matchResult.status === "no_issue" && (
+                          <div className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-900 flex items-start gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>
+                              {lang === "mr"
+                                ? "फोटोमध्ये स्पष्ट नागरी समस्या आढळली नाही. कृपया स्पष्ट फोटो जोडा."
+                                : lang === "hi"
+                                  ? "फ़ोटो में कोई स्पष्ट नागरिक समस्या नहीं दिखी। कृपया स्पष्ट फ़ोटो अपलोड करें।"
+                                  : "No clear civic issue detected in this photo. Please attach a clearer photo."}
+                            </span>
+                          </div>
+                        )}
+
+                        {(analysis.payload.image.isBlurry || analysis.payload.duplicate.duplicateDetected) && (
+                          <div className="text-[10px] text-amber-700 flex flex-wrap gap-2 px-0.5">
+                            {analysis.payload.image.isBlurry && (
+                              <span>
+                                {lang === "mr"
+                                  ? "• फोटो धूसर (blurry) आहे"
+                                  : lang === "hi"
+                                    ? "• फ़ोटो धुंधली (blurry) है"
+                                    : "• Photo appears blurry"}
+                              </span>
+                            )}
+                            {analysis.payload.duplicate.duplicateDetected && (
+                              <span>
+                                {lang === "mr"
+                                  ? "• ही फोटो आधीच वापरली गेली आहे"
+                                  : lang === "hi"
+                                    ? "• यह फ़ोटो पहले भी अपलोड की जा चुकी है"
+                                    : "• Duplicate photo detected"}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

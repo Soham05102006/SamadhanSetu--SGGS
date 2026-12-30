@@ -2527,6 +2527,14 @@ async function ensureAllDepartmentOfficers(db: DbClient) {
     { userId: "USR-OFF-D018", deptId: "D018", email: "childprotection.officer@nanded.samadhansetu.in", fullName: "Deepak Suryawanshi — Child Protection Officer" },
     { userId: "USR-OFF-D019", deptId: "D019", email: "disaster.officer@nanded.samadhansetu.in", fullName: "Kiran Kadam — Disaster Mgmt Officer" },
     { userId: "USR-OFF-D020", deptId: "D020", email: "coordination.officer@nanded.samadhansetu.in", fullName: "Ashwini Gokhale — Grievance Coordination Officer" },
+    { userId: "USR-OFF-D021", deptId: "D021", email: "roadinspection.officer@nanded.samadhansetu.in", fullName: "Sameer Kulkarni — Road Inspection Officer" },
+    { userId: "USR-OFF-D022", deptId: "D022", email: "waterops.officer@nanded.samadhansetu.in", fullName: "Rajeshwari Chavan — Water Operations Officer" },
+    { userId: "USR-OFF-D023", deptId: "D023", email: "sewermaint.officer@nanded.samadhansetu.in", fullName: "Nikhil Bansode — Sewer Maintenance Officer" },
+    { userId: "USR-OFF-D024", deptId: "D024", email: "urbanforestry.officer@nanded.samadhansetu.in", fullName: "Pallavi Deshpande — Urban Forestry Officer" },
+    { userId: "USR-OFF-D025", deptId: "D025", email: "accessibility.officer@nanded.samadhansetu.in", fullName: "Sagar Ghorpade — Accessibility Cell Officer" },
+    { userId: "USR-OFF-D026", deptId: "D026", email: "healthinspection.officer@nanded.samadhansetu.in", fullName: "Dr. Amol Patwardhan — Health Inspection Officer" },
+    { userId: "USR-OFF-D027", deptId: "D027", email: "digitalservices.officer@nanded.samadhansetu.in", fullName: "Tejaswini Joshi — Digital Services Officer" },
+    { userId: "USR-OFF-D028", deptId: "D028", email: "trafficeng.officer@nanded.samadhansetu.in", fullName: "Omkar Shinde — Traffic Engineering Officer" },
   ];
 
   const existing = await db.get<{ cnt: number }>(
@@ -2535,7 +2543,7 @@ async function ensureAllDepartmentOfficers(db: DbClient) {
   const legacyEmails = await db.get<{ cnt: number }>(
     "SELECT COUNT(*) as cnt FROM users WHERE user_id LIKE 'USR-OFF-D%' AND email_demo LIKE '%@example.invalid'"
   );
-  if ((existing?.cnt ?? 0) >= 20 && (legacyEmails?.cnt ?? 0) === 0) return;
+  if ((existing?.cnt ?? 0) >= 28 && (legacyEmails?.cnt ?? 0) === 0) return;
 
   await db.transaction(async (tx) => {
     await batchInsert(
@@ -2586,6 +2594,107 @@ async function ensureAllDepartmentOfficers(db: DbClient) {
   });
 }
 
+async function ensureAllDepartmentGrievanceOfficers(db: DbClient) {
+  const existing = await db.get<{ cnt: number }>(
+    "SELECT COUNT(*) as cnt FROM users WHERE user_id LIKE 'USR-CAT-D%' AND role = 'CATEGORY_OFFICER'"
+  );
+  if ((existing?.cnt ?? 0) >= 28) return;
+
+  const depts = await db.all<{ department_id: string; department_name: string }>(
+    "SELECT department_id, department_name FROM departments ORDER BY department_id ASC"
+  );
+  if (depts.length === 0) return;
+
+  const cats = await db.all<{ category_id: string; responsible_department_id: string }>(
+    "SELECT category_id, responsible_department_id FROM categories ORDER BY category_id ASC"
+  );
+  const catsByDept = new Map<string, string[]>();
+  for (const c of cats) {
+    const arr = catsByDept.get(c.responsible_department_id) ?? [];
+    arr.push(c.category_id);
+    catsByDept.set(c.responsible_department_id, arr);
+  }
+
+  const officerNames: Record<string, string> = {
+    D001: "Madhav Deshmukh — PWD Grievance Officer",
+    D002: "Archana Kulkarni — Water Supply Grievance Officer",
+    D003: "Prakash Chavan — Sanitation Grievance Officer",
+    D004: "Dr. Vaishali Patwardhan — Public Health Grievance Officer",
+    D005: "Sanjeev Shinde — Electricity Grievance Officer",
+    D006: "Dilip Suryawanshi — Revenue Grievance Officer",
+    D007: "Sadhana Pawar — Rural Dev Grievance Officer",
+    D008: "Yogesh Jadhav — Municipal Admin Grievance Officer",
+    D009: "Dr. Manisha Joshi — WCD Grievance Officer",
+    D010: "Rajaram Kamble — Social Justice Grievance Officer",
+    D011: "Prof. Sunita Gaikwad — Education Grievance Officer",
+    D012: "Amol Dabhade — Transport Grievance Officer",
+    D013: "Balaji Wagh — Agriculture Grievance Officer",
+    D014: "Dr. Ravindra Shastri — Animal Husbandry Grievance Officer",
+    D015: "Nandkumar Ingale — Food & Supplies Grievance Officer",
+    D016: "ACP Vijay Rathod — Public Safety Grievance Officer",
+    D017: "Adv. Snehal Deshpande — Women Support Grievance Officer",
+    D018: "Seema Bhosale — Child Protection Grievance Officer",
+    D019: "Col. Ashok Kadam — Disaster Mgmt Grievance Officer",
+    D020: "Minal Gokhale — Coordination Cell Grievance Officer",
+    D021: "Vishwas Kulkarni — Road Inspection Grievance Officer",
+    D022: "Pallavi More — Water Operations Grievance Officer",
+    D023: "Dinesh Bansode — Sewer Maint Grievance Officer",
+    D024: "Shilpa Patil — Urban Forestry Grievance Officer",
+    D025: "Rohan Ghorpade — Accessibility Grievance Officer",
+    D026: "Dr. Vidya Thorat — Health Inspection Grievance Officer",
+    D027: "Siddharth Joshi — Digital Services Grievance Officer",
+    D028: "Mahendra Mane — Traffic Eng Grievance Officer",
+  };
+
+  const now = new Date().toISOString();
+  await db.transaction(async (tx) => {
+    for (const d of depts) {
+      const deptId = d.department_id;
+      const userId = `USR-CAT-${deptId}`;
+      const email = `grievance.${deptId.toLowerCase()}@nanded.samadhansetu.in`;
+      const fullName = officerNames[deptId] ?? `${d.department_name} Grievance Officer`;
+      const pw = getSeededDemoPassword(userId) ?? `Grievance#${deptId}#2026!`;
+      const hash = hashPasswordScrypt(pw);
+
+      await tx.run(
+        `INSERT INTO users (
+           user_id, email_demo, full_name, role, preferred_language, must_change_password,
+           password_hash, password_updated_at, is_active, assigned_region, designation, created_at
+         ) VALUES (?, ?, ?, 'CATEGORY_OFFICER', 'en', 0, ?, ?, 1, 'All Talukas', 'Category Grievance Officer', ?)
+         ON CONFLICT (user_id) DO NOTHING`,
+        userId,
+        email,
+        fullName,
+        hash,
+        now,
+        now
+      );
+
+      await tx.run(
+        `INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at)
+         VALUES (?, ?, ?, NULL, 1, ?)
+         ON CONFLICT (assignment_id) DO NOTHING`,
+        `ASN-CAT-${deptId}`,
+        userId,
+        deptId,
+        now
+      );
+
+      for (const cid of catsByDept.get(deptId) ?? []) {
+        await tx.run(
+          `INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at)
+           VALUES (?, ?, NULL, ?, 1, ?)
+           ON CONFLICT (assignment_id) DO NOTHING`,
+          `ASN-CAT-${deptId}-${cid}`,
+          userId,
+          cid,
+          now
+        );
+      }
+    }
+  });
+}
+
 async function ensureDepartmentStaffSeeded(db: DbClient) {
   await db.run(
     "UPDATE department_staff_members SET email_demo = replace(email_demo, '@example.invalid', '@nanded.samadhansetu.in') WHERE email_demo LIKE '%@example.invalid'"
@@ -2594,7 +2703,10 @@ async function ensureDepartmentStaffSeeded(db: DbClient) {
   const existing = await db.get<{ cnt: number }>(
     "SELECT COUNT(*) as cnt FROM department_staff_members"
   );
-  if ((existing?.cnt ?? 0) >= 80) return;
+  const existingUsersCnt = await db.get<{ cnt: number }>(
+    "SELECT COUNT(*) as cnt FROM users WHERE user_id LIKE 'USR-STF-D%' AND role = 'DEPT_STAFF'"
+  );
+  if ((existing?.cnt ?? 0) >= 112 && (existingUsersCnt?.cnt ?? 0) >= 112) return;
 
   const deptConfigs: Array<{
     deptId: string;
@@ -2623,6 +2735,14 @@ async function ensureDepartmentStaffSeeded(db: DbClient) {
     { deptId: "D018", unitA: "Childline Rapid Unit", unitB: "Juvenile Care & Followup", names: ["Pradeep Suryawanshi", "Kirti Patwardhan", "Swapnil Kamble", "Ankita Pawar"], talukas: ["Nanded", "Kinwat", "Biloli", "Kandhar"] },
     { deptId: "D019", unitA: "Flood & Monsoon Ops", unitB: "24x7 Control Room", names: ["Capt. Mahesh Sawant", "Dipali Shinde", "Rakesh Chavan", "Pooja Deshmukh"], talukas: ["Nanded", "Mudkhed", "Dharmabad", "Mahur"] },
     { deptId: "D020", unitA: "Cross-Dept Escalation", unitB: "SLA Audit & Followup", names: ["Chetan Kulkarni", "Rupali Deshpande", "Akash Jadhav", "Sonali Patil"], talukas: ["Nanded", "Bhokar", "Ardhapur", "Naigaon"] },
+    { deptId: "D021", unitA: "Road Surface Inspection", unitB: "Bridge & Culvert Audit", names: ["Saurabh Kulkarni", "Mayuri Deshmukh", "Pranav Jadhav", "Komal Pawar"], talukas: ["Nanded", "Loha", "Bhokar", "Ardhapur"] },
+    { deptId: "D022", unitA: "Water Distribution Control", unitB: "Pipeline Valve Operations", names: ["Nitin Suryawanshi", "Reshma Chavan", "Vivek Shinde", "Sneha Kamble"], talukas: ["Nanded", "Mukhed", "Hadgaon", "Biloli"] },
+    { deptId: "D023", unitA: "Sewer Line Maintenance", unitB: "Stormwater & Desilting", names: ["Omkar Bansode", "Sonali Gaikwad", "Tushar Salunkhe", "Priya More"], talukas: ["Nanded", "Mudkhed", "Degloor", "Umri"] },
+    { deptId: "D024", unitA: "Urban Tree Care", unitB: "Green Belt Plantation", names: ["Rohan Patwardhan", "Ankita Deshpande", "Siddhesh Wagh", "Neha Shelke"], talukas: ["Nanded", "Kinwat", "Mahur", "Kandhar"] },
+    { deptId: "D025", unitA: "Public Ramp Inspection", unitB: "Accessible Infra Unit", names: ["Akshay Ghorpade", "Shraddha Nair", "Gaurav Patkar", "Rutuja Bhosale"], talukas: ["Nanded", "Naigaon", "Dharmabad", "Loha"] },
+    { deptId: "D026", unitA: "Clinic & Sanitation Check", unitB: "Field Health Audit", names: ["Dr. Rahul Joshi", "Pooja Patwardhan", "Yashwant Thorat", "Sayali Kadam"], talukas: ["Nanded", "Kinwat", "Hadgaon", "Mukhed"] },
+    { deptId: "D027", unitA: "e-Governance Support", unitB: "Portal & Kiosk Ops", names: ["Aditya Gokhale", "Mrunal Kulkarni", "Sanket Joshi", "Dhanashri Patil"], talukas: ["Nanded", "Degloor", "Bhokar", "Dharmabad"] },
+    { deptId: "D028", unitA: "Traffic Signal Control", unitB: "Junction Safety Squad", names: ["Harishchandra Mane", "Pallavi Shinde", "Kiran Dabhade", "Shweta Chavan"], talukas: ["Nanded", "Ardhapur", "Kinwat", "Naigaon"] },
   ];
 
   const designations = [
@@ -2690,6 +2810,60 @@ async function ensureDepartmentStaffSeeded(db: DbClient) {
       staffRows,
       "ON CONFLICT (staff_id) DO NOTHING"
     );
+
+    const allRosterStaff = await tx.all<{
+      staff_id: string;
+      department_id: string;
+      full_name: string;
+      designation: string;
+      email_demo: string | null;
+      assigned_taluka: string;
+    }>(
+      `SELECT staff_id, department_id, full_name, designation, email_demo, assigned_taluka
+       FROM department_staff_members
+       WHERE email_demo IS NOT NULL AND TRIM(email_demo) <> ''
+       ORDER BY department_id, staff_id`
+    );
+
+    for (const st of allRosterStaff) {
+      const email = String(st.email_demo || "").trim();
+      if (!email) continue;
+      const existingByEmail = await tx.get<{ user_id: string }>(
+        "SELECT user_id FROM users WHERE LOWER(email_demo) = LOWER(?) LIMIT 1",
+        email
+      );
+      if (existingByEmail) continue;
+
+      const userId = `USR-${st.staff_id}`;
+      const pw = getSeededDemoPassword(userId) ?? `Staff#${st.staff_id.replace(/^STF-/, "")}#2026`;
+      const hash = hashPasswordScrypt(pw);
+
+      await tx.run(
+        `INSERT INTO users (
+           user_id, email_demo, full_name, role, preferred_language, must_change_password,
+           password_hash, password_updated_at, is_active, assigned_region, designation, created_at
+         ) VALUES (?, ?, ?, 'DEPT_STAFF', 'en', 0, ?, ?, 1, ?, ?, ?)
+         ON CONFLICT (user_id) DO NOTHING`,
+        userId,
+        email,
+        st.full_name,
+        hash,
+        now,
+        st.assigned_taluka || "Nanded",
+        st.designation || "Field Staff",
+        now
+      );
+
+      await tx.run(
+        `INSERT INTO staff_assignments (assignment_id, user_id, department_id, category_id, is_primary, created_at)
+         VALUES (?, ?, ?, NULL, 1, ?)
+         ON CONFLICT (assignment_id) DO NOTHING`,
+        `ASN-ROSTER-${st.staff_id}`,
+        userId,
+        st.department_id,
+        now
+      );
+    }
   });
 }
 
@@ -3040,6 +3214,7 @@ async function seedDemoUsersIfEmpty(db: DbClient) {
   );
 
   await ensureAllDepartmentOfficers(db);
+  await ensureAllDepartmentGrievanceOfficers(db);
   await ensureDepartmentStaffSeeded(db);
   await ensureStaffAssignmentsSeeded(db);
   await ensureCitizenDemoCasesLinked(db);

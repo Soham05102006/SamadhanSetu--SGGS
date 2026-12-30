@@ -112,8 +112,16 @@ def preprocess_image_bytes(
             detail=f"Image dimensions {width}x{height} exceed maximum {MAX_DIMENSION}x{MAX_DIMENSION}.",
         )
 
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    blur_score = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+    # Resize down to MAX_PREPROCESS_EDGE first to avoid OOM on multi-megapixel photos while preserving original dimensions
+    processed = img
+    scale = min(1.0, float(MAX_PREPROCESS_EDGE) / float(max(width, height)))
+    if scale < 1.0:
+        new_w = max(1, int(round(width * scale)))
+        new_h = max(1, int(round(height * scale)))
+        processed = cv2.resize(processed, (new_w, new_h), interpolation=cv2.INTER_AREA)
+
+    gray = cv2.cvtColor(processed, cv2.COLOR_BGR2GRAY)
+    blur_score = float(cv2.Laplacian(gray, cv2.CV_32F).var())
     mean_brightness = float(np.mean(gray))
     contrast_std = float(np.std(gray))
     is_blurry = blur_score < blur_threshold
@@ -133,13 +141,7 @@ def preprocess_image_bytes(
     phash_hex = compute_phash(gray)
     dhash_hex = compute_dhash(gray)
 
-    # Preprocess for Gemini Vision: resize proportionally if large + gentle CLAHE in LAB color space
-    processed = img
-    scale = min(1.0, float(MAX_PREPROCESS_EDGE) / float(max(width, height)))
-    if scale < 1.0:
-        new_w = max(1, int(round(width * scale)))
-        new_h = max(1, int(round(height * scale)))
-        processed = cv2.resize(processed, (new_w, new_h), interpolation=cv2.INTER_AREA)
+    # Gentle CLAHE enhancement in LAB color space for Gemini Vision
 
     lab = cv2.cvtColor(processed, cv2.COLOR_BGR2LAB)
     l_ch, a_ch, b_ch = cv2.split(lab)

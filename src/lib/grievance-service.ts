@@ -1270,7 +1270,6 @@ export async function createConfirmedGrievance(input: {
     if (input.files.length > 5) {
       throw new Error("A maximum of 5 attachments is allowed per complaint.");
     }
-    const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]);
     const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
     for (const file of input.files) {
       if (!file || file.size === 0) continue;
@@ -1279,7 +1278,12 @@ export async function createConfirmedGrievance(input: {
       }
       const ext = path.extname(file.name).toLowerCase();
       const mimeType = (file.type || "").toLowerCase();
-      if (!ALLOWED_EXT.has(ext) || (mimeType && !ALLOWED_MIME.has(mimeType))) {
+      const hasImageExt = ext === ".jpg" || ext === ".jpeg" || ext === ".png" || ext === ".webp";
+      const hasPdfExt = ext === ".pdf";
+      if (
+        (!hasImageExt && !hasPdfExt && !ALLOWED_MIME.has(mimeType)) ||
+        (mimeType && !ALLOWED_MIME.has(mimeType))
+      ) {
         throw new Error(`Unsupported attachment format for "${file.name}". Only JPG, JPEG, PNG, WEBP, and PDF are allowed.`);
       }
       const buffer = Buffer.from(await file.arrayBuffer());
@@ -1290,23 +1294,33 @@ export async function createConfirmedGrievance(input: {
         buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
         buffer.subarray(8, 12).toString("ascii") === "WEBP";
       const isPdf = buffer.length >= 5 && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
-      if (
-        (ext === ".pdf" && !isPdf) ||
-        ((ext === ".jpg" || ext === ".jpeg") && !isJpeg) ||
-        (ext === ".png" && !isPng) ||
-        (ext === ".webp" && !isWebp)
-      ) {
-        throw new Error(`Attachment "${file.name}" content does not match its declared file type.`);
+
+      if (hasPdfExt || mimeType === "application/pdf") {
+        if (!isPdf) {
+          throw new Error(`Attachment "${file.name}" content does not match its declared PDF file type.`);
+        }
+      } else if (!isJpeg && !isPng && !isWebp) {
+        throw new Error(`Attachment "${file.name}" is not a valid JPG, PNG, or WEBP image.`);
       }
+
+      const effectiveExt = isPdf ? ".pdf" : isJpeg ? ".jpg" : isPng ? ".png" : ".webp";
+      const effectiveMime = isPdf
+        ? "application/pdf"
+        : isJpeg
+          ? "image/jpeg"
+          : isPng
+            ? "image/png"
+            : "image/webp";
+
       const attId = `ATT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      const storedName = `${attId}${ext}`;
+      const storedName = `${attId}${effectiveExt}`;
       const storageKey = `grievances/${grievanceId}/${storedName}`;
-      await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storageKey, buffer, mimeType || "application/octet-stream");
+      await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storageKey, buffer, effectiveMime);
       uploadedFiles.push({
         attId,
         originalName: file.name.replace(/[^\w.\- ]/g, "_").slice(0, 120),
         storedName,
-        mimeType: mimeType || "application/octet-stream",
+        mimeType: effectiveMime,
         sizeBytes: file.size,
         storagePath: storageKey,
       });

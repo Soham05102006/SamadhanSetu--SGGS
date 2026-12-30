@@ -1,10 +1,11 @@
 import nodemailer from "nodemailer";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
 
-export function createBoundedSmtpTransporter() {
+export function createBoundedSmtpTransporter(overridePort?: number) {
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS?.trim();
-  const port = Number(process.env.SMTP_PORT || 587);
+  const port = overridePort ?? Number(process.env.SMTP_PORT || 587);
 
   return nodemailer.createTransport({
     host,
@@ -14,7 +15,20 @@ export function createBoundedSmtpTransporter() {
     connectionTimeout: 8_000,
     greetingTimeout: 8_000,
     socketTimeout: 12_000,
-  });
+    // Prefer IPv4 to avoid cloud/ISP IPv6 blackholes on smtp.gmail.com
+    family: 4,
+    tls: host ? { servername: host } : undefined,
+  } as SMTPTransport.Options);
+}
+
+export function isEmailDeliveryConfigured(): boolean {
+  return Boolean(
+    process.env.BREVO_API_KEY?.trim() ||
+      process.env.RESEND_API_KEY?.trim() ||
+      (process.env.SMTP_HOST?.trim() &&
+        process.env.SMTP_USER?.trim() &&
+        process.env.SMTP_PASS?.trim())
+  );
 }
 
 export async function sendEmailSmart(params: {
@@ -24,8 +38,9 @@ export async function sendEmailSmart(params: {
   html?: string;
   from?: string;
   replyTo?: string;
+  cc?: string;
   headers?: Record<string, string>;
-}): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+}): Promise<{ ok: boolean; messageId?: string; provider?: string; error?: string }> {
   const brevoKey = process.env.BREVO_API_KEY?.trim();
   if (brevoKey) {
     const senderEmail =
@@ -46,6 +61,15 @@ export async function sendEmailSmart(params: {
         body: JSON.stringify({
           sender: { name: senderName, email: senderEmail },
           to: toList,
+          ...(params.cc
+            ? {
+                cc: params.cc
+                  .split(",")
+                  .map((e) => e.trim())
+                  .filter(Boolean)
+                  .map((email) => ({ email })),
+              }
+            : {}),
           subject: params.subject,
           textContent: params.text,
           ...(params.html ? { htmlContent: params.html } : {}),
@@ -57,7 +81,7 @@ export async function sendEmailSmart(params: {
       if (!resp.ok) {
         return { ok: false, error: data.message || `Brevo HTTP ${resp.status}` };
       }
-      return { ok: true, messageId: data.messageId || `brevo-${Date.now()}` };
+      return { ok: true, provider: "Brevo HTTPS", messageId: data.messageId || `brevo-${Date.now()}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : "Brevo delivery failed." };
     }
@@ -88,6 +112,14 @@ export async function sendEmailSmart(params: {
         body: JSON.stringify({
           from: resendFrom,
           to: Array.isArray(params.to) ? params.to : [params.to],
+          ...(params.cc
+            ? {
+                cc: params.cc
+                  .split(",")
+                  .map((e) => e.trim())
+                  .filter(Boolean),
+              }
+            : {}),
           subject: params.subject,
           text: params.text,
           ...(params.html ? { html: params.html } : {}),
@@ -99,7 +131,7 @@ export async function sendEmailSmart(params: {
       if (!resp.ok) {
         return { ok: false, error: data.message || `Resend HTTP ${resp.status}` };
       }
-      return { ok: true, messageId: data.id || `resend-${Date.now()}` };
+      return { ok: true, provider: "Resend HTTPS", messageId: data.id || `resend-${Date.now()}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : "Resend delivery failed." };
     }
@@ -113,24 +145,47 @@ export async function sendEmailSmart(params: {
   if (!host || !user || !pass) {
     return {
       ok: false,
-      error: "Email provider not configured (set RESEND_API_KEY for cloud HTTPS delivery, or SMTP_HOST/SMTP_USER/SMTP_PASS).",
+      error: "Email provider not configured (set RESEND_API_KEY / BREVO_API_KEY for cloud HTTPS delivery, or SMTP_HOST/SMTP_USER/SMTP_PASS).",
     };
   }
 
-  try {
-    const transporter = createBoundedSmtpTransporter();
-    const info = await transporter.sendMail({
-      from: fromAddr,
-      to: params.to,
-      subject: params.subject,
-      text: params.text,
-      html: params.html,
-      replyTo: params.replyTo,
-      headers: params.headers,
-    });
-    return { ok: true, messageId: info.messageId || `smtp-${Date.now()}` };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "SMTP delivery failed.";
-    return { ok: false, error: msg.slice(0, 240) };
+  const primaryPort = Number(process.env.SMTP_PORT || 587);
+  const portsToTry = primaryPort === 465 ? [465, 587] : [primaryPort, 465];
+  let lastError = "SMTP delivery failed.";
+
+  for (const port of portsToTry) {
+    try {
+      const transporter = createBoundedSmtpTransporter(port);
+      const info = await transporter.sendMail({
+        from: fromAddr,
+        to: params.to,
+        cc: params.cc,
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+        replyTo: params.replyTo,
+        headers: params.headers,
+      });
+      return {
+        ok: true,
+        provider: `SMTP (${host}:${port})`,
+        messageId: info.messageId || `smtp-${Date.now()}`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "SMTP delivery failed.";
+      lastError = msg;
+      const isTimeoutOrNet =
+        /timeout|timed out|ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ECONNRESET|socket close/i.test(
+          msg
+        );
+      if (!isTimeoutOrNet) {
+        return { ok: false, error: msg.slice(0, 240) };
+      }
+    }
   }
+
+  const cloudHint = /timeout|timed out|ETIMEDOUT/i.test(lastError)
+    ? " (If hosted on Railway/cloud that blocks outbound SMTP ports 587/465, configure BREVO_API_KEY or RESEND_API_KEY over HTTPS.)"
+    : "";
+  return { ok: false, error: `${lastError}${cloudHint}`.slice(0, 320) };
 }

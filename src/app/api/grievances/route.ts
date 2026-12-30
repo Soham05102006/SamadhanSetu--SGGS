@@ -239,7 +239,7 @@ export async function POST(req: Request) {
     }
     const msg = err instanceof Error ? err.message : "";
     if (
-      /Unsupported attachment format|Attachment .* exceeds|Maximum \d+ attachments|Invalid .* attachment|Complaint text is required/i.test(
+      /Unsupported attachment format|Attachment .* exceeds|Maximum \d+ attachments|Invalid .* attachment|Attachment .* content does not match|Attachment .* is not a valid|Complaint text is required/i.test(
         msg
       )
     ) {
