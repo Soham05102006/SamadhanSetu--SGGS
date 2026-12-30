@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const maxDuration = 60;
 import { getSessionContext, isStaffRole } from "@/lib/auth";
 import { validateComplaintServiceArea } from "@/lib/city-service";
 import { getDb } from "@/lib/db";

@@ -5,6 +5,8 @@ import {
   consumeImageVisionRateLimit,
 } from "@/lib/image-vision-service";
 
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   const session = await getSessionContext();
   if (!session.isAuthenticated || !session.userId) {

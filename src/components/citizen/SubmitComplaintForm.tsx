@@ -309,18 +309,41 @@ export function SubmitComplaintForm({
         form.append("hint", hint);
       }
 
-      const res = await fetch("/api/complaints/image/analyze", {
-        method: "POST",
-        body: form,
-      });
-      const data = await res.json();
+      let res: Response | null = null;
+      let lastFetchErr: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          res = await fetch("/api/complaints/image/analyze", {
+            method: "POST",
+            body: form,
+          });
+          break;
+        } catch (fetchErr) {
+          lastFetchErr = fetchErr;
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 800));
+          }
+        }
+      }
+      if (!res) {
+        throw lastFetchErr instanceof Error ? lastFetchErr : new Error("Network error while analyzing image.");
+      }
+      const rawText = await res.text();
+      let data: Record<string, unknown> = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          throw new Error(`Server returned invalid response (HTTP ${res.status}).`);
+        }
+      }
       if (!res.ok || !data.ok) {
         setImageAnalyses((prev) => ({
           ...prev,
           [key]: {
             status: "error",
             authRequired: res.status === 401,
-            error: data.error || "Unable to analyze image.",
+            error: (typeof data.error === "string" && data.error) || `Unable to analyze image (HTTP ${res.status}).`,
           },
         }));
         return;
@@ -329,15 +352,18 @@ export function SubmitComplaintForm({
         ...prev,
         [key]: {
           status: "done",
-          payload: data as AnalyzedImagePayload,
+          payload: data as unknown as AnalyzedImagePayload,
         },
       }));
-    } catch {
+    } catch (err) {
       setImageAnalyses((prev) => ({
         ...prev,
         [key]: {
           status: "error",
-          error: "Network error while analyzing image.",
+          error:
+            err instanceof Error && err.message
+              ? `Image analysis error: ${err.message}`
+              : "Network error while analyzing image.",
         },
       }));
     } finally {

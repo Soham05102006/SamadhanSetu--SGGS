@@ -403,11 +403,19 @@ export function AiImageComplaintPanel({
           method: "POST",
           body: form,
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || vt.analyzeFailed(file.name));
+        const rawText = await res.text();
+        let data: Record<string, unknown> = {};
+        if (rawText) {
+          try {
+            data = JSON.parse(rawText) as Record<string, unknown>;
+          } catch {
+            throw new Error(`Server returned invalid response (HTTP ${res.status}). Please retry.`);
+          }
         }
-        collected.push(data as AnalyzedImagePayload);
+        if (!res.ok || !data.ok) {
+          throw new Error((typeof data.error === "string" && data.error) || vt.analyzeFailed(file.name));
+        }
+        collected.push(data as unknown as AnalyzedImagePayload);
         setUploadProgress(Math.round(((i + 1) / selectedFiles.length) * 100));
       }
       setResults(collected);
