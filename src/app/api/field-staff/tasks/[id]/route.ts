@@ -25,6 +25,7 @@ export async function PATCH(
 ) {
   const { id } = await context.params;
   const session = await getSessionContext();
+  const origin = new URL(req.url).origin;
   const body = (await req.json().catch(() => ({}))) as {
     action?:
       | "START_WORK"
@@ -32,9 +33,18 @@ export async function PATCH(
       | "REPORT_INCOMPLETE"
       | "APPROVE_COMPLETION"
       | "RETURN_FOR_CORRECTION"
-      | "CANCEL_TASK";
+      | "CANCEL_TASK"
+      | "RESCHEDULE_TASK"
+      | "REASSIGN_TASK";
     note?: string;
     reason?: string;
+    taskDate?: string;
+    dueDate?: string;
+    dueTime?: string;
+    priority?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+    title?: string;
+    instructions?: string;
+    assignedStaffUserId?: string;
   };
   if (!body.action) {
     return NextResponse.json({ error: "action is required." }, { status: 400 });
@@ -43,7 +53,18 @@ export async function PATCH(
     session,
     decodeURIComponent(id).trim().toUpperCase(),
     body.action,
-    { note: body.note, reason: body.reason }
+    {
+      note: body.note,
+      reason: body.reason,
+      taskDate: body.taskDate,
+      dueDate: body.dueDate,
+      dueTime: body.dueTime,
+      priority: body.priority,
+      title: body.title,
+      instructions: body.instructions,
+      assignedStaffUserId: body.assignedStaffUserId,
+      requestOrigin: origin,
+    }
   );
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   return NextResponse.json(res);
@@ -108,6 +129,7 @@ export async function POST(
       submittedLng,
       submittedAccuracyM,
       files,
+      requestOrigin: new URL(req.url).origin,
     }
   );
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.httpStatus });

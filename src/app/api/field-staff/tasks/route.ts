@@ -52,13 +52,16 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const session = await getSessionContext();
+  const origin = new URL(req.url).origin;
   const body = (await req.json().catch(() => ({}))) as {
     grievanceId?: string;
     assignedStaffUserId?: string;
     title?: string;
     instructions?: string;
     priority?: PriorityLevel;
+    taskDate?: string;
     dueDate?: string;
+    dueTime?: string;
   };
 
   if (!body.grievanceId || !body.assignedStaffUserId) {
@@ -74,7 +77,10 @@ export async function POST(req: Request) {
     title: body.title,
     instructions: body.instructions,
     priority: body.priority,
+    taskDate: body.taskDate,
     dueDate: body.dueDate,
+    dueTime: body.dueTime,
+    requestOrigin: origin,
   });
   if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.httpStatus });
   return NextResponse.json(res, { status: 201 });

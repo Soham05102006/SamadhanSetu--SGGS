@@ -388,6 +388,8 @@ const ALL_TABLES = [
   "incident_similarity_scores",
   "incident_audit_logs",
   "incident_similarity_config",
+  "google_calendar_connections",
+  "google_calendar_audit_logs",
 ];
 
 async function createSchema(db: DbClient) {
@@ -2032,6 +2034,48 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_inc_sim_grv ON incident_similarity_scores(grievance_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_inc_audit_inc ON incident_audit_logs(incident_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_inc_audit_grv ON incident_audit_logs(grievance_id, created_at DESC);
+
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS task_date TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS due_time TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS submission_date TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS completed_at TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS google_event_id TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS google_calendar_id TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS google_event_link TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS google_sync_status TEXT NOT NULL DEFAULT 'NOT_CONNECTED';
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS google_sync_error TEXT;
+    ALTER TABLE staff_tasks ADD COLUMN IF NOT EXISTS google_last_synced_at TEXT;
+    CREATE INDEX IF NOT EXISTS idx_staff_tasks_google_event ON staff_tasks(google_event_id);
+
+    CREATE TABLE IF NOT EXISTS google_calendar_connections (
+      connection_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL UNIQUE,
+      google_account_email TEXT NOT NULL,
+      encrypted_refresh_token TEXT NOT NULL,
+      calendar_id TEXT NOT NULL DEFAULT 'primary',
+      connection_status TEXT NOT NULL DEFAULT 'CONNECTED',
+      scopes TEXT NOT NULL DEFAULT '',
+      connected_at TEXT NOT NULL,
+      last_synced_at TEXT,
+      revoked_at TEXT,
+      last_error TEXT,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_gcal_connections_user ON google_calendar_connections(user_id, connection_status);
+
+    CREATE TABLE IF NOT EXISTS google_calendar_audit_logs (
+      log_id TEXT PRIMARY KEY,
+      task_id TEXT,
+      grievance_id TEXT,
+      user_id TEXT,
+      actor_user_id TEXT,
+      event_type TEXT NOT NULL,
+      status TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_gcal_audit_task ON google_calendar_audit_logs(task_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_gcal_audit_user ON google_calendar_audit_logs(user_id, created_at DESC);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated
@@ -3111,6 +3155,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           has_digital_twin: string | null;
           has_hotspots: string | null;
           has_push_subs: string | null;
+          has_gcal_conn: string | null;
+          has_gcal_audit: string | null;
+          has_staff_gcal_col: boolean;
           has_int_model: boolean;
           has_int_telemetry: boolean;
           has_ev_verif: string | null;
@@ -3151,6 +3198,12 @@ async function ensureInitialized(db: DbClient): Promise<void> {
             to_regclass('policy_digital_twin_scenarios')::text as has_digital_twin,
             to_regclass('hotspot_records')::text as has_hotspots,
             to_regclass('push_subscriptions')::text as has_push_subs,
+            to_regclass('google_calendar_connections')::text as has_gcal_conn,
+            to_regclass('google_calendar_audit_logs')::text as has_gcal_audit,
+            EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = current_schema() AND table_name = 'staff_tasks' AND column_name = 'google_event_id'
+            ) as has_staff_gcal_col,
             EXISTS (
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = current_schema() AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
@@ -3179,6 +3232,9 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_digital_twin &&
           probe?.has_hotspots &&
           probe?.has_push_subs &&
+          probe?.has_gcal_conn &&
+          probe?.has_gcal_audit &&
+          probe?.has_staff_gcal_col &&
           probe?.has_int_model &&
           probe?.has_int_telemetry &&
           probe?.has_dept &&

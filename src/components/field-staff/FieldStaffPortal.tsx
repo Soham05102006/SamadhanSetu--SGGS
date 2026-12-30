@@ -38,6 +38,8 @@ import { performClientLogout } from "@/lib/logout-client";
 import { ActiveSessionsPageView } from "@/components/profile/ActiveSessionsPageView";
 import { UniversalProfilePage } from "@/components/profile/UniversalProfilePage";
 import { StaffLeavePanel } from "@/components/StaffLeavePanel";
+import { GoogleCalendarSettingsCard } from "@/components/field-staff/GoogleCalendarSettingsCard";
+import { StaffCalendarView } from "@/components/field-staff/StaffCalendarView";
 import { StaffMultiDeptTasksPanel } from "@/components/field-staff/StaffMultiDeptTasksPanel";
 import {
   DetailPanelSkeleton,
@@ -63,6 +65,7 @@ import type {
 type StaffNavTab =
   | "dashboard"
   | "tasks"
+  | "calendar"
   | "history"
   | "leave"
   | "reports"
@@ -111,6 +114,10 @@ const SECTION_META: Record<StaffNavTab, { title: string; subtitle: string }> = {
   tasks: {
     title: "My Assigned Tasks",
     subtitle: "Inspect complaint locations, update progress, and submit completion evidence.",
+  },
+  calendar: {
+    title: "Task Calendar & Google Sync",
+    subtitle: "Daily, weekly, and monthly schedule with due dates, submissions, and Google Calendar sync.",
   },
   history: {
     title: "Task History",
@@ -196,7 +203,7 @@ export function FieldStaffPortal({
 
   const isDashboardTab = tab === "dashboard";
   const isHistoryTab = tab === "history";
-  const isDataTab = isDashboardTab || tab === "tasks" || tab === "history" || tab === "reports";
+  const isDataTab = isDashboardTab || tab === "tasks" || tab === "calendar" || tab === "history" || tab === "reports";
 
   const loadTasks = useCallback(
     async (force = false) => {
@@ -376,6 +383,7 @@ export function FieldStaffPortal({
       items: [
         { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
         { id: "tasks", label: "My Assigned Tasks", icon: ClipboardList, badge: kpi.pending + kpi.inProgress + kpi.returned },
+        { id: "calendar", label: "Task Calendar", icon: CalendarCheck },
         { id: "history", label: "Task History", icon: History },
       ],
     },
@@ -751,6 +759,9 @@ export function FieldStaffPortal({
                       </div>
                     </div>
                   </div>
+
+                  {/* Google Calendar Connection & Mobile Reminders */}
+                  <GoogleCalendarSettingsCard onSynced={() => loadTasks(true)} />
 
                   {/* 6 Interactive Summary Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -1800,6 +1811,13 @@ export function FieldStaffPortal({
             )}
 
             {/* LEAVE REQUESTS */}
+            {tab === "calendar" && (
+              <div className="space-y-4">
+                <GoogleCalendarSettingsCard onSynced={() => loadTasks(true)} />
+                <StaffCalendarView tasks={tasks} />
+              </div>
+            )}
+
             {tab === "leave" && <StaffLeavePanel session={initialSession} />}
 
             {/* REPORTS & EXPORT */}
