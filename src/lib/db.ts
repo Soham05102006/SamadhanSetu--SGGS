@@ -315,6 +315,17 @@ const ALL_TABLES = [
   "interviewer_background_jobs",
   "staff_tasks",
   "staff_task_evidence",
+  "policy_versions",
+  "policy_departments",
+  "policy_categories",
+  "policy_fields",
+  "policy_local_rules",
+  "policy_activation_logs",
+  "submission_idempotency",
+  "policy_approval_requests",
+  "policy_decision_records",
+  "sla_holidays",
+  "policy_digital_twin_scenarios",
 ];
 
 async function createSchema(db: DbClient) {
@@ -1213,6 +1224,191 @@ async function createSchema(db: DbClient) {
     CREATE INDEX IF NOT EXISTS idx_grievances_quar_sub_id ON grievances(is_quarantined, submission_date DESC, grievance_id DESC);
     CREATE INDEX IF NOT EXISTS idx_grievances_quar_inc_sub ON grievances(is_quarantined, incident_id, submission_date DESC);
     CREATE INDEX IF NOT EXISTS idx_info_req_grv_created ON info_requests(grievance_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS policy_versions (
+      version_id TEXT PRIMARY KEY,
+      version_name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'DRAFT',
+      validation_status TEXT NOT NULL DEFAULT 'PENDING',
+      validation_report_json TEXT NOT NULL DEFAULT '{}',
+      checksum TEXT NOT NULL,
+      uploaded_by TEXT,
+      created_at TEXT NOT NULL,
+      activated_at TEXT,
+      previous_active_version_id TEXT
+    );
+    CREATE TABLE IF NOT EXISTS policy_departments (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      department_id TEXT NOT NULL,
+      department_name TEXT NOT NULL,
+      service_scope TEXT NOT NULL,
+      jurisdiction_type TEXT NOT NULL,
+      jurisdiction_mapping TEXT NOT NULL,
+      contact_email_demo TEXT NOT NULL,
+      contact_channel TEXT NOT NULL,
+      mock_webhook_id TEXT NOT NULL,
+      is_real_contact INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (version_id, department_id)
+    );
+    CREATE TABLE IF NOT EXISTS policy_categories (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      category_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      subcategory TEXT NOT NULL,
+      responsible_department_id TEXT NOT NULL,
+      responsible_department TEXT NOT NULL,
+      default_assignee TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      sensitive INTEGER NOT NULL DEFAULT 0,
+      identity_hiding INTEGER NOT NULL DEFAULT 0,
+      default_priority TEXT NOT NULL,
+      auto_resolution_allowed INTEGER NOT NULL DEFAULT 1,
+      policy_note TEXT NOT NULL DEFAULT '',
+      required_fields TEXT NOT NULL DEFAULT '',
+      evidence_mode TEXT NOT NULL DEFAULT 'standard',
+      escalation_hours TEXT NOT NULL DEFAULT '24|12',
+      PRIMARY KEY (version_id, category_id)
+    );
+    CREATE TABLE IF NOT EXISTS policy_fields (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      field_id TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      field_type TEXT NOT NULL,
+      field_constraint TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (version_id, field_id)
+    );
+    CREATE TABLE IF NOT EXISTS policy_local_rules (
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      category_id TEXT NOT NULL,
+      taluka TEXT NOT NULL,
+      department_id TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      require_review INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (version_id, category_id, taluka)
+    );
+    CREATE TABLE IF NOT EXISTS policy_activation_logs (
+      log_id TEXT PRIMARY KEY,
+      action_type TEXT NOT NULL,
+      from_version_id TEXT,
+      to_version_id TEXT NOT NULL,
+      actor_user_id TEXT,
+      actor_name TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      details_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS submission_idempotency (
+      citizen_user_id TEXT NOT NULL,
+      client_submission_id TEXT NOT NULL,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE RESTRICT,
+      response_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (citizen_user_id, client_submission_id)
+    );
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS policy_version_id TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS answers_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS evidence_mode TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS escalation_hours TEXT;
+    ALTER TABLE grievances ADD COLUMN IF NOT EXISTS due_date TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS response_deadline_at TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS reminder_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS last_reminded_at TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS followup_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS last_followup_at TEXT;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS citizen_response_state TEXT NOT NULL DEFAULT 'AWAITING_RESPONSE';
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS requires_officer_attention INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE info_requests ADD COLUMN IF NOT EXISTS delivery_status TEXT NOT NULL DEFAULT 'SENT';
+    CREATE INDEX IF NOT EXISTS idx_policy_versions_status ON policy_versions(status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_policy_local_rules_lookup ON policy_local_rules(version_id, category_id, taluka);
+    CREATE INDEX IF NOT EXISTS idx_policy_activation_logs_created ON policy_activation_logs(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_policy_version ON grievances(policy_version_id);
+    CREATE INDEX IF NOT EXISTS idx_info_requests_silent ON info_requests(status, citizen_response_state, response_deadline_at);
+    CREATE INDEX IF NOT EXISTS idx_submission_idempotency_grv ON submission_idempotency(grievance_id);
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS manifest_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS file_hashes_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS risk_level TEXT NOT NULL DEFAULT 'LOW';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS risk_summary_json TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'NOT_REQUIRED';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approved_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approved_at TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS approval_comment TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS activated_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS activation_reason TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS scheduled_for TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS scheduled_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rolled_back_by TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rolled_back_at TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rollback_reason TEXT;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rollout_mode TEXT NOT NULL DEFAULT 'FULL';
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS rollout_percentage INTEGER NOT NULL DEFAULT 100;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS auto_rollback_threshold REAL;
+    ALTER TABLE policy_versions ADD COLUMN IF NOT EXISTS environment TEXT NOT NULL DEFAULT 'STAGING';
+    CREATE TABLE IF NOT EXISTS policy_approval_requests (
+      request_id TEXT PRIMARY KEY,
+      version_id TEXT NOT NULL REFERENCES policy_versions(version_id) ON DELETE CASCADE,
+      compared_against_version_id TEXT,
+      risk_level TEXT NOT NULL DEFAULT 'LOW',
+      risk_summary_json TEXT NOT NULL DEFAULT '{}',
+      diff_summary_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      requested_by TEXT NOT NULL,
+      requested_by_name TEXT NOT NULL,
+      request_comment TEXT NOT NULL DEFAULT '',
+      reviewed_by TEXT,
+      reviewed_by_name TEXT,
+      review_comment TEXT,
+      created_at TEXT NOT NULL,
+      reviewed_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS policy_decision_records (
+      decision_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      policy_version_id TEXT NOT NULL,
+      matched_category_id TEXT NOT NULL,
+      matched_rule_summary TEXT NOT NULL DEFAULT '',
+      department_id TEXT NOT NULL,
+      department_name TEXT NOT NULL,
+      sla_days INTEGER NOT NULL,
+      priority TEXT NOT NULL,
+      confidence REAL NOT NULL DEFAULT 0,
+      locality_rule_used INTEGER NOT NULL DEFAULT 0,
+      human_review_required INTEGER NOT NULL DEFAULT 0,
+      human_review_status TEXT NOT NULL DEFAULT 'NOT_REQUIRED',
+      overridden_by_officer INTEGER NOT NULL DEFAULT 0,
+      override_reason TEXT,
+      shadow_version_id TEXT,
+      shadow_department_id TEXT,
+      shadow_differs INTEGER NOT NULL DEFAULT 0,
+      explanation_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sla_holidays (
+      holiday_date TEXT PRIMARY KEY,
+      holiday_name TEXT NOT NULL,
+      department_id TEXT NOT NULL DEFAULT '*',
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS policy_digital_twin_scenarios (
+      scenario_id TEXT PRIMARY KEY,
+      scenario_name TEXT NOT NULL,
+      policy_version_id TEXT NOT NULL,
+      baseline_version_id TEXT,
+      horizon_days INTEGER NOT NULL DEFAULT 30,
+      config_json TEXT NOT NULL DEFAULT '{}',
+      result_json TEXT NOT NULL DEFAULT '{}',
+      created_by TEXT NOT NULL,
+      created_by_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_policy_approval_version ON policy_approval_requests(version_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_policy_decision_grv ON policy_decision_records(grievance_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_policy_decision_version ON policy_decision_records(policy_version_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_digital_twin_version_created ON policy_digital_twin_scenarios(policy_version_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_grievances_geo_cat_status ON grievances(broad_location_taluka, category_id, status);
+    CREATE INDEX IF NOT EXISTS idx_grievances_policy_created ON grievances(policy_version_id, created_at DESC);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated
@@ -1270,6 +1466,94 @@ async function createSchema(db: DbClient) {
       nowIso
     );
   }
+}
+
+export async function ensureV1PolicyBaseline(db: DbClient) {
+  await db.transaction(async (tx) => {
+    // Serialize concurrent baseline initialization across instances
+    await tx.get("SELECT pg_advisory_xact_lock(810202601) as locked");
+
+    const activeRow = await tx.get<{ version_id: string }>(
+      "SELECT version_id FROM policy_versions WHERE status = 'ACTIVE' LIMIT 1"
+    );
+
+    if (activeRow && activeRow.version_id !== "V1") {
+      // Another active policy version (e.g. V2/V3/V4) is already authoritative; never overwrite it
+      return;
+    }
+
+    if (activeRow?.version_id === "V1") {
+      const [v1Depts, v1Cats] = await Promise.all([
+        tx.get<{ c: number }>(
+          "SELECT COUNT(*) as c FROM policy_departments WHERE version_id = 'V1'"
+        ),
+        tx.get<{ c: number }>(
+          "SELECT COUNT(*) as c FROM policy_categories WHERE version_id = 'V1'"
+        ),
+      ]);
+      if ((v1Depts?.c ?? 0) > 0 && (v1Cats?.c ?? 0) > 0) {
+        return;
+      }
+    }
+
+    const [deptCount, catCount] = await Promise.all([
+      tx.get<{ c: number }>("SELECT COUNT(*) as c FROM departments"),
+      tx.get<{ c: number }>("SELECT COUNT(*) as c FROM categories"),
+    ]);
+    if ((deptCount?.c ?? 0) === 0 || (catCount?.c ?? 0) === 0) {
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    await tx.run(
+      `INSERT INTO policy_versions (
+        version_id, version_name, description, status, validation_status,
+        validation_report_json, checksum, uploaded_by, created_at, activated_at
+      ) VALUES (?, ?, ?, 'ACTIVE', 'VALID', ?, 'v1-baseline', 'SYSTEM', ?, ?)
+      ON CONFLICT (version_id) DO UPDATE SET
+        status = 'ACTIVE',
+        validation_status = 'VALID',
+        activated_at = COALESCE(policy_versions.activated_at, EXCLUDED.activated_at)`,
+      "V1",
+      "Baseline District Policy V1",
+      "Initial baseline policy snapshot derived from existing departments and categories.",
+      JSON.stringify({ valid: true, errors: [], warnings: [] }),
+      nowIso,
+      nowIso
+    );
+
+    await tx.exec(`
+      INSERT INTO policy_departments (
+        version_id, department_id, department_name, service_scope, jurisdiction_type,
+        jurisdiction_mapping, contact_email_demo, contact_channel, mock_webhook_id, is_real_contact, notes
+      )
+      SELECT 'V1', department_id, department_name, service_scope, jurisdiction_type,
+             jurisdiction_mapping, contact_email_demo, contact_channel, mock_webhook_id, is_real_contact, notes
+      FROM departments
+      ON CONFLICT (version_id, department_id) DO NOTHING;
+
+      INSERT INTO policy_categories (
+        version_id, category_id, category, subcategory, responsible_department_id,
+        responsible_department, default_assignee, sla_days, sensitive, identity_hiding,
+        default_priority, auto_resolution_allowed, policy_note, required_fields, evidence_mode, escalation_hours
+      )
+      SELECT 'V1', category_id, category, subcategory, responsible_department_id,
+             responsible_department, default_assignee, sla_days, sensitive, identity_hiding,
+             default_priority, auto_resolution_allowed, policy_note, '', 'standard', '24|12'
+      FROM categories
+      ON CONFLICT (version_id, category_id) DO NOTHING;
+    `);
+
+    await tx.run(
+      `INSERT INTO policy_activation_logs (
+        log_id, action_type, from_version_id, to_version_id, actor_user_id, actor_name, summary, details_json, created_at
+      ) VALUES (?, 'BASELINE_SEED', NULL, 'V1', 'SYSTEM', 'System Initialization', ?, '{}', ?)
+      ON CONFLICT (log_id) DO NOTHING`,
+      "PLOG-V1-BASELINE",
+      "Seeded V1 baseline policy snapshot from existing departments and categories.",
+      nowIso
+    );
+  });
 }
 
 async function seedIfEmpty(db: DbClient) {
@@ -2191,6 +2475,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           has_scope: boolean;
           has_grv_coords: boolean;
           has_email_queue: string | null;
+          has_policy_versions: string | null;
+          has_sub_idem: string | null;
           has_int_model: boolean;
           has_int_telemetry: boolean;
           has_dept: boolean;
@@ -2213,6 +2499,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
               WHERE table_schema = 'public' AND table_name = 'grievances' AND column_name = 'latitude'
             ) as has_grv_coords,
             to_regclass('public.email_notification_queue')::text as has_email_queue,
+            to_regclass('public.policy_versions')::text as has_policy_versions,
+            to_regclass('public.submission_idempotency')::text as has_sub_idem,
             EXISTS (
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
@@ -2228,6 +2516,8 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_scope &&
           probe?.has_grv_coords &&
           probe?.has_email_queue &&
+          probe?.has_policy_versions &&
+          probe?.has_sub_idem &&
           probe?.has_int_model &&
           probe?.has_int_telemetry &&
           probe?.has_dept &&
@@ -2245,6 +2535,7 @@ async function ensureInitialized(db: DbClient): Promise<void> {
       await seedIfEmpty(db);
       await seedDemoUsersIfEmpty(db);
       await seedAdminDefaults(db);
+      await ensureV1PolicyBaseline(db);
       globalForDb.__samadhanDbReady = true;
     })().catch((err) => {
       globalForDb.__samadhanDbInitPromise = undefined;

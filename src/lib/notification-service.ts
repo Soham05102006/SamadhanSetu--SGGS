@@ -11,6 +11,8 @@ export type NotificationEventType =
   | "FIELD_TASK_ASSIGNED"
   | "FIELD_INSPECTION_COMPLETED"
   | "INFO_REQUESTED"
+  | "INFO_REMINDER"
+  | "INFO_FOLLOWUP"
   | "IN_PROGRESS"
   | "RESOLVED"
   | "REJECTED"
@@ -44,6 +46,8 @@ const EVENT_TITLES: Record<"en" | "hi" | "mr", Record<NotificationEventType, str
     FIELD_TASK_ASSIGNED: "Field Inspection / Task Assigned",
     FIELD_INSPECTION_COMPLETED: "Field Inspection Completed",
     INFO_REQUESTED: "Additional Information Requested",
+    INFO_REMINDER: "Reminder: Additional Information Needed",
+    INFO_FOLLOWUP: "Follow-Up: Your Grievance Awaits Your Reply",
     IN_PROGRESS: "Grievance Marked as In Progress",
     RESOLVED: "Grievance Resolved",
     REJECTED: "Grievance Returned / Rejected",
@@ -59,6 +63,8 @@ const EVENT_TITLES: Record<"en" | "hi" | "mr", Record<NotificationEventType, str
     FIELD_TASK_ASSIGNED: "फील्ड निरीक्षण कार्य सौंपा गया",
     FIELD_INSPECTION_COMPLETED: "फील्ड निरीक्षण पूर्ण",
     INFO_REQUESTED: "अतिरिक्त जानकारी का अनुरोध",
+    INFO_REMINDER: "अनुस्मारक: अतिरिक्त जानकारी आवश्यक",
+    INFO_FOLLOWUP: "फॉलो-अप: आपकी शिकायत आपके उत्तर की प्रतीक्षा में है",
     IN_PROGRESS: "शिकायत पर कार्रवाई प्रगति पर",
     RESOLVED: "शिकायत का समाधान हो गया",
     REJECTED: "शिकायत अस्वीकृत / सुधार हेतु वापस",
@@ -74,6 +80,8 @@ const EVENT_TITLES: Record<"en" | "hi" | "mr", Record<NotificationEventType, str
     FIELD_TASK_ASSIGNED: "क्षेत्रीय तपासणी कार्य नियुक्त",
     FIELD_INSPECTION_COMPLETED: "क्षेत्रीय तपासणी पूर्ण",
     INFO_REQUESTED: "अतिरिक्त माहितीची विनंती",
+    INFO_REMINDER: "स्मरणपत्र: अतिरिक्त माहिती आवश्यक",
+    INFO_FOLLOWUP: "पाठपुरावा: तुमची तक्रार तुमच्या उत्तराच्या प्रतीक्षेत आहे",
     IN_PROGRESS: "तक्रारीवर कार्यवाही सुरू",
     RESOLVED: "तक्रारीचे निवारण झाले",
     REJECTED: "तक्रार नाकारली / दुरुस्तीसाठी परत",

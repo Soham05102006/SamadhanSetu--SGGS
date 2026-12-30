@@ -8,6 +8,7 @@ export type AdminNavId =
   | "citizens"
   | "registry"
   | "departments-sla"
+  | "policy-management"
   | "regional-map"
   | "analytics"
   | "communication"
@@ -121,6 +122,16 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     shortLabel: "Depts & SLA",
     description: "Manage departments, categories, resolution time limits, escalation thresholds, and assignment rules.",
     icon: "FolderCog",
+    roles: ["ADMIN"],
+  },
+  {
+    id: "policy-management",
+    section: "CONFIGURATION",
+    href: "/admin/policy-management",
+    label: "Live Policy Management",
+    shortLabel: "Policy Mgmt",
+    description: "Upload, validate, preview, activate, roll back policy versions, and run controlled open-case re-evaluation.",
+    icon: "Settings",
     roles: ["ADMIN"],
   },
   {

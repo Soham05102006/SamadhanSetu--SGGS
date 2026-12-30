@@ -920,7 +920,43 @@ export async function getGrievanceDetail(
         })
       );
 
-      return {
+  const decisionRow = await db
+    .prepare(
+      `SELECT * FROM policy_decision_records WHERE grievance_id = ? ORDER BY created_at DESC LIMIT 1`
+    )
+    .get<Record<string, unknown>>(grievanceId)
+    .catch(() => null);
+
+  let policyDecision = null;
+  if (decisionRow) {
+    let explanation: Record<string, unknown> = {};
+    try {
+      explanation = JSON.parse(String(decisionRow.explanation_json || "{}"));
+    } catch {
+      explanation = {};
+    }
+    policyDecision = {
+      decision_id: String(decisionRow.decision_id),
+      grievance_id: String(decisionRow.grievance_id),
+      policy_version_id: String(decisionRow.policy_version_id),
+      matched_category_id: String(decisionRow.matched_category_id),
+      matched_rule_summary: String(decisionRow.matched_rule_summary ?? ""),
+      department_id: String(decisionRow.department_id),
+      department_name: String(decisionRow.department_name),
+      sla_days: Number(decisionRow.sla_days),
+      priority: String(decisionRow.priority),
+      confidence: Number(decisionRow.confidence ?? 0),
+      locality_rule_used: Boolean(decisionRow.locality_rule_used),
+      human_review_required: Boolean(decisionRow.human_review_required),
+      human_review_status: String(decisionRow.human_review_status ?? "NOT_REQUIRED"),
+      overridden_by_officer: Boolean(decisionRow.overridden_by_officer),
+      override_reason: decisionRow.override_reason ? String(decisionRow.override_reason) : null,
+      explanation,
+      created_at: String(decisionRow.created_at),
+    };
+  }
+
+  return {
         forbidden: false as const,
         grievance,
         departmentDemo: {
@@ -937,10 +973,55 @@ export async function getGrievanceDetail(
         agentRuns,
         workOrders,
         notifications,
+        policyDecision,
         traceInfo: buildTraceLinks(grievance.trace_id),
       };
     }
   );
+}
+
+import {
+  computeCalendarDueDate,
+  resolveEffectivePolicyRule,
+  validatePolicyAnswers,
+} from "./policy-engine/policy-evaluation";
+import { computeWorkingDaySla } from "./policy-engine/sla-engine";
+import { getActivePolicySnapshot } from "./policy-engine/policy-version-service";
+
+export class PolicyVersionConflictError extends Error {
+  code = "POLICY_VERSION_CHANGED" as const;
+  activeVersionId: string;
+  clientVersionId: string;
+  missingFields: string[];
+  invalidFields: Array<{ field_id: string; message: string }>;
+  constructor(opts: {
+    message: string;
+    activeVersionId: string;
+    clientVersionId: string;
+    missingFields: string[];
+    invalidFields: Array<{ field_id: string; message: string }>;
+  }) {
+    super(opts.message);
+    this.activeVersionId = opts.activeVersionId;
+    this.clientVersionId = opts.clientVersionId;
+    this.missingFields = opts.missingFields;
+    this.invalidFields = opts.invalidFields;
+  }
+}
+
+export class PolicyAnswerValidationError extends Error {
+  code = "POLICY_ANSWER_VALIDATION_FAILED" as const;
+  missingFields: string[];
+  invalidFields: Array<{ field_id: string; message: string }>;
+  constructor(opts: {
+    message: string;
+    missingFields: string[];
+    invalidFields: Array<{ field_id: string; message: string }>;
+  }) {
+    super(opts.message);
+    this.missingFields = opts.missingFields;
+    this.invalidFields = opts.invalidFields;
+  }
 }
 
 export async function createConfirmedGrievance(input: {
@@ -960,10 +1041,31 @@ export async function createConfirmedGrievance(input: {
   wardName?: string | null;
   locationMethod?: string | null;
   locationSelectedAt?: string | null;
+  clientPolicyVersionId?: string | null;
+  answersJson?: Record<string, unknown>;
+  clientSubmissionId?: string | null;
 }) {
   const db = await getDb();
   const nowIso = new Date().toISOString();
   const today = input.submissionDate?.trim() || nowIso.slice(0, 10);
+  const clientSubmissionId = input.clientSubmissionId?.trim()
+    ? input.clientSubmissionId.trim().slice(0, 128)
+    : null;
+
+  if (clientSubmissionId && input.citizenUserId) {
+    const existing = await db
+      .prepare(
+        "SELECT response_json FROM submission_idempotency WHERE citizen_user_id = ? AND client_submission_id = ? LIMIT 1"
+      )
+      .get<{ response_json: string }>(input.citizenUserId, clientSubmissionId);
+    if (existing?.response_json) {
+      try {
+        return { ...JSON.parse(existing.response_json), deduplicated: true };
+      } catch {
+        // continue if malformed
+      }
+    }
+  }
 
   const hasCoords =
     typeof input.latitude === "number" &&
@@ -987,6 +1089,63 @@ export async function createConfirmedGrievance(input: {
     overrideCategoryId: input.categoryId,
     submissionDate: today,
   });
+
+  // Authoritative server-side active policy validation & enrichment (never trust client policy version or routing)
+  const activePolicy = await getActivePolicySnapshot().catch(() => null);
+  let activePolicyVersionId: string | null = activePolicy?.version.version_id ?? null;
+  let effectiveEvidenceMode = "standard";
+  let effectiveEscalationHours = "24|12";
+  let matchedLocalRule = false;
+  let effectiveHumanReviewRequired = !triage.category.auto_resolution_allowed;
+  let normalizedAnswers: Record<string, unknown> = input.answersJson ?? {};
+  const workingSla = computeWorkingDaySla({
+    slaDays: triage.category.sla_days,
+    startDateIso: today,
+    escalationHours: effectiveEscalationHours,
+  });
+  const effectiveDueDate = workingSla.dueDateIso || computeCalendarDueDate(today, triage.category.sla_days);
+
+  if (activePolicy) {
+    const resolution = resolveEffectivePolicyRule(
+      activePolicy,
+      triage.category.category_id,
+      triage.taluka
+    );
+    if (resolution) {
+      effectiveEvidenceMode = resolution.evidenceMode;
+      effectiveEscalationHours = resolution.escalationHours;
+      matchedLocalRule = resolution.matchedLocalRule;
+      effectiveHumanReviewRequired = resolution.requireReview;
+      const ansCheck = validatePolicyAnswers(
+        input.answersJson ?? {},
+        resolution.requiredFields,
+        activePolicy.fields
+      );
+      normalizedAnswers = ansCheck.normalizedAnswers;
+      if (!ansCheck.valid) {
+        const msg =
+          ansCheck.invalidFields[0]?.message ||
+          `Please complete required policy fields: ${ansCheck.missingFields.join(", ")}.`;
+        if (
+          input.clientPolicyVersionId &&
+          input.clientPolicyVersionId !== activePolicy.version.version_id
+        ) {
+          throw new PolicyVersionConflictError({
+            message: `Policy updated from ${input.clientPolicyVersionId} to ${activePolicy.version.version_id}. Please review the updated fields below.`,
+            activeVersionId: activePolicy.version.version_id,
+            clientVersionId: input.clientPolicyVersionId,
+            missingFields: ansCheck.missingFields,
+            invalidFields: ansCheck.invalidFields,
+          });
+        }
+        throw new PolicyAnswerValidationError({
+          message: msg,
+          missingFields: ansCheck.missingFields,
+          invalidFields: ansCheck.invalidFields,
+        });
+      }
+    }
+  }
 
   // Generate atomic sequential GRV-XXXXX ID via PostgreSQL sequence (initialized by migration)
   const grievanceId = await allocateNextGrievanceId(db);
@@ -1052,6 +1211,21 @@ export async function createConfirmedGrievance(input: {
   }
 
   const createdResult = await db.transaction(async (tx) => {
+    if (clientSubmissionId && input.citizenUserId) {
+      await tx.get(
+        "SELECT pg_advisory_xact_lock(hashtext(?)) as locked",
+        `${input.citizenUserId}:${clientSubmissionId}`
+      );
+      const existingInTx = await tx
+        .prepare(
+          "SELECT response_json FROM submission_idempotency WHERE citizen_user_id = ? AND client_submission_id = ? LIMIT 1"
+        )
+        .get<{ response_json: string }>(input.citizenUserId, clientSubmissionId);
+      if (existingInTx?.response_json) {
+        return { ...JSON.parse(existingInTx.response_json), deduplicated: true };
+      }
+    }
+
     if (
       !isQuarantined &&
       triage.incidentMatchStatus === "CONFIRMED_GROUP" &&
@@ -1114,8 +1288,9 @@ export async function createConfirmedGrievance(input: {
           ai_summary, ai_confidence, policy_flags_json,
           completeness_status, missing_fields_json, citizen_name, citizen_contact, citizen_user_id,
           latitude, longitude, resolved_address, ward_name, location_method, location_selected_at,
+          policy_version_id, answers_json, evidence_mode, escalation_hours, due_date,
           is_quarantined, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, 'Not yet provided', ?, ?, ?, ?, 'NOT_RESOLVED', 0, 'CITIZEN_SUBMISSION', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         grievanceId,
@@ -1151,6 +1326,11 @@ export async function createConfirmedGrievance(input: {
         resolvedWardName,
         input.locationMethod?.trim() || (hasCoords ? "MAP_PIN" : null),
         input.locationSelectedAt?.trim() || (hasCoords ? nowIso : null),
+        activePolicyVersionId,
+        JSON.stringify(normalizedAnswers),
+        effectiveEvidenceMode,
+        effectiveEscalationHours,
+        effectiveDueDate,
         isQuarantined,
         nowIso,
         nowIso
@@ -1205,6 +1385,50 @@ export async function createConfirmedGrievance(input: {
         nowIso
       );
 
+    await tx
+      .prepare(
+        `INSERT INTO policy_decision_records (
+          decision_id, grievance_id, policy_version_id, matched_category_id,
+          matched_rule_summary, department_id, department_name, sla_days, priority,
+          confidence, locality_rule_used, human_review_required, human_review_status,
+          overridden_by_officer, explanation_json, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+      )
+      .run(
+        `PDEC-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
+        grievanceId,
+        activePolicyVersionId || "V1",
+        triage.category.category_id,
+        matchedLocalRule
+          ? `Local rule (${triage.taluka || "Unspecified"}) -> ${triage.department.department_id}`
+          : `Category default (${triage.category.category_id}) -> ${triage.department.department_id}`,
+        triage.department.department_id,
+        triage.department.department_name,
+        triage.category.sla_days,
+        triage.priority,
+        triage.confidence,
+        matchedLocalRule ? 1 : 0,
+        effectiveHumanReviewRequired ? 1 : 0,
+        effectiveHumanReviewRequired ? "REQUIRED" : "NOT_REQUIRED",
+        JSON.stringify({
+          steps: [
+            `Evaluated under policy ${activePolicyVersionId || "V1"}`,
+            `Matched category ${triage.category.category_id} (${triage.category.subcategory}) with ${(triage.confidence * 100).toFixed(0)}% confidence`,
+            matchedLocalRule
+              ? `Applied taluka local rule for ${triage.taluka}`
+              : `Used category default department ${triage.department.department_id}`,
+            `Assigned ${triage.priority} priority and ${triage.category.sla_days} working-day SLA (Due: ${effectiveDueDate})`,
+            effectiveHumanReviewRequired
+              ? "Mandatory human officer review enforced"
+              : "Standard automated routing eligible",
+          ],
+          localRuleTaluka: matchedLocalRule ? triage.taluka : null,
+          escalationHours: effectiveEscalationHours,
+          evidenceMode: effectiveEvidenceMode,
+        }),
+        nowIso
+      );
+
     const savedAttachments: AttachmentRecord[] = [];
     for (const uf of uploadedFiles) {
       await tx
@@ -1255,8 +1479,7 @@ export async function createConfirmedGrievance(input: {
       .prepare("SELECT status FROM grievances WHERE grievance_id = ?")
       .get<{ status: string }>(grievanceId)) ?? { status };
 
-    invalidateAllOperationalCaches();
-    return {
+    const payload = {
       grievanceId,
       status: finalStatusRow.status,
       incidentId,
@@ -1265,8 +1488,33 @@ export async function createConfirmedGrievance(input: {
       slaRiskLevel: pipeline.slaRiskLevel,
       triage,
       attachments: savedAttachments,
+      deduplicated: false,
     };
+
+    if (clientSubmissionId && input.citizenUserId) {
+      await tx
+        .prepare(
+          `INSERT INTO submission_idempotency (
+            citizen_user_id, client_submission_id, grievance_id, response_json, created_at
+          ) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT (citizen_user_id, client_submission_id) DO NOTHING`
+        )
+        .run(
+          input.citizenUserId,
+          clientSubmissionId,
+          grievanceId,
+          JSON.stringify(payload),
+          nowIso
+        );
+    }
+
+    invalidateAllOperationalCaches();
+    return payload;
   });
+
+  if (createdResult.deduplicated) {
+    return createdResult;
+  }
 
   // Trigger non-blocking citizen registration confirmation email
   void enqueueCitizenStatusNotification({
@@ -1613,13 +1861,24 @@ export async function performWorkflowAction(
       }
       nextStatus = "Needs Info";
       const reqId = `REQ-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const deadlineHours = Math.max(1, Number(process.env.SILENT_REMINDER_AFTER_HOURS || 24));
+      const responseDeadlineAt = new Date(Date.now() + deadlineHours * 3600_000).toISOString();
       await db
         .prepare(
           `INSERT INTO info_requests (
-            request_id, grievance_id, requested_by_role, requested_by_name, question, status, created_at
-          ) VALUES (?, ?, ?, ?, ?, 'OPEN', ?)`
+            request_id, grievance_id, requested_by_role, requested_by_name, question, status,
+            created_at, response_deadline_at, citizen_response_state, requires_officer_attention, delivery_status
+          ) VALUES (?, ?, ?, ?, ?, 'OPEN', ?, ?, 'AWAITING_RESPONSE', 0, 'SENT')`
         )
-        .run(reqId, grievanceId, session.role, session.actorName, payload.question.trim(), nowIso);
+        .run(
+          reqId,
+          grievanceId,
+          session.role,
+          session.actorName,
+          payload.question.trim(),
+          nowIso,
+          responseDeadlineAt
+        );
       explanation = `Requested citizen clarification: "${payload.question.trim()}"`;
       policyRationale = "Missing critical information requested; case remains traceable.";
       break;
@@ -2112,7 +2371,8 @@ export async function submitCitizenInfoResponse(
   await db
     .prepare(
       `UPDATE info_requests
-       SET citizen_response = ?, status = 'ANSWERED', responded_at = ?
+       SET citizen_response = ?, status = 'ANSWERED', responded_at = ?,
+           citizen_response_state = 'RESPONDED', requires_officer_attention = 0
        WHERE request_id = ?`
     )
     .run(responseText.trim(), nowIso, requestId);
