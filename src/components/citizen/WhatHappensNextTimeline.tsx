@@ -9,7 +9,7 @@ import {
   SearchCheck,
   ShieldCheck,
 } from "lucide-react";
-import type { LangCode } from "@/lib/i18n";
+import { toLocalizedDigits, type LangCode } from "@/lib/i18n";
 import type { CategoryRecord } from "@/lib/types";
 
 interface WhatHappensNextTimelineProps {
@@ -88,29 +88,29 @@ const COPY: Record<
   },
   mr: {
     title: "पुढे काय होईल?",
-    subtitle: "तक्रार नोंदवल्यानंतरची 5-टप्प्यांची पारदर्शक निवारण प्रक्रिया.",
+    subtitle: "तक्रार नोंदवल्यानंतरची ५-टप्प्यांची पारदर्शक निवारण प्रक्रिया.",
     slaBadgePrefix: "निश्चित प्रवर्ग SLA",
     disclaimer:
       "दाखवलेली कालमर्यादा प्रवर्ग SLA लक्ष्यांवर आधारित अपेक्षित अंदाज आहे, हमी दिलेली अंतिम मुदत नाही.",
     stages: [
       {
-        title: "1. तक्रार नोंदवली",
+        title: "१. तक्रार नोंदवली",
         desc: "पुष्टीनंतर तुम्हाला तात्काळ युनिक तक्रार क्रमांक आणि ट्रॅकिंग लिंक मिळते.",
       },
       {
-        title: "2. प्राथमिक पडताळणी",
+        title: "२. प्राथमिक पडताळणी",
         desc: "प्राथमिक तपासणी व एआय-सहाय्यित वर्गीकरणाद्वारे तपशील, संवेदनशीलता आणि डुप्लिकेट तपासले जातात.",
       },
       {
-        title: "3. संबंधित विभागाकडे नेमणूक",
+        title: "३. संबंधित विभागाकडे नेमणूक",
         desc: "पुढील कार्यवाहीसाठी तक्रार जबाबदार जिल्हा विभाग आणि अधिकाऱ्याकडे पाठवली जाते.",
       },
       {
-        title: "4. तपासणी आणि कार्यवाही",
+        title: "४. तपासणी आणि कार्यवाही",
         desc: "विभागीय किंवा क्षेत्रीय कर्मचारी पाहणी करतात, आवश्यक असल्यास माहिती मागवतात आणि कामाची नोंद करतात.",
       },
       {
-        title: "5. निवारण आणि नागरिक अभिप्राय",
+        title: "५. निवारण आणि नागरिक अभिप्राय",
         desc: "अधिकारी निवारण तपशील व पुरावे नोंदवतात; तुम्ही अभिप्राय देऊ शकता किंवा पुनर्विचारणाची विनंती करू शकता.",
       },
     ],
@@ -136,11 +136,23 @@ export function WhatHappensNextTimeline({
   const maxSla = slaDaysList.length ? Math.max(...slaDaysList) : null;
 
   const expectedSlaLabel = selectedCat?.sla_days
-    ? `${selectedCat.sla_days} day(s) (${selectedCat.subcategory})`
+    ? lang === "mr"
+      ? `${toLocalizedDigits(selectedCat.sla_days, lang)} दिवस (${selectedCat.subcategory})`
+      : lang === "hi"
+        ? `${toLocalizedDigits(selectedCat.sla_days, lang)} दिन (${selectedCat.subcategory})`
+        : `${selectedCat.sla_days} day(s) (${selectedCat.subcategory})`
     : minSla !== null && maxSla !== null
       ? minSla === maxSla
-        ? `${minSla} day(s)`
-        : `${minSla}–${maxSla} days (by category)`
+        ? lang === "mr"
+          ? `${toLocalizedDigits(minSla, lang)} दिवस`
+          : lang === "hi"
+            ? `${toLocalizedDigits(minSla, lang)} दिन`
+            : `${minSla} day(s)`
+        : lang === "mr"
+          ? `${toLocalizedDigits(minSla, lang)}–${toLocalizedDigits(maxSla, lang)} दिवस (प्रवर्गानुसार)`
+          : lang === "hi"
+            ? `${toLocalizedDigits(minSla, lang)}–${toLocalizedDigits(maxSla, lang)} दिन (श्रेणी के अनुसार)`
+            : `${minSla}–${maxSla} days (by category)`
       : null;
 
   return (

@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   devIndicators: false,
   experimental: {
+    cpus: 2,
     optimizePackageImports: ["lucide-react", "@hugeicons/core-free-icons", "@hugeicons/react"],
   },
   webpack: (config, { dev }) => {

@@ -21,7 +21,151 @@ import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { guardFormKeyDown } from "@/lib/keyboard";
 import { validatePasswordComplexity } from "@/lib/password-rules";
+import { toLocalizedDigits, type LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
+
+const FORGOT_COPY: Record<
+  LangCode,
+  {
+    badge: string;
+    backToLogin: string;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    step1: string;
+    step2: string;
+    step3: string;
+    idLabel: string;
+    idPh: string;
+    sendOtpBtn: string;
+    sendingOtpBtn: string;
+    otpLabel: string;
+    otpPh: string;
+    verifyOtpBtn: string;
+    verifyingBtn: string;
+    changeId: string;
+    resendOtp: string;
+    newPassLabel: string;
+    newPassPh: string;
+    confirmPassLabel: string;
+    confirmPassPh: string;
+    resetBtn: string;
+    updatingBtn: string;
+    doneTitle: string;
+    doneDesc: string;
+    returnLogin: string;
+    ruleLabels: Record<string, string>;
+  }
+> = {
+  en: {
+    badge: "Account Recovery",
+    backToLogin: "Back to Login",
+    eyebrow: "Password Reset",
+    title: "Forgot Password",
+    subtitle: "Verify your registered email via 6-digit OTP to set a new password.",
+    step1: "1. Account",
+    step2: "2. Email OTP",
+    step3: "3. New Password",
+    idLabel: "Registered Email or User ID",
+    idPh: "Enter Email or User ID...",
+    sendOtpBtn: "Send Reset OTP",
+    sendingOtpBtn: "Sending Reset OTP...",
+    otpLabel: "6-Digit Email OTP",
+    otpPh: "Enter 6-digit OTP",
+    verifyOtpBtn: "Verify OTP",
+    verifyingBtn: "Verifying OTP...",
+    changeId: "Change Email / User ID",
+    resendOtp: "Resend OTP",
+    newPassLabel: "New Password",
+    newPassPh: "Create strong password...",
+    confirmPassLabel: "Confirm New Password",
+    confirmPassPh: "Re-enter new password...",
+    resetBtn: "Reset Password",
+    updatingBtn: "Updating Password...",
+    doneTitle: "Password Updated",
+    doneDesc: "All prior active sessions have been signed out for your security.",
+    returnLogin: "Return to Sign In",
+    ruleLabels: {
+      "At least 8 characters": "At least 8 characters",
+      "At least one uppercase letter": "At least one uppercase letter",
+      "At least one lowercase letter": "At least one lowercase letter",
+      "At least one number": "At least one number",
+      "At least one special character": "At least one special character",
+    },
+  },
+  hi: {
+    badge: "खाता पुनर्प्राप्ति",
+    backToLogin: "लॉगिन पर वापस",
+    eyebrow: "पासवर्ड रीसेट",
+    title: "पासवर्ड भूल गए",
+    subtitle: "नया पासवर्ड सेट करने के लिए अपने पंजीकृत ईमेल पर 6 अंकों का OTP सत्यापित करें।",
+    step1: "1. खाता",
+    step2: "2. ईमेल OTP",
+    step3: "3. नया पासवर्ड",
+    idLabel: "पंजीकृत ईमेल या यूज़र आईडी",
+    idPh: "ईमेल या यूज़र आईडी दर्ज करें...",
+    sendOtpBtn: "रीसेट OTP भेजें",
+    sendingOtpBtn: "रीसेट OTP भेजा जा रहा है...",
+    otpLabel: "6 अंकों का ईमेल OTP",
+    otpPh: "6 अंकों का OTP दर्ज करें",
+    verifyOtpBtn: "OTP सत्यापित करें",
+    verifyingBtn: "OTP सत्यापित हो रहा है...",
+    changeId: "ईमेल / यूज़र आईडी बदलें",
+    resendOtp: "OTP पुनः भेजें",
+    newPassLabel: "नया पासवर्ड",
+    newPassPh: "मज़बूत पासवर्ड बनाएँ...",
+    confirmPassLabel: "नये पासवर्ड की पुष्टि करें",
+    confirmPassPh: "नया पासवर्ड पुनः दर्ज करें...",
+    resetBtn: "पासवर्ड रीसेट करें",
+    updatingBtn: "पासवर्ड अपडेट हो रहा है...",
+    doneTitle: "पासवर्ड अपडेट हो गया",
+    doneDesc: "आपकी सुरक्षा के लिए पिछले सभी सक्रिय सत्र साइन आउट कर दिए गए हैं।",
+    returnLogin: "साइन इन पर लौटें",
+    ruleLabels: {
+      "At least 8 characters": "कम से कम 8 अक्षर",
+      "At least one uppercase letter": "कम से कम एक बड़ा अक्षर (A-Z)",
+      "At least one lowercase letter": "कम से कम एक छोटा अक्षर (a-z)",
+      "At least one number": "कम से कम एक अंक (0-9)",
+      "At least one special character": "कम से कम एक विशेष चिह्न (@#$...)",
+    },
+  },
+  mr: {
+    badge: "खाते पुनर्प्राप्ती",
+    backToLogin: "लॉगिनवर परत जा",
+    eyebrow: "पासवर्ड रीसेट",
+    title: "पासवर्ड विसरलात",
+    subtitle: "नवीन पासवर्ड सेट करण्यासाठी नोंदणीकृत ईमेलवर ६ अंकी OTP पडताळा.",
+    step1: "१. खाते",
+    step2: "२. ईमेल OTP",
+    step3: "३. नवीन पासवर्ड",
+    idLabel: "नोंदणीकृत ईमेल किंवा युजर आयडी",
+    idPh: "ईमेल किंवा युजर आयडी प्रविष्ट करा...",
+    sendOtpBtn: "रीसेट OTP पाठवा",
+    sendingOtpBtn: "रीसेट OTP पाठवत आहे...",
+    otpLabel: "६ अंकी ईमेल OTP",
+    otpPh: "६ अंकी OTP प्रविष्ट करा",
+    verifyOtpBtn: "OTP पडताळा",
+    verifyingBtn: "OTP पडताळत आहे...",
+    changeId: "ईमेल / युजर आयडी बदला",
+    resendOtp: "OTP पुन्हा पाठवा",
+    newPassLabel: "नवीन पासवर्ड",
+    newPassPh: "मजबूत पासवर्ड तयार करा...",
+    confirmPassLabel: "नवीन पासवर्डची पुष्टी करा",
+    confirmPassPh: "नवीन पासवर्ड पुन्हा प्रविष्ट करा...",
+    resetBtn: "पासवर्ड रीसेट करा",
+    updatingBtn: "पासवर्ड अपडेट होत आहे...",
+    doneTitle: "पासवर्ड अपडेट झाला",
+    doneDesc: "तुमच्या सुरक्षिततेसाठी मागील सर्व सक्रिय सत्रे साइन आउट केली आहेत.",
+    returnLogin: "साइन इनवर परत जा",
+    ruleLabels: {
+      "At least 8 characters": "किमान ८ अक्षरे",
+      "At least one uppercase letter": "किमान एक मोठे अक्षर (A-Z)",
+      "At least one lowercase letter": "किमान एक छोटे अक्षर (a-z)",
+      "At least one number": "किमान एक अंक (०-९)",
+      "At least one special character": "किमान एक विशेष चिन्ह (@#$...)",
+    },
+  },
+};
 
 const PASSWORD_RULES = [
   "At least 8 characters",
@@ -35,6 +179,7 @@ type ResetStep = "REQUEST" | "VERIFY" | "RESET" | "DONE";
 
 export default function ForgotPasswordPage() {
   const [lang, setLang] = usePortalLang();
+  const t = FORGOT_COPY[lang];
   const [step, setStep] = useState<ResetStep>("REQUEST");
   const [identifier, setIdentifier] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -183,7 +328,7 @@ export default function ForgotPasswordPage() {
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-xs text-[#15110E] font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-[#C24A18] shrink-0" aria-hidden="true" />
-              Account Recovery
+              {t.badge}
             </span>
 
             <Link
@@ -191,7 +336,7 @@ export default function ForgotPasswordPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDFB] border border-[#E5D6C6] hover:border-[#C24A18] text-xs font-semibold text-[#2B2420] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Back to Login</span>
+              <span>{t.backToLogin}</span>
             </Link>
           </div>
 
@@ -199,13 +344,13 @@ export default function ForgotPasswordPage() {
             <div className="px-5 sm:px-6 pt-5 pb-3 border-b border-[#EFE5DA] flex items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#C24A18]">
-                  Password Reset
+                  {t.eyebrow}
                 </p>
                 <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#15110E] mt-0.5">
-                  Forgot Password
+                  {t.title}
                 </h1>
                 <p className="text-xs text-[#6B615A] mt-0.5">
-                  Verify your registered email via 6-digit OTP to set a new password.
+                  {t.subtitle}
                 </p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-[#F7ECDF] border border-[#E8D7C3] flex items-center justify-center shrink-0">
@@ -217,9 +362,9 @@ export default function ForgotPasswordPage() {
               {/* Step Indicator */}
               <div className="grid grid-cols-3 gap-1.5 text-[11px] font-semibold text-center">
                 {[
-                  { id: "REQUEST", label: "1. Account" },
-                  { id: "VERIFY", label: "2. Email OTP" },
-                  { id: "RESET", label: "3. New Password" },
+                  { id: "REQUEST", label: t.step1 },
+                  { id: "VERIFY", label: t.step2 },
+                  { id: "RESET", label: t.step3 },
                 ].map((s, idx) => {
                   const active =
                     step === s.id ||
@@ -272,7 +417,7 @@ export default function ForgotPasswordPage() {
                       htmlFor="reset-identifier"
                       className="block text-[11px] font-bold uppercase tracking-wide text-[#4A423B]"
                     >
-                      Registered Email or User ID
+                      {t.idLabel}
                     </label>
                     <div className="relative">
                       <Mail
@@ -285,7 +430,7 @@ export default function ForgotPasswordPage() {
                         autoComplete="username"
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="Enter Email or User ID..."
+                        placeholder={t.idPh}
                         className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-[#FDFBF8] focus:bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
                       />
                     </div>
@@ -299,12 +444,12 @@ export default function ForgotPasswordPage() {
                     {busy ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>Sending Reset OTP...</span>
+                        <span>{t.sendingOtpBtn}</span>
                       </>
                     ) : (
                       <>
                         <Mail className="w-4 h-4" aria-hidden="true" />
-                        <span>Send Reset OTP</span>
+                        <span>{t.sendOtpBtn}</span>
                         <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </>
                     )}
@@ -323,7 +468,7 @@ export default function ForgotPasswordPage() {
                       htmlFor="reset-otp"
                       className="block text-[11px] font-bold uppercase tracking-wide text-[#4A423B]"
                     >
-                      6-Digit Email OTP
+                      {t.otpLabel}
                     </label>
                     <input
                       id="reset-otp"
@@ -332,7 +477,7 @@ export default function ForgotPasswordPage() {
                       maxLength={6}
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      placeholder="Enter 6-digit OTP"
+                      placeholder={t.otpPh}
                       className="w-full h-11 px-3.5 rounded-[10px] border border-[#E5D6C6] bg-[#FDFBF8] focus:bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-sm font-mono tracking-[0.3em] text-center"
                     />
                   </div>
@@ -345,12 +490,12 @@ export default function ForgotPasswordPage() {
                     {busy ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>Verifying OTP...</span>
+                        <span>{t.verifyingBtn}</span>
                       </>
                     ) : (
                       <>
                         <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                        <span>Verify OTP</span>
+                        <span>{t.verifyOtpBtn}</span>
                         <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </>
                     )}
@@ -367,7 +512,7 @@ export default function ForgotPasswordPage() {
                       }}
                       className="font-semibold hover:text-[#15110E] cursor-pointer"
                     >
-                      Change Email / User ID
+                      {t.changeId}
                     </button>
                     <button
                       type="button"
@@ -375,7 +520,7 @@ export default function ForgotPasswordPage() {
                       onClick={() => void handleSendOtp()}
                       className="font-semibold text-[#C24A18] hover:underline disabled:opacity-50 cursor-pointer"
                     >
-                      {cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
+                      {cooldown > 0 ? `${t.resendOtp} (${toLocalizedDigits(cooldown, lang)}s)` : t.resendOtp}
                     </button>
                   </div>
                 </form>
@@ -392,7 +537,7 @@ export default function ForgotPasswordPage() {
                       htmlFor="reset-new-password"
                       className="block text-[11px] font-bold uppercase tracking-wide text-[#4A423B]"
                     >
-                      New Password
+                      {t.newPassLabel}
                     </label>
                     <div className="relative">
                       <KeyRound
@@ -405,7 +550,7 @@ export default function ForgotPasswordPage() {
                         autoComplete="new-password"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Create strong password..."
+                        placeholder={t.newPassPh}
                         className="w-full h-11 pl-9 pr-10 rounded-[10px] border border-[#E5D6C6] bg-[#FDFBF8] focus:bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
                       />
                       <button
@@ -424,7 +569,7 @@ export default function ForgotPasswordPage() {
                       htmlFor="reset-confirm-password"
                       className="block text-[11px] font-bold uppercase tracking-wide text-[#4A423B]"
                     >
-                      Confirm New Password
+                      {t.confirmPassLabel}
                     </label>
                     <div className="relative">
                       <Lock
@@ -437,7 +582,7 @@ export default function ForgotPasswordPage() {
                         autoComplete="new-password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Re-enter new password..."
+                        placeholder={t.confirmPassPh}
                         className="w-full h-11 pl-9 pr-10 rounded-[10px] border border-[#E5D6C6] bg-[#FDFBF8] focus:bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
                       />
                       <button
@@ -465,7 +610,7 @@ export default function ForgotPasswordPage() {
                             className={`w-3.5 h-3.5 shrink-0 ${passed ? "text-emerald-600" : "text-[#C9B8A8]"}`}
                             aria-hidden="true"
                           />
-                          <span>{rule}</span>
+                          <span>{t.ruleLabels[rule] ?? rule}</span>
                         </div>
                       );
                     })}
@@ -479,12 +624,12 @@ export default function ForgotPasswordPage() {
                     {busy ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>Updating Password...</span>
+                        <span>{t.updatingBtn}</span>
                       </>
                     ) : (
                       <>
                         <Lock className="w-4 h-4" aria-hidden="true" />
-                        <span>Reset Password</span>
+                        <span>{t.resetBtn}</span>
                         <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </>
                     )}
@@ -502,16 +647,16 @@ export default function ForgotPasswordPage() {
                       height={32}
                       className="h-8 w-auto mx-auto object-contain"
                     />
-                    <p className="text-sm font-bold text-[#15110E]">Password Updated</p>
+                    <p className="text-sm font-bold text-[#15110E]">{t.doneTitle}</p>
                     <p className="text-xs text-[#6B615A]">
-                      All prior active sessions have been signed out for your security.
+                      {t.doneDesc}
                     </p>
                   </div>
                   <Link
                     href="/login"
                     className="w-full h-11 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition shadow-[0_6px_16px_rgba(194,74,24,0.22)]"
                   >
-                    <span>Return to Sign In</span>
+                    <span>{t.returnLogin}</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </Link>
                 </div>

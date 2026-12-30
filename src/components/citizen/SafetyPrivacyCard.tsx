@@ -11,6 +11,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import type { UI_COPY } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 
 type CopyType = (typeof UI_COPY)["en"];
 
@@ -19,6 +20,7 @@ interface SafetyPrivacyCardProps {
 }
 
 export function SafetyPrivacyCard({ t }: SafetyPrivacyCardProps) {
+  const [lang] = usePortalLang();
   const [expanded, setExpanded] = useState(false);
 
   const pillars = [
@@ -78,18 +80,52 @@ export function SafetyPrivacyCard({ t }: SafetyPrivacyCardProps) {
 
         {expanded && (
           <ul className="mt-2 pt-2.5 border-t border-[#EFE5DA] space-y-2 text-[11px] text-[#6B615A] leading-relaxed animate-fade-slide-up">
-            <li>
-              • <strong className="text-[#15110E]">Mandatory Confirmation:</strong> You always review and confirm the AI-structured category before submission.
-            </li>
-            <li>
-              • <strong className="text-[#15110E]">Sensitive Case Protection:</strong> Women safety, child protection, public safety threats, exposed wires, and confidential medical cases hide your identity automatically and never auto-close.
-            </li>
-            <li>
-              • <strong className="text-[#15110E]">Traceable Individual Records:</strong> Each citizen keeps a unique Grievance ID and private status, even when clustered under an incident group.
-            </li>
-            <li>
-              • <strong className="text-[#15110E]">No Silent Deletion:</strong> Flagged or unclear reports enter human officer verification rather than being discarded.
-            </li>
+            {lang === "mr" ? (
+              <>
+                <li>
+                  • <strong className="text-[#15110E]">अनिवार्य पुष्टी:</strong> सबमिट करण्यापूर्वी तुम्ही AI ने निवडलेली श्रेणी नेहमी तपासून पुष्टी करता.
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">संवेदनशील प्रकरण संरक्षण:</strong> महिला सुरक्षा, बाल संरक्षण, सार्वजनिक धोके व गोपनीय प्रकरणांत तुमची ओळख आपोआप लपवली जाते.
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">स्वतंत्र तक्रार नोंद:</strong> समान तक्रारींचा गट तयार झाला तरी प्रत्येक नागरिकाचा युनिक तक्रार क्रमांक स्वतंत्र राहतो.
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">कोणतीही छुप्या पद्धतीने नोंद हटवत नाही:</strong> संशयास्पद किंवा अपूर्ण तक्रारी अधिकाऱ्यांच्या पडताळणीसाठी पाठवल्या जातात.
+                </li>
+              </>
+            ) : lang === "hi" ? (
+              <>
+                <li>
+                  • <strong className="text-[#15110E]">अनिवार्य पुष्टि:</strong> सबमिट करने से पहले आप हमेशा AI द्वारा चुनी श्रेणी की समीक्षा और पुष्टि करते हैं।
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">संवेदनशील मामला सुरक्षा:</strong> महिला सुरक्षा, बाल सुरक्षा व आपातकालीन शिकायतों में आपकी पहचान स्वतः गुप्त रहती है।
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">अलग ट्रैकिंग रिकॉर्ड:</strong> समान मामलों के क्लस्टर बनने पर भी प्रत्येक नागरिक की शिकायत आईडी स्वतंत्र रहती है।
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">कोई गुप्त विलोपन नहीं:</strong> अस्पष्ट या संदिग्ध रिपोर्ट सीधे हटाने के बजाय मानवी अधिकारी सत्यापन में जाती हैं।
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  • <strong className="text-[#15110E]">Mandatory Confirmation:</strong> You always review and confirm the AI-structured category before submission.
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">Sensitive Case Protection:</strong> Women safety, child protection, public safety threats, exposed wires, and confidential medical cases hide your identity automatically and never auto-close.
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">Traceable Individual Records:</strong> Each citizen keeps a unique Grievance ID and private status, even when clustered under an incident group.
+                </li>
+                <li>
+                  • <strong className="text-[#15110E]">No Silent Deletion:</strong> Flagged or unclear reports enter human officer verification rather than being discarded.
+                </li>
+              </>
+            )}
           </ul>
         )}
       </div>

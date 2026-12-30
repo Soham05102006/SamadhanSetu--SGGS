@@ -21,7 +21,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { StatusBadge } from "@/components/Badges";
-import type { LangCode, UI_COPY } from "@/lib/i18n";
+import { formatLocalizedNumber, toLocalizedDigits, type LangCode, type UI_COPY } from "@/lib/i18n";
 import type { CategoryRecord } from "@/lib/types";
 
 type CopyType = (typeof UI_COPY)["en"];
@@ -168,60 +168,60 @@ const HOW_IT_WORKS_COPY: Record<
   },
   mr: {
     badge: "समाधानसेतू कसे कार्य करते • नागरी मार्गदर्शक",
-    title: "4 सोप्या टप्प्यांत पारदर्शक तक्रार निवारण",
+    title: "४ सोप्या टप्प्यांत पारदर्शक तक्रार निवारण",
     subtitle:
-      "तुमची तक्रार नोंदणीपासून 6-एजंट AI तपासणी, सुरक्षा नियम, अधिकारी कार्यवाही आणि नागरी प्रोफाइलमधील थेट ट्रॅकिंगपर्यंत कशी पोहोचते ते पहा.",
-    journeyHeading: "तक्रार निवारणाचे 4 टप्पे",
+      "तुमची तक्रार नोंदणीपासून ६-एजंट एआय तपासणी, सुरक्षा नियम, अधिकारी कार्यवाही आणि नागरी प्रोफाइलमधील थेट ट्रॅकिंगपर्यंत कशी पोहोचते ते पहा.",
+    journeyHeading: "तक्रार निवारणाचे ४ टप्पे",
     journeySub: "संपूर्ण गोपनीयता, बहुभाषिक सुविधा आणि मानवी उत्तरदायित्वासाठी डिझाइन केलेले.",
     steps: [
       {
-        title: "1. नोंदणी व लॉगिन करा",
+        title: "१. नोंदणी व लॉगिन करा",
         desc: "तुमचे नागरी खाते तयार करा किंवा लॉगिन करा जेणेकरून प्रत्येक तक्रार सुरक्षितपणे तुमच्या प्रोफाइलशी जोडली जाईल.",
       },
       {
-        title: "2. EN / HI / MR मध्ये तक्रार नोंदवा",
-        desc: "इंग्रजी, हिंदी किंवा मराठीत लिहून किंवा बोलून समस्या सांगा, तालुका/ठिकाण निवडा आणि फोटो किंवा पीडीएफ जोडा.",
+        title: "२. मराठी / हिंदी / इंग्रजीत तक्रार नोंदवा",
+        desc: "मराठी, हिंदी किंवा इंग्रजीत लिहून किंवा बोलून समस्या सांगा, तालुका/ठिकाण निवडा आणि फोटो किंवा पीडीएफ जोडा.",
       },
       {
-        title: "3. 6-एजंट AI तपासणी व धोरण नियम",
-        desc: "AI तपशिलांची पूर्तता तपासते, संवेदनशील सुरक्षा नियम लागू करते, जवळच्या घटना एकत्र करते आणि SLA जोखमीचा अंदाज घेते.",
+        title: "३. ६-एजंट एआय तपासणी व धोरण नियम",
+        desc: "एआय तपशिलांची पूर्तता तपासते, संवेदनशील सुरक्षा नियम लागू करते, जवळच्या घटना एकत्र करते आणि एसएलए जोखमीचा अंदाज घेते.",
       },
       {
-        title: "4. अधिकारी कार्यवाही व थेट ट्रॅकिंग",
-        desc: "संबंधित विभागाचे अधिकारी व फील्ड कर्मचारी कार्यवाही करतात आणि तुम्ही तुमच्या प्रोफाइलमध्ये प्रत्येक अपडेट पाहू शकता.",
+        title: "४. अधिकारी कार्यवाही व थेट ट्रॅकिंग",
+        desc: "संबंधित विभागाचे अधिकारी व क्षेत्रीय कर्मचारी कार्यवाही करतात आणि तुम्ही तुमच्या प्रोफाइलमध्ये प्रत्येक अपडेट पाहू शकता.",
       },
     ],
-    aiHeading: "6-एजंट AI निवारण प्रणाली",
-    aiSub: "प्रत्येक AI निर्णयाची पारदर्शक नोंद ठेवली जाते आणि संवेदनशील प्रकरणांमध्ये मानवी तपासणी अनिवार्य असते.",
+    aiHeading: "६-एजंट एआय निवारण प्रणाली",
+    aiSub: "प्रत्येक एआय निर्णयाची पारदर्शक नोंद ठेवली जाते आणि संवेदनशील प्रकरणांमध्ये मानवी तपासणी अनिवार्य असते.",
     agents: [
       {
-        name: "1. बहुभाषिक इनटेक एजंट",
-        desc: "इंग्रजी, हिंदी आणि मराठी (मजकूर/आवाज) तक्रारी समजून अपूर्ण माहिती तपासतो.",
+        name: "१. बहुभाषिक इनटेक एजंट",
+        desc: "मराठी, हिंदी आणि इंग्रजी (मजकूर/आवाज) तक्रारी समजून अपूर्ण माहिती तपासतो.",
       },
       {
-        name: "2. धोरण व संवेदनशीलता गेट",
+        name: "२. धोरण व संवेदनशीलता गेट",
         desc: "संवेदनशील तक्रारींमध्ये ओळख गुप्त ठेवतो आणि मानवी पुनरावलोकनाशिवाय प्रकरण बंद होऊ देत नाही.",
       },
       {
-        name: "3. विभाग व SLA राउटर",
-        desc: "योग्य जिल्हा विभाग निश्चित करून 1–15 दिवसांची अधिकृत SLA कालमर्यादा लागू करतो.",
+        name: "३. विभाग व एसएलए राउटर",
+        desc: "योग्य जिल्हा विभाग निश्चित करून अधिकृत एसएलए (SLA) कालमर्यादा लागू करतो.",
       },
       {
-        name: "4. केस मेमरी व क्लस्टरिंग",
-        desc: "एकाच तालुक्यातील/परिसरातील समान तक्रारी एकत्र करतो, तरीही तुमचा स्वतंत्र Grievance ID कायम राहतो.",
+        name: "४. केस मेमरी व क्लस्टरिंग",
+        desc: "एकाच तालुक्यातील/परिसरातील समान तक्रारी एकत्र करतो, तरीही तुमचा स्वतंत्र तक्रार आयडी कायम राहतो.",
       },
       {
-        name: "5. SLA विलंब अंदाज",
+        name: "५. एसएलए विलंब अंदाज",
         desc: "विलंब होणाऱ्या उच्च-जोखमीच्या प्रकरणांचा आगाऊ इशारा देऊन त्वरित एस्केलेशन करतो.",
       },
       {
-        name: "6. मानवी कार्यवाही व ऑडिट",
-        desc: "अधिकारी आणि फील्ड टीमची प्रत्येक कृती सुरक्षित ऑडिट टाइमलाइनमध्ये नोंदवली जाते.",
+        name: "६. मानवी कार्यवाही व ऑडिट",
+        desc: "अधिकारी आणि क्षेत्रीय टीमची प्रत्येक कृती सुरक्षित ऑडिट टाइमलाइनमध्ये नोंदवली जाते.",
       },
     ],
-    statusHeading: "तक्रार स्थितीचे (Status) अर्थ",
-    slaHeading: "सेवा श्रेणी व SLA कालमर्यादा",
-    faqHeading: "वारंवार विचारले जाणारे प्रश्न (FAQ)",
+    statusHeading: "तक्रार स्थितीचे अर्थ",
+    slaHeading: "सेवा श्रेणी व एसएलए कालमर्यादा",
+    faqHeading: "वारंवार विचारले जाणारे प्रश्न",
   },
 };
 
@@ -254,57 +254,163 @@ export function HelpSupportSection({
   const stepIcons = [UserPlus, Mic, Bot, Activity];
   const agentIcons = [MessageSquare, ShieldCheck, Building2, Layers, Clock, Sparkles];
 
-  const statusGuide = [
-    {
-      status: "Submitted",
-      desc: "Your complaint has been confirmed under your Citizen account and logged with a Grievance ID.",
-    },
-    {
-      status: "Needs Info",
-      desc: "An officer requested additional location or issue details; reply directly from your Citizen Profile or Track page.",
-    },
-    {
-      status: "Under Operator Review",
-      desc: "Department staff are verifying completeness, priority, and field assignment details.",
-    },
-    {
-      status: "In Progress",
-      desc: "Accepted by the responsible department and active field resolution work is underway.",
-    },
-    {
-      status: "Grievance Officer Review",
-      desc: "Sensitive, disputed, or escalated case requiring mandatory Category Grievance Officer oversight.",
-    },
-    {
-      status: "Resolved",
-      desc: "Department recorded resolution details. You can still dispute or request reopening if unsatisfied.",
-    },
-  ];
+  const STATUS_GUIDE_BY_LANG: Record<LangCode, Array<{ status: string; desc: string }>> = {
+    en: [
+      {
+        status: "Submitted",
+        desc: "Your complaint has been confirmed under your Citizen account and logged with a Grievance ID.",
+      },
+      {
+        status: "Needs Info",
+        desc: "An officer requested additional location or issue details; reply directly from your Citizen Profile or Track page.",
+      },
+      {
+        status: "Under Operator Review",
+        desc: "Department staff are verifying completeness, priority, and field assignment details.",
+      },
+      {
+        status: "In Progress",
+        desc: "Accepted by the responsible department and active field resolution work is underway.",
+      },
+      {
+        status: "Grievance Officer Review",
+        desc: "Sensitive, disputed, or escalated case requiring mandatory Category Grievance Officer oversight.",
+      },
+      {
+        status: "Resolved",
+        desc: "Department recorded resolution details. You can still dispute or request reopening if unsatisfied.",
+      },
+    ],
+    hi: [
+      {
+        status: "Submitted",
+        desc: "आपकी शिकायत नागरिक खाते में पुष्टि हो चुकी है और Grievance ID के साथ दर्ज हो गई है।",
+      },
+      {
+        status: "Needs Info",
+        desc: "अधिकारी ने स्थान या समस्या की अतिरिक्त जानकारी मांगी है; अपने प्रोफाइल या ट्रैक पेज से उत्तर दें।",
+      },
+      {
+        status: "Under Operator Review",
+        desc: "विभागीय कर्मी विवरण की पूर्णता, प्राथमिकता और क्षेत्रीय आवंटन की जांच कर रहे हैं।",
+      },
+      {
+        status: "In Progress",
+        desc: "जिम्मेदार विभाग द्वारा स्वीकार की गई और सक्रिय क्षेत्रीय निवारण कार्य जारी है।",
+      },
+      {
+        status: "Grievance Officer Review",
+        desc: "संवेदनशील, विवादित या एस्केलेटेड मामला जिसमें श्रेणी शिकायत अधिकारी की अनिवार्य निगरानी है।",
+      },
+      {
+        status: "Resolved",
+        desc: "विभाग ने समाधान दर्ज कर दिया है। असंतुष्ट होने पर आप पुनः खोलने का अनुरोध कर सकते हैं।",
+      },
+    ],
+    mr: [
+      {
+        status: "Submitted",
+        desc: "तुमची तक्रार तुमच्या नागरिक खात्यात नोंदवली गेली असून तिला युनिक तक्रार आयडी मिळाला आहे.",
+      },
+      {
+        status: "Needs Info",
+        desc: "अधिकाऱ्याने ठिकाण किंवा समस्येबाबत अधिक माहिती मागवली आहे; प्रोफाइल किंवा ट्रॅक पृष्ठावरून उत्तर द्या.",
+      },
+      {
+        status: "Under Operator Review",
+        desc: "विभागीय कर्मचारी तपशिलांची पूर्णता, प्राधान्य आणि क्षेत्रीय नेमणूक तपासत आहेत.",
+      },
+      {
+        status: "In Progress",
+        desc: "संबंधित विभागाने तक्रार स्वीकारली असून प्रत्यक्ष क्षेत्रीय काम सुरू आहे.",
+      },
+      {
+        status: "Grievance Officer Review",
+        desc: "संवेदनशील, वादग्रस्त किंवा एस्केलेट झालेले प्रकरण असून श्रेणी तक्रार अधिकाऱ्यांची देखरेख आवश्यक आहे.",
+      },
+      {
+        status: "Resolved",
+        desc: "विभागाने निवारण नोंदवले आहे. समाधानी नसल्यास तुम्ही केस पुन्हा उघडण्याची विनंती करू शकता.",
+      },
+    ],
+  };
+  const statusGuide = STATUS_GUIDE_BY_LANG[lang] ?? STATUS_GUIDE_BY_LANG.en;
 
-  const faqs = [
-    {
-      q: "Do I need an account before submitting or tracking a complaint?",
-      a: "Yes. Creating a citizen account or signing in keeps all your submitted complaints securely linked to your Citizen Profile so only you can view updates, reply to officer queries, or track your case status.",
-    },
-    {
-      q: "How do I track my complaint after submitting?",
-      a: "Open Citizen Profile or click Track Complaint in the top navigation bar while signed in. You will see all your submitted Grievance IDs, current statuses, submission dates, and latest officer updates.",
-    },
-    {
-      q: "How long does resolution take under district policy?",
-      a: slaSummary
-        ? `Depending on the Category Master rule, official SLAs range from ${slaSummary.min} to ${slaSummary.max} day(s). You can see the exact SLA target on your complaint timeline.`
-        : "Each category has an official SLA target in days defined in the Category Master.",
-    },
-    {
-      q: "What should I do if my complaint needs more information or is unresolved?",
-      a: "Open the case inside your Citizen Profile dashboard. If an officer info request is marked OPEN, submit your reply directly. For Resolved or Closed cases where the issue persists, use Dispute Decision or Request Reopen.",
-    },
-    {
-      q: "Are sensitive complaints kept confidential?",
-      a: "Yes. Categories flagged for identity protection (such as women safety, child protection, exposed electrical hazards, or confidential medical access) automatically mask personal details and never auto-close without human officer review.",
-    },
-  ];
+  const FAQS_BY_LANG: Record<LangCode, Array<{ q: string; a: string }>> = {
+    en: [
+      {
+        q: "Do I need an account before submitting or tracking a complaint?",
+        a: "Yes. Creating a citizen account or signing in keeps all your submitted complaints securely linked to your Citizen Profile so only you can view updates, reply to officer queries, or track your case status.",
+      },
+      {
+        q: "How do I track my complaint after submitting?",
+        a: "Open Citizen Profile or click Track Complaint in the top navigation bar while signed in. You will see all your submitted Grievance IDs, current statuses, submission dates, and latest officer updates.",
+      },
+      {
+        q: "How long does resolution take under district policy?",
+        a: slaSummary
+          ? `Depending on the Category Master rule, official SLAs range from ${slaSummary.min} to ${slaSummary.max} day(s). You can see the exact SLA target on your complaint timeline.`
+          : "Each category has an official SLA target in days defined in the Category Master.",
+      },
+      {
+        q: "What should I do if my complaint needs more information or is unresolved?",
+        a: "Open the case inside your Citizen Profile dashboard. If an officer info request is marked OPEN, submit your reply directly. For Resolved or Closed cases where the issue persists, use Dispute Decision or Request Reopen.",
+      },
+      {
+        q: "Are sensitive complaints kept confidential?",
+        a: "Yes. Categories flagged for identity protection (such as women safety, child protection, exposed electrical hazards, or confidential medical access) automatically mask personal details and never auto-close without human officer review.",
+      },
+    ],
+    hi: [
+      {
+        q: "क्या शिकायत दर्ज या ट्रैक करने के लिए खाता आवश्यक है?",
+        a: "हाँ। नागरिक खाता बनाने या साइन इन करने से आपकी सभी शिकायतें सुरक्षित रूप से आपकी प्रोफाइल से जुड़ी रहती हैं।",
+      },
+      {
+        q: "शिकायत दर्ज करने के बाद उसे ट्रैक कैसे करें?",
+        a: "साइन इन रहते हुए 'मेरी शिकायतें व ट्रैक' खोलें। वहाँ आपको सभी शिकायत आईडी, वर्तमान स्थिति और अधिकारी अपडेट दिखेंगे।",
+      },
+      {
+        q: "जिला नीति के अनुसार समाधान में कितना समय लगता है?",
+        a: slaSummary
+          ? `श्रेणी मास्टर नियमों के अनुसार आधिकारिक SLA ${slaSummary.min} से ${slaSummary.max} दिन है। आप अपनी टाइमलाइन पर सटीक लक्ष्य देख सकते हैं।`
+          : "प्रत्येक श्रेणी के लिए श्रेणी मास्टर में आधिकारिक SLA अवधि तय है।",
+      },
+      {
+        q: "अधिक जानकारी मांगी जाए या समस्या हल न हो तो क्या करें?",
+        a: "अपनी नागरिक प्रोफाइल में केस खोलें और सीधे उत्तर सबमिट करें। समाधान से असंतुष्ट होने पर 'पुनः खोलें' का उपयोग करें।",
+      },
+      {
+        q: "क्या संवेदनशील शिकायतें गोपनीय रखी जाती हैं?",
+        a: "हाँ। महिला सुरक्षा, बाल सुरक्षा, बिजली जोखिम जैसी श्रेणियों में व्यक्तिगत विवरण स्वतः छिपाए जाते हैं और मानवी समीक्षा अनिवार्य होती है।",
+      },
+    ],
+    mr: [
+      {
+        q: "तक्रार नोंदवण्यासाठी किंवा ट्रॅक करण्यासाठी खाते आवश्यक आहे का?",
+        a: "होय. नागरिक खाते तयार केल्यास किंवा लॉगिन केल्यास तुमच्या सर्व तक्रारी सुरक्षितपणे तुमच्या प्रोफाइलशी जोडलेल्या राहतात आणि फक्त तुम्हीच त्यांची स्थिती पाहू शकता.",
+      },
+      {
+        q: "तक्रार नोंदवल्यानंतर तिची स्थिती कशी ट्रॅक करावी?",
+        a: "लॉगिन केल्यानंतर 'माझी तक्रार व ट्रॅक' विभागातून तुमचे सर्व तक्रार क्रमांक, सद्यस्थिती, तारीख आणि अधिकारी अपडेट पाहता येतात.",
+      },
+      {
+        q: "जिल्हा धोरणानुसार निवारणासाठी किती वेळ लागतो?",
+        a: slaSummary
+          ? `श्रेणी मास्टर नियमांनुसार अधिकृत एसएलए (SLA) ${toLocalizedDigits(slaSummary.min, "mr")} ते ${toLocalizedDigits(slaSummary.max, "mr")} दिवसांचा असतो. तुम्ही तुमच्या केस टाइमलाइनवर अचूक मुदत पाहू शकता.`
+          : "प्रत्येक श्रेणीसाठी श्रेणी मास्टरमध्ये अधिकृत एसएलए दिवस ठरवलेले असतात.",
+      },
+      {
+        q: "अधिक माहिती मागितल्यास किंवा समस्या न सुटल्यास काय करावे?",
+        a: "तुमच्या नागरिक प्रोफाइलमध्ये प्रकरण उघडा आणि थेट उत्तर सबमिट करा. निराकरणावर असमाधानी असल्यास 'वाद नोंदवा' किंवा 'पुन्हा उघडा' पर्याय वापरा.",
+      },
+      {
+        q: "संवेदनशील तक्रारी गोपनीय ठेवल्या जातात का?",
+        a: "होय. महिला सुरक्षा, बाल संरक्षण, उघड्या वीज तारा यांसारख्या संवेदनशील श्रेणींमध्ये वैयक्तिक माहिती आपोआप लपवली जाते आणि मानवी अधिकाऱ्यांच्या तपासणीशिवाय प्रकरण बंद होत नाही.",
+      },
+    ],
+  };
+  const faqs = FAQS_BY_LANG[lang] ?? FAQS_BY_LANG.en;
 
   return (
     <div className="pt-6 space-y-6 animate-fade-slide-up">
@@ -345,7 +451,13 @@ export function HelpSupportSection({
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#FBF4EC] border border-[#E5D6C6] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <Search className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
-                  <span>My Complaints &amp; Track</span>
+                  <span>
+                    {lang === "mr"
+                      ? "माझी तक्रार व ट्रॅक"
+                      : lang === "hi"
+                        ? "मेरी शिकायतें व ट्रैक"
+                        : "My Complaints & Track"}
+                  </span>
                 </button>
               </>
             ) : (
@@ -355,14 +467,20 @@ export function HelpSupportSection({
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#C24A18] hover:bg-[#A63D12] text-white text-xs sm:text-sm font-semibold transition-colors"
                 >
                   <UserPlus className="w-4 h-4" aria-hidden="true" />
-                  <span>Get Started — Sign Up →</span>
+                  <span>
+                    {lang === "mr"
+                      ? "सुरू करा — साइन अप →"
+                      : lang === "hi"
+                        ? "शुरू करें — साइन अप →"
+                        : "Get Started — Sign Up →"}
+                  </span>
                 </Link>
                 <Link
                   href="/login"
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#FBF4EC] border border-[#E5D6C6] hover:border-[#C24A18] text-[#15110E] text-xs sm:text-sm font-semibold transition-colors"
                 >
                   <LogIn className="w-4 h-4 text-[#C24A18]" aria-hidden="true" />
-                  <span>Login</span>
+                  <span>{lang === "mr" ? "लॉगिन" : lang === "hi" ? "लॉगिन" : "Login"}</span>
                 </Link>
               </>
             )}
@@ -412,7 +530,11 @@ export function HelpSupportSection({
           </div>
           {slaSummary && (
             <span className="px-3 py-1 rounded-full bg-[#E3EFE6] border border-[#CBE0D1] text-[11px] font-semibold text-[#2F6B4F]">
-              {categories.length} Categories • {slaSummary.min}–{slaSummary.max}d SLA ({slaSummary.sensitiveCount} Sensitive Policy Rules)
+              {lang === "mr"
+                ? `${formatLocalizedNumber(categories.length, lang)} श्रेणी • ${toLocalizedDigits(slaSummary.min, lang)}–${toLocalizedDigits(slaSummary.max, lang)} दिवस SLA (${formatLocalizedNumber(slaSummary.sensitiveCount, lang)} संवेदनशील नियम)`
+                : lang === "hi"
+                  ? `${formatLocalizedNumber(categories.length, lang)} श्रेणियाँ • ${toLocalizedDigits(slaSummary.min, lang)}–${toLocalizedDigits(slaSummary.max, lang)} दिन SLA (${formatLocalizedNumber(slaSummary.sensitiveCount, lang)} संवेदनशील नियम)`
+                  : `${categories.length} Categories • ${slaSummary.min}–${slaSummary.max}d SLA (${slaSummary.sensitiveCount} Sensitive Policy Rules)`}
             </span>
           )}
         </div>

@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import type { ChatCardPayload } from "@/app/api/chat/route";
-import type { LangCode } from "@/lib/i18n";
+import { formatLocalizedNumber, toLocalizedDigits, type LangCode } from "@/lib/i18n";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import type { UserRole } from "@/lib/types";
 
@@ -214,9 +214,9 @@ function getQuickCards(
       title: localizedText(lang, "Departments & Help", "विभाग व सहायता", "विभाग व मदत"),
       subtitle: localizedText(
         lang,
-        "20 departments, 16 talukas, OTP",
-        "20 विभाग, 16 तालुके, पासवर्ड",
-        "20 विभाग, 16 तालुके, पासवर्ड"
+        "28 departments, 16 talukas, OTP",
+        "२८ विभाग, १६ तालुके, पासवर्ड",
+        "२८ विभाग, १६ तालुके, पासवर्ड"
       ),
       guided: "dept",
     },
@@ -559,9 +559,9 @@ export function SamadhanChatWidget() {
     } else {
       botText = localizedText(
         lang,
-        "I can share all 20 Nanded Civic Departments, our 16 Nanded talukas, or help with password recovery:",
-        "आप नांदेड़ के 20 विभाग, सभी 16 तालुकों की सूची, या पासवर्ड रीसेट की जानकारी देख सकते हैं:",
-        "तुम्ही नांदेडमधील 20 विभाग, सर्व 16 तालुके किंवा पासवर्ड रीसेटबद्दल माहिती पाहू शकता:"
+        "I can share all 28 Nanded Civic Departments, our 16 Nanded talukas, or help with password recovery:",
+        "आप नांदेड़ के २८ विभाग, सभी १६ तालुकों की सूची, या पासवर्ड रीसेट की जानकारी देख सकते हैं:",
+        "तुम्ही नांदेडमधील २८ विभाग, सर्व १६ तालुके किंवा पासवर्ड रीसेटबद्दल माहिती पाहू शकता:"
       );
       followUps = sessionInfo?.isAuthenticated
         ? [
@@ -578,11 +578,11 @@ export function SamadhanChatWidget() {
                 ]
               : []),
             {
-              label: localizedText(lang, "20 Departments", "20 विभाग देखें", "20 विभाग पहा"),
-              prompt: "List all 20 departments",
+              label: localizedText(lang, "28 Departments", "२८ विभाग देखें", "२८ विभाग पहा"),
+              prompt: "List all 28 departments",
             },
             {
-              label: localizedText(lang, "16 Nanded Talukas", "16 नांदेड़ तालुके", "16 नांदेड तालुके"),
+              label: localizedText(lang, "16 Nanded Talukas", "१६ नांदेड़ तालुके", "१६ नांदेड तालुके"),
               prompt: "List talukas in Nanded",
             },
           ]
@@ -596,11 +596,11 @@ export function SamadhanChatWidget() {
               prompt: "How do I login step by step",
             },
             {
-              label: localizedText(lang, "20 Departments", "20 विभाग देखें", "20 विभाग पहा"),
-              prompt: "List all 20 departments",
+              label: localizedText(lang, "28 Departments", "२८ विभाग देखें", "२८ विभाग पहा"),
+              prompt: "List all 28 departments",
             },
             {
-              label: localizedText(lang, "16 Nanded Talukas", "16 नांदेड़ तालुके", "16 नांदेड तालुके"),
+              label: localizedText(lang, "16 Nanded Talukas", "१६ नांदेड़ तालुके", "१६ नांदेड तालुके"),
               prompt: "List talukas in Nanded",
             },
             {
@@ -915,7 +915,7 @@ export function SamadhanChatWidget() {
 
           {unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C24A18] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums ring-2 ring-white shadow-xs">
-              {unreadCount}
+              {formatLocalizedNumber(unreadCount, lang)}
             </span>
           )}
         </button>
@@ -931,7 +931,7 @@ export function SamadhanChatWidget() {
               <SamadhanAiLogo className="w-9 h-9 shrink-0 drop-shadow-xs" />
               <div className="min-w-0">
                 <p className="text-[14px] sm:text-[15px] font-extrabold tracking-tight leading-tight truncate">
-                  SamadhanSetu AI
+                  {localizedText(lang, "SamadhanSetu AI", "समाधानसेतु AI", "समाधानसेतू AI")}
                 </p>
                 <p className="text-[11px] text-white/90 font-medium truncate mt-0.5">
                   {subtitleLabel}
@@ -944,12 +944,12 @@ export function SamadhanChatWidget() {
                 <button
                   type="button"
                   onClick={resetChat}
-                  title="Reset conversation"
-                  aria-label="Reset conversation"
+                  title={localizedText(lang, "Reset conversation", "बातचीत रीसेट करें", "संभाषण रीसेट करा")}
+                  aria-label={localizedText(lang, "Reset conversation", "बातचीत रीसेट करें", "संभाषण रीसेट करा")}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 border border-white/25 text-[11px] font-semibold text-white transition cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                  <span>Reset</span>
+                  <span>{localizedText(lang, "Reset", "रीसेट", "रीसेट")}</span>
                 </button>
               )}
 
@@ -1070,13 +1070,17 @@ export function SamadhanChatWidget() {
                               : "bg-[#F4F2F0] border border-[#E8E2DC] text-[#15110E] rounded-bl-sm"
                           }`}
                         >
-                          <p>{m.text}</p>
+                          <p>{toLocalizedDigits(m.text, lang)}</p>
                           {m.sender === "bot" && m.timestamp && (
-                            <p className="text-[10px] text-[#7A7068] mt-1.5 font-medium">{m.timestamp}</p>
+                            <p className="text-[10px] text-[#7A7068] mt-1.5 font-medium">
+                              {toLocalizedDigits(m.timestamp, lang)}
+                            </p>
                           )}
                         </div>
                         {m.sender === "user" && m.timestamp && (
-                          <span className="text-[10px] text-[#7A7068] mt-1 px-1">{m.timestamp}</span>
+                          <span className="text-[10px] text-[#7A7068] mt-1 px-1">
+                            {toLocalizedDigits(m.timestamp, lang)}
+                          </span>
                         )}
                       </div>
                     )}

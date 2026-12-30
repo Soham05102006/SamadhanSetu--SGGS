@@ -16,7 +16,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
-import type { UI_COPY } from "@/lib/i18n";
+import { formatLocalizedNumber, toLocalizedDigits, type UI_COPY } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 import { scrollElementIntoMobileView } from "@/lib/use-mobile-scroll";
 import type { GrievanceRecord } from "@/lib/types";
 
@@ -48,6 +49,7 @@ export function MySubmittedCasesDashboard({
   onPageChange,
   onSubmitFirst,
 }: MySubmittedCasesDashboardProps) {
+  const [lang] = usePortalLang();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
@@ -133,28 +135,28 @@ export function MySubmittedCasesDashboard({
 
   const statCards = [
     {
-      label: "Total Complaints",
+      label: lang === "mr" ? "एकूण तक्रारी" : lang === "hi" ? "कुल शिकायतें" : "Total Complaints",
       value: counts.total,
       filterKey: "ALL",
       icon: FileText,
       tone: "bg-[#FDF8F3] border-[#E9DDD0] text-[#C24A18]",
     },
     {
-      label: "Pending / Submitted",
+      label: lang === "mr" ? "प्रलंबित / नोंदवलेले" : lang === "hi" ? "लंबित / दर्ज" : "Pending / Submitted",
       value: counts.pending,
       filterKey: "PENDING_GROUP",
       icon: Clock,
       tone: "bg-[#FCEEE5]/70 border-[#E8D7C3] text-[#C24A18]",
     },
     {
-      label: "In Progress / Review",
+      label: lang === "mr" ? "कार्यवाही सुरू / तपासणीत" : lang === "hi" ? "प्रगति पर / समीक्षा" : "In Progress / Review",
       value: counts.inProgress,
       filterKey: "IN_PROGRESS_GROUP",
       icon: Sparkles,
       tone: "bg-amber-50/70 border-amber-200 text-amber-800",
     },
     {
-      label: "Resolved / Closed",
+      label: lang === "mr" ? "निकाली / बंद" : lang === "hi" ? "निवारित / बंद" : "Resolved / Closed",
       value: counts.resolved,
       filterKey: "RESOLVED_GROUP",
       icon: CheckCircle2,
@@ -170,16 +172,20 @@ export function MySubmittedCasesDashboard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-serif text-base sm:text-lg font-bold text-[#15110E]">
-            {t.myCasesTitle} ({counts.total})
+            {t.myCasesTitle} ({formatLocalizedNumber(counts.total, lang)})
           </h3>
           <p className="text-xs text-[#6B615A] mt-0.5">
-            Your session complaint history with live status &amp; quick case inspection.
+            {lang === "mr"
+              ? "तुमच्या खात्यातील तक्रारींचा थेट इतिहास व जलद तपशील तपासणी."
+              : lang === "hi"
+                ? "लाइव स्थिति और त्वरित जांच के साथ आपकी शिकायतों का इतिहास।"
+                : "Your session complaint history with live status & quick case inspection."}
           </p>
         </div>
         {loading && (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C24A18]">
             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            Refreshing...
+            {lang === "mr" ? "ताजे होत आहे..." : lang === "hi" ? "ताज़ा हो रहा है..." : "Refreshing..."}
           </span>
         )}
       </div>
@@ -202,7 +208,9 @@ export function MySubmittedCasesDashboard({
                 <span className="text-[11px] font-semibold opacity-85">{sc.label}</span>
                 <Icon className="w-4 h-4 opacity-80 shrink-0" aria-hidden="true" />
               </div>
-              <div className="text-2xl font-bold mt-1 tabular-nums">{sc.value}</div>
+              <div className="text-2xl font-bold mt-1 tabular-nums">
+                {formatLocalizedNumber(sc.value, lang)}
+              </div>
             </button>
           );
         })}
@@ -216,7 +224,11 @@ export function MySubmittedCasesDashboard({
           <div className="space-y-1 max-w-md mx-auto">
             <h4 className="text-sm sm:text-base font-bold text-[#15110E]">{t.noCasesMsg}</h4>
             <p className="text-xs text-[#6B615A]">
-              Once you submit a complaint in this session, it will appear here for instant tracking, status updates, and receipt downloads.
+              {lang === "mr"
+                ? "तक्रार नोंदवल्यानंतर ती थेट ट्रॅकिंग, स्थिती अपडेट व पावती डाउनलोडसाठी येथे दिसेल."
+                : lang === "hi"
+                  ? "शिकायत दर्ज करने के बाद लाइव ट्रैकिंग और रसीद डाउनलोड के लिए वह यहाँ दिखेगी।"
+                  : "Once you submit a complaint in this session, it will appear here for instant tracking, status updates, and receipt downloads."}
             </p>
           </div>
           <button
@@ -287,7 +299,13 @@ export function MySubmittedCasesDashboard({
 
           {pagedItems.length === 0 ? (
             <div className="rounded-lg border border-[#E9DDD0] bg-[#FDF8F3] p-6 text-center space-y-2">
-              <p className="text-xs text-[#6B615A]">No submitted cases match your current search or filter.</p>
+              <p className="text-xs text-[#6B615A]">
+                {lang === "mr"
+                  ? "सध्याच्या शोधाशी जुळणाऱ्या तक्रारी आढळल्या नाहीत."
+                  : lang === "hi"
+                    ? "वर्तमान खोज या फ़िल्टर से मेल खाने वाला कोई मामला नहीं मिला।"
+                    : "No submitted cases match your current search or filter."}
+              </p>
               <button
                 type="button"
                 onClick={() => {
@@ -296,7 +314,7 @@ export function MySubmittedCasesDashboard({
                 }}
                 className="text-xs font-semibold text-[#C24A18] hover:underline cursor-pointer"
               >
-                Clear filters
+                {lang === "mr" ? "फिल्टर काढा" : lang === "hi" ? "फ़िल्टर हटाएँ" : "Clear filters"}
               </button>
             </div>
           ) : (
@@ -332,7 +350,7 @@ export function MySubmittedCasesDashboard({
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <Calendar className="w-3 h-3" aria-hidden="true" />
-                            {item.submission_date}
+                            {toLocalizedDigits(item.submission_date, lang)}
                           </span>
                         </div>
                       </div>
@@ -342,7 +360,9 @@ export function MySubmittedCasesDashboard({
                         onClick={() => onSelectCase(item.grievance_id)}
                         className="w-full md:w-auto min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 md:py-2 rounded-lg bg-[#FFFDFB] hover:bg-[#C24A18] text-[#C24A18] hover:text-white border border-[#E9DDD0] hover:border-[#C24A18] text-xs font-semibold transition-all shrink-0 cursor-pointer"
                       >
-                        <span>View Details</span>
+                        <span>
+                          {lang === "mr" ? "तपशील पहा" : lang === "hi" ? "विवरण देखें" : "View Details"}
+                        </span>
                         <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
@@ -355,7 +375,11 @@ export function MySubmittedCasesDashboard({
           {(totalLocalPages > 1 || (myHistory && myHistory.totalPages > 1)) && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-[#EFE5DA]">
               <span className="text-[#6B615A]">
-                Showing {pagedItems.length} of {filteredItems.length} case(s) • Page {safeLocalPage} of {totalLocalPages}
+                {lang === "mr"
+                  ? `${formatLocalizedNumber(filteredItems.length, lang)} पैकी ${formatLocalizedNumber(pagedItems.length, lang)} प्रकरणे • पान ${formatLocalizedNumber(safeLocalPage, lang)} / ${formatLocalizedNumber(totalLocalPages, lang)}`
+                  : lang === "hi"
+                    ? `${formatLocalizedNumber(filteredItems.length, lang)} में से ${formatLocalizedNumber(pagedItems.length, lang)} मामले • पृष्ठ ${formatLocalizedNumber(safeLocalPage, lang)} / ${formatLocalizedNumber(totalLocalPages, lang)}`
+                    : `Showing ${pagedItems.length} of ${filteredItems.length} case(s) • Page ${safeLocalPage} of ${totalLocalPages}`}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -364,7 +388,7 @@ export function MySubmittedCasesDashboard({
                   onClick={() => setLocalPage((p) => Math.max(1, p - 1))}
                   className="px-3 py-1.5 rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] hover:bg-[#FBF4EC] font-semibold disabled:opacity-40 cursor-pointer"
                 >
-                  Prev
+                  {lang === "mr" ? "मागील" : lang === "hi" ? "पिछला" : "Prev"}
                 </button>
                 <button
                   type="button"
@@ -372,7 +396,7 @@ export function MySubmittedCasesDashboard({
                   onClick={() => setLocalPage((p) => Math.min(totalLocalPages, p + 1))}
                   className="px-3 py-1.5 rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] hover:bg-[#FBF4EC] font-semibold disabled:opacity-40 cursor-pointer"
                 >
-                  Next
+                  {lang === "mr" ? "पुढील" : lang === "hi" ? "अगला" : "Next"}
                 </button>
                 {myHistory && myHistory.totalPages > 1 && (
                   <button
@@ -381,7 +405,11 @@ export function MySubmittedCasesDashboard({
                     onClick={() => onPageChange(myHistory.page + 1)}
                     className="px-3 py-1.5 rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] hover:bg-[#FBF4EC] font-semibold disabled:opacity-40 cursor-pointer"
                   >
-                    Load Server Batch {myHistory.page + 1}
+                    {lang === "mr"
+                      ? `पुढील संच ${formatLocalizedNumber(myHistory.page + 1, lang)} लोड करा`
+                      : lang === "hi"
+                        ? `अगला बैच ${formatLocalizedNumber(myHistory.page + 1, lang)} लोड करें`
+                        : `Load Server Batch ${myHistory.page + 1}`}
                   </button>
                 )}
               </div>

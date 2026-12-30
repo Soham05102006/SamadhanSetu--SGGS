@@ -50,7 +50,7 @@ const VirtualInterviewerWorkspace = dynamic(
     ),
   { ssr: false }
 );
-import { UI_COPY } from "@/lib/i18n";
+import { formatLocalizedNumber, toLocalizedDigits, UI_COPY } from "@/lib/i18n";
 import { scrollElementIntoMobileView } from "@/lib/use-mobile-scroll";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
@@ -1161,7 +1161,11 @@ export function CitizenPortal({
               >
                 <WifiOff className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
                 <span>
-                  You&apos;re currently offline. Your complaint draft is saved on this device.
+                  {lang === "mr"
+                    ? "तुम्ही सध्या ऑफलाइन आहात. तुमचा तक्रार मसुदा या डिव्हाइसवर जतन केला आहे."
+                    : lang === "hi"
+                      ? "आप अभी ऑफ़लाइन हैं। आपका शिकायत ड्राफ़्ट इस डिवाइस पर सहेजा गया है।"
+                      : "You're currently offline. Your complaint draft is saved on this device."}
                 </span>
               </div>
             )}
@@ -1177,7 +1181,7 @@ export function CitizenPortal({
                   onClick={() => setStorageWarning(null)}
                   className="text-rose-700 hover:underline shrink-0 cursor-pointer"
                 >
-                  Dismiss
+                  {lang === "mr" ? "बंद करा" : lang === "hi" ? "बंद करें" : "Dismiss"}
                 </button>
               </div>
             )}
@@ -1185,8 +1189,11 @@ export function CitizenPortal({
             {draftSavedAt && (
               <div className="rounded-lg border border-[#E9DDD0] bg-[#FFFDFB] px-3.5 py-2 text-[11px] text-[#5D534A] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  Local draft saved on this device ({new Date(draftSavedAt).toLocaleTimeString()}) •{" "}
-                  {files.length} local file(s)
+                  {lang === "mr"
+                    ? `या डिव्हाइसवर स्थानिक मसुदा जतन (${toLocalizedDigits(new Date(draftSavedAt).toLocaleTimeString(), lang)}) • ${formatLocalizedNumber(files.length, lang)} स्थानिक फाइल्स`
+                    : lang === "hi"
+                      ? `इस डिवाइस पर स्थानीय ड्राफ़्ट सहेजा गया (${toLocalizedDigits(new Date(draftSavedAt).toLocaleTimeString(), lang)}) • ${formatLocalizedNumber(files.length, lang)} स्थानीय फ़ाइलें`
+                      : `Local draft saved on this device (${new Date(draftSavedAt).toLocaleTimeString()}) • ${files.length} local file(s)`}
                 </span>
                 {activeDraftId && (
                   <button
@@ -1194,7 +1201,8 @@ export function CitizenPortal({
                     onClick={() => setDiscardConfirmId(activeDraftId)}
                     className="text-rose-700 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Trash2 className="w-3 h-3" /> Discard Draft
+                    <Trash2 className="w-3 h-3" />{" "}
+                    {lang === "mr" ? "मसुदा काढा" : lang === "hi" ? "ड्राफ़्ट हटाएँ" : "Discard Draft"}
                   </button>
                 )}
               </div>
@@ -1204,7 +1212,11 @@ export function CitizenPortal({
               <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3.5 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-[#142B4A]">
-                    Offline &amp; Sync Queue ({pendingQueue.filter((q) => q.syncState !== "SUBMITTED").length} pending)
+                    {lang === "mr"
+                      ? `ऑफलाइन व सिंक रांग (${formatLocalizedNumber(pendingQueue.filter((q) => q.syncState !== "SUBMITTED").length, lang)} प्रलंबित)`
+                      : lang === "hi"
+                        ? `ऑफ़लाइन व सिंक कतार (${formatLocalizedNumber(pendingQueue.filter((q) => q.syncState !== "SUBMITTED").length, lang)} लंबित)`
+                        : `Offline & Sync Queue (${pendingQueue.filter((q) => q.syncState !== "SUBMITTED").length} pending)`}
                   </span>
                   <button
                     type="button"
@@ -1213,7 +1225,17 @@ export function CitizenPortal({
                     className="h-7 px-2.5 rounded bg-[#142B4A] hover:bg-[#1D3B63] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3 h-3 ${syncingQueue ? "animate-spin" : ""}`} />
-                    {syncingQueue ? "Submitting..." : "Retry Sync"}
+                    {syncingQueue
+                      ? lang === "mr"
+                        ? "सबमिट होत आहे..."
+                        : lang === "hi"
+                          ? "सबमिट हो रहा है..."
+                          : "Submitting..."
+                      : lang === "mr"
+                        ? "पुन्हा सिंक करा"
+                        : lang === "hi"
+                          ? "सिंक पुनः प्रयास करें"
+                          : "Retry Sync"}
                   </button>
                 </div>
                 <div className="space-y-1.5">
@@ -1224,18 +1246,41 @@ export function CitizenPortal({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="font-semibold text-[#15110E] truncate">
-                          {q.complaintText.slice(0, 70) || "Untitled complaint"}
+                          {q.complaintText.slice(0, 70) ||
+                            (lang === "mr" ? "शीर्षकहीन तक्रार" : lang === "hi" ? "शीर्षकहीन शिकायत" : "Untitled complaint")}
                         </div>
                         <div className="text-[11px] text-[#64748B]">
                           {q.syncState === "SUBMITTED" && q.grievanceId
-                            ? `Submitted: ${q.grievanceId}`
+                            ? lang === "mr"
+                              ? `नोंदवलेले: ${q.grievanceId}`
+                              : lang === "hi"
+                                ? `दर्ज: ${q.grievanceId}`
+                                : `Submitted: ${q.grievanceId}`
                             : q.syncState === "SYNCING"
-                              ? "Submitting your complaint securely..."
+                              ? lang === "mr"
+                                ? "तुमची तक्रार सुरक्षितपणे सबमिट होत आहे..."
+                                : lang === "hi"
+                                  ? "आपकी शिकायत सुरक्षित रूप से सबमिट हो रही है..."
+                                  : "Submitting your complaint securely..."
                               : q.syncState === "REQUIRES_USER_ACTION"
-                                ? q.lastError || "Action required before submission."
+                                ? q.lastError ||
+                                  (lang === "mr"
+                                    ? "सबमिशनपूर्वी कार्यवाही आवश्यक आहे."
+                                    : lang === "hi"
+                                      ? "सबमिशन से पहले कार्रवाई आवश्यक है।"
+                                      : "Action required before submission.")
                                 : q.syncState === "FAILED_FINAL"
-                                  ? q.lastError || "Submission failed."
-                                  : `Waiting for connection (retries: ${q.retryCount})`}
+                                  ? q.lastError ||
+                                    (lang === "mr"
+                                      ? "सबमिशन अयशस्वी."
+                                      : lang === "hi"
+                                        ? "सबमिशन विफल।"
+                                        : "Submission failed.")
+                                  : lang === "mr"
+                                    ? `कनेक्शनची प्रतीक्षा (प्रयत्न: ${formatLocalizedNumber(q.retryCount, lang)})`
+                                    : lang === "hi"
+                                      ? `कनेक्शन की प्रतीक्षा (प्रयास: ${formatLocalizedNumber(q.retryCount, lang)})`
+                                      : `Waiting for connection (retries: ${q.retryCount})`}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -1260,7 +1305,11 @@ export function CitizenPortal({
                                 setPolicyConflictNotice({
                                   message:
                                     q.lastError ||
-                                    "Please review the highlighted fields before resubmitting.",
+                                    (lang === "mr"
+                                      ? "पुन्हा सबमिट करण्यापूर्वी ठळक केलेले रकाने तपासा."
+                                      : lang === "hi"
+                                        ? "पुनः सबमिट करने से पहले हाइलाइट किए गए फ़ील्ड जांचें।"
+                                        : "Please review the highlighted fields before resubmitting."),
                                   highlightedFields: q.policyConflictFields,
                                 });
                               }
@@ -1272,7 +1321,7 @@ export function CitizenPortal({
                             }}
                             className="h-7 px-2.5 rounded border border-slate-200 bg-[#F8FAFC] hover:bg-slate-100 text-[11px] font-semibold cursor-pointer"
                           >
-                            Continue Editing
+                            {lang === "mr" ? "संपादन सुरू ठेवा" : lang === "hi" ? "संपादन जारी रखें" : "Continue Editing"}
                           </button>
                         )}
                         <button
@@ -1280,7 +1329,7 @@ export function CitizenPortal({
                           onClick={() => setDiscardConfirmId(q.draftId)}
                           className="h-7 px-2 rounded text-rose-700 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer"
                         >
-                          Remove
+                          {lang === "mr" ? "काढा" : lang === "hi" ? "हटाएँ" : "Remove"}
                         </button>
                       </div>
                     </div>
@@ -1291,9 +1340,21 @@ export function CitizenPortal({
 
             <ConfirmDialog
               open={Boolean(discardConfirmId)}
-              title="Discard Local Complaint Data?"
-              description="This will permanently delete this unsynchronized local draft and its cached attachments from your device."
-              confirmLabel="Discard Local Data"
+              title={
+                lang === "mr"
+                  ? "स्थानिक तक्रार मसुदा काढायचा का?"
+                  : lang === "hi"
+                    ? "स्थानीय शिकायत ड्राफ़्ट हटाएँ?"
+                    : "Discard Local Complaint Data?"
+              }
+              description={
+                lang === "mr"
+                  ? "यामुळे तुमच्या डिव्हाइसवरील हा असिंक केलेला मसुदा आणि जतन केलेली कागदपत्रे कायमची काढली जातील."
+                  : lang === "hi"
+                    ? "इससे आपके डिवाइस से यह असिंक ड्राफ़्ट और संलग्न फ़ाइलें स्थायी रूप से हट जाएँगी।"
+                    : "This will permanently delete this unsynchronized local draft and its cached attachments from your device."
+              }
+              confirmLabel={lang === "mr" ? "मसुदा काढा" : lang === "hi" ? "ड्राफ़्ट हटाएँ" : "Discard Local Data"}
               tone="danger"
               onCancel={() => setDiscardConfirmId(null)}
               onConfirm={async () => {

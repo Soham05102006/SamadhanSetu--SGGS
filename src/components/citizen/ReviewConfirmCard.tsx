@@ -17,6 +17,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PolicyFlagBadge, PriorityBadge } from "@/components/Badges";
+import { formatLocalizedNumber, toLocalizedDigits } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 import type { UI_COPY } from "@/lib/i18n";
 import type { CategoryRecord, TriagePreviewResult } from "@/lib/types";
 
@@ -53,6 +55,7 @@ export function ReviewConfirmCard({
   onConfirmSubmit,
   onBackEdit,
 }: ReviewConfirmCardProps) {
+  const [lang] = usePortalLang();
   const [updatingCategory, setUpdatingCategory] = useState(false);
 
   async function handleCategoryChange(nextCat: string) {
@@ -74,14 +77,26 @@ export function ReviewConfirmCard({
           <div>
             <h2 className="font-serif text-base sm:text-lg font-bold leading-tight">{t.reviewTitle}</h2>
             <p className="text-[11px] text-slate-300">
-              Step 5: Verify category, department, priority, and location before final submission.
+              {lang === "mr"
+                ? "टप्पा ५: अंतिम सबमिशनपूर्वी श्रेणी, विभाग, प्राधान्य आणि ठिकाण तपासा."
+                : lang === "hi"
+                  ? "चरण 5: अंतिम सबमिशन से पहले श्रेणी, विभाग, प्राथमिकता और स्थान सत्यापित करें।"
+                  : "Step 5: Verify category, department, priority, and location before final submission."}
             </p>
           </div>
         </div>
         <span className="text-xs font-semibold px-3 py-1 rounded-md bg-[#FFFDFB] text-[#C24A18]">
           {Number.isFinite(preview.confidence) && preview.confidence > 0
-            ? `AI Confidence: ${Math.round(preview.confidence * 100)}%`
-            : "Confidence unavailable"}
+            ? lang === "mr"
+              ? `एआय खात्री: ${toLocalizedDigits(Math.round(preview.confidence * 100), lang)}%`
+              : lang === "hi"
+                ? `AI विश्वास: ${toLocalizedDigits(Math.round(preview.confidence * 100), lang)}%`
+                : `AI Confidence: ${Math.round(preview.confidence * 100)}%`
+            : lang === "mr"
+              ? "खात्री उपलब्ध नाही"
+              : lang === "hi"
+                ? "विश्वास स्तर उपलब्ध नहीं"
+                : "Confidence unavailable"}
         </span>
       </div>
 
@@ -94,36 +109,74 @@ export function ReviewConfirmCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="why-routed-heading" className="text-xs sm:text-sm font-bold text-[#15110E] flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-[#C24A18] shrink-0" aria-hidden="true" />
-              Why was this routed here?
+              {lang === "mr"
+                ? "हा विभाग का सुचवला गेला?"
+                : lang === "hi"
+                  ? "यह विभाग क्यों सुझाया गया?"
+                  : "Why was this routed here?"}
             </h3>
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#F7ECDF] text-[#6B4A35] border border-[#E8D7C3]">
-              AI Suggestion • Pending Human Officer Review
+              {lang === "mr"
+                ? "AI सूचना • अधिकारी पुनरावलोकनासाठी प्रलंबित"
+                : lang === "hi"
+                  ? "AI सुझाव • अधिकारी समीक्षा लंबित"
+                  : "AI Suggestion • Pending Human Officer Review"}
             </span>
           </div>
           <p className="text-xs text-[#4A423B] leading-relaxed">
-            Based on your complaint description, SamadhanSetu AI suggests{" "}
-            <strong className="text-[#15110E]">{preview.department.department_name}</strong>{" "}
-            under{" "}
-            <strong className="text-[#15110E]">{preview.category.subcategory}</strong>{" "}
-            with <strong className="text-[#15110E]">{preview.priority}</strong> priority
-            {Number.isFinite(preview.confidence) && preview.confidence > 0
-              ? ` (${Math.round(preview.confidence * 100)}% model confidence).`
-              : " (Confidence unavailable)."}
+            {lang === "mr" ? (
+              <>
+                तुमच्या तक्रार वर्णनानुसार, समाधानसेतू AI ने{" "}
+                <strong className="text-[#15110E]">{preview.department.department_name}</strong>{" "}
+                (<strong className="text-[#15110E]">{preview.category.subcategory}</strong>, प्राधान्य:{" "}
+                <strong className="text-[#15110E]">{preview.priority}</strong>) सुचवले आहे
+                {Number.isFinite(preview.confidence) && preview.confidence > 0
+                  ? ` (${toLocalizedDigits(Math.round(preview.confidence * 100), lang)}% खात्री).`
+                  : " (खात्री उपलब्ध नाही)."}
+              </>
+            ) : lang === "hi" ? (
+              <>
+                आपके शिकायत विवरण के आधार पर समाधानसेतु AI ने{" "}
+                <strong className="text-[#15110E]">{preview.department.department_name}</strong>{" "}
+                (<strong className="text-[#15110E]">{preview.category.subcategory}</strong>, प्राथमिकता:{" "}
+                <strong className="text-[#15110E]">{preview.priority}</strong>) का सुझाव दिया है
+                {Number.isFinite(preview.confidence) && preview.confidence > 0
+                  ? ` (${toLocalizedDigits(Math.round(preview.confidence * 100), lang)}% मॉडल विश्वास)।`
+                  : " (विश्वास स्तर उपलब्ध नहीं)।"}
+              </>
+            ) : (
+              <>
+                Based on your complaint description, SamadhanSetu AI suggests{" "}
+                <strong className="text-[#15110E]">{preview.department.department_name}</strong>{" "}
+                under{" "}
+                <strong className="text-[#15110E]">{preview.category.subcategory}</strong>{" "}
+                with <strong className="text-[#15110E]">{preview.priority}</strong> priority
+                {Number.isFinite(preview.confidence) && preview.confidence > 0
+                  ? ` (${Math.round(preview.confidence * 100)}% model confidence).`
+                  : " (Confidence unavailable)."}
+              </>
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5D534A]">
             {preview.evidence?.length > 0 && (
               <span>
-                <strong>Supporting signals:</strong> {preview.evidence.slice(0, 5).join(", ")}
+                <strong>{lang === "mr" ? "आधार संकेत:" : lang === "hi" ? "मुख्य संकेत:" : "Supporting signals:"}</strong>{" "}
+                {preview.evidence.slice(0, 5).join(", ")}
               </span>
             )}
             {preview.priorityRationale && (
               <span>
-                <strong>Factors:</strong> {preview.priorityRationale}
+                <strong>{lang === "mr" ? "घटक:" : lang === "hi" ? "कारण:" : "Factors:"}</strong>{" "}
+                {preview.priorityRationale}
               </span>
             )}
           </div>
           <p className="text-[11px] text-[#6B615A]">
-            You can change the suggested category below before submitting; final routing and actions remain under authorized officer review.
+            {lang === "mr"
+              ? "सबमिट करण्यापूर्वी तुम्ही खालील सुचवलेली श्रेणी बदलू शकता; अंतिम निर्णय व कार्यवाही अधिकृत अधिकाऱ्याच्या देखरेखीखाली राहते."
+              : lang === "hi"
+                ? "सबमिट करने से पहले आप नीचे सुझाई गई श्रेणी बदल सकते हैं; अंतिम निर्णय अधिकृत अधिकारी की समीक्षा के अधीन रहेगा।"
+                : "You can change the suggested category below before submitting; final routing and actions remain under authorized officer review."}
           </p>
         </div>
         {preview.policyFlags.length > 0 && (
@@ -185,7 +238,11 @@ export function ReviewConfirmCard({
 
           <div className="rounded-lg bg-[#FDF8F3] border border-[#E9DDD0] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold text-[#6B615A] mb-1">
-              Your Original Complaint Text (Preserved Verbatim)
+              {lang === "mr"
+                ? "तुमचा मूळ तक्रार मजकूर (जसाच्या तसा जतन)"
+                : lang === "hi"
+                  ? "आपका मूल शिकायत विवरण (यथावत सुरक्षित)"
+                  : "Your Original Complaint Text (Preserved Verbatim)"}
             </div>
             <p className="text-xs text-[#15110E] whitespace-pre-wrap">{complaintText}</p>
           </div>
@@ -227,7 +284,7 @@ export function ReviewConfirmCard({
                 {preview.department.department_name}
               </div>
               <div className="text-[11px] text-[#6B615A] mt-0.5">
-                Dept ID: {preview.department.department_id}
+                {lang === "mr" ? "विभाग आयडी:" : lang === "hi" ? "विभाग आईडी:" : "Dept ID:"} {preview.department.department_id}
               </div>
             </div>
 
@@ -239,7 +296,11 @@ export function ReviewConfirmCard({
               <div className="mt-1.5 flex items-center gap-2">
                 <PriorityBadge priority={preview.priority} />
                 <span className="text-xs font-semibold text-[#2B2420]">
-                  {preview.category.sla_days} day(s) target SLA
+                  {lang === "mr"
+                    ? `${toLocalizedDigits(preview.category.sla_days, lang)} दिवस लक्ष्य SLA`
+                    : lang === "hi"
+                      ? `${toLocalizedDigits(preview.category.sla_days, lang)} दिन लक्ष्य SLA`
+                      : `${preview.category.sla_days} day(s) target SLA`}
                 </span>
               </div>
               <div className="text-[11px] text-[#6B615A] mt-1">{preview.priorityRationale}</div>
@@ -251,15 +312,28 @@ export function ReviewConfirmCard({
                 {t.locationLabel}
               </div>
               <div className="mt-1.5 text-sm font-semibold text-[#15110E]">
-                {preview.locality || "Unspecified"}, {preview.taluka || "Unspecified"}
+                {preview.locality || (lang === "mr" ? "अनिर्दिष्ट" : lang === "hi" ? "अनिर्दिष्ट" : "Unspecified")},{" "}
+                {preview.taluka || (lang === "mr" ? "अनिर्दिष्ट" : lang === "hi" ? "अनिर्दिष्ट" : "Unspecified")}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-[#6B615A]">
-                {citizenName && <span>Citizen: {citizenName}</span>}
-                {citizenContact && <span>Contact: {citizenContact}</span>}
+                {citizenName && (
+                  <span>
+                    {lang === "mr" ? "नागरिक:" : lang === "hi" ? "नागरिक:" : "Citizen:"} {citizenName}
+                  </span>
+                )}
+                {citizenContact && (
+                  <span>
+                    {lang === "mr" ? "संपर्क:" : lang === "hi" ? "संपर्क:" : "Contact:"} {citizenContact}
+                  </span>
+                )}
                 {filesCount > 0 && (
                   <span className="inline-flex items-center gap-1 font-medium text-[#C24A18]">
                     <Paperclip className="w-3 h-3" aria-hidden="true" />
-                    {filesCount} attachment(s)
+                    {lang === "mr"
+                      ? `${formatLocalizedNumber(filesCount, lang)} कागदपत्रे/फोटो`
+                      : lang === "hi"
+                        ? `${formatLocalizedNumber(filesCount, lang)} संलग्नक`
+                        : `${filesCount} attachment(s)`}
                   </span>
                 )}
               </div>
@@ -291,7 +365,9 @@ export function ReviewConfirmCard({
               <div className="flex items-start gap-2 text-[#6B615A]">
                 <ShieldCheck className="w-4 h-4 text-[#2F6B4F] shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <span className="font-semibold text-[#2B2420]">Policy Note:</span>{" "}
+                  <span className="font-semibold text-[#2B2420]">
+                    {lang === "mr" ? "धोरण टीप:" : lang === "hi" ? "नीति टिप्पणी:" : "Policy Note:"}
+                  </span>{" "}
                   {preview.policyRationale}
                 </div>
               </div>

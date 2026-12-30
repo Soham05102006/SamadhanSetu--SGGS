@@ -21,10 +21,132 @@ import { MagneticButton } from "@/components/ui/MagneticButton";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { guardFormKeyDown } from "@/lib/keyboard";
 import { usePortalLang } from "@/lib/use-portal-lang";
+import type { LangCode } from "@/lib/i18n";
 import type { UserRole } from "@/lib/types";
+
+const LOGIN_COPY: Record<
+  LangCode,
+  {
+    backToHome: string;
+    accessBadge: string;
+    heroStart: string;
+    heroHighlight: string;
+    heroEnd: string;
+    heroSubtitle: string;
+    alertTitle: string;
+    alertDesc: string;
+    feedbackTitle: string;
+    feedbackDesc: string;
+    cardEyebrow: string;
+    cardTitle: string;
+    cardSubtitle: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    forgotPassword: string;
+    signInBtn: string;
+    signingIn: string;
+    firstTime: string;
+    submitWithoutAccount: string;
+    createAccount: string;
+    missingCredsError: string;
+    invalidCredsError: string;
+    networkError: string;
+  }
+> = {
+  en: {
+    backToHome: "Back to Home",
+    accessBadge: "Citizen & Officer Access • Nanded District",
+    heroStart: "Manage All Your ",
+    heroHighlight: "Grievances",
+    heroEnd: " in One Place.",
+    heroSubtitle:
+      "Sign in with your Email or User ID to view past submissions, respond to officer clarifications, and download resolution receipts.",
+    alertTitle: "Real-Time Email & Web Alerts",
+    alertDesc: "Instant updates at every departmental handoff and status change.",
+    feedbackTitle: "Feedback & Reopen Rights",
+    feedbackDesc: "Verify work quality with evidence before final grievance closure.",
+    cardEyebrow: "Portal Sign In",
+    cardTitle: "Welcome Back",
+    cardSubtitle: "Enter your registered Email or User ID and password.",
+    emailLabel: "Email or User ID",
+    emailPlaceholder: "Enter Email or User ID...",
+    passwordLabel: "Password",
+    passwordPlaceholder: "Enter password...",
+    forgotPassword: "Forgot password?",
+    signInBtn: "Sign In to Portal",
+    signingIn: "Signing in...",
+    firstTime: "First time filing?",
+    submitWithoutAccount: "Submit without account →",
+    createAccount: "Create Account →",
+    missingCredsError: "Please enter both Email / User ID and Password.",
+    invalidCredsError: "Invalid credentials.",
+    networkError: "Network error while signing in. Please try again.",
+  },
+  hi: {
+    backToHome: "मुख्य पृष्ठ पर वापस",
+    accessBadge: "नागरिक एवं अधिकारी प्रवेश • नांदेड़ जिला",
+    heroStart: "अपनी सभी ",
+    heroHighlight: "शिकायतें",
+    heroEnd: " एक ही स्थान पर प्रबंधित करें।",
+    heroSubtitle:
+      "पिछली शिकायतें देखने, अधिकारी के प्रश्नों का उत्तर देने और समाधान रसीद डाउनलोड करने के लिए ईमेल या यूज़र आईडी से साइन इन करें।",
+    alertTitle: "रीयल-टाइम ईमेल और वेब अलर्ट",
+    alertDesc: "हर विभागीय चरण और स्थिति बदलाव पर तुरंत सूचना।",
+    feedbackTitle: "फ़ीडबैक और पुनः खोलने का अधिकार",
+    feedbackDesc: "अंतिम समाधान से पहले प्रमाण के साथ कार्य की गुणवत्ता जाँचें।",
+    cardEyebrow: "पोर्टल साइन इन",
+    cardTitle: "पुनः स्वागत है",
+    cardSubtitle: "अपना पंजीकृत ईमेल या यूज़र आईडी और पासवर्ड दर्ज करें।",
+    emailLabel: "ईमेल या यूज़र आईडी",
+    emailPlaceholder: "ईमेल या यूज़र आईडी दर्ज करें...",
+    passwordLabel: "पासवर्ड",
+    passwordPlaceholder: "पासवर्ड दर्ज करें...",
+    forgotPassword: "पासवर्ड भूल गए?",
+    signInBtn: "पोर्टल में साइन इन करें",
+    signingIn: "साइन इन हो रहा है...",
+    firstTime: "पहली बार शिकायत दर्ज कर रहे हैं?",
+    submitWithoutAccount: "बिना खाते के दर्ज करें →",
+    createAccount: "खाता बनाएँ →",
+    missingCredsError: "कृपया ईमेल / यूज़र आईडी और पासवर्ड दोनों दर्ज करें।",
+    invalidCredsError: "अमान्य लॉगिन विवरण।",
+    networkError: "साइन इन करते समय नेटवर्क त्रुटि। कृपया पुनः प्रयास करें।",
+  },
+  mr: {
+    backToHome: "मुख्यपृष्ठावर परत जा",
+    accessBadge: "नागरिक आणि अधिकारी प्रवेश • नांदेड जिल्हा",
+    heroStart: "तुमच्या सर्व ",
+    heroHighlight: "तक्रारी",
+    heroEnd: " एकाच ठिकाणी व्यवस्थापित करा.",
+    heroSubtitle:
+      "मागील तक्रारी पाहण्यासाठी, अधिकाऱ्यांच्या स्पष्टीकरणाला उत्तर देण्यासाठी आणि निवारण पावती डाउनलोड करण्यासाठी ईमेल किंवा युजर आयडीने साइन इन करा.",
+    alertTitle: "रिअल-टाइम ईमेल आणि वेब अलर्ट",
+    alertDesc: "प्रत्येक विभागीय टप्प्यावर आणि स्थिती बदलावर त्वरित अद्यतने.",
+    feedbackTitle: "अभिप्राय आणि पुन्हा उघडण्याचा अधिकार",
+    feedbackDesc: "तक्रार अंतिम बंद करण्यापूर्वी पुराव्यासह कामाची गुणवत्ता तपासा.",
+    cardEyebrow: "पोर्टल साइन इन",
+    cardTitle: "पुन्हा स्वागत आहे",
+    cardSubtitle: "तुमचा नोंदणीकृत ईमेल किंवा युजर आयडी आणि पासवर्ड प्रविष्ट करा.",
+    emailLabel: "ईमेल किंवा युजर आयडी",
+    emailPlaceholder: "ईमेल किंवा युजर आयडी प्रविष्ट करा...",
+    passwordLabel: "पासवर्ड",
+    passwordPlaceholder: "पासवर्ड प्रविष्ट करा...",
+    forgotPassword: "पासवर्ड विसरलात?",
+    signInBtn: "पोर्टलवर साइन इन करा",
+    signingIn: "साइन इन होत आहे...",
+    firstTime: "प्रथमच तक्रार नोंदवत आहात?",
+    submitWithoutAccount: "खात्याशिवाय तक्रार नोंदवा →",
+    createAccount: "नवीन खाते तयार करा →",
+    missingCredsError: "कृपया ईमेल / युजर आयडी आणि पासवर्ड दोन्ही प्रविष्ट करा.",
+    invalidCredsError: "अवैध लॉगिन तपशील.",
+    networkError: "साइन इन करताना नेटवर्क त्रुटी आली. कृपया पुन्हा प्रयत्न करा.",
+  },
+};
 
 export default function LoginPage() {
   const [lang, setLang] = usePortalLang();
+  const t = LOGIN_COPY[lang];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -58,7 +180,7 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     if (!email.trim() || !password) {
-      setError("Please enter both Email / User ID and Password.");
+      setError(t.missingCredsError);
       return;
     }
 
@@ -75,7 +197,7 @@ export default function LoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Invalid credentials.");
+        setError(data.error ?? t.invalidCredsError);
         return;
       }
       redirected = true;
@@ -84,7 +206,7 @@ export default function LoginPage() {
         Boolean(data.session?.mustChangePassword)
       );
     } catch {
-      setError("Network error while signing in. Please try again.");
+      setError(t.networkError);
     } finally {
       if (!redirected) {
         setSubmitting(false);
@@ -104,7 +226,7 @@ export default function LoginPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDFB] border border-[#E5D6C6] hover:border-[#C24A18] text-xs font-semibold text-[#2B2420] transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Back to Home</span>
+              <span>{t.backToHome}</span>
             </Link>
           </div>
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
@@ -113,35 +235,36 @@ export default function LoginPage() {
               <div>
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7ECDF] border border-[#E8D7C3] text-[11px] font-semibold tracking-wide uppercase text-[#6B4A35]">
                   <span className="w-2 h-2 rounded-full bg-[#C24A18]" aria-hidden="true" />
-                  Citizen &amp; Officer Access • Nanded District
+                  {t.accessBadge}
                 </span>
               </div>
 
             <div className="space-y-3">
               <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold leading-[1.12] tracking-tight text-[#15110E]">
-                Manage All Your{" "}
-                <span className="text-[#C24A18]">Grievances</span> in One Place.
+                {t.heroStart}
+                <span className="text-[#C24A18]">{t.heroHighlight}</span>
+                {t.heroEnd}
               </h1>
               <p className="text-sm sm:text-base text-[#5D534A] max-w-xl leading-relaxed">
-                Sign in with your Email or User ID to view past submissions, respond to officer clarifications, and download resolution receipts.
+                {t.heroSubtitle}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-4 shadow-[0_4px_14px_rgba(120,80,40,0.04)]">
                 <p className="text-xs sm:text-sm font-bold text-[#15110E]">
-                  Real-Time Email &amp; Web Alerts
+                  {t.alertTitle}
                 </p>
                 <p className="text-xs text-[#6B615A] mt-1 leading-relaxed">
-                  Instant updates at every departmental handoff and status change.
+                  {t.alertDesc}
                 </p>
               </div>
               <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-4 shadow-[0_4px_14px_rgba(120,80,40,0.04)]">
                 <p className="text-xs sm:text-sm font-bold text-[#15110E]">
-                  Feedback &amp; Reopen Rights
+                  {t.feedbackTitle}
                 </p>
                 <p className="text-xs text-[#6B615A] mt-1 leading-relaxed">
-                  Verify work quality with evidence before final grievance closure.
+                  {t.feedbackDesc}
                 </p>
               </div>
             </div>
@@ -163,13 +286,13 @@ export default function LoginPage() {
               <div className="px-5 sm:px-6 pt-5 pb-3 border-b border-[#EFE5DA] flex items-center justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#C24A18]">
-                    Portal Sign In
+                    {t.cardEyebrow}
                   </p>
                   <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#15110E] mt-0.5">
-                    Welcome Back
+                    {t.cardTitle}
                   </h2>
                   <p className="text-xs text-[#6B615A] mt-0.5">
-                    Enter your registered Email or User ID and password.
+                    {t.cardSubtitle}
                   </p>
                 </div>
                 <div className="w-10 h-10 rounded-xl bg-[#F7ECDF] border border-[#E8D7C3] flex items-center justify-center shrink-0">
@@ -194,7 +317,7 @@ export default function LoginPage() {
 
                 <div className="space-y-1.5">
                   <label htmlFor="login-email" className="block text-[11px] font-bold uppercase tracking-wide text-[#4A423B]">
-                    Email or User ID
+                    {t.emailLabel}
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -204,7 +327,7 @@ export default function LoginPage() {
                       autoComplete="username"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter Email or User ID..."
+                      placeholder={t.emailPlaceholder}
                       className="w-full h-11 pl-9 pr-3 rounded-[10px] border border-[#E5D6C6] bg-[#FDFBF8] focus:bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
                     />
                   </div>
@@ -212,7 +335,7 @@ export default function LoginPage() {
 
                 <div className="space-y-1.5">
                   <label htmlFor="login-password" className="block text-[11px] font-bold uppercase tracking-wide text-[#4A423B]">
-                    Password
+                    {t.passwordLabel}
                   </label>
                   <div className="relative">
                     <KeyRound className="w-4 h-4 text-[#6B615A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
@@ -222,7 +345,7 @@ export default function LoginPage() {
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter password..."
+                      placeholder={t.passwordPlaceholder}
                       className="w-full h-11 pl-9 pr-10 rounded-[10px] border border-[#E5D6C6] bg-[#FDFBF8] focus:bg-white focus:border-[#C24A18] focus:ring-2 focus:ring-[#C24A18]/15 focus:outline-none text-xs sm:text-sm"
                     />
                     <button
@@ -243,7 +366,7 @@ export default function LoginPage() {
                       }
                       className="text-xs font-semibold text-[#C24A18] hover:text-[#A63D12] hover:underline"
                     >
-                      Forgot password?
+                      {t.forgotPassword}
                     </Link>
                   </div>
                 </div>
@@ -257,12 +380,12 @@ export default function LoginPage() {
                     {submitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>Signing in...</span>
+                        <span>{t.signingIn}</span>
                       </>
                     ) : (
                       <>
                         <Lock className="w-4 h-4" aria-hidden="true" />
-                        <span>Sign In to Portal</span>
+                        <span>{t.signInBtn}</span>
                         <ArrowRight className="w-4 h-4" aria-hidden="true" />
                       </>
                     )}
@@ -270,19 +393,19 @@ export default function LoginPage() {
                 </MagneticButton>
 
                 <div className="pt-3 border-t border-[#EFE5DA] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B615A]">
-                  <span>First time filing?</span>
+                  <span>{t.firstTime}</span>
                   <div className="flex items-center gap-3">
                     <Link
                       href="/citizen"
                       className="font-semibold text-[#6B4A35] hover:text-[#C24A18] hover:underline"
                     >
-                      Submit without account →
+                      {t.submitWithoutAccount}
                     </Link>
                     <Link
                       href="/signup"
                       className="font-semibold text-[#C24A18] hover:text-[#A63D12] hover:underline inline-flex items-center gap-1"
                     >
-                      Create Account →
+                      {t.createAccount}
                     </Link>
                   </div>
                 </div>

@@ -5,6 +5,7 @@ import { Check, CheckCircle2, Copy, FilePlus2, Search, Share2 } from "lucide-rea
 import { StatusBadge } from "@/components/Badges";
 import { TrackQrCode, buildTrackUrl } from "@/components/citizen/TrackQrCode";
 import type { UI_COPY } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 
 type CopyType = (typeof UI_COPY)["en"];
 
@@ -26,6 +27,7 @@ export function SubmissionReceiptCard({
   onTrackCase,
   onSubmitAnother,
 }: SubmissionReceiptCardProps) {
+  const [lang] = usePortalLang();
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
@@ -100,7 +102,8 @@ export function SubmissionReceiptCard({
           <div className="bg-[#FFFDFB] rounded-lg p-4 border border-[#E9DDD0]">
             <div className="text-xs font-medium text-[#6B615A]">{t.incidentGroupLabel}</div>
             <div className="text-sm font-bold text-[#15110E] mt-1.5">
-              {receipt.incidentId ?? "Standalone Case"}
+              {receipt.incidentId ??
+                (lang === "mr" ? "स्वतंत्र प्रकरण" : lang === "hi" ? "स्वतंत्र मामला" : "Standalone Case")}
             </div>
             {receipt.traceId && (
               <div className="text-[11px] text-[#6B615A] mt-1 font-mono truncate">
@@ -113,10 +116,18 @@ export function SubmissionReceiptCard({
         <div className="bg-[#FFFDFB] rounded-lg p-4 border border-[#E9DDD0] flex items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="text-xs font-bold uppercase tracking-wider text-[#C24A18]">
-              Scan to Track Live Progress
+              {lang === "mr"
+                ? "थेट प्रगती पाहण्यासाठी स्कॅन करा"
+                : lang === "hi"
+                  ? "लाइव प्रगति ट्रैक करने के लिए स्कैन करें"
+                  : "Scan to Track Live Progress"}
             </div>
             <p className="text-xs text-[#6B615A]">
-              Save or scan this QR code to open live status tracking for {receipt.grievanceId} anytime.
+              {lang === "mr"
+                ? `${receipt.grievanceId} ची थेट स्थिती कधीही पाहण्यासाठी हा QR कोड जतन करा किंवा स्कॅन करा.`
+                : lang === "hi"
+                  ? `${receipt.grievanceId} की लाइव स्थिति कभी भी देखने के लिए यह QR कोड सहेजें या स्कैन करें।`
+                  : `Save or scan this QR code to open live status tracking for ${receipt.grievanceId} anytime.`}
             </p>
             <button
               type="button"
@@ -126,12 +137,24 @@ export function SubmissionReceiptCard({
               {linkCopied ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-[#2F6B4F]" aria-hidden="true" />
-                  <span>Track Link Copied</span>
+                  <span>
+                    {lang === "mr"
+                      ? "ट्रॅक लिंक कॉपी झाली"
+                      : lang === "hi"
+                        ? "ट्रैक लिंक कॉपी हुआ"
+                        : "Track Link Copied"}
+                  </span>
                 </>
               ) : (
                 <>
                   <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Copy Direct Track Link</span>
+                  <span>
+                    {lang === "mr"
+                      ? "थेट ट्रॅक लिंक कॉपी करा"
+                      : lang === "hi"
+                        ? "डायरेक्ट ट्रैक लिंक कॉपी करें"
+                        : "Copy Direct Track Link"}
+                  </span>
                 </>
               )}
             </button>

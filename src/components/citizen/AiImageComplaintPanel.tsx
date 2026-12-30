@@ -15,6 +15,8 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { formatLocalizedNumber, toLocalizedDigits, type LangCode } from "@/lib/i18n";
+import { usePortalLang } from "@/lib/use-portal-lang";
 
 export interface AnalyzedDetectionItem {
   detection_id: string;
@@ -97,6 +99,177 @@ interface AiImageComplaintPanelProps {
   }) => void;
 }
 
+const AI_VISION_COPY: Record<
+  LangCode,
+  {
+    title: string;
+    badge: string;
+    subtitle: string;
+    dropHint: string;
+    dropSub: string;
+    unsupported: (name: string) => string;
+    sizeLimit: (name: string) => string;
+    maxImagesErr: (max: number) => string;
+    signInFirst: string;
+    uploadOneFirst: string;
+    analyzeFailed: (name: string) => string;
+    genericAnalyzeErr: string;
+    genericSubmitErr: string;
+    replaceBtn: string;
+    replaceTitle: string;
+    removeTitle: string;
+    kbUnit: string;
+    scanningText: string;
+    retryBtn: string;
+    reAnalyzeBtn: string;
+    scanBtn: (count: number) => string;
+    applyToFormBtn: string;
+    directSubmitBtn: string;
+    resultsHeading: (count: number) => string;
+    blurLabel: (score: number, blurry: boolean) => string;
+    qualityLabel: (q: string) => string;
+    msUnit: string;
+    duplicateMsg: (dupType: string, pct: number, imgId: string | null, grvId: string | null) => string;
+    visualSummary: string;
+    noIssuesMsg: string;
+    confidenceLabel: (pct: number) => string;
+    actionLabel: string;
+    hazardReview: string;
+    humanReview: string;
+    submittedTitle: (id: string, status: string) => string;
+    dispatchedTitle: string;
+    severityMap: Record<string, string>;
+  }
+> = {
+  en: {
+    title: "AI Vision Multi-Issue Photo Scanner",
+    badge: "OpenCV + Gemini Vision",
+    subtitle:
+      "Upload site photos (JPEG, JPG, PNG, WEBP) to detect multiple infrastructure issues, assess severity & blur quality, and auto-route tasks per department.",
+    dropHint: "Drag & drop civic issue photos here, or click to select",
+    dropSub: "Supports JPEG, JPG, PNG, WEBP • Up to 8 MB each • Blur & SHA-256 duplicate verified",
+    unsupported: (name) => `"${name}" is unsupported. Please upload JPEG, JPG, PNG, or WEBP images.`,
+    sizeLimit: (name) => `"${name}" must be under 8 MB.`,
+    maxImagesErr: (max) => `Maximum ${max} images allowed per analysis batch.`,
+    signInFirst: "Please sign in first to analyze civic issue photos with AI Vision.",
+    uploadOneFirst: "Please upload at least one image first.",
+    analyzeFailed: (name) => `Failed to analyze "${name}".`,
+    genericAnalyzeErr: "Image analysis failed. Please retry.",
+    genericSubmitErr: "Failed to submit detected complaint.",
+    replaceBtn: "Replace",
+    replaceTitle: "Replace image",
+    removeTitle: "Remove image",
+    kbUnit: "KB",
+    scanningText: "Running OpenCV quality validation & Gemini Vision multi-issue scan...",
+    retryBtn: "Retry",
+    reAnalyzeBtn: "Re-Analyze Images",
+    scanBtn: (count) => `Scan ${count} Image(s) with AI`,
+    applyToFormBtn: "Fill Complaint Description from AI",
+    directSubmitBtn: "Submit & Auto-Create Department Tasks",
+    resultsHeading: (count) => `AI Detection Results (${count} issue${count === 1 ? "" : "s"} identified)`,
+    blurLabel: (score, blurry) => `OpenCV Blur Score: ${score} (${blurry ? "Blurry" : "Sharp"})`,
+    qualityLabel: (q) => `Quality: ${q}`,
+    msUnit: "ms",
+    duplicateMsg: (dupType, pct, imgId, grvId) =>
+      `Duplicate/similar photo detected (${dupType}, ${pct}% match with ${imgId ?? ""}${grvId ? ` on ${grvId}` : ""}).`,
+    visualSummary: "Visual Summary:",
+    noIssuesMsg:
+      "No specific civic infrastructure failure was isolated with high confidence. Submitting will route this image for human officer inspection.",
+    confidenceLabel: (pct) => `Confidence: ${pct}%`,
+    actionLabel: "Action:",
+    hazardReview: "Safety Hazard — Urgent Human Officer Review Flagged",
+    humanReview: "Flagged for Human Officer Review",
+    submittedTitle: (id, status) => `Complaint ${id} Submitted (${status})`,
+    dispatchedTitle: "Multi-Department Tasks Automatically Dispatched:",
+    severityMap: { Critical: "Critical", High: "High", Medium: "Medium", Low: "Low" },
+  },
+  hi: {
+    title: "AI विज़न मल्टी-इश्यू फ़ोटो स्कैनर",
+    badge: "OpenCV + Gemini Vision",
+    subtitle:
+      "एक साथ कई बुनियादी समस्याओं की पहचान, गंभीरता व ब्लर गुणवत्ता जांच और विभाग-वार कार्य निर्माण हेतु स्थल फ़ोटो (JPEG, JPG, PNG, WEBP) अपलोड करें।",
+    dropHint: "समस्या के फ़ोटो यहाँ खींचकर छोड़ें या चुनने के लिए क्लिक करें",
+    dropSub: "JPEG, JPG, PNG, WEBP समर्थित • अधिकतम 8 MB प्रति फ़ोटो • ब्लर व SHA-256 डुप्लिकेट जांच",
+    unsupported: (name) => `"${name}" समर्थित नहीं है। कृपया JPEG, JPG, PNG या WEBP फ़ोटो अपलोड करें।`,
+    sizeLimit: (name) => `"${name}" का आकार 8 MB से कम होना चाहिए।`,
+    maxImagesErr: (max) => `एक बार में अधिकतम ${max} फ़ोटो की अनुमति है।`,
+    signInFirst: "AI विज़न से फ़ोटो विश्लेषण के लिए कृपया पहले साइन इन करें।",
+    uploadOneFirst: "कृपया पहले कम से कम एक फ़ोटो अपलोड करें।",
+    analyzeFailed: (name) => `"${name}" का विश्लेषण विफल रहा।`,
+    genericAnalyzeErr: "फ़ोटो विश्लेषण विफल। कृपया पुनः प्रयास करें।",
+    genericSubmitErr: "फ़ोटो आधारित शिकायत दर्ज करने में त्रुटि हुई।",
+    replaceBtn: "बदलें",
+    replaceTitle: "फ़ोटो बदलें",
+    removeTitle: "फ़ोटो हटाएँ",
+    kbUnit: "KB",
+    scanningText: "OpenCV गुणवत्ता जांच और Gemini Vision बहु-समस्या स्कैन चल रहा है...",
+    retryBtn: "पुनः प्रयास करें",
+    reAnalyzeBtn: "फ़ोटो पुनः स्कैन करें",
+    scanBtn: (count) => `AI से ${count} फ़ोटो स्कैन करें`,
+    applyToFormBtn: "AI परिणाम से शिकायत विवरण भरें",
+    directSubmitBtn: "सबमिट करें और विभागीय कार्य बनाएँ",
+    resultsHeading: (count) => `AI पहचान परिणाम (${count} समस्याएँ मिलीं)`,
+    blurLabel: (score, blurry) => `OpenCV ब्लर स्कोर: ${score} (${blurry ? "धुंधला" : "स्पष्ट"})`,
+    qualityLabel: (q) => `गुणवत्ता: ${q}`,
+    msUnit: "ms",
+    duplicateMsg: (dupType, pct, imgId, grvId) =>
+      `डुप्लिकेट/समान फ़ोटो मिला (${dupType}, ${pct}% मिलान ${imgId ?? ""}${grvId ? `, केस ${grvId}` : ""})।`,
+    visualSummary: "दृश्य सारांश:",
+    noIssuesMsg:
+      "उच्च विश्वास के साथ कोई विशिष्ट बुनियादी खराबी अलग नहीं हो सकी। सबमिट करने पर यह फ़ोटो मानव अधिकारी जांच के लिए भेजा जाएगा।",
+    confidenceLabel: (pct) => `विश्वास स्तर: ${pct}%`,
+    actionLabel: "सुझावित कार्रवाई:",
+    hazardReview: "सुरक्षा जोखिम — तत्काल मानव अधिकारी समीक्षा आवश्यक",
+    humanReview: "मानव अधिकारी समीक्षा हेतु चिह्नित",
+    submittedTitle: (id, status) => `शिकायत ${id} दर्ज हुई (${status})`,
+    dispatchedTitle: "बहु-विभागीय कार्य स्वतः आवंटित किए गए:",
+    severityMap: { Critical: "अतिगंभीर", High: "उच्च", Medium: "मध्यम", Low: "कम" },
+  },
+  mr: {
+    title: "एआय (AI) व्हिजन बहु-समस्या फोटो स्कॅनर",
+    badge: "OpenCV + Gemini Vision",
+    subtitle:
+      "एकाच फोटोतील अनेक नागरी समस्या शोधण्यासाठी, तीव्रता व अस्पष्टता (blur) तपासण्यासाठी आणि विभागनिहाय कामे स्वयंचलित पाठवण्यासाठी फोटो (JPEG, JPG, PNG, WEBP) अपलोड करा.",
+    dropHint: "समस्येचे फोटो येथे ड्रॅग करून सोडा किंवा निवडण्यासाठी क्लिक करा",
+    dropSub: "JPEG, JPG, PNG, WEBP समर्थित • प्रत्येक फोटो कमाल ८ MB • अस्पष्टता व SHA-२५६ डुप्लिकेट तपासणी",
+    unsupported: (name) => `"${name}" स्वरूप समर्थित नाही. कृपया JPEG, JPG, PNG किंवा WEBP फोटो अपलोड करा.`,
+    sizeLimit: (name) => `"${name}" चा आकार ८ MB पेक्षा कमी असणे आवश्यक आहे.`,
+    maxImagesErr: (max) => `एकाच वेळी कमाल ${formatLocalizedNumber(max, "mr")} फोटो तपासता येतात.`,
+    signInFirst: "एआय व्हिजनद्वारे फोटो तपासण्यासाठी कृपया आधी साइन इन करा.",
+    uploadOneFirst: "कृपया आधी किमान एक फोटो अपलोड करा.",
+    analyzeFailed: (name) => `"${name}" चे विश्लेषण अयशस्वी झाले.`,
+    genericAnalyzeErr: "फोटो विश्लेषण अयशस्वी. कृपया पुन्हा प्रयत्न करा.",
+    genericSubmitErr: "फोटो-आधारित तक्रार नोंदवता आली नाही.",
+    replaceBtn: "बदला",
+    replaceTitle: "फोटो बदला",
+    removeTitle: "फोटो काढा",
+    kbUnit: "KB",
+    scanningText: "OpenCV गुणवत्ता तपासणी व Gemini Vision बहु-समस्या स्कॅन सुरू आहे...",
+    retryBtn: "पुन्हा प्रयत्न करा",
+    reAnalyzeBtn: "फोटो पुन्हा स्कॅन करा",
+    scanBtn: (count) => `AI ने ${formatLocalizedNumber(count, "mr")} फोटो स्कॅन करा`,
+    applyToFormBtn: "AI वर्णनावरून तक्रार मजकूर भरा",
+    directSubmitBtn: "सबमिट करा आणि विभागीय कामे तयार करा",
+    resultsHeading: (count) => `AI शोध परिणाम (${formatLocalizedNumber(count, "mr")} समस्या आढळल्या)`,
+    blurLabel: (score, blurry) =>
+      `OpenCV अस्पष्टता गुण: ${toLocalizedDigits(score, "mr")} (${blurry ? "अस्पष्ट" : "स्पष्ट"})`,
+    qualityLabel: (q) => `गुणवत्ता: ${q}`,
+    msUnit: "मिलीसेकंद",
+    duplicateMsg: (dupType, pct, imgId, grvId) =>
+      `डुप्लिकेट/सारखा फोटो आढळला (${dupType}, ${toLocalizedDigits(pct, "mr")}% जुळणी: ${imgId ?? ""}${grvId ? `, तक्रार ${grvId}` : ""}).`,
+    visualSummary: "दृश्य सारांश:",
+    noIssuesMsg:
+      "उच्च खात्रीसह विशिष्ट पायाभूत सुविधा बिघाड वेगळा ओळखला गेला नाही. सबमिट केल्यास हा फोटो मानवी अधिकारी तपासणीसाठी पाठवला जाईल.",
+    confidenceLabel: (pct) => `खात्री: ${toLocalizedDigits(pct, "mr")}%`,
+    actionLabel: "सुचवलेली कारवाई:",
+    hazardReview: "सुरक्षा धोका — तातडीच्या मानवी अधिकारी पुनरावलोकनासाठी चिन्हांकित",
+    humanReview: "मानवी अधिकारी तपासणीसाठी चिन्हांकित",
+    submittedTitle: (id, status) => `तक्रार ${id} नोंदवली (${status})`,
+    dispatchedTitle: "स्वयंचलितपणे तयार केलेली बहु-विभागीय कामे:",
+    severityMap: { Critical: "अतिगंभीर", High: "उच्च", Medium: "मध्यम", Low: "कमी" },
+  },
+};
+
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 const ACCEPTED_EXT = /\.(jpe?g|png|webp)$/i;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -125,6 +298,8 @@ export function AiImageComplaintPanel({
   onApplyToComplaintForm,
   onSubmittedSuccess,
 }: AiImageComplaintPanelProps) {
+  const [lang] = usePortalLang();
+  const vt = AI_VISION_COPY[lang];
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -169,11 +344,11 @@ export function AiImageComplaintPanel({
     for (const file of incoming) {
       const typeOk = ACCEPTED_TYPES.has(file.type.toLowerCase()) || ACCEPTED_EXT.test(file.name);
       if (!typeOk) {
-        setErrorMsg(`"${file.name}" is unsupported. Please upload JPEG, JPG, PNG, or WEBP images.`);
+        setErrorMsg(vt.unsupported(file.name));
         continue;
       }
       if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
-        setErrorMsg(`"${file.name}" must be under 8 MB.`);
+        setErrorMsg(vt.sizeLimit(file.name));
         continue;
       }
 
@@ -185,7 +360,7 @@ export function AiImageComplaintPanel({
       }
 
       if (next.length >= MAX_IMAGES) {
-        setErrorMsg(`Maximum ${MAX_IMAGES} images allowed per analysis batch.`);
+        setErrorMsg(vt.maxImagesErr(MAX_IMAGES));
         break;
       }
       const dup = next.some((existing) => existing.name === file.name && existing.size === file.size);
@@ -202,11 +377,11 @@ export function AiImageComplaintPanel({
 
   async function handleAnalyzeAll() {
     if (!isAuthenticated) {
-      setErrorMsg("Please sign in first to analyze civic issue photos with AI Vision.");
+      setErrorMsg(vt.signInFirst);
       return;
     }
     if (selectedFiles.length === 0) {
-      setErrorMsg("Please upload at least one image first.");
+      setErrorMsg(vt.uploadOneFirst);
       return;
     }
     setAnalyzing(true);
@@ -230,14 +405,14 @@ export function AiImageComplaintPanel({
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          throw new Error(data.error || `Failed to analyze "${file.name}".`);
+          throw new Error(data.error || vt.analyzeFailed(file.name));
         }
         collected.push(data as AnalyzedImagePayload);
         setUploadProgress(Math.round(((i + 1) / selectedFiles.length) * 100));
       }
       setResults(collected);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Image analysis failed. Please retry.");
+      setErrorMsg(err instanceof Error ? err.message : vt.genericAnalyzeErr);
     } finally {
       setAnalyzing(false);
     }
@@ -301,7 +476,7 @@ export function AiImageComplaintPanel({
       setSelectedFiles([]);
       setResults([]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to submit detected complaint.");
+      setErrorMsg(err instanceof Error ? err.message : vt.genericSubmitErr);
     } finally {
       setSubmitting(false);
     }
@@ -317,14 +492,14 @@ export function AiImageComplaintPanel({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-serif text-base font-bold text-[#15110E]">
-                AI Vision Multi-Issue Photo Scanner
+                {vt.title}
               </h3>
               <span className="px-2 py-0.5 rounded bg-[#FCEEE5] border border-[#E8D7C3] text-[10px] font-bold text-[#C24A18] uppercase tracking-wide">
-                OpenCV + Gemini Vision
+                {vt.badge}
               </span>
             </div>
             <p className="text-xs text-[#6B615A] mt-0.5">
-              Upload site photos (JPEG, JPG, PNG, WEBP) to detect multiple infrastructure issues, assess severity &amp; blur quality, and auto-route tasks per department.
+              {vt.subtitle}
             </p>
           </div>
         </div>
@@ -363,10 +538,10 @@ export function AiImageComplaintPanel({
       >
         <Upload className="w-5 h-5 text-[#C24A18] mx-auto mb-2" aria-hidden="true" />
         <p className="text-xs sm:text-sm font-semibold text-[#15110E]">
-          Drag &amp; drop civic issue photos here, or click to select
+          {vt.dropHint}
         </p>
         <p className="text-[11px] text-[#6B615A] mt-1">
-          Supports JPEG, JPG, PNG, WEBP • Up to 8 MB each • Blur &amp; SHA-256 duplicate verified
+          {vt.dropSub}
         </p>
         <input
           ref={inputRef}
@@ -403,16 +578,16 @@ export function AiImageComplaintPanel({
                       setReplaceIndex(idx);
                       inputRef.current?.click();
                     }}
-                    title="Replace image"
+                    title={vt.replaceTitle}
                     className="px-2 py-1 rounded bg-white/95 text-[10px] font-semibold text-[#15110E] border border-[#E9DDD0] hover:border-[#C24A18] cursor-pointer flex items-center gap-1"
                   >
                     <RefreshCw className="w-3 h-3" />
-                    Replace
+                    {vt.replaceBtn}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRemoveImage(idx)}
-                    title="Remove image"
+                    title={vt.removeTitle}
                     className="p-1 rounded bg-white/95 text-rose-700 border border-[#E9DDD0] hover:bg-rose-50 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -422,7 +597,7 @@ export function AiImageComplaintPanel({
               <div className="p-2.5 flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-[#15110E] truncate">{file.name}</span>
                 <span className="text-[11px] text-[#6B615A] shrink-0">
-                  {(file.size / 1024).toFixed(0)} KB
+                  {toLocalizedDigits((file.size / 1024).toFixed(0), lang)} {vt.kbUnit}
                 </span>
               </div>
             </div>
@@ -436,9 +611,9 @@ export function AiImageComplaintPanel({
           <div className="flex items-center justify-between text-xs font-semibold text-[#C24A18]">
             <span className="flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
-              Running OpenCV quality validation &amp; Gemini Vision multi-issue scan...
+              {vt.scanningText}
             </span>
-            <span>{uploadProgress}%</span>
+            <span>{toLocalizedDigits(uploadProgress, lang)}%</span>
           </div>
           <div className="h-2 rounded-full bg-[#EFE5DA] overflow-hidden">
             <div
@@ -464,7 +639,7 @@ export function AiImageComplaintPanel({
               onClick={handleAnalyzeAll}
               className="px-2.5 py-1 rounded bg-rose-700 text-white text-[11px] font-semibold hover:bg-rose-800 cursor-pointer shrink-0"
             >
-              Retry
+              {vt.retryBtn}
             </button>
           )}
         </div>
@@ -479,7 +654,7 @@ export function AiImageComplaintPanel({
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#C24A18] text-white text-xs font-semibold hover:bg-[#A63D12] disabled:opacity-50 cursor-pointer"
           >
             {analyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {results.length > 0 ? "Re-Analyze Images" : `Scan ${selectedFiles.length} Image(s) with AI`}
+            {results.length > 0 ? vt.reAnalyzeBtn : vt.scanBtn(selectedFiles.length)}
           </button>
 
           {allDetections.length > 0 && onApplyToComplaintForm && (
@@ -489,7 +664,7 @@ export function AiImageComplaintPanel({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#C24A18] bg-[#FCEEE5] text-[#C24A18] text-xs font-semibold hover:bg-[#F7DFD0] cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Fill Complaint Description from AI
+              {vt.applyToFormBtn}
             </button>
           )}
 
@@ -501,7 +676,7 @@ export function AiImageComplaintPanel({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2F6B4F] text-white text-xs font-semibold hover:bg-[#24553E] disabled:opacity-50 cursor-pointer"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Layers className="w-4 h-4" />}
-              Submit &amp; Auto-Create Department Tasks
+              {vt.directSubmitBtn}
             </button>
           )}
         </div>
@@ -512,7 +687,7 @@ export function AiImageComplaintPanel({
         <div className="space-y-4 pt-2 border-t border-[#EFE5DA]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#6B615A]">
-              AI Detection Results ({allDetections.length} issue{allDetections.length === 1 ? "" : "s"} identified)
+              {vt.resultsHeading(allDetections.length)}
             </h4>
           </div>
 
@@ -526,7 +701,7 @@ export function AiImageComplaintPanel({
                   <span className="font-mono font-bold text-[#15110E]">{res.image.imageId}</span>
                   <span className="text-[#6B615A]">{res.image.originalFilename}</span>
                   <span className="px-2 py-0.5 rounded bg-white border border-[#E9DDD0] text-[11px] text-[#4A423B]">
-                    {res.image.width}×{res.image.height}
+                    {toLocalizedDigits(res.image.width, lang)}×{toLocalizedDigits(res.image.height, lang)}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${
@@ -536,21 +711,25 @@ export function AiImageComplaintPanel({
                     }`}
                   >
                     {res.image.opencvServiceUsed
-                      ? `OpenCV Blur Score: ${res.image.blurScore} (${res.image.isBlurry ? "Blurry" : "Sharp"})`
-                      : `Quality: ${res.image.qualityStatus}`}
+                      ? vt.blurLabel(res.image.blurScore, res.image.isBlurry)
+                      : vt.qualityLabel(res.image.qualityStatus)}
                   </span>
                 </div>
-                <span className="text-[11px] text-[#6B615A]">{res.image.latencyMs} ms</span>
+                <span className="text-[11px] text-[#6B615A]">
+                  {toLocalizedDigits(res.image.latencyMs, lang)} {vt.msUnit}
+                </span>
               </div>
 
               {res.duplicate.duplicateDetected && (
                 <div className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>
-                    Duplicate/similar photo detected ({res.duplicate.duplicateType},{" "}
-                    {Math.round(res.duplicate.similarityScore * 100)}% match with{" "}
-                    {res.duplicate.duplicateOfImageId}
-                    {res.duplicate.duplicateGrievanceId ? ` on ${res.duplicate.duplicateGrievanceId}` : ""}).
+                    {vt.duplicateMsg(
+                      res.duplicate.duplicateType,
+                      Math.round(res.duplicate.similarityScore * 100),
+                      res.duplicate.duplicateOfImageId,
+                      res.duplicate.duplicateGrievanceId
+                    )}
                   </span>
                 </div>
               )}
@@ -568,13 +747,13 @@ export function AiImageComplaintPanel({
 
               {res.image.summary && (
                 <p className="text-xs text-[#2B2420] bg-white rounded-md border border-[#EFE5DA] px-3 py-2">
-                  <strong>Visual Summary:</strong> {res.image.summary}
+                  <strong>{vt.visualSummary}</strong> {res.image.summary}
                 </p>
               )}
 
               {res.detections.length === 0 ? (
                 <div className="rounded-md border border-slate-200 bg-white p-3 text-xs text-[#4A423B]">
-                  No specific civic infrastructure failure was isolated with high confidence. Submitting will route this image for human officer inspection.
+                  {vt.noIssuesMsg}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -591,7 +770,7 @@ export function AiImageComplaintPanel({
                         <span
                           className={`px-2 py-0.5 rounded border text-[11px] font-bold shrink-0 ${severityBadgeClass(det.severity)}`}
                         >
-                          {det.severity}
+                          {vt.severityMap[det.severity] ?? det.severity}
                         </span>
                       </div>
 
@@ -603,21 +782,19 @@ export function AiImageComplaintPanel({
                           {det.mapped_department_name} ({det.mapped_department_id})
                         </span>
                         <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
-                          Confidence: {Math.round(det.confidence * 100)}%
+                          {vt.confidenceLabel(Math.round(det.confidence * 100))}
                         </span>
                       </div>
 
                       <div className="text-[11px] text-[#4A423B]">
-                        <strong>Action:</strong> {det.recommended_action}
+                        <strong>{vt.actionLabel}</strong> {det.recommended_action}
                       </div>
 
                       {det.requires_human_review && (
                         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded px-2 py-1">
                           <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                           <span>
-                            {det.safety_hazard
-                              ? "Safety Hazard — Urgent Human Officer Review Flagged"
-                              : "Flagged for Human Officer Review"}
+                            {det.safety_hazard ? vt.hazardReview : vt.humanReview}
                           </span>
                         </div>
                       )}
@@ -635,12 +812,12 @@ export function AiImageComplaintPanel({
           <div className="flex items-center gap-2 font-bold text-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-700" />
             <span>
-              Complaint {submittedConfirmation.grievanceId} Submitted ({submittedConfirmation.status})
+              {vt.submittedTitle(submittedConfirmation.grievanceId, submittedConfirmation.status)}
             </span>
           </div>
           {submittedConfirmation.createdTasks.length > 0 && (
             <div className="space-y-1.5 pt-1">
-              <div className="font-semibold">Multi-Department Tasks Automatically Dispatched:</div>
+              <div className="font-semibold">{vt.dispatchedTitle}</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {submittedConfirmation.createdTasks.map((t) => (
                   <div

@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
-import { formatApproxPlus, type LangCode } from "@/lib/i18n";
+import { formatApproxPlus, formatLocalizedNumber, toLocalizedDigits, type LangCode } from "@/lib/i18n";
 import type { SessionContext } from "@/lib/types";
 import { usePortalLang } from "@/lib/use-portal-lang";
 import { usePortalSession } from "@/lib/use-portal-session";
@@ -151,7 +151,7 @@ const ABOUT_COPY: Record<LangCode, AboutCopy> = {
     governanceTag: "ज़िम्मेदार एआई + मानवीय निगरानी",
     governanceTitle: "एआई सहायता और अधिकारी निर्णय",
     governanceSub: "एआई जांच और रूटिंग तेज़ करता है, जबकि अंतिम निर्णय हमेशा जिम्मेदार अधिकारियों के पास रहता है।",
-    aiCardTitle: "6-एजेंट एआई क्या सहायता करता है",
+    aiCardTitle: "६-एजेंट एआई क्या सहायता करता है",
     aiPoints: [
       "अंग्रेजी, हिंदी और मराठी में स्थान, तात्कालिकता और श्रेणी निकालता है।",
       "अधूरी जानकारी होने पर नागरिक को स्पष्ट सुधार संकेत देता है।",
@@ -169,7 +169,7 @@ const ABOUT_COPY: Record<LangCode, AboutCopy> = {
     demoNoteBody:
       "यह समाधानसेतु पोर्टल सिंथेटिक नांदेड़ जिला विभागों, नमूना अधिकारी कतारों और मॉक सूचनाओं के साथ डेमो मोड में चलता है। किसी भी वास्तविक सरकारी प्रणाली से संपर्क नहीं किया जाता है।",
     ctaTitle: "क्या आप कोई समस्या दर्ज करना या प्रक्रिया समझना चाहते हैं?",
-    ctaSub: "अपनी पसंदीदा भाषा में शिकायत दर्ज करें या 4-चरणीय प्रक्रिया देखें।",
+    ctaSub: "अपनी पसंदीदा भाषा में शिकायत दर्ज करें या ४-चरणीय प्रक्रिया देखें।",
     ctaSubmit: "शिकायत दर्ज करें",
     ctaHelp: "यह कैसे काम करता है",
     ctaLogin: "लॉगिन / साइन अप",
@@ -207,11 +207,11 @@ const ABOUT_COPY: Record<LangCode, AboutCopy> = {
     governanceTag: "जबाबदार AI + मानवी नियंत्रण",
     governanceTitle: "AI सहाय्य आणि अधिकारी निर्णय",
     governanceSub: "AI तक्रार वर्गीकरण जलद करते, तर अंतिम निर्णय नेहमी जबाबदार अधिकाऱ्यांच्या नियंत्रणात राहतात.",
-    aiCardTitle: "6-एजंट AI कशी मदत करते",
+    aiCardTitle: "६-एजंट एआय कशी मदत करते",
     aiPoints: [
       "इंग्रजी, हिंदी आणि मराठीतून ठिकाण, निकड आणि श्रेणी ओळखते.",
       "अपूर्ण तक्रारींसाठी नागरिकाला लगेच स्पष्ट सूचना देते.",
-      "परिसरातील संबंधित घटना आणि SLA वेळेचा धोका ओळखते.",
+      "परिसरातील संबंधित घटना आणि एसएलए (SLA) वेळेचा धोका ओळखते.",
       "विभाग सुचवण्यापूर्वी धोरण व नियमांची तपासणी करते.",
     ],
     humanCardTitle: "मानवी अधिकाऱ्यांचे नियंत्रण",
@@ -225,7 +225,7 @@ const ABOUT_COPY: Record<LangCode, AboutCopy> = {
     demoNoteBody:
       "हे समाधानसेतू पोर्टल सिंथेटिक नांदेड जिल्हा विभाग, नमुना अधिकारी रांगा आणि मॉक सूचनांसह डेमो मोडमध्ये कार्यरत आहे. कोणत्याही प्रत्यक्ष सरकारी प्रणालीशी संपर्क साधला जात नाही.",
     ctaTitle: "तक्रार नोंदवायची आहे किंवा प्रक्रिया समजून घ्यायची आहे?",
-    ctaSub: "तुमच्या पसंतीच्या भाषेत तक्रार नोंदवा किंवा 4-टप्प्यांची कार्यपद्धती पहा.",
+    ctaSub: "तुमच्या पसंतीच्या भाषेत तक्रार नोंदवा किंवा ४-टप्प्यांची कार्यपद्धती पहा.",
     ctaSubmit: "तक्रार नोंदवा",
     ctaHelp: "हे कसे कार्य करते",
     ctaLogin: "लॉगिन / साइन अप",
@@ -281,7 +281,7 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
                   <div className="text-xl sm:text-2xl font-bold text-[#C24A18] tabular-nums">
-                    {stats.totalDepartments}
+                    {formatLocalizedNumber(stats.totalDepartments, lang)}
                   </div>
                   <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
                     {copy.statDepts}
@@ -289,7 +289,7 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
                 </div>
                 <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
                   <div className="text-xl sm:text-2xl font-bold text-[#15110E] tabular-nums">
-                    {stats.totalCategories}
+                    {formatLocalizedNumber(stats.totalCategories, lang)}
                   </div>
                   <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
                     {copy.statCats}
@@ -297,7 +297,7 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
                 </div>
                 <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
                   <div className="text-xl sm:text-2xl font-bold text-[#15110E] tabular-nums">
-                    {formatApproxPlus(stats.totalComplaints, 800)}
+                    {toLocalizedDigits(formatApproxPlus(stats.totalComplaints, 800), lang)}
                   </div>
                   <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
                     {copy.statCases}
@@ -305,7 +305,7 @@ export function AboutPageClient({ stats, initialSession }: AboutPageClientProps)
                 </div>
                 <div className="rounded-xl bg-[#FFFDFB] border border-[#E9DDD0] p-3 sm:p-3.5 min-w-0 h-full flex flex-col justify-center">
                   <div className="text-xl sm:text-2xl font-bold text-[#1F7A52] tabular-nums">
-                    {formatApproxPlus(stats.resolvedComplaints, 450)}
+                    {toLocalizedDigits(formatApproxPlus(stats.resolvedComplaints, 450), lang)}
                   </div>
                   <div className="text-[11px] sm:text-xs text-[#4A423B] font-medium mt-0.5 leading-snug break-words">
                     {copy.statResolved}
