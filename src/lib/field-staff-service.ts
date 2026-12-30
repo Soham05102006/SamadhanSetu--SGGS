@@ -943,6 +943,9 @@ export async function submitStaffTaskEvidence(
     completionNotes: string;
     incompleteReason?: string;
     workCompletedDate?: string;
+    submittedLat?: number | null;
+    submittedLng?: number | null;
+    submittedAccuracyM?: number | null;
     files: File[];
     requestOrigin?: string;
   }
@@ -976,14 +979,17 @@ export async function submitStaffTaskEvidence(
   const db = await getDb();
   const now = new Date().toISOString();
   const savedIds: string[] = [];
+  const uploadedBuffers: Array<{ evidenceId: string; buffer: Buffer | null }> = [];
 
   const filesToSave: Array<File | null> = input.files.length > 0 ? input.files : [null];
   for (const file of filesToSave) {
     const evidenceId = `STE-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     let storagePath: string | null = null;
+    let fileBytes: Buffer | null = null;
     if (file) {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const bytes = Buffer.from(await file.arrayBuffer());
+      fileBytes = bytes;
       const objectKey = `task-evidence/${taskId}/${evidenceId}-${safeName}`;
       try {
         await uploadStorageObject(
@@ -1008,8 +1014,9 @@ export async function submitStaffTaskEvidence(
           evidence_id, task_id, grievance_id, submitted_by_user_id,
           completion_status, work_performed, completion_notes, incomplete_reason,
           work_completed_date, file_name, mime_type, size_bytes, storage_path,
+          submitted_lat, submitted_lng, submitted_accuracy_m,
           review_status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`
       )
       .run(
         evidenceId,
@@ -1025,9 +1032,13 @@ export async function submitStaffTaskEvidence(
         file?.type ?? null,
         file?.size ?? 0,
         storagePath,
+        input.submittedLat ?? null,
+        input.submittedLng ?? null,
+        input.submittedAccuracyM ?? null,
         now
       );
     savedIds.push(evidenceId);
+    uploadedBuffers.push({ evidenceId, buffer: fileBytes });
   }
 
   await db
@@ -1099,7 +1110,27 @@ export async function submitStaffTaskEvidence(
   }
 
   invalidateAllOperationalCaches();
-  return { ok: true as const, evidenceIds: savedIds, submissionDate: now, calendarSync };
+  // Trigger E4 automated evidence verification asynchronously (non-blocking)
+  const verificationIds: string[] = [];
+  for (const item of uploadedBuffers) {
+    if (!item.buffer) continue;
+    try {
+      const { runEvidenceVerification } = await import("@/lib/evidence-verification/verification-service");
+      const vRes = await runEvidenceVerification({
+        grievanceId: task.grievance_id,
+        taskId,
+        evidenceId: item.evidenceId,
+        preloadedBuffer: item.buffer,
+      });
+      if (vRes.ok && vRes.verification) {
+        verificationIds.push(vRes.verification.verification_id);
+      }
+    } catch {
+      // Never block normal field-staff evidence submission if automated checks fail
+    }
+  }
+
+  return { ok: true as const, evidenceIds: savedIds, verificationIds, submissionDate: now, calendarSync };
 }
 
 export async function exportStaffTasksCsv(
