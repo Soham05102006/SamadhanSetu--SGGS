@@ -19,6 +19,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { PriorityBadge, StatusBadge } from "@/components/Badges";
+import { IntakeResolvedChart } from "@/components/ui/IntakeResolvedChart";
 import type { AdminAnalyticsPayload } from "@/lib/admin-service";
 
 export type AdminSectionId =
@@ -68,11 +69,6 @@ export function AdminOverview({
   const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const s = analytics.summary;
-
-  const maxTrendVal = Math.max(
-    1,
-    ...analytics.trends.map((t) => Math.max(t.intake, t.resolved))
-  );
 
   async function handleRefresh() {
     if (!onRefresh || refreshing) return;
@@ -274,22 +270,17 @@ export function AdminOverview({
 
       {/* Intake & Resolution Trend + Policy & Routing Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <section className="lg:col-span-7 min-w-0 h-full bg-white rounded-lg border border-slate-200 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-[#172033]">
-                Intake &amp; Resolution Trend (Monthly)
-              </h2>
-              <p className="text-[11px] text-[#64748B]">
-                Based on <code>submission_date</code> and <code>resolution_date</code>.
-              </p>
-            </div>
+        <div className="lg:col-span-7 min-w-0 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E6D9C9] bg-white px-4 py-2.5 shadow-2xs">
+            <span className="text-xs font-semibold text-[#25221F]">
+              Trend Range &amp; View
+            </span>
             <div className="flex items-center gap-2">
               <select
                 aria-label="Trend time range"
                 value={rangeMonths}
                 onChange={(e) => onChangeRange(e.target.value as "6" | "12" | "all")}
-                className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1 text-xs"
+                className="rounded-xl border border-[#DFD2C3] bg-[#FFFCF7] px-2.5 py-1 text-xs text-[#25221F]"
               >
                 <option value="6">Last 6 months</option>
                 <option value="12">Last 12 months</option>
@@ -298,72 +289,50 @@ export function AdminOverview({
               <button
                 type="button"
                 onClick={() => setShowTrendTable((v) => !v)}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#142B4A] hover:bg-[#F8FAFC] cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-[#DFD2C3] bg-white text-xs font-semibold text-[#25221F] hover:bg-[#FAF5EE] cursor-pointer"
               >
                 {showTrendTable ? "Chart" : "Table"}
               </button>
             </div>
           </div>
 
-          {analytics.trends.length === 0 ? (
-            <div className="p-6 text-center text-xs text-[#64748B]">No dated records available.</div>
-          ) : showTrendTable ? (
-            <div className="overflow-x-auto max-h-64 border border-slate-200 rounded-md">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#F8FAFC] text-[#64748B] border-b border-slate-200">
-                  <tr>
-                    <th className="p-2">Month</th>
-                    <th className="p-2">Intake</th>
-                    <th className="p-2">Resolved</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {analytics.trends.map((t) => (
-                    <tr key={t.month}>
-                      <td className="p-2 font-semibold text-[#142B4A]">{t.month}</td>
-                      <td className="p-2 tabular-nums">{t.intake}</td>
-                      <td className="p-2 text-emerald-800 font-semibold tabular-nums">{t.resolved}</td>
+          {showTrendTable ? (
+            <section className="flex-1 bg-white rounded-2xl border border-[#E6D9C9] p-5 shadow-2xs space-y-3">
+              <h2 className="text-sm font-bold text-[#25221F]">
+                Intake &amp; Resolution Trend (Monthly Table)
+              </h2>
+              <div className="overflow-x-auto max-h-80 border border-[#E6D9C9] rounded-xl">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAF5EE] text-[#6B615A] border-b border-[#E6D9C9]">
+                    <tr>
+                      <th className="p-2.5">Month</th>
+                      <th className="p-2.5">Intake</th>
+                      <th className="p-2.5">Resolved</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0E8DE]">
+                    {analytics.trends.map((t) => (
+                      <tr key={t.month}>
+                        <td className="p-2.5 font-semibold text-[#25221F]">{t.month}</td>
+                        <td className="p-2.5 tabular-nums">{t.intake}</td>
+                        <td className="p-2.5 text-emerald-800 font-semibold tabular-nums">{t.resolved}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           ) : (
-            <div className="space-y-2">
-              <div className="flex items-center gap-4 text-[11px] text-[#64748B]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#142B4A]" /> Intake
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm bg-[#0D9488]" /> Resolved
-                </span>
-              </div>
-              <div className="flex items-end gap-1.5 h-44 pt-4 overflow-x-auto pb-1">
-                {analytics.trends.map((t) => {
-                  const intakePct = Math.max(4, Math.round((t.intake / maxTrendVal) * 100));
-                  const resPct = t.resolved > 0 ? Math.max(4, Math.round((t.resolved / maxTrendVal) * 100)) : 0;
-                  return (
-                    <div key={t.month} className="flex-1 min-w-[32px] flex flex-col items-center gap-1 h-full justify-end">
-                      <div className="w-full flex items-end justify-center gap-0.5 h-32">
-                        <div
-                          title={`${t.month}: ${t.intake} intake`}
-                          style={{ height: `${intakePct}%` }}
-                          className="w-2.5 rounded-t bg-[#142B4A]"
-                        />
-                        <div
-                          title={`${t.month}: ${t.resolved} resolved`}
-                          style={{ height: `${resPct}%` }}
-                          className="w-2.5 rounded-t bg-[#0D9488]"
-                        />
-                      </div>
-                      <span className="text-[10px] text-[#64748B] whitespace-nowrap">{t.month.slice(2)}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <IntakeResolvedChart
+              trends={analytics.trends.map((t) => ({
+                period: t.month,
+                intake: t.intake,
+                resolved: t.resolved,
+              }))}
+              granularity="monthly"
+            />
           )}
-        </section>
+        </div>
 
         <section className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -467,14 +436,14 @@ export function AdminOverview({
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-5 flex flex-col gap-3">
+        <section className="lg:col-span-5 bg-white rounded-2xl border border-[#E6D9C9] p-5 shadow-2xs flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div>
-              <h2 className="text-sm font-bold text-[#172033] flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-[#0D9488]" />
+              <h2 className="text-sm font-bold text-[#25221F] flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-[#C65325]" />
                 Regional Performance (Talukas)
               </h2>
-              <p className="text-[11px] text-[#64748B]">
+              <p className="text-[11px] text-[#6B615A]">
                 Resolution volume and SLA compliance across regions.
               </p>
             </div>
@@ -482,7 +451,7 @@ export function AdminOverview({
               <button
                 type="button"
                 onClick={() => setShowAllTalukas((v) => !v)}
-                className="text-xs font-semibold text-[#2563EB] hover:underline shrink-0 cursor-pointer"
+                className="text-xs font-semibold text-[#C65325] hover:underline shrink-0 cursor-pointer"
               >
                 {showAllTalukas ? "Top 6" : `All ${analytics.byTaluka.length}`}
               </button>
@@ -494,10 +463,10 @@ export function AdminOverview({
               const pct = Math.min(100, Math.round((tk.total / Math.max(1, s.totalGrievances)) * 100));
               return (
                 <div key={tk.taluka} className="space-y-1">
-                  <div className="flex justify-between text-[#334155]">
+                  <div className="flex justify-between text-[#3D3732]">
                     <Link
                       href={`/admin/regional-map`}
-                      className="font-semibold text-[#172033] hover:text-[#2563EB]"
+                      className="font-semibold text-[#25221F] hover:text-[#C65325]"
                     >
                       {tk.taluka}
                     </Link>
@@ -505,8 +474,11 @@ export function AdminOverview({
                       {tk.total} total • {tk.open_count} open • SLA {tk.sla_compliance_pct ?? 100}%
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div style={{ width: `${Math.max(4, pct)}%` }} className="h-full bg-[#2563EB] rounded-full" />
+                  <div className="h-2.5 rounded-full bg-[#F7ECDF] overflow-hidden">
+                    <div
+                      style={{ width: `${Math.max(4, pct)}%` }}
+                      className="h-full bg-gradient-to-r from-[#C65325] to-[#E07A4B] rounded-full transition-all duration-500"
+                    />
                   </div>
                 </div>
               );

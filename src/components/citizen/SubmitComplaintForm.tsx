@@ -226,7 +226,7 @@ export function SubmitComplaintForm({
       const mimeOk = ALLOWED_MIME_TYPES.has(file.type);
       const extOk = ALLOWED_EXTENSIONS.test(file.name);
       if (!mimeOk && !extOk) {
-        errors.push(`"${file.name}" is not a supported JPG, PNG, or PDF file.`);
+        errors.push(`"${file.name}" is not a supported JPG, JPEG, PNG, WEBP, or PDF file.`);
         continue;
       }
       if (file.size > MAX_FILE_BYTES) {
@@ -852,7 +852,7 @@ export function SubmitComplaintForm({
               ref={fileInputRef}
               type="file"
               multiple
-              accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/jpg,image/png,application/pdf"
+              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/jpg,image/png,image/webp,application/pdf"
               className="sr-only"
               onChange={(e) => {
                 if (e.target.files) {

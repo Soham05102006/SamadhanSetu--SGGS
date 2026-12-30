@@ -29,6 +29,7 @@ import { triggerLightweightCivicDetection } from "./ai-civic-updates-service";
 import { GRIEVANCE_UPLOADS_BUCKET, uploadStorageObject } from "./supabase";
 import { runSixAgentPipeline } from "./agents";
 import { refreshHotspotsForGrievance } from "./hotspots/hotspot-engine";
+import { ensureWorkPhotosTable } from "./work-photo-service";
 import { buildTraceLinks } from "./observability";
 import { previewTriage, SAMPLE_TALUKAS } from "./triage";
 import { recordWorkflowDecisionForLearning } from "./ai-decision-service";
@@ -1312,6 +1313,10 @@ export async function createConfirmedGrievance(input: {
     }
   }
 
+  if (uploadedFiles.some((uf) => uf.mimeType.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(uf.storedName))) {
+    await ensureWorkPhotosTable();
+  }
+
   const createdResult = await db.transaction(async (tx) => {
     if (clientSubmissionId && input.citizenUserId) {
       await tx.get(
@@ -1562,6 +1567,26 @@ export async function createConfirmedGrievance(input: {
           uf.storagePath,
           nowIso
         );
+      if (uf.mimeType.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(uf.storedName)) {
+        await tx
+          .prepare(
+            `INSERT INTO work_photos (
+              photo_id, grievance_id, category, storage_key, original_name, mime_type, size_bytes,
+              description, uploaded_by_user_id, uploaded_by_role, uploaded_at, verification_status
+            ) VALUES (?, ?, 'BEFORE', ?, ?, ?, ?, ?, ?, 'CITIZEN', ?, 'APPROVED')`
+          )
+          .run(
+            `WPH-${uf.attId.replace(/^ATT-/, "")}`,
+            grievanceId,
+            uf.storagePath,
+            uf.originalName,
+            uf.mimeType,
+            uf.sizeBytes,
+            "Citizen-submitted before-work complaint photograph",
+            input.citizenUserId ?? "CITIZEN",
+            nowIso
+          );
+      }
 
       savedAttachments.push({
         attachment_id: uf.attId,
@@ -2092,6 +2117,24 @@ export async function performWorkflowAction(
           httpStatus: 403 as const,
         };
       }
+      // If work documentation photos exist for this grievance, enforce approved AFTER-work photo before completion
+      await ensureWorkPhotosTable();
+      const wpStats = await db
+        .prepare(
+          `SELECT COUNT(*) AS total_photos,
+                  SUM(CASE WHEN category = 'AFTER' AND verification_status = 'APPROVED' THEN 1 ELSE 0 END) AS approved_after
+           FROM work_photos WHERE grievance_id = ?`
+        )
+        .get<{ total_photos: number; approved_after: number }>(grievanceId);
+      if (Number(wpStats?.total_photos ?? 0) > 0 && Number(wpStats?.approved_after ?? 0) === 0) {
+        return {
+          ok: false as const,
+          error:
+            "After-work photo evidence must be uploaded and approved by an authorized officer before marking this grievance Resolved/Closed.",
+          httpStatus: 400 as const,
+        };
+      }
+
       nextStatus = payload.action === "CLOSE" ? "Closed" : "Resolved";
       nextResolution =
         payload.resolutionText?.trim() ||

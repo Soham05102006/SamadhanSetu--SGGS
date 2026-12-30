@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { WorkPhotoDocumentation } from "@/components/shared/WorkPhotoDocumentation";
 import {
   Activity,
   AlertTriangle,
@@ -836,8 +837,22 @@ export function ComplaintDetailDashboard({
             </section>
           )}
 
+          {isAuthenticated && (
+            <div className="no-print">
+              <WorkPhotoDocumentation
+                grievanceId={grievance.grievance_id}
+                mode="CITIZEN"
+                onUpdated={onRefresh}
+                onRequestDispute={() => {
+                  const el = document.getElementById("citizen-dispute-section");
+                  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+              />
+            </div>
+          )}
+
           {["Resolved", "Closed"].includes(grievance.status) && isAuthenticated && (
-            <section className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3 no-print">
+            <section id="citizen-dispute-section" className="bg-[#FFFDFB] rounded-lg border border-[#E9DDD0] p-5 shadow-2xs space-y-3 no-print">
               <div className="text-xs font-bold text-[#C24A18]">{t.disputeTitle}</div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input

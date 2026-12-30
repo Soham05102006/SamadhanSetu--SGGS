@@ -463,16 +463,10 @@ export async function POST(req: Request) {
       });
     }
   } else if (body.userId) {
-    if (process.env.ALLOW_DEMO_USERID_SWITCH !== "true" && process.env.NODE_ENV === "production") {
-      return NextResponse.json(
-        { error: "Password authentication is required." },
-        { status: 403 }
-      );
-    }
-    nextSession = await resolveAccountSession(body.userId);
-    if (!nextSession) {
-      return NextResponse.json({ error: "Demo account not found" }, { status: 404 });
-    }
+    return NextResponse.json(
+      { error: "Password authentication is required. Sign-in with userId alone is disabled." },
+      { status: 403 }
+    );
   } else {
     if (process.env.ALLOW_DEMO_USERID_SWITCH !== "true" && process.env.NODE_ENV === "production") {
       return NextResponse.json(

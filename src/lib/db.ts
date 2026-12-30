@@ -133,7 +133,6 @@ function getPool(): Pool {
     const pool = new Pool({
       connectionString,
       ssl: isLocal ? undefined : { rejectUnauthorized: false },
-      options: isLocal ? undefined : "-c search_path=public,extensions",
       min: Number(process.env.PG_POOL_MIN || (process.env.NODE_ENV === "production" ? 2 : 0)),
       max: Number(process.env.PG_POOL_MAX || 15),
       idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 25_000),
@@ -142,6 +141,9 @@ function getPool(): Pool {
       statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS || 15_000),
       keepAlive: true,
       keepAliveInitialDelayMillis: 10_000,
+    });
+    pool.on("connect", (client) => {
+      client.query("SET search_path TO public, extensions").catch(() => {});
     });
     pool.on("error", (err) => {
       console.warn("[pg pool] idle client error:", err.message);
@@ -167,6 +169,11 @@ function isTransientConnectionError(err: unknown): boolean {
   );
 }
 
+function isSearchPathMissError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  return code === "42P01";
+}
+
 function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbClient {
   const client: DbClient = {
     async query<T extends QueryResultRow = Record<string, unknown>>(
@@ -184,6 +191,16 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
         }
         return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
       } catch (err) {
+        if (poolForTx && isSearchPathMissError(err)) {
+          const retryClient = await poolForTx.connect();
+          try {
+            await retryClient.query("SET search_path TO public, extensions");
+            const res = await retryClient.query<T>(pgSql, params);
+            return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
+          } finally {
+            retryClient.release();
+          }
+        }
         if (poolForTx && isTransientConnectionError(err)) {
           const res = await runner.query<T>(pgSql, params);
           return { rows: res.rows, rowCount: res.rowCount ?? res.rows.length };
@@ -207,6 +224,16 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
       try {
         await runner.query(sql);
       } catch (err) {
+        if (poolForTx && isSearchPathMissError(err)) {
+          const retryClient = await poolForTx.connect();
+          try {
+            await retryClient.query("SET search_path TO public, extensions");
+            await retryClient.query(sql);
+            return;
+          } finally {
+            retryClient.release();
+          }
+        }
         if (poolForTx && isTransientConnectionError(err)) {
           await runner.query(sql);
           return;
@@ -238,6 +265,7 @@ function createClientWrapper(runner: Pool | PoolClient, poolForTx?: Pool): DbCli
       const txClient = createClientWrapper(pgClient);
       try {
         await pgClient.query("BEGIN");
+        await pgClient.query("SET LOCAL search_path TO public, extensions");
         const result = await fn(txClient);
         await pgClient.query("COMMIT");
         return result;
@@ -356,10 +384,12 @@ const ALL_TABLES = [
   "task_handoff_alerts",
   "task_loop_detection_rules",
   "grievance_escalations",
+  "work_photos",
 ];
 
 async function createSchema(db: DbClient) {
   await db.exec(`
+    CREATE SEQUENCE IF NOT EXISTS grievance_id_seq START WITH 801;
     CREATE TABLE IF NOT EXISTS departments (
       department_id TEXT PRIMARY KEY,
       department_name TEXT NOT NULL,
@@ -1839,6 +1869,27 @@ async function createSchema(db: DbClient) {
       triggered_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_grv_esc_grv ON grievance_escalations(grievance_id, triggered_at ASC);
+
+    CREATE TABLE IF NOT EXISTS work_photos (
+      photo_id TEXT PRIMARY KEY,
+      grievance_id TEXT NOT NULL REFERENCES grievances(grievance_id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      storage_key TEXT NOT NULL,
+      original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      uploaded_by_user_id TEXT NOT NULL,
+      uploaded_by_role TEXT NOT NULL,
+      uploaded_at TEXT NOT NULL,
+      verification_status TEXT NOT NULL DEFAULT 'PENDING',
+      verified_by_officer_id TEXT,
+      verified_by_name TEXT,
+      verified_at TEXT,
+      verification_note TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_work_photos_grv_cat ON work_photos(grievance_id, category, uploaded_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_work_photos_status ON work_photos(verification_status, uploaded_at DESC);
   `);
 
   // Enable Row Level Security on every public table so PostgREST anon/authenticated

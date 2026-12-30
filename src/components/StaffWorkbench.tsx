@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Bot,
   Building2,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -36,6 +37,7 @@ const AgentPipelineVisualizer = dynamic(
 );
 import { PolicyFlagBadge, PriorityBadge, StatusBadge } from "@/components/Badges";
 import { AiRecommendationPanel } from "@/components/AiRecommendationPanel";
+import { WorkPhotoDocumentation } from "@/components/shared/WorkPhotoDocumentation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { OfficerFieldTaskPanel } from "@/components/officer/OfficerFieldTaskPanel";
 import { MultiDeptWorkflowPanel } from "@/components/officer/MultiDeptWorkflowPanel";
@@ -233,14 +235,14 @@ export function StaffWorkbench({
   const [criticalExpanded, setCriticalExpanded] = useState(false);
   const [criticalCollapsed, setCriticalCollapsed] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(initialWorkspaceOpen);
-  const [detailTab, setDetailTab] = useState<"overview" | "actions" | "ai" | "audit">("overview");
+  const [detailTab, setDetailTab] = useState<"overview" | "actions" | "work_photos" | "ai" | "audit">("overview");
   const pendingMobileScrollIdRef = useRef<string | null>(null);
   const detailHeaderRef = useRef<HTMLDivElement | null>(null);
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   function openComplaintWorkspace(
     grievanceId: string,
-    tab: "overview" | "actions" | "ai" | "audit" = "overview"
+    tab: "overview" | "actions" | "work_photos" | "ai" | "audit" = "overview"
   ) {
     pendingMobileScrollIdRef.current = grievanceId;
     onSelectId(grievanceId);
@@ -1899,6 +1901,7 @@ export function StaffWorkbench({
                         session.role === "ADMIN" ? "Forward / Assign & Actions" : "Officer Actions",
                         Send,
                       ],
+                      ["work_photos", "Work Documentation", Camera],
                       ["ai", "AI Decision Support", Bot],
                       ["audit", `Incident & Audit (${detail.auditEvents.length})`, History],
                     ] as const
@@ -1920,6 +1923,18 @@ export function StaffWorkbench({
                 </div>
 
                 <div className="flex-1 overflow-y-auto min-h-0">
+                {detailTab === "work_photos" && (
+                  <div className="p-5">
+                    <WorkPhotoDocumentation
+                      grievanceId={detail.grievance.grievance_id}
+                      mode="OFFICER"
+                      onUpdated={async () => {
+                        await onRefreshCase?.();
+                      }}
+                    />
+                  </div>
+                )}
+
                 {detailTab === "ai" && (
                   <div className="p-5">
                     <AiRecommendationPanel

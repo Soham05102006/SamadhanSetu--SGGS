@@ -339,12 +339,32 @@ export async function previewTriage(input: {
     };
   }
 
-  let department = departments.find((d) => d.department_id === matchedCategory!.responsible_department_id);
+  let department: DepartmentRecord | undefined = departments.find(
+    (d) => d.department_id === matchedCategory!.responsible_department_id
+  );
   if (!department) {
     const deptRow = await db
       .prepare("SELECT * FROM departments WHERE department_id = ?")
       .get<Record<string, unknown>>(matchedCategory.responsible_department_id);
-    department = rowToDepartment(deptRow!);
+    const fallbackDeptRow =
+      deptRow ??
+      (await db
+        .prepare("SELECT * FROM departments ORDER BY department_id ASC LIMIT 1")
+        .get<Record<string, unknown>>());
+    department = fallbackDeptRow
+      ? rowToDepartment(fallbackDeptRow)
+      : {
+          department_id: matchedCategory.responsible_department_id || "D008",
+          department_name: matchedCategory.responsible_department || "General Administration",
+          service_scope: "General municipal & civic services",
+          jurisdiction_type: "DISTRICT",
+          jurisdiction_mapping: "Nanded District",
+          contact_email_demo: "municipal.officer@nanded.samadhansetu.in",
+          contact_channel: "PORTAL",
+          mock_webhook_id: "MOCK-WEBHOOK-D008",
+          is_real_contact: false,
+          notes: "Fallback department record",
+        };
   }
 
   const spam = detectSpam(input.complaintText);
