@@ -1183,10 +1183,10 @@ export function StaffWorkbench({
               )}
 
               {/* Main Complaint Queue Table + Optional Selected Complaint Workspace */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
               <div
                 className={`${
-                  workspaceOpen ? "xl:col-span-5" : "xl:col-span-12"
+                  workspaceOpen ? "xl:col-span-5 xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)]" : "xl:col-span-12"
                 } min-w-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden flex flex-col`}
               >
                 <div className="px-3 sm:px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2.5">
@@ -1572,7 +1572,7 @@ export function StaffWorkbench({
                     </div>
 
                     {/* Desktop Table */}
-                    <div className="hidden md:block overflow-x-auto flex-1">
+                    <div className="hidden md:block overflow-x-auto overflow-y-auto flex-1 min-h-0">
                       <table className="w-full table-fixed text-left border-collapse text-xs">
                       <thead className="bg-[#F8FAFC] text-[10px] font-semibold uppercase tracking-wide text-[#64748B] border-b border-[#E2E8F0] sticky top-0 z-10">
                         <tr>
@@ -1833,7 +1833,7 @@ export function StaffWorkbench({
 
           {/* Selected Complaint Investigation Workspace */}
           {workspaceOpen && (
-          <div className="xl:col-span-7 min-w-0 h-full bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-xs flex flex-col">
+          <div className="xl:col-span-7 xl:sticky xl:top-20 xl:h-[calc(100vh-6rem)] min-w-0 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden shadow-xs flex flex-col">
             {loadingDetail ? (
               <div className="p-8 space-y-3">
                 <div className="h-6 w-48 bg-slate-200 rounded animate-pulse" />
@@ -2246,21 +2246,6 @@ export function StaffWorkbench({
                       onTaskChanged={onRefreshCase}
                     />
 
-                    {/* Extension E3: Multi-Department Dependencies & Hand-off Loop Panel */}
-                    <MultiDeptWorkflowPanel
-                      grievanceId={gid}
-                      departments={departments}
-                      session={session}
-                      onWorkflowChanged={onRefreshCase}
-                    />
-
-                    {/* Extension E7: SLA Escalation Ladder & Reopening Timeline */}
-                    <EscalationTimelinePanel
-                      grievanceId={gid}
-                      session={session}
-                      onEscalationChanged={onRefreshCase}
-                    />
-
                     {/* Step 2: Case Status & Resolution Panel */}
                     {(session.role === "DEPT_OFFICER" ||
                       session.role === "CATEGORY_OFFICER" ||
@@ -2423,6 +2408,20 @@ export function StaffWorkbench({
                         </div>
                       </div>
                     )}
+
+                    {/* Multi-Department Coordination & SLA Escalation (below Step 2 for clean workflow) */}
+                    <MultiDeptWorkflowPanel
+                      grievanceId={gid}
+                      departments={departments}
+                      session={session}
+                      onWorkflowChanged={onRefreshCase}
+                    />
+
+                    <EscalationTimelinePanel
+                      grievanceId={gid}
+                      session={session}
+                      onEscalationChanged={onRefreshCase}
+                    />
 
                     {/* More Officer Options */}
                     <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 space-y-3">
