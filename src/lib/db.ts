@@ -2693,6 +2693,10 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           has_email_queue: string | null;
           has_policy_versions: string | null;
           has_sub_idem: string | null;
+          has_policy_decisions: string | null;
+          has_digital_twin: string | null;
+          has_hotspots: string | null;
+          has_push_subs: string | null;
           has_int_model: boolean;
           has_int_telemetry: boolean;
           has_dept: boolean;
@@ -2719,6 +2723,10 @@ async function ensureInitialized(db: DbClient): Promise<void> {
             to_regclass('public.email_notification_queue')::text as has_email_queue,
             to_regclass('public.policy_versions')::text as has_policy_versions,
             to_regclass('public.submission_idempotency')::text as has_sub_idem,
+            to_regclass('public.policy_decision_records')::text as has_policy_decisions,
+            to_regclass('public.policy_digital_twin_scenarios')::text as has_digital_twin,
+            to_regclass('public.hotspot_records')::text as has_hotspots,
+            to_regclass('public.push_subscriptions')::text as has_push_subs,
             EXISTS (
               SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'interviewer_sessions' AND column_name = 'owner_token'
@@ -2738,6 +2746,10 @@ async function ensureInitialized(db: DbClient): Promise<void> {
           probe?.has_email_queue &&
           probe?.has_policy_versions &&
           probe?.has_sub_idem &&
+          probe?.has_policy_decisions &&
+          probe?.has_digital_twin &&
+          probe?.has_hotspots &&
+          probe?.has_push_subs &&
           probe?.has_int_model &&
           probe?.has_int_telemetry &&
           probe?.has_dept &&

@@ -154,17 +154,25 @@ export async function POST(req: Request) {
   }
 
   if (action === "START") {
-    const { ownerToken, newGuestCookieValue } = resolveInterviewOwner({
-      userId: authSession.userId,
-      guestCookie,
-      issueGuestIfMissing: true,
-    });
-    const state = await startInterviewSession({
-      language,
-      userId: authSession.userId,
-      ownerToken,
-    });
-    return attachGuestCookie(NextResponse.json({ state }, { status: 201 }), newGuestCookieValue);
+    try {
+      const { ownerToken, newGuestCookieValue } = resolveInterviewOwner({
+        userId: authSession.userId,
+        guestCookie,
+        issueGuestIfMissing: true,
+      });
+      const state = await startInterviewSession({
+        language,
+        userId: authSession.userId,
+        ownerToken,
+      });
+      return attachGuestCookie(NextResponse.json({ state }, { status: 201 }), newGuestCookieValue);
+    } catch (err) {
+      console.error("[interviewer/session START] failed:", err);
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Failed to start interview session." },
+        { status: 500 }
+      );
+    }
   }
 
   if (!sessionId) {
@@ -266,7 +274,11 @@ export async function POST(req: Request) {
   } catch (err) {
     const mapped = handleEngineError(err);
     if (mapped) return mapped;
-    throw err;
+    console.error(`[interviewer/session ${action}] failed:`, err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Interview session request failed." },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({ error: "Invalid action." }, { status: 400 });

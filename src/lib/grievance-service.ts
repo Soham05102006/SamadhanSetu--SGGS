@@ -1106,6 +1106,7 @@ export async function createConfirmedGrievance(input: {
   locationSelectedAt?: string | null;
   clientPolicyVersionId?: string | null;
   answersJson?: Record<string, unknown>;
+  skipPolicyFieldValidation?: boolean;
   clientSubmissionId?: string | null;
 }) {
   const db = await getDb();
@@ -1185,7 +1186,7 @@ export async function createConfirmedGrievance(input: {
         activePolicy.fields
       );
       normalizedAnswers = ansCheck.normalizedAnswers;
-      if (!ansCheck.valid) {
+      if (!input.skipPolicyFieldValidation && !ansCheck.valid) {
         const msg =
           ansCheck.invalidFields[0]?.message ||
           `Please complete required policy fields: ${ansCheck.missingFields.join(", ")}.`;
@@ -1454,49 +1455,55 @@ export async function createConfirmedGrievance(input: {
         nowIso
       );
 
-    await tx
-      .prepare(
-        `INSERT INTO policy_decision_records (
-          decision_id, grievance_id, policy_version_id, matched_category_id,
-          matched_rule_summary, department_id, department_name, sla_days, priority,
-          confidence, locality_rule_used, human_review_required, human_review_status,
-          overridden_by_officer, explanation_json, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
-      )
-      .run(
-        `PDEC-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
-        grievanceId,
-        activePolicyVersionId || "V1",
-        triage.category.category_id,
-        matchedLocalRule
-          ? `Local rule (${triage.taluka || "Unspecified"}) -> ${triage.department.department_id}`
-          : `Category default (${triage.category.category_id}) -> ${triage.department.department_id}`,
-        triage.department.department_id,
-        triage.department.department_name,
-        triage.category.sla_days,
-        triage.priority,
-        triage.confidence,
-        matchedLocalRule ? 1 : 0,
-        effectiveHumanReviewRequired ? 1 : 0,
-        effectiveHumanReviewRequired ? "REQUIRED" : "NOT_REQUIRED",
-        JSON.stringify({
-          steps: [
-            `Evaluated under policy ${activePolicyVersionId || "V1"}`,
-            `Matched category ${triage.category.category_id} (${triage.category.subcategory}) with ${(triage.confidence * 100).toFixed(0)}% confidence`,
-            matchedLocalRule
-              ? `Applied taluka local rule for ${triage.taluka}`
-              : `Used category default department ${triage.department.department_id}`,
-            `Assigned ${triage.priority} priority and ${triage.category.sla_days} working-day SLA (Due: ${effectiveDueDate})`,
-            effectiveHumanReviewRequired
-              ? "Mandatory human officer review enforced"
-              : "Standard automated routing eligible",
-          ],
-          localRuleTaluka: matchedLocalRule ? triage.taluka : null,
-          escalationHours: effectiveEscalationHours,
-          evidenceMode: effectiveEvidenceMode,
-        }),
-        nowIso
-      );
+    try {
+      await tx.exec("SAVEPOINT pdec_sp");
+      await tx
+        .prepare(
+          `INSERT INTO policy_decision_records (
+            decision_id, grievance_id, policy_version_id, matched_category_id,
+            matched_rule_summary, department_id, department_name, sla_days, priority,
+            confidence, locality_rule_used, human_review_required, human_review_status,
+            overridden_by_officer, explanation_json, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+        )
+        .run(
+          `PDEC-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
+          grievanceId,
+          activePolicyVersionId || "V1",
+          triage.category.category_id,
+          matchedLocalRule
+            ? `Local rule (${triage.taluka || "Unspecified"}) -> ${triage.department.department_id}`
+            : `Category default (${triage.category.category_id}) -> ${triage.department.department_id}`,
+          triage.department.department_id,
+          triage.department.department_name,
+          triage.category.sla_days,
+          triage.priority,
+          triage.confidence,
+          matchedLocalRule ? 1 : 0,
+          effectiveHumanReviewRequired ? 1 : 0,
+          effectiveHumanReviewRequired ? "REQUIRED" : "NOT_REQUIRED",
+          JSON.stringify({
+            steps: [
+              `Evaluated under policy ${activePolicyVersionId || "V1"}`,
+              `Matched category ${triage.category.category_id} (${triage.category.subcategory}) with ${(triage.confidence * 100).toFixed(0)}% confidence`,
+              matchedLocalRule
+                ? `Applied taluka local rule for ${triage.taluka}`
+                : `Used category default department ${triage.department.department_id}`,
+              `Assigned ${triage.priority} priority and ${triage.category.sla_days} working-day SLA (Due: ${effectiveDueDate})`,
+              effectiveHumanReviewRequired
+                ? "Mandatory human officer review enforced"
+                : "Standard automated routing eligible",
+            ],
+            localRuleTaluka: matchedLocalRule ? triage.taluka : null,
+            escalationHours: effectiveEscalationHours,
+            evidenceMode: effectiveEvidenceMode,
+          }),
+          nowIso
+        );
+      await tx.exec("RELEASE SAVEPOINT pdec_sp");
+    } catch {
+      await tx.exec("ROLLBACK TO SAVEPOINT pdec_sp").catch(() => {});
+    }
 
     const savedAttachments: AttachmentRecord[] = [];
     for (const uf of uploadedFiles) {
