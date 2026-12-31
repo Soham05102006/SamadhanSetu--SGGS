@@ -142,9 +142,11 @@ function getPool(): Pool {
       keepAlive: true,
       keepAliveInitialDelayMillis: 10_000,
     });
-    pool.on("connect", (client) => {
-      client.query("SET search_path TO public, extensions").catch(() => {});
-    });
+    // NOTE: Do NOT call client.query("SET search_path ...") inside pool.on("connect").
+    // pg emits "connect" before handing the client to the awaiting caller, so an un-awaited
+    // query races with the caller's first query (triggering pg DeprecationWarning / pg@9 error).
+    // search_path is enforced safely via awaited SET LOCAL inside transaction() and the
+    // awaited 42P01 retry handler in query()/exec().
     pool.on("error", (err) => {
       console.warn("[pg pool] idle client error:", err.message);
     });

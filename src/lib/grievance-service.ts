@@ -658,28 +658,14 @@ export async function listCitizenGrievances(
   session: SessionContext,
   filters: { page?: number; pageSize?: number; status?: string }
 ) {
-  if (session.role === "CITIZEN" && (!session.isAuthenticated || !session.userId)) {
-    return {
-      items: [],
-      total: 0,
-      page: 1,
-      pageSize: Math.min(50, Math.max(1, filters.pageSize ?? 10)),
-      totalPages: 1,
-    };
+  if (!session.isAuthenticated || !session.userId) {
+    throw new Error("Authentication required to list citizen grievances.");
   }
 
   const db = await getDb();
-  const ownerId = session.userId || "USR-CITIZEN-01";
-  const conditions: string[] = [];
-  const params: (string | number)[] = [];
-
-  if (session.role !== "CITIZEN" && ownerId !== "USR-CITIZEN-01") {
-    conditions.push("g.citizen_user_id IN (?, 'USR-CITIZEN-01')");
-    params.push(ownerId);
-  } else {
-    conditions.push("g.citizen_user_id = ?");
-    params.push(ownerId);
-  }
+  const ownerId = session.userId;
+  const conditions: string[] = ["g.citizen_user_id = ?"];
+  const params: (string | number)[] = [ownerId];
 
   if (filters.status && filters.status !== "ALL") {
     conditions.push("g.status = ?");
