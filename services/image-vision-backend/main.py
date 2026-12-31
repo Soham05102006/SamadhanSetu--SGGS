@@ -17,7 +17,7 @@ MAX_DIMENSION = int(os.getenv("MAX_IMAGE_DIMENSION", "10000"))
 BLUR_THRESHOLD = float(os.getenv("OPENCV_BLUR_THRESHOLD", "65.0"))
 MAX_PREPROCESS_EDGE = int(os.getenv("OPENCV_MAX_EDGE", "1600"))
 
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".jfif", ".png", ".webp"}
 ALLOWED_MIMES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 
 

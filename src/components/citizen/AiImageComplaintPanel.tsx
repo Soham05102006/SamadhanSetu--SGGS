@@ -271,7 +271,7 @@ const AI_VISION_COPY: Record<
 };
 
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
-const ACCEPTED_EXT = /\.(jpe?g|png|webp)$/i;
+const ACCEPTED_EXT = /\.(jpe?g|jfif|png|webp)$/i;
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_IMAGES = 5;
 
@@ -555,7 +555,7 @@ export function AiImageComplaintPanel({
           ref={inputRef}
           type="file"
           multiple
-          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/jpg,image/png,image/webp"
+          accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/jpg,image/png,image/webp"
           className="sr-only"
           onChange={(e) => {
             if (e.target.files) validateAndAddFiles(e.target.files);

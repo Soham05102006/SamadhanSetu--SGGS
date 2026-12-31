@@ -22,7 +22,7 @@ import { recordSecurityEvent } from "./security/security-audit";
 import type { CategoryRecord, DepartmentRecord, PriorityLevel, SessionContext } from "./types";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB
-export const ALLOWED_IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+export const ALLOWED_IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".jfif", ".png", ".webp"]);
 export const ALLOWED_IMAGE_MIMES = new Set([
   "image/jpeg",
   "image/jpg",
@@ -257,7 +257,7 @@ export function sanitizeImageFilename(rawName: string): {
   }
   const ext = path.extname(base).toLowerCase();
   if (!ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
-    throw new Error(`Unsupported file extension "${ext || "none"}". Only JPEG, JPG, PNG, and WEBP are allowed.`);
+    throw new Error(`Unsupported file extension "${ext || "none"}". Only JPEG, JPG, JFIF, PNG, and WEBP are allowed.`);
   }
   return {
     originalSanitized: base.slice(0, 120) || `image${ext}`,
@@ -274,7 +274,7 @@ export function matchesImageMagicBytes(buf: Buffer, mimeType: string, ext: strin
     buf.subarray(0, 4).toString("ascii") === "RIFF" &&
     buf.subarray(8, 12).toString("ascii") === "WEBP";
 
-  if (ext === ".jpg" || ext === ".jpeg") {
+  if (ext === ".jpg" || ext === ".jpeg" || ext === ".jfif") {
     if (normalizedMime && normalizedMime !== "image/jpeg" && normalizedMime !== "image/jpg") return false;
     return isJpeg;
   }
@@ -297,7 +297,7 @@ function readDimensionsFallback(buf: Buffer, ext: string): { width: number; heig
         height: buf.readUInt32BE(20),
       };
     }
-    if ((ext === ".jpg" || ext === ".jpeg") && buf.length >= 4) {
+    if ((ext === ".jpg" || ext === ".jpeg" || ext === ".jfif") && buf.length >= 4) {
       let i = 2;
       while (i + 9 < buf.length) {
         if (buf[i] !== 0xff) {
