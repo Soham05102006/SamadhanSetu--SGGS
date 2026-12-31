@@ -43,24 +43,30 @@ export async function POST(req: Request) {
   const citizenHint = form.get("hint") ? String(form.get("hint")) : form.get("complaintText") ? String(form.get("complaintText")) : undefined;
   const buffer = Buffer.from(await rawFile.arrayBuffer());
 
-  const result = await analyzeAndStoreComplaintImage(session, {
-    buffer,
-    originalFilename: rawFile.name || "upload.jpg",
-    mimeType: rawFile.type || "",
-    citizenHint,
-  });
+  try {
+    const result = await analyzeAndStoreComplaintImage(session, {
+      buffer,
+      originalFilename: rawFile.name || "upload.jpg",
+      mimeType: rawFile.type || "",
+      citizenHint,
+    });
 
-  if (!result.ok) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: result.error,
-        qualityStatus: "qualityStatus" in result ? result.qualityStatus : undefined,
-        warnings: "warnings" in result ? result.warnings : undefined,
-      },
-      { status: result.httpStatus }
-    );
+    if (!result.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: result.error,
+          qualityStatus: "qualityStatus" in result ? result.qualityStatus : undefined,
+          warnings: "warnings" in result ? result.warnings : undefined,
+        },
+        { status: result.httpStatus }
+      );
+    }
+
+    return NextResponse.json(result, { status: 200 });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Image analysis failed unexpectedly.";
+    console.error("[api/complaints/image/analyze] unhandled error:", err);
+    return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
-
-  return NextResponse.json(result, { status: 200 });
 }

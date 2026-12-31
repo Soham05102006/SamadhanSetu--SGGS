@@ -1122,11 +1122,19 @@ export async function analyzeAndStoreComplaintImage(
 
   const imageId = `IMG-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
   const safeFilename = `${imageId}${sanitized.ext}`;
-  const storagePath = `complaint-images/${session.userId.replace(/[^a-zA-Z0-9_-]/g, "")}/${safeFilename}`;
+  let storagePath = `complaint-images/${session.userId.replace(/[^a-zA-Z0-9_-]/g, "")}/${safeFilename}`;
   const effectiveMime = normalizedMime || (sanitized.ext === ".png" ? "image/png" : sanitized.ext === ".webp" ? "image/webp" : "image/jpeg");
+  let storageWarning: string | null = null;
 
   if (!input.skipStorageUpload) {
-    await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storagePath, input.buffer, effectiveMime);
+    try {
+      await uploadStorageObject(GRIEVANCE_UPLOADS_BUCKET, storagePath, input.buffer, effectiveMime);
+    } catch (storageErr) {
+      storagePath = "";
+      const detail = storageErr instanceof Error ? storageErr.message : "Object storage unavailable";
+      storageWarning = `Cloud image storage skipped (${detail}); AI analysis completed.`;
+      console.warn("[image-vision] storage upload skipped:", detail);
+    }
   }
 
   // Call Gemini Vision (or injected test runner) using preprocessed base64
@@ -1156,6 +1164,9 @@ export async function analyzeAndStoreComplaintImage(
   const latencyMs = Date.now() - startedAt;
   const now = new Date().toISOString();
   const warnings = [...prep.warnings];
+  if (storageWarning) {
+    warnings.push(storageWarning);
+  }
   if (duplicateInfo.duplicateDetected) {
     warnings.push(
       duplicateInfo.duplicateType === "EXACT_SHA256"
